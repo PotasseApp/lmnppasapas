@@ -1,0 +1,11 @@
+{
+  "name": "lmnp-pas-a-pas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "La compta de votre meublé, étape par étape. Appli web locale (PWA) pour la liasse LMNP au réel.",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}

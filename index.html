@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMNP pas à pas — la compta de votre meublé, étape par étape</title>
+<meta name="description" content="Faites vous-même la comptabilité et la liasse fiscale de votre location meublée (LMNP au réel). Vos chiffres ne quittent jamais votre ordinateur.">
+<meta name="theme-color" content="#0F5C63">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icone-192.png">
+<link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="entete">
+  <a class="logo" href="#etape-1" aria-label="LMNP pas à pas, accueil">
+    <span class="badge">LMNP</span>
+    <span class="nom"><span>pas à pas</span><span class="marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span>
+  </a>
+  <span class="espace"></span>
+  <span class="dossier-nom" id="dossier-nom"></span>
+  <button class="bouton fantome" id="btn-nouveau" type="button">Nouveau dossier</button>
+  <button class="bouton fantome" id="btn-ouvrir" type="button">Ouvrir un dossier</button>
+  <button class="bouton citron" id="btn-enregistrer" type="button">Enregistrer sur mon ordinateur</button>
+  <input type="file" id="fichier" accept=".lmnp,.json,application/json" hidden>
+</header>
+<div class="bandeau" role="note">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+  <span>Vos chiffres ne quittent jamais votre ordinateur.</span>
+  <span id="etat-sauvegarde"></span>
+</div>
+<div class="page">
+  <nav class="etapes" aria-label="Étapes de la déclaration">
+    <p class="sur-titre">Votre déclaration</p>
+    <div id="liste-etapes"></div>
+  </nav>
+  <main class="principal" id="principal" tabindex="-1"></main>
+  <aside class="aside" id="aside" aria-label="Explications"></aside>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>
+</body>
+</html>
