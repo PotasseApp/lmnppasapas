@@ -26,11 +26,12 @@ export function normaliser(brut) {
   if (!brut || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
   const base = dossierVide(Number(brut.annee) || undefined);
   const d = { ...base, ...brut };
-  for (const k of ['bien', 'reprise', 'foyer', 'emprunt']) d[k] = { ...base[k], ...(brut[k] || {}) };
+  for (const k of ['bien', 'reprise', 'foyer', 'emprunt', 'gestion', 'source']) d[k] = { ...base[k], ...(brut[k] || {}) };
   const mois = Array.isArray(d.emprunt.mois) ? d.emprunt.mois : [];
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => ({ capital: null, interets: null, assurance: null, ...(mois[i] || {}) }));
   d.journal = (Array.isArray(brut.journal) ? brut.journal : []).map((l) => ({ id: l.id || uid(), date: '', libelle: '', categorie: '', montant: null, justificatif: '', remarque: '', ...l }));
   d.immos = (Array.isArray(brut.immos) ? brut.immos : []).map((i) => ({ id: i.id || uid(), designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: null, cumulDebut: 0, ...i }));
+  d.recurrences = Array.isArray(brut.recurrences) ? brut.recurrences : [];
   d.liasseFaites = brut.liasseFaites && typeof brut.liasseFaites === 'object' ? brut.liasseFaites : {};
   return d;
 }

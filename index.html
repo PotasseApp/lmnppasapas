@@ -12,11 +12,19 @@
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/m-accueil.css">
+<link rel="stylesheet" href="css/m-recurrences.css">
+<link rel="stylesheet" href="css/m-reglages.css">
+<link rel="stylesheet" href="css/m-justificatifs.css">
+<link rel="stylesheet" href="css/m-formulaires.css">
+<link rel="stylesheet" href="css/m-annee.css">
+<link rel="stylesheet" href="css/m-guide.css">
+<link rel="stylesheet" href="css/m-categories.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
 <header class="entete">
-  <a class="logo" href="#etape-1" aria-label="LMNP pas à pas, accueil">
+  <a class="logo" href="#vue-accueil" aria-label="LMNP pas à pas, accueil">
     <span class="badge">LMNP</span>
     <span class="nom"><span>pas à pas</span><span class="marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span>
   </a>
@@ -36,6 +44,8 @@
   <nav class="etapes" aria-label="Étapes de la déclaration">
     <p class="sur-titre">Votre déclaration</p>
     <div id="liste-etapes"></div>
+    <p class="sur-titre sur-titre-outils">Outils</p>
+    <div id="liste-outils"></div>
   </nav>
   <main class="principal" id="principal" tabindex="-1"></main>
   <aside class="aside" id="aside" aria-label="Explications"></aside>

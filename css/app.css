@@ -156,3 +156,5 @@ table.grille { border-collapse: collapse; width: 100%; }
   .entete, .bandeau, .etapes, .aside, .navigation, .onglets, .bouton { display: none !important; }
   body { background: #fff; }
 }
+
+.sur-titre-outils { margin-top: 18px !important; }

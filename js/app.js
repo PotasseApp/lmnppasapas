@@ -3,34 +3,9 @@ import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid } from './store.js';
 
-// ---------------------------------------------------------------- outils d'affichage
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const euros = (n, dec = 0) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + ' €';
-const nombrePourSaisie = (n) => (n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','));
-export function lireNombre(s) {
-  const t = String(s ?? '').replace(/\s| |€/g, '').replace(',', '.');
-  if (t === '') return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : t; // un texte illisible est gardé tel quel et signalé par les contrôles
-}
-const dateFr = (iso) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
-
-function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('visible');
-  clearTimeout(toast.h);
-  toast.h = setTimeout(() => t.classList.remove('visible'), 2600);
-}
-
-const champ = (chemin, label, valeur, { type = 'text', aide = '', nombre = false, attrs = '' } = {}) => {
-  const id = 'c-' + chemin.replace(/[^a-z0-9]/gi, '-');
-  const v = nombre ? nombrePourSaisie(valeur) : valeur ?? '';
-  return `<div class="champ"><label for="${id}">${esc(label)}</label>
-    <input id="${id}" type="${type}" ${nombre ? 'inputmode="decimal" class="nombre"' : ''} data-bind="${esc(chemin)}" ${nombre ? 'data-nombre' : ''} value="${esc(v)}" ${attrs}>
-    ${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
-};
+import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ } from './ui.js';
+import { MODULES } from './vues/index.js';
+export { lireNombre };
 
 // ---------------------------------------------------------------- étapes
 const ETAPES = [
@@ -44,6 +19,8 @@ const ETAPES = [
 ];
 
 let etape = Number((location.hash.match(/etape-(\d)/) || [])[1]) || 1;
+let vue = (location.hash.match(/vue-([a-z-]+)/) || [])[1] || (location.hash ? null : 'accueil');
+if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
 let ongletLiasse = '2033-B';
 let resultat = calculer(store.dossier);
 
@@ -65,10 +42,13 @@ function etapeFaite(n, r) {
 function rendreEtapes() {
   $('#liste-etapes').innerHTML = ETAPES.map((e) => {
     const faite = etapeFaite(e.n, resultat);
-    return `<button type="button" class="etape-lien ${faite ? 'faite' : ''}" data-etape="${e.n}" ${e.n === etape ? 'aria-current="step"' : ''}>
-      <span class="pastille" aria-hidden="true">${faite && e.n !== etape ? '✓' : e.n}</span>
+    return `<button type="button" class="etape-lien ${faite ? 'faite' : ''}" data-etape="${e.n}" ${!vue && e.n === etape ? 'aria-current="step"' : ''}>
+      <span class="pastille" aria-hidden="true">${faite && (vue || e.n !== etape) ? '✓' : e.n}</span>
       <span>${esc(e.titre)}<small>${esc(e.sous)}${faite ? ' · fait' : ''}</small></span></button>`;
   }).join('');
+  const outils = MODULES.filter((m) => m.menu !== false);
+  $('#liste-outils').innerHTML = outils.map((m) => `<button type="button" class="etape-lien outil" data-vue="${m.id}" ${vue === m.id ? 'aria-current="page"' : ''}>
+      <span class="pastille" aria-hidden="true">${m.icone || '•'}</span><span>${esc(m.titre)}<small>${esc(m.sous || '')}</small></span></button>`).join('');
 }
 
 const entete = (titre, chapo) => `<div><p class="sur-titre">Étape ${etape} sur 7</p><h1>${esc(titre)}</h1><p class="chapo">${chapo}</p></div>`;
@@ -275,9 +255,11 @@ function rendre() {
   resultat = calculer(store.dossier);
   const actif = document.activeElement;
   const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id } : null;
-  $('#principal').innerHTML = VUES[etape]();
+  const mod = vue && MODULES.find((m) => m.id === vue);
+  $('#principal').innerHTML = mod ? mod.rendre(ctx) : VUES[etape]();
   rendreEtapes();
-  rendreAside();
+  if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
+  else rendreAside();
   $('#dossier-nom').textContent = `${store.dossier.bien.nom || 'Nouveau dossier'} · exercice ${store.dossier.annee}`;
   $('#etat-sauvegarde').textContent = store.modifie
     ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Pensez à enregistrer votre dossier sur votre ordinateur.')
@@ -289,8 +271,8 @@ function rendre() {
 }
 
 function allerA(n) {
-  etape = n;
-  history.replaceState(null, '', '#etape-' + n);
+  if (typeof n === 'string' && !/^\d$/.test(n)) { vue = n; history.replaceState(null, '', '#vue-' + n); }
+  else { vue = null; etape = Number(n); history.replaceState(null, '', '#etape-' + etape); }
   rendre();
   window.scrollTo({ top: 0 });
   $('#principal').focus({ preventScroll: true });
@@ -299,6 +281,7 @@ function allerA(n) {
 // ---------------------------------------------------------------- événements
 document.addEventListener('change', (e) => {
   const el = e.target;
+  for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
   if (el.dataset.liasse !== undefined) {
     store.dossier.liasseFaites[el.dataset.liasse] = el.checked;
     return changer();
@@ -316,6 +299,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.etape) return allerA(Number(b.dataset.etape));
+  if (b.dataset.vue) return allerA(b.dataset.vue);
+  if (b.dataset.action) {
+    for (const m of MODULES) if (m.actions && m.actions[b.dataset.action]) return m.actions[b.dataset.action](b, ctx, e);
+  }
   if (b.dataset.onglet) { ongletLiasse = b.dataset.onglet; return rendre(); }
   if (b.dataset.supprJournal) {
     store.dossier.journal = store.dossier.journal.filter((l) => l.id !== b.dataset.supprJournal);
@@ -344,6 +331,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('submit', (e) => {
+  for (const m of MODULES) if (m.onSubmit && m.onSubmit(e.target, ctx, e)) { e.preventDefault(); return; }
   if (e.target.id !== 'form-loyers') return;
   e.preventDefault();
   const hc = lireNombre($('#l-hc').value), ch = lireNombre($('#l-ch').value) || 0;
@@ -390,9 +378,24 @@ $('#btn-nouveau').addEventListener('click', () => {
   allerA(1);
 });
 window.addEventListener('beforeunload', (e) => { if (store.modifie) { e.preventDefault(); e.returnValue = ''; } });
-window.addEventListener('hashchange', () => { const n = Number((location.hash.match(/etape-(\d)/) || [])[1]); if (n && n !== etape) allerA(n); });
+window.addEventListener('hashchange', () => {
+  const v = (location.hash.match(/vue-([a-z-]+)/) || [])[1];
+  if (v && v !== vue && MODULES.some((m) => m.id === v)) return allerA(v);
+  const n = Number((location.hash.match(/etape-(\d)/) || [])[1]); if (n && (vue || n !== etape)) allerA(n);
+});
+
+// Contexte donné aux modules (js/vues/*.js)
+const ctx = {
+  store, changer, modifier, remplacer, toast, uid, calculer,
+  get resultat() { return resultat; },
+  get dossier() { return store.dossier; },
+  aller: (cible) => allerA(cible),
+  rendre: () => rendre(),
+  enregistrer,
+};
 
 abonner(rendre);
+for (const m of MODULES) if (m.init) m.init(ctx);
 rendre();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
