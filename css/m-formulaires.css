@@ -1,1 +1,87 @@
-/* Styles du module formulaires : préfixer chaque règle par .m-formulaires */
+/* Styles du module formulaires : préfixer chaque règle par .m-formulaires
+   Rendu « formulaire administratif » : noir et gris, bandeau titre bleu canard, une feuille A4 par formulaire. */
+
+.m-formulaires { display: flex; flex-direction: column; gap: 18px; }
+.m-formulaires .ecran-seul { display: flex; flex-direction: column; gap: 16px; }
+.m-formulaires .etat { flex-wrap: wrap; justify-content: space-between; }
+.m-formulaires .f-barre { display: flex; flex-wrap: wrap; gap: 10px; }
+.m-formulaires .ecran-seul > .note { margin: -6px 0 0; }
+
+/* onglets (sélecteur de formulaire) */
+.m-formulaires .f-onglets { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 2px solid var(--canard); padding-bottom: 8px; }
+.m-formulaires .f-onglets button { border-radius: 999px; padding: 6px 14px; border: 1px solid var(--canard); background: #fff; color: var(--canard); cursor: pointer; min-height: 40px; font-size: 15px; }
+.m-formulaires .f-onglets button[aria-selected="true"] { background: var(--canard); color: #fff; font-weight: 700; }
+
+/* ---- la feuille */
+.m-formulaires .feuilles { overflow-x: auto; padding: 4px 2px 12px; }
+.m-formulaires .feuille { position: relative; background: #fff; color: #111; width: 100%; min-width: 680px; max-width: 210mm; min-height: 0; margin: 0 auto; padding: 9mm 10mm 8mm; box-shadow: 0 1px 3px rgba(18, 57, 61, .18), 0 8px 24px rgba(18, 57, 61, .08); font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.15; display: flex; flex-direction: column; overflow: hidden; }
+.m-formulaires .feuille[hidden] { display: none; }
+
+.m-formulaires .f-titre { margin: 0; background: #0F5C63; color: #fff; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 10.5pt; font-weight: 700; padding: 6px 8px; white-space: pre-wrap; letter-spacing: .01em; }
+.m-formulaires .f-brouillon { color: #FFE9A8; }
+.m-formulaires .f-sous { margin: 3px 0 4px; font-style: italic; color: #333; }
+.m-formulaires .f-ident { margin: 0 0 8px; padding: 2px 0 5px; border-bottom: 1px solid #555; display: grid; gap: 1px; }
+.m-formulaires .f-ident div { display: flex; gap: 6px; }
+.m-formulaires .f-ident dt { font-weight: 700; white-space: nowrap; }
+.m-formulaires .f-ident dd { margin: 0; font-weight: 700; }
+
+.m-formulaires .f-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.m-formulaires .f-table th, .m-formulaires .f-table td { border: 0.5pt solid #8A8F93; padding: 1.5px 4px; vertical-align: middle; text-align: left; font-weight: 400; font-size: 8.5pt; color: #111; overflow-wrap: anywhere; }
+.m-formulaires .f-table td.cs { text-align: center; color: #444; font-size: 7.5pt; background: #fff; white-space: nowrap; }
+.m-formulaires .f-table td.mt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m-formulaires .f-table td.tx.centre { text-align: center; }
+.m-formulaires .f-table td.gr { background-color: #D3D7DA; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .09) 4px 5px); }
+.m-formulaires .f-table th.retrait { padding-left: 22px; }
+
+/* titres de cadre, sous-titres, totaux */
+.m-formulaires .f-table tr.sec th { background: #DDE3E4; font-weight: 700; text-align: center; font-size: 8.5pt; }
+.m-formulaires .f-table tr.sec th.lib { text-align: left; font-size: 8.5pt; }
+.m-formulaires .f-table tr.sub th { background: #EEF1F2; font-weight: 700; font-style: italic; }
+.m-formulaires .f-table tr.tot th, .m-formulaires .f-table tr.tot td { font-weight: 700; background-color: #F3F4F5; }
+.m-formulaires .f-table tr.tot td.gr { background-color: #D3D7DA; }
+.m-formulaires .f-table tr.blanc td { border: 0; height: 7px; padding: 0; }
+.m-formulaires .f-table tr.note-l td { border: 0; padding: 4px 0; font-style: italic; color: #333; }
+.m-formulaires .f-mention { margin: auto 0 0; padding-top: 12px; font-size: 7.5pt; font-style: italic; color: #444; }
+
+/* filigrane BROUILLON */
+.m-formulaires .filigrane { position: absolute; top: 44%; left: 50%; margin: 0; transform: translate(-50%, -50%) rotate(-32deg); font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 82pt; font-weight: 700; letter-spacing: .08em; color: rgba(156, 43, 18, .13); pointer-events: none; white-space: nowrap; z-index: 1; }
+
+/* largeurs de colonnes (proportions des colonnes du classeur) */
+.m-formulaires .f-2031 col.k1 { width: 56%; }
+.m-formulaires .f-2031 col.k2, .m-formulaires .f-2031 col.k4 { width: 6%; }
+.m-formulaires .f-2031 col.k3, .m-formulaires .f-2031 col.k5 { width: 16%; }
+.m-formulaires .f-2033a col.k1 { width: 45.5%; }
+.m-formulaires .f-2033a col.k2, .m-formulaires .f-2033a col.k4, .m-formulaires .f-2033a col.k6 { width: 5.5%; }
+.m-formulaires .f-2033a col.k3, .m-formulaires .f-2033a col.k5, .m-formulaires .f-2033a col.k7 { width: 12.67%; }
+.m-formulaires .f-3col col.k1 { width: 74%; }
+.m-formulaires .f-3col col.k2 { width: 8%; }
+.m-formulaires .f-3col col.k3 { width: 18%; }
+.m-formulaires .f-2033c col.k1 { width: 32%; }
+.m-formulaires .f-2033c col.k2, .m-formulaires .f-2033c col.k4, .m-formulaires .f-2033c col.k6, .m-formulaires .f-2033c col.k8 { width: 5.2%; }
+.m-formulaires .f-2033c col.k3, .m-formulaires .f-2033c col.k5, .m-formulaires .f-2033c col.k7, .m-formulaires .f-2033c col.k9 { width: 11.8%; }
+.m-formulaires .f-2033c td.mt { font-size: 8.5pt; }
+.m-formulaires .f-2033c tr.sec th { font-size: 7.5pt; font-weight: 700; }
+.m-formulaires .f-a3 col.k1 { width: 25%; }
+.m-formulaires .f-a3 col.k2 { width: 11%; }
+.m-formulaires .f-a3 col.k3, .m-formulaires .f-a3 col.k5, .m-formulaires .f-a3 col.k6, .m-formulaires .f-a3 col.k7, .m-formulaires .f-a3 col.k8 { width: 11.2%; }
+.m-formulaires .f-a3 col.k4 { width: 8%; }
+.m-formulaires .f-a3 tr.sec th { font-size: 7.5pt; }
+.m-formulaires .f-a3 .f-table td, .m-formulaires .f-a3 .f-table tbody th { height: 16px; }
+
+/* ---- impression : uniquement les formulaires, une feuille A4 portrait par formulaire */
+@page formulaire-lmnp { size: A4 portrait; margin: 0; }
+
+@media print {
+  /* annule la marge intérieure de .page (app.css) : même expression, en négatif */
+  .m-formulaires { margin: -28px calc(-1 * clamp(16px, 4vw, 40px)) -28px; gap: 0; display: block; }
+  .m-formulaires .ecran-seul { display: none !important; }
+  .m-formulaires .feuilles { overflow: visible; padding: 0; }
+  .m-formulaires .feuille, .m-formulaires .feuille[hidden] { display: flex; page: formulaire-lmnp; box-shadow: none; margin: 0; width: 210mm; max-width: none; min-width: 0; height: 296mm; min-height: 0; break-after: page; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .m-formulaires .feuille:last-child { break-after: auto; }
+  .m-formulaires.imprimer-seul .feuille:not(.active) { display: none; }
+  .m-formulaires.imprimer-seul .feuille.active { break-after: auto; }
+}
+
+@media (max-width: 600px) {
+  .m-formulaires .f-onglets button { padding: 6px 10px; font-size: 14px; }
+}

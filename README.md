@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : première ébauche (v0.1.0)
+## État : v0.2.0 — reprise complète du classeur de référence
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -22,18 +22,29 @@ Calculs couverts : limitation des amortissements (art. 39 C II du CGI) avec repo
 
 Le moteur (`js/engine.js`) reprend les formules du classeur de référence audité. Il retrouve exactement une liasse réelle déposée : résultat comptable, résultat fiscal, bilan et plafond 39 C.
 
+### Écrans « Outils » (reprise du classeur)
+
+- **Tableau de bord** : chiffres de l'année, état du dossier, prochaine étape, où en est la saisie, calendrier.
+- **Récurrences** : loyers, charges et factures qui reviennent ; génération des écritures sans doublon.
+- **Réglages** : bailleur, bien, locataire, bail (création automatique des récurrences Loyer et Charges).
+- **Justificatifs** : copie de chaque facture dans un dossier de votre ordinateur, rangée par année et catégorie.
+- **Formulaires PDF** : 2031, 2033-A à G et trois annexes, au format des formulaires, à imprimer ou garder en PDF.
+- **Année suivante** : nouveau dossier N+1 avec les soldes repris, et mise à jour des soldes d'ouverture.
+- **Mode d'emploi** et **Catégories** : l'aide complète.
+
 ### Pas encore fait
 
-- Les récurrences (charges qui reviennent chaque mois ou chaque trimestre).
-- Les justificatifs joints : pour l'instant, on note seulement le nom du fichier.
-- Le PDF au format des formulaires officiels : pour l'instant, on passe par l'impression du navigateur.
-- Le passage à l'année suivante (reprise automatique des soldes de clôture).
 - L'import d'un relevé bancaire.
 - La cession d'un bien (plus-value, sortie d'immobilisation).
+- La télétransmission : la liasse se recopie en ligne sur impots.gouv.fr.
 
 ## Lancer l'appli
 
 Aucune installation ni compilation n'est nécessaire : ce sont des fichiers statiques.
+
+**Sous Windows** : double-cliquez sur `Lancer LMNP pas a pas.bat`. L'appli s'ouvre dans le navigateur sur http://localhost:8080 ; le petit serveur n'accepte que votre ordinateur. Fermez la fenêtre noire pour l'arrêter.
+
+**Ailleurs** :
 
 ```bash
 python3 -m http.server 8080
@@ -45,7 +56,7 @@ Pour la mettre en ligne, n'importe quel hébergement statique convient (GitHub P
 ## Tests
 
 ```bash
-node --test tests/engine.test.mjs
+node --test tests/*.test.mjs
 ```
 
 ## Organisation

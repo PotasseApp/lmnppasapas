@@ -1,0 +1,236 @@
+// Justificatifs : construction du nom de fichier, propagation « pour la période »,
+// mémorisation du dossier choisi sur l'ordinateur (API File System Access, Chrome et Edge).
+// La partie « pure » (en haut) n'utilise aucune API du navigateur : elle se teste sous Node.
+// Rien n'est envoyé sur Internet : le fichier est copié d'un dossier de l'ordinateur à un autre.
+
+import { CAT } from './categories.js';
+
+/** Mention écrite par une récurrence de type « aucun justificatif ». */
+export const SANS_JUSTIF = 'Sans justificatif (récurrence)';
+/** Taille maximale d'un justificatif (10 Mo), comme dans le classeur. */
+export const TAILLE_MAX = 10 * 1024 * 1024;
+const LONGUEUR_MAX_NOM = 100;
+
+// ---------------------------------------------------------------- partie pure
+
+/** Retire d'un texte ce qu'un nom de fichier ne peut pas contenir (Windows, macOS, Linux). */
+export function nettoyerNom(texte, longueurMax = LONGUEUR_MAX_NOM) {
+  let s = String(texte ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (s.length > longueurMax) s = s.slice(0, longueurMax).trim();
+  s = s.replace(/^[.\s]+|[.\s]+$/g, '');
+  return s;
+}
+
+/** Extension du fichier d'origine, en minuscules, avec le point (« .pdf »). Vide si aucune. */
+export function extension(nomOrigine, type = '') {
+  const m = String(nomOrigine || '').match(/\.([A-Za-z0-9]{1,5})$/);
+  if (m) return '.' + m[1].toLowerCase();
+  const parType = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/heic': '.heic', 'image/webp': '.webp', 'image/gif': '.gif' }[type];
+  return parType || '';
+}
+
+/** Vérifie le fichier choisi. Renvoie un message d'erreur, ou null si tout va bien. */
+export function verifierFichier(f) {
+  if (!f) return 'Choisissez d’abord un fichier.';
+  const type = String(f.type || '');
+  const ext = extension(f.name, type);
+  const accepte = type === 'application/pdf' || type.startsWith('image/') || /^\.(pdf|jpe?g|png|heic|heif|webp|gif|tiff?)$/.test(ext);
+  if (!accepte) return 'Ce fichier n’est ni un PDF ni une image (photo).';
+  if (!(f.size > 0)) return 'Ce fichier est vide.';
+  if (f.size > TAILLE_MAX) return `Ce fichier dépasse 10 Mo (${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo). Réduisez-le ou scannez-le en qualité plus faible.`;
+  return null;
+}
+
+/**
+ * Nom du fichier rangé, comme le classeur (nomFichier_) : « date catégorie - libellé (+n).ext »,
+ * à partir de la première ligne cochée ; « (+n) » quand le document couvre n autres lignes.
+ * Exemple : « 2026-10-02 Taxe foncière (TEOM comprise) - Taxe foncière 2026.pdf ».
+ */
+export function nomFichier(ligne, nomOrigine, type = '', autres = 0, annee = null) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ligne?.date || '') ? ligne.date : (annee ? `${annee}-01-01` : '');
+  const cat = CAT[ligne?.categorie]?.label || 'Divers';
+  const libelle = String(ligne?.libelle || '').trim() || String(nomOrigine || '').replace(/\.[^.]+$/, '') || 'Justificatif';
+  let base = `${date} ${cat} - ${libelle}`.replace(/[\\/:*?"<>|#%\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (base.length > 110) base = base.slice(0, 110).trim();
+  return base + (autres > 0 ? ` (+${autres})` : '') + (extension(nomOrigine, type) || '.pdf');
+}
+
+/** Nom du sous-dossier de catégorie (libellé de la catégorie, nettoyé). */
+export function dossierCategorie(idCategorie) {
+  const c = CAT[idCategorie];
+  return nettoyerNom(c ? c.label : '') || 'Sans catégorie';
+}
+
+/**
+ * Où ranger le justificatif : <année>/<catégorie de la 1re ligne>/<date libellé.ext>.
+ * Renvoie { dossiers: [année, catégorie], nom, chemin } (chemin relatif au dossier « Justificatifs »).
+ */
+export function cheminJustificatif(annee, premiereLigne, nomOrigine, type = '', autres = 0) {
+  const dossiers = [String(annee), dossierCategorie(premiereLigne?.categorie)];
+  const nom = nomFichier(premiereLigne, nomOrigine, type, autres, annee);
+  return { dossiers, nom, chemin: [...dossiers, nom].join('/') };
+}
+
+/** « nom.pdf » → « nom (2).pdf ». */
+export function avecNumero(nom, i) {
+  const m = String(nom).match(/^(.*?)(\.[^.]+)?$/);
+  return `${m[1]} (${i})${m[2] || ''}`;
+}
+
+/** Si le nom est déjà pris, ajoute « (2) », « (3) »… avant l'extension. */
+export function nomLibre(nom, estPris) {
+  let n = nom;
+  for (let i = 2; estPris(n) && i < 1000; i++) n = avecNumero(nom, i);
+  return n;
+}
+
+/** Une ligne qui porte un vrai justificatif (pas vide, pas la mention « Sans justificatif (récurrence) »). */
+export const aUnFichier = (l) => !!(l && l.justificatif && l.justificatif !== SANS_JUSTIF);
+
+/** Identifiant de la récurrence et date d'échéance d'une ligne générée (ref = « R1|2026-03-15 »). */
+export function lireRef(ligne) {
+  const m = String(ligne?.ref || '').match(/^([^|]+)\|(\d{4}-\d{2}-\d{2})$/);
+  return m ? { rec: m[1], echeance: m[2] } : null;
+}
+
+/**
+ * La ligne correspond-elle encore à l'échéance de sa récurrence ?
+ * Même catégorie, et date dans le même mois que l'échéance (une ligne déplacée ou recatégorisée
+ * à la main ne doit pas rattacher le justificatif à toute la récurrence).
+ */
+export function refCoherente(ligne, rec) {
+  const r = lireRef(ligne);
+  if (!r || !rec || r.rec !== rec.id) return false;
+  if ((ligne.categorie || '') !== (rec.categorie || '')) return false;
+  return String(ligne.date || '').slice(0, 7) === r.echeance.slice(0, 7);
+}
+
+/** Récurrences « justificatif pour la période » concernées par les lignes cochées. */
+export function recurrencesPeriode(dossier, ids) {
+  const out = [];
+  for (const id of ids) {
+    const l = dossier.journal.find((x) => x.id === id);
+    const r = lireRef(l);
+    if (!r) continue;
+    const rec = (dossier.recurrences || []).find((x) => x.id === r.rec);
+    if (rec && rec.justif === 'periode' && refCoherente(l, rec) && !out.includes(rec)) out.push(rec);
+  }
+  return out;
+}
+
+/**
+ * Inscrit le justificatif dans les lignes cochées.
+ * periode = true : pour chaque récurrence « pour la période » concernée, mémorise le lien (rec.lien)
+ * et l'écrit dans toutes ses lignes sans justificatif (vides ou « Sans justificatif (récurrence) »).
+ * Les échéances générées plus tard reprendront rec.lien.
+ * Renvoie { lignes, propagees, recurrences } (nombres de lignes et libellés des récurrences).
+ */
+export function appliquerJustificatif(dossier, ids, chemin, { periode = true } = {}) {
+  let lignes = 0, propagees = 0;
+  const vus = new Set(ids);
+  for (const id of ids) {
+    const l = dossier.journal.find((x) => x.id === id);
+    if (l) { l.justificatif = chemin; lignes++; }
+  }
+  const recs = periode ? recurrencesPeriode(dossier, ids) : [];
+  for (const rec of recs) {
+    rec.lien = chemin;
+    for (const l of dossier.journal) {
+      if (vus.has(l.id)) continue;
+      const r = lireRef(l);
+      if (!r || r.rec !== rec.id) continue;
+      if (!l.justificatif || l.justificatif === SANS_JUSTIF) { l.justificatif = chemin; propagees++; vus.add(l.id); }
+    }
+  }
+  return { lignes, propagees, recurrences: recs.map((r) => r.libelle || r.id) };
+}
+
+/** Lignes de l'exercice sans justificatif (même règle que le contrôle de l'étape 6 : colonne vide). */
+export function lignesSansJustificatif(dossier) {
+  const an = String(dossier.annee);
+  return dossier.journal
+    .filter((l) => !l.justificatif && (!l.date || l.date.startsWith(an)))
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+}
+
+/** Découpe un chemin relatif enregistré dans une ligne (« 2026/Catégorie/nom.pdf »). */
+export function decouperChemin(chemin) {
+  return String(chemin || '').split('/').map((s) => s.trim()).filter((s) => s && s !== '.' && s !== '..');
+}
+
+// ---------------------------------------------------------------- navigateur
+
+/** L'appli peut-elle ranger elle-même les fichiers ? (Chrome et Edge sur ordinateur) */
+export const apiDossierDisponible = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && typeof indexedDB !== 'undefined';
+
+const BASE = 'lmnp-pas-a-pas', MAGASIN = 'poignees', CLE = 'justificatifs';
+
+function base() {
+  return new Promise((ok, ko) => {
+    const req = indexedDB.open(BASE, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(MAGASIN);
+    req.onsuccess = () => ok(req.result);
+    req.onerror = () => ko(req.error);
+  });
+}
+
+async function transaction(mode, fn) {
+  const db = await base();
+  return new Promise((ok, ko) => {
+    const tx = db.transaction(MAGASIN, mode);
+    const req = fn(tx.objectStore(MAGASIN));
+    tx.oncomplete = () => { db.close(); ok(req && req.result); };
+    tx.onerror = () => { db.close(); ko(tx.error); };
+  });
+}
+
+/** Mémorise la poignée du dossier « Justificatifs » (elle reste sur cet ordinateur, dans ce navigateur). */
+export const memoriserDossier = (h) => transaction('readwrite', (s) => s.put(h, CLE));
+export const lireDossierMemorise = () => transaction('readonly', (s) => s.get(CLE)).catch(() => null);
+export const oublierDossier = () => transaction('readwrite', (s) => s.delete(CLE));
+
+/** État de la permission : 'granted', 'prompt' ou 'denied'. demander = true affiche la question du navigateur. */
+export async function permission(h, demander = false) {
+  if (!h) return 'denied';
+  const opts = { mode: 'readwrite' };
+  try {
+    let p = await h.queryPermission(opts);
+    if (p !== 'granted' && demander) p = await h.requestPermission(opts);
+    return p;
+  } catch { return 'denied'; }
+}
+
+async function existe(dir, nom) {
+  try { await dir.getFileHandle(nom); return true; } catch { return false; }
+}
+
+/** Copie le fichier dans racine/dossiers…/nom (nom rendu unique). Renvoie le chemin relatif écrit. */
+export async function copierDansDossier(racine, dossiers, nom, fichier) {
+  let dir = racine;
+  for (const d of dossiers) dir = await dir.getDirectoryHandle(d, { create: true });
+  let final = nom;
+  for (let i = 2; (await existe(dir, final)) && i < 1000; i++) final = avecNumero(nom, i);
+  nom = final;
+  const h = await dir.getFileHandle(nom, { create: true });
+  const w = await h.createWritable();
+  await w.write(fichier);
+  await w.close();
+  return [...dossiers, nom].join('/');
+}
+
+/** Relit un justificatif rangé dans le dossier. Renvoie un File, ou lève une erreur lisible. */
+export async function lireDansDossier(racine, chemin) {
+  const morceaux = decouperChemin(chemin);
+  if (!morceaux.length) throw new Error('Chemin de justificatif vide.');
+  let dir = racine;
+  try {
+    for (const d of morceaux.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
+    return await (await dir.getFileHandle(morceaux.at(-1))).getFile();
+  } catch {
+    throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}`);
+  }
+}

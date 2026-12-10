@@ -63,13 +63,42 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .aside { flex: 1 1 260px; max-width: 330px; display: flex; flex-direction: column; gap: 16px; }
 @media (max-width: 900px) {
   .etapes, .aside { max-width: none; }
-  .etapes { flex-direction: row; overflow-x: auto; flex-basis: 100%; padding-bottom: 4px; }
+  /* Navigation compacte : une bande d'étapes et une bande d'outils, qui défilent de côté */
+  .etapes { flex: 1 1 100%; gap: 6px; min-width: 0; width: 100%; }
+  #liste-etapes, #liste-outils { min-width: 0; max-width: 100%; }
   .etapes .sur-titre { display: none; }
-  #liste-etapes { display: flex; gap: 6px; }
-  .etape-lien { width: auto; white-space: nowrap; padding: 8px 10px; }
+  #liste-etapes, #liste-outils { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .etapes .accueil-lien { display: none; }
+  .etape-lien { width: auto; flex: 0 0 auto; white-space: nowrap; padding: 6px 10px; min-height: 44px; }
   .etape-lien small { display: none; }
-  .etape-lien:not([aria-current]) > span:last-child { display: none; }
-  .entete .dossier-nom { flex-basis: 100%; order: 2; }
+  #liste-etapes .etape-lien:not([aria-current]) > span:last-child { display: none; }
+  #liste-outils .etape-lien { background: #fff; border: 1px solid var(--brume); }
+  #liste-outils .etape-lien .pastille { display: none; }
+  .page { gap: 20px; padding-top: 16px; }
+  /* Journal en fiches : une ligne = une carte */
+  table.journal { min-width: 0 !important; }
+  table.journal colgroup, table.journal thead { display: none; }
+  table.journal, table.journal tbody { display: block; width: 100%; }
+  table.journal td { display: block; min-width: 0; }
+  table.journal input, table.journal select { min-width: 0; }
+  table.journal td.num input { width: 120px; font-size: 18px; font-weight: 700; }
+  table.journal tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 12px; border-bottom: 1px solid var(--brume); }
+  table.journal td { border: 0; padding: 0; }
+  table.journal td:nth-child(1) { grid-column: 1; }
+  table.journal td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  table.journal td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  table.journal td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  table.journal td:nth-child(5) { grid-column: 1; grid-row: 4; }
+  table.journal td:nth-child(6) { grid-column: 2; grid-row: 4; justify-self: end; }
+  table.journal input, table.journal select { border-color: var(--brume); }
+}
+@media (max-width: 640px) {
+  .entete { gap: 10px; padding: 10px 16px; }
+  .logo .nom span:first-child { font-size: 22px; }
+  .marches i { width: 26px; }
+  .entete .dossier-nom { display: none; }
+  .bouton .libelle-long { display: none; }
+  .bandeau { font-size: 13px; }
 }
 table.journal { min-width: 860px; }
 table.journal col.c-date { width: 160px; } table.journal col.c-lib { width: 30%; } table.journal col.c-cat { width: 26%; }
@@ -158,3 +187,37 @@ table.grille { border-collapse: collapse; width: 100%; }
 }
 
 .sur-titre-outils { margin-top: 18px !important; }
+
+/* Bouton Enregistrer : signal des modifications non enregistrées */
+.bouton .libelle-court { display: none; }
+@media (max-width: 640px) { .bouton .libelle-court { display: inline; } }
+.pastille-modif { display: none; width: 10px; height: 10px; border-radius: 50%; background: #C2410C; margin-right: 8px; vertical-align: middle; box-shadow: 0 0 0 2px var(--citron); }
+#btn-enregistrer.modifie .pastille-modif { display: inline-block; }
+
+/* Menu Dossier */
+.menu-dossier { position: relative; }
+.menu-dossier summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+.menu-dossier summary::-webkit-details-marker { display: none; }
+.menu-dossier summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.menu-liste { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(10, 66, 71, .18); padding: 6px; min-width: 230px; display: flex; flex-direction: column; }
+.menu-item { text-align: left; border: 0; background: transparent; padding: 12px 14px; border-radius: 8px; color: var(--encre); cursor: pointer; min-height: 44px; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--fond); }
+#btn-nouveau { color: var(--alerte); border-top: 1px solid var(--brume); border-radius: 0 0 8px 8px; }
+
+/* Lien tableau de bord en tête de la navigation */
+.accueil-lien { margin-bottom: 10px; font-weight: 700; }
+.accueil-lien .pastille { background: var(--canard) !important; color: var(--citron) !important; }
+
+/* Outils : plus discrets que les étapes */
+#liste-outils .etape-lien { padding-top: 6px; padding-bottom: 6px; font-size: 15px; }
+#liste-outils .etape-lien .pastille { width: 26px; height: 26px; background: transparent; border: 1px solid var(--brume); font-size: 13px; }
+
+/* Chiffres : Outfit à chasse fixe, sans zéro barré, dans les montants */
+.grille td.num, .grille input.nombre, .champ input.nombre, .tuile strong, .grille td.valeur { font-family: 'Outfit', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 500; }
+.tuile strong, .grille td.valeur { font-weight: 700; }
+
+/* Pied de page */
+.pied { max-width: 1480px; margin: 12px auto 0; padding: 20px clamp(16px, 4vw, 40px) 32px; border-top: 1px solid var(--brume); color: var(--gris); font-size: 14px; }
+.pied p { margin: 0 0 6px; max-width: 900px; }
+@media print { .pied { display: none; } }
+.lien-bouton { border: 0; background: none; padding: 0; color: var(--canard); text-decoration: underline; cursor: pointer; font: inherit; }

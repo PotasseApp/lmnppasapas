@@ -1,1 +1,37 @@
 /* Styles du module recurrences : préfixer chaque règle par .m-recurrences */
+.m-recurrences { display: flex; flex-direction: column; gap: 22px; }
+.m-recurrences table.recs { min-width: 1680px; }
+.m-recurrences table.recs th.numero { font-family: 'Outfit', system-ui, sans-serif; font-size: 16px; color: var(--canard); background: #fff; position: sticky; left: 0; z-index: 1; }
+.m-recurrences table.recs td { vertical-align: top; }
+.m-recurrences table.recs td input[type="date"] { min-width: 150px; }
+.m-recurrences table.recs td select { min-width: 150px; }
+.m-recurrences table.recs td input:disabled { background: #F7FBFB; color: var(--gris); }
+.m-recurrences table.recs td.centre { text-align: center; }
+.m-recurrences table.recs input[type="checkbox"] { width: 24px; height: 24px; margin: 10px; }
+.m-recurrences table.recs td select + input { margin-top: 4px; }
+.m-recurrences table.recs tr.inactive td { background: #F7FBFB; color: var(--gris); }
+.m-recurrences table.recs tr.a-corriger th.numero { box-shadow: inset 4px 0 0 var(--alerte); }
+.m-recurrences .controle-rec { min-width: 200px; font-size: 14px; }
+.m-recurrences .controle-rec .ok { color: var(--ok); font-weight: 700; }
+.m-recurrences .controle-rec .ko { color: var(--alerte); font-weight: 700; }
+.m-recurrences td.memoire { white-space: nowrap; }
+.m-recurrences td.memoire span { display: inline-block; margin-right: 6px; }
+.m-recurrences td .bouton.petit { min-height: 44px; min-width: 44px; }
+.m-recurrences .ajout .boutons, .m-recurrences .boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.m-recurrences .erreur { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--alerte-fond); color: var(--alerte); font-weight: 700; }
+.m-recurrences .limite { max-width: 360px; }
+.m-recurrences h3 { font-size: 17px; margin: 18px 0 8px; }
+.m-recurrences ul.apercu { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.m-recurrences ul.apercu li { padding: 10px 14px; border: 1px solid var(--brume); border-radius: 10px; background: #F7FBFB; }
+.m-recurrences ul.apercu .dates { display: block; color: var(--gris); font-size: 14px; }
+.m-recurrences ul.ignorees li { background: var(--verif-fond); border-color: #EBD9A0; color: var(--verif); }
+.m-recurrences .bouton:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+.m-recurrences.aside-rec { gap: 16px; }
+.m-recurrences dl.lexique { margin: 8px 0 0; }
+.m-recurrences dl.lexique dt { font-weight: 700; margin-top: 10px; }
+.m-recurrences dl.lexique dt:first-child { margin-top: 0; }
+.m-recurrences dl.lexique dd { margin: 2px 0 0; color: var(--encre); font-size: 14px; }
+.m-recurrences table.recs input[data-bind$=".libelle"] { min-width: 200px; }
+.m-recurrences table.recs select[data-bind$=".categorie"] { min-width: 230px; }
+.m-recurrences table.recs input[data-bind$=".remarque"] { min-width: 180px; }
+.m-recurrences p.total { margin: 0 0 10px; font-weight: 700; color: var(--canard); }

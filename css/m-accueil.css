@@ -1,1 +1,47 @@
 /* Styles du module accueil : préfixer chaque règle par .m-accueil */
+.m-accueil { display: flex; flex-direction: column; gap: 22px; }
+.m-accueil .bandeau-titre h1 { margin: 4px 0 6px; }
+.m-accueil .bandeau-titre .adresse { display: block; font-size: 20px; font-weight: 500; color: var(--gris); margin-top: 4px; }
+.m-accueil .sous-titre { margin: 0; font-size: 17px; color: var(--encre); }
+
+.m-accueil .prochaine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; background: var(--canard); color: #fff; border-radius: 16px; padding: 18px 22px; }
+.m-accueil .prochaine .sur { margin: 0; color: var(--citron); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.m-accueil .prochaine h2 { margin: 4px 0; font-size: 24px; color: #fff; }
+.m-accueil .prochaine p { margin: 0; }
+.m-accueil .prochaine .bouton { min-height: 48px; font-size: 17px; }
+
+.m-accueil .tuiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.m-accueil .tuile p { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; font-size: 12px; }
+.m-accueil .tuile .det { display: block; margin-top: 2px; font-size: 14px; color: var(--gris); }
+.m-accueil .tuile.resultat { border-color: var(--citron); border-width: 2px; }
+.m-accueil .tuile.resultat.deficit strong { color: var(--alerte); }
+
+.m-accueil .carte-corps > .etat { margin-bottom: 10px; flex-wrap: wrap; }
+.m-accueil .carte-corps > .note { margin: 0 0 12px; }
+.m-accueil .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.m-accueil .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; align-items: start; }
+.m-accueil .saisie { list-style: none; margin: 0; padding: 0; }
+.m-accueil .saisie li { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--brume); min-height: 52px; }
+.m-accueil .saisie li:last-child { border-bottom: 0; }
+.m-accueil .saisie .marque { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 2px solid var(--verif); }
+.m-accueil .saisie li.fait .marque { background: var(--canard); border-color: var(--canard); color: var(--citron); }
+.m-accueil .saisie .val { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.m-accueil .saisie li.a-faire .val { color: var(--verif); }
+.m-accueil .saisie .bouton.petit { min-height: 44px; min-width: 64px; }
+
+.m-accueil .calendrier { margin: 0; padding: 6px 18px 12px; }
+.m-accueil .calendrier div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--brume); }
+.m-accueil .calendrier div:last-child { border-bottom: 0; }
+.m-accueil .calendrier dt { font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; color: var(--canard); }
+.m-accueil .calendrier dd { margin: 0; font-size: 15px; }
+
+@media (max-width: 600px) {
+  .m-accueil .deux { grid-template-columns: 1fr; }
+  .m-accueil .saisie li { grid-template-columns: 26px 1fr auto; padding: 8px 12px; }
+  .m-accueil .saisie li .val { grid-column: 2; text-align: left; }
+  .m-accueil .saisie li .bouton { grid-column: 3; grid-row: 1 / span 2; }
+  .m-accueil .calendrier div { grid-template-columns: 1fr; gap: 2px; }
+  .m-accueil .prochaine .bouton { width: 100%; }
+  .m-accueil .actions .bouton { flex: 1 1 100%; }
+}

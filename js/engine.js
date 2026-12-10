@@ -3,6 +3,7 @@
 // Traduction des formules du classeur v3 audité (onglets Immobilisations, Calculs, Contrôles, Liasse).
 
 import { CATEGORIES, CAT } from './categories.js';
+import { probleme as problemeRecurrence } from './recurrences.js';
 
 // ---------------------------------------------------------------- outils
 
@@ -260,6 +261,22 @@ function controler(dossier, v, lignes, immos) {
   add(v.rf < 0 ? 'verifier' : 'ok', 6, 'Résultat fiscal', v.rf < 0 ? `Déficit de ${fmt(-v.rf)} : reportable 10 ans sur les seuls bénéfices de location meublée non professionnelle.` : `Bénéfice de ${fmt(v.rf)}.`);
   add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? 'À indiquer une fois (voir la case en tête de votre dernière 2031).' : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
   add(F.rembN1 === null && aEmprunt ? 'verifier' : 'ok', 4, 'Capital à rembourser l\'an prochain', F.rembN1 === null && aEmprunt ? 'À indiquer avant de déclarer (case 195 du bilan).' : 'Renseigné.');
+  // Contrôles repris du classeur (onglet Contrôles) qui manquaient
+  const aCompleter = lignes.filter((l) => l.categorie && (l.montant === null || l.montant === '' || l.montant === undefined) && (!l.d || l.dansExercice)).length;
+  add(aCompleter ? 'verifier' : 'ok', 3, 'Montants à compléter', `${aCompleter} ligne(s) avec une catégorie mais sans montant (récurrence à montant variable : à compléter à réception de la facture).`);
+  add(v.totCat.pno ? 'ok' : 'verifier', 3, 'Assurance propriétaire non occupant', v.totCat.pno ? `Saisie : ${fmt(v.totCat.pno)}.` : 'Pas encore saisie. Une échéance par an en général.');
+  const recsKO = (dossier.recurrences || []).filter((r) => r && problemeRecurrence(r)).length;
+  if ((dossier.recurrences || []).length) add(recsKO ? 'verifier' : 'ok', 3, 'Récurrences à corriger', recsKO ? `${recsKO} récurrence(s) signalée(s) dans l'écran Récurrences : à corriger, sinon elles risquent de ne pas être générées.` : 'Toutes les récurrences sont complètes.');
+  const alurUtilise = arrondi(v.totCat.alur_utilise), alurDispo = (Number(R.alur) || 0) + arrondi(v.totCat.alur);
+  add(alurUtilise > alurDispo ? 'alerte' : (v.alur_use > 0 ? 'verifier' : 'ok'), 3, 'Fonds travaux ALUR',
+    alurUtilise > alurDispo ? `Utilisation déclarée (${fmt(alurUtilise)}) supérieure aux cotisations réintégrées (${fmt(alurDispo)}).`
+      : (v.alur_use > 0 ? `Déduction de ${fmt(v.alur_use)} (décompte du syndic à conserver). Cumul restant : ${fmt(v.alur_fin)}.` : `Cumul réintégré non utilisé : ${fmt(v.alur_fin)}.`));
+  const def = Number(R.deficit) || 0;
+  add(def > 0 ? 'verifier' : 'ok', 2, 'Déficits antérieurs', def > 0 ? `Déficits antérieurs de ${fmt(def)} : à ventiler par année d'origine sur la déclaration de revenus (cases 5GA à 5GJ).` : 'Aucun déficit antérieur.');
+  const G = dossier.gestion || {};
+  if (G.bailType === 'Bail mobilité') add(G.chargesMode === 'Provision' || Number(G.depot) > 0 ? 'verifier' : 'ok', 1, 'Bail mobilité', 'Bail mobilité : charges obligatoirement au forfait et dépôt de garantie interdit. Vérifiez les réglages.');
+  if (dossier.source && dossier.source.annee) add('verifier', 2, 'Reprise à jour', `Soldes repris du dossier ${dossier.source.annee}${dossier.source.date ? ' le ' + String(dossier.source.date).split('-').reverse().join('/') : ''}. Si ce dossier a été corrigé depuis : écran Année suivante, « Mettre à jour les soldes d'ouverture ».`);
+  add(autres === null ? 'verifier' : 'ok', 1, "Revenus d'activité du foyer", autres === null ? "À mettre à jour avant de déclarer (test du loueur professionnel)." : 'Renseignés.');
   return out;
 }
 
@@ -277,6 +294,11 @@ function liasse(dossier, v) {
   const pos = (x) => Math.max(0, x), neg = (x) => Math.max(0, -x);
   const p = v.poste;
 
+  const B = dossier.bien || {};
+  add('En-tête', '', 'SIRET', B.siret || '—');
+  add('En-tête', '', "Exercice ouvert le", `01/01/${v.annee}`);
+  add('En-tête', '', "Exercice clos le", `31/12/${v.annee}`);
+  add('En-tête', '', "Durée de l'exercice / de l'exercice précédent (en mois)", '12 / 12');
   add('2033-B', '218', 'Production vendue — services', v.p218, 'Vos loyers et les charges refacturées.');
   add('2033-B', '230', 'Autres produits', v.p230);
   add('2033-B', '232', "Total des produits d'exploitation", v.p232);
@@ -330,18 +352,34 @@ function liasse(dossier, v) {
   add('2033-C', '572', 'Total — dotations', v.c254);
   add('2033-C', '576', 'Total — amortissements à la fin', v.amo_fin);
 
-  add('2033-D à G', '', 'Provisions, effectifs, capital, filiales', 'Néant', 'Le cadre « déficits reportables » du 2033-D est réservé aux sociétés à l\'IS : ne rien y saisir.');
+  add('2033-D', '', 'Provisions, amortissements dérogatoires, déficits', 'Néant', 'Aucune provision. Le cadre « déficits reportables » est réservé aux sociétés à l\'IS : ne rien y saisir.');
+  add('2033-E', '', 'Effectifs et valeur ajoutée', 'Néant', 'Tableau dû seulement au-delà de 152 500 € de chiffre d\'affaires.');
+  add('2033-F', '', 'Composition du capital social', 'Non concerné', 'Entreprise individuelle. Cochez « Néant » seulement si l\'écran l\'impose.');
+  add('2033-G', '', 'Filiales et participations', 'Non concerné', 'Entreprise individuelle. Cochez « Néant » seulement si l\'écran l\'impose.');
 
+  const opt = dossier.optionSuperSimplifiee;
+  add('2031', '', 'Régime', "Simplifié d'imposition", 'Case à cocher en tête du formulaire.');
+  add('2031', '', 'Option pour la comptabilité super-simplifiée', opt === null || opt === undefined ? 'À renseigner' : (opt ? 'Cocher' : 'Ne pas cocher'), 'Selon l\'étape 1 (choix à garder d\'une année sur l\'autre).');
+  add('2031', '', 'Activité exercée', B.activite || 'Location meublée non professionnelle');
   add('2031', 'C1', 'Résultat fiscal — bénéfice', pos(v.rf), 'Report de la case 370.');
   add('2031', 'C1', 'Résultat fiscal — déficit', neg(v.rf), 'Report de la case 372.');
+  add('2031', 'C3', 'Total (même colonne que la ligne 1)', Math.abs(v.rf), 'Même montant que la ligne 1.');
   add('2031', 'C4', 'Bénéfice imposable', pos(v.rf));
   add('2031', 'C4', 'Déficit déductible', neg(v.rf));
   add('2031', 'C7a', 'dont BIC non professionnels — bénéfice', pos(v.rf));
   add('2031', 'C7b', 'dont BIC non professionnels — déficit', neg(v.rf));
-  add('2031 bis', 'I', 'Autres locations meublées non professionnelles — bénéfice', pos(v.rf));
+  add('2031', 'C9', 'Comptabilité informatisée', 'Oui', 'Logiciel : LMNP pas à pas.');
+  add('2031 bis', 'I', 'Autres locations meublées non professionnelles — bénéfice', pos(v.rf), 'Cadre « BIC non professionnels » (annexe « 2031 TER » dans la saisie en ligne).');
   add('2031 bis', 'I', 'Autres locations meublées non professionnelles — déficit', neg(v.rf));
 
+  const R0 = dossier.reprise || {};
+  add('Suivi 39 C', '', 'Amortissements non déduits au titre des exercices antérieurs', Number(R0.ard) || 0, 'Annexe de texte libre, à joindre seulement si un montant est non nul.');
+  add('Suivi 39 C', '', "Amortissements non déduits au titre de l'exercice", v.r318);
+  add('Suivi 39 C', '', 'Limite : loyers acquis diminués des autres charges', v.plaf);
+  add('Suivi 39 C', '', 'Imputation des amortissements non déduits antérieurement', v.ard_use, 'Hors fonds ALUR (qui figure en case 350 avec ces amortissements).');
+  add('Suivi 39 C', '', 'Amortissements restant à déduire sur les exercices ultérieurs', v.ard_fin);
   add('2042-C-PRO', '5NA', 'Locations meublées non professionnelles au réel — bénéfice', pos(v.rf), '5NA pour le déclarant 1, 5OA pour le déclarant 2.');
-  add('2042-C-PRO', '5NY', 'Locations meublées non professionnelles au réel — déficit', neg(v.rf), '5NY pour le déclarant 1, 5OY pour le déclarant 2.');
+  add('2042-C-PRO', '5NY', 'Locations meublées non professionnelles au réel — déficit', neg(v.rf), '5NY pour le déclarant 1, 5OY pour le déclarant 2. Imputable sur les seuls revenus LMNP des 10 années suivantes.');
+  add('2042-C-PRO', '5GA…', 'Déficits LMNP des années antérieures non encore déduits', Number(R0.deficit) || 0, 'À ventiler par année d\'origine (cases 5GA à 5GJ).');
   return L;
 }

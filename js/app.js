@@ -46,7 +46,8 @@ function rendreEtapes() {
       <span class="pastille" aria-hidden="true">${faite && (vue || e.n !== etape) ? '✓' : e.n}</span>
       <span>${esc(e.titre)}<small>${esc(e.sous)}${faite ? ' · fait' : ''}</small></span></button>`;
   }).join('');
-  const outils = MODULES.filter((m) => m.menu !== false);
+  const outils = MODULES.filter((m) => m.menu !== false && m.id !== 'accueil');
+  const la = $('#lien-accueil'); if (la) { if (vue === 'accueil') la.setAttribute('aria-current', 'page'); else la.removeAttribute('aria-current'); }
   $('#liste-outils').innerHTML = outils.map((m) => `<button type="button" class="etape-lien outil" data-vue="${m.id}" ${vue === m.id ? 'aria-current="page"' : ''}>
       <span class="pastille" aria-hidden="true">${m.icone || '•'}</span><span>${esc(m.titre)}<small>${esc(m.sous || '')}</small></span></button>`).join('');
 }
@@ -114,7 +115,9 @@ function vueJournal() {
       <td><input aria-label="Libellé" data-bind="${p}.libelle" value="${esc(l.libelle)}"></td>
       <td><select aria-label="Catégorie" data-bind="${p}.categorie">${opts(l.categorie)}</select></td>
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
-      <td><input aria-label="Justificatif" placeholder="nom du fichier" data-bind="${p}.justificatif" value="${esc(l.justificatif)}"></td>
+      <td class="justif">${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
+        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${l.id}" title="${esc(l.justificatif)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle)}">Ouvrir</button> `
+        : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${l.id}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${l.id}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.") + `
@@ -129,7 +132,7 @@ function vueJournal() {
       <div class="champ"><label for="l-hc">Loyer mensuel hors charges (€)</label><input id="l-hc" inputmode="decimal" class="nombre" required></div>
       <div class="champ"><label for="l-ch">Charges mensuelles (€)</label><input id="l-ch" inputmode="decimal" class="nombre" value="0"></div>
       <div class="champ"><label for="l-j">Jour du paiement</label><input id="l-j" type="number" min="1" max="28" value="5"></div>
-      <div class="champ"><label class="sr-only" for="l-ok">Créer</label><button id="l-ok" class="bouton plein" type="submit">Créer les 12 mois</button><span class="aide">Les mois déjà saisis ne sont pas recréés.</span></div>
+      <div class="champ"><label class="sr-only" for="l-ok">Créer</label><button id="l-ok" class="bouton plein" type="submit">Créer les 12 mois</button><span class="aide">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois : <button type="button" class="lien-bouton" data-vue="reglages">réglez le bail</button>.</span></div>
     </form></div></section>
   <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>
     <button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></div>
@@ -247,7 +250,7 @@ function rendreAside() {
   $('#aside').innerHTML = `<div class="pourquoi"><h3>${esc(t)}</h3><p>${esc(p)}</p></div>
     ${etape === 3 ? '<div class="encart"><h3>Charge ou achat amortissable ?</h3><p>Un objet de plus de 500 € ne passe pas en charge : choisissez « Achat amortissable » et ajoutez-le aussi à l\'étape 5.</p></div>' : ''}
     ${verif.length ? `<div class="encart jaune"><h3>${verif.length} point(s) à regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join(' · ')}</p></div>` : ''}
-    <div class="encart"><h3>Une aide générale</h3><p class="note">LMNP pas à pas explique les règles en général et fait les calculs. Il ne remplace pas le conseil d'un professionnel sur votre situation.</p></div>`;
+`;
 }
 
 // ---------------------------------------------------------------- rendu global
@@ -261,6 +264,8 @@ function rendre() {
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
   else rendreAside();
   $('#dossier-nom').textContent = `${store.dossier.bien.nom || 'Nouveau dossier'} · exercice ${store.dossier.annee}`;
+  $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
+  $('#btn-enregistrer').title = store.modifie ? 'Des modifications ne sont pas encore enregistrées dans votre fichier' : 'Dossier enregistré';
   $('#etat-sauvegarde').textContent = store.modifie
     ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Pensez à enregistrer votre dossier sur votre ordinateur.')
     : (store.derniereSauvegarde ? `Enregistré à ${store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : '');
@@ -344,8 +349,8 @@ document.addEventListener('submit', (e) => {
   for (let m = 1; m <= 12; m++) {
     if (dejaFaits.has(m)) continue;
     const date = `${d.annee}-${String(m).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
-    d.journal.push({ id: uid(), date, libelle: `Loyer de ${MOIS[m - 1]}`, categorie: 'loyers', montant: hc, justificatif: '', remarque: '' });
-    if (typeof ch === 'number' && ch > 0) d.journal.push({ id: uid(), date, libelle: `Charges de ${MOIS[m - 1]}`, categorie: 'charges_refact', montant: ch, justificatif: '', remarque: '' });
+    d.journal.push({ id: uid(), date, libelle: `Loyer — ${MOIS[m - 1]} ${d.annee}`, categorie: 'loyers', montant: hc, justificatif: '', remarque: '' });
+    if (typeof ch === 'number' && ch > 0) d.journal.push({ id: uid(), date, libelle: `Charges — ${MOIS[m - 1]} ${d.annee}`, categorie: 'charges_refact', montant: ch, justificatif: '', remarque: '' });
     n++;
   }
   toast(n ? `${n} mois ajoutés au journal.` : 'Les 12 mois sont déjà saisis.');
@@ -355,6 +360,13 @@ document.addEventListener('submit', (e) => {
 $('#btn-enregistrer').addEventListener('click', async () => {
   if (await enregistrer()) toast('Dossier enregistré sur votre ordinateur.');
 });
+$('#btn-enregistrer-sous').addEventListener('click', async () => {
+  $('#menu-dossier').open = false;
+  if (await enregistrer({ sous: true })) toast('Dossier enregistré sur votre ordinateur.');
+});
+['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
+document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
 $('#btn-ouvrir').addEventListener('click', async () => {
   if (store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Ouvrir un autre dossier quand même ?')) return;
   if ('showOpenFilePicker' in window) {
