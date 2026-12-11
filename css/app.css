@@ -349,3 +349,7 @@ body.vue-accueil .principal { flex-basis: 100%; }
 .nl-recap span { background: var(--fond); color: var(--canard); font-weight: 700; padding: 6px 12px; border-radius: 999px; font-size: 14px; }
 .nl-lien { background: none; border: 0; color: var(--canard); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; min-height: 44px; padding: 0 6px; }
 @media (max-width: 560px) { .nl-choix-sens { grid-template-columns: 1fr; } .nl-gros { min-height: 0; } }
+
+/* pied de page de l'appli : phrases les unes sous les autres, centrées (maquette) */
+.pied { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.pied p { margin: 0; }
