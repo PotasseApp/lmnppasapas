@@ -222,3 +222,7 @@ a { color: var(--canard); }
 .s-lien-acces-bas:hover { color: #4B5563; }
 /* pied de page : phrases les unes sous les autres, centrées */
 .s-page-bleue .s-pied { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 6px; }
+/* pied de page : ajustements fins repris de la maquette */
+.s-page-bleue .s-pied { position: relative; top: -8px; }
+.s-page-bleue .s-pied p { position: relative; top: -6px; }
+.s-page-bleue .s-pied p:first-child { top: -11px; }
