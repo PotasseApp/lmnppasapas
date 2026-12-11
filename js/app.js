@@ -3,7 +3,8 @@ import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
 
-import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ } from './ui.js';
+import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ, titreAvecAide } from './ui.js';
+import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 export { lireNombre };
@@ -53,7 +54,10 @@ function rendreEtapes() {
       <span class="pastille" aria-hidden="true">${m.icone || '•'}</span><span>${esc(m.titre)}<small>${esc(m.sous || '')}</small></span></button>`).join('');
 }
 
-const entete = (titre, chapo) => `<div><p class="sur-titre">Étape ${etape} sur 7</p><h1>${esc(titre)}</h1><p class="chapo">${chapo}</p></div>`;
+const entete = (titre, chapo, apres = '') => apres
+  ? `<div class="titre-ligne"><div>${titreAvecAide(titre, chapo)}</div>${apres}</div>`
+  : `<div>${titreAvecAide(titre, chapo)}</div>`;
+let filtres = { ...FILTRES_VIDES };
 const navigation = () => `<div class="navigation">
   ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">← ${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
   ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>` : ''}</div>`;
@@ -104,11 +108,13 @@ function vueReprise() {
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
   const lignes = [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const toutes = lignes.length;
+  const visibles = filtrerJournal(lignes, filtres);
   const opts = (sel) => `<option value="">— choisir —</option>` + ['produit', 'charge', 'fiscal', 'immobilisation', 'hors_resultat'].map((t) => {
     const lab = { produit: 'Recettes', charge: 'Dépenses', fiscal: 'Fonds ALUR', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' }[t];
     return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
   }).join('');
-  const rows = lignes.map((l) => {
+  const rows = visibles.map((l) => {
     const p = `journal#${l.id}`;
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
@@ -121,24 +127,23 @@ function vueJournal() {
         : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${l.id}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${l.id}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
-  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.") + `
+  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
     <div class="tuile"><p>Seuil LMP (23 000 €)</p><strong>${Math.round((v.recettes / (d.foyer.seuilLMP || 23000)) * 100)} %</strong></div>
   </div>
-  <section class="carte"><div class="carte-tete"><h2>Ajouter les loyers de l'année</h2></div><div class="carte-corps">
-    <form id="form-loyers" class="champs">
-      <div class="champ"><label for="l-hc">Loyer mensuel hors charges (€)</label><input id="l-hc" inputmode="decimal" class="nombre" required></div>
-      <div class="champ"><label for="l-ch">Charges mensuelles (€)</label><input id="l-ch" inputmode="decimal" class="nombre" value="0"></div>
-      <div class="champ"><label for="l-j">Jour du paiement</label><input id="l-j" type="number" min="1" max="28" value="5"></div>
-      <div class="champ"><label class="sr-only" for="l-ok">Créer</label><button id="l-ok" class="bouton plein" type="submit">Créer les 12 mois</button><span class="aide">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois : <button type="button" class="lien-bouton" data-vue="reglages">réglez le bail</button>.</span></div>
-    </form></div></section>
-  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>
-    <button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></div>
-    ${lignes.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat"><col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : '<p class="vide">Aucune ligne pour l\'instant. Commencez par les loyers, juste au-dessus.</p>'}
+  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}</div>
+    ${toutes ? `<div class="carte-corps"><form class="champs filtres-journal" id="filtres-journal" role="search" aria-label="Filtrer le journal">
+      <div class="champ"><label for="f-rech">Rechercher</label><input id="f-rech" type="search" maxlength="100" placeholder="Libellé, fournisseur…" value="${esc(filtres.texte)}"></div>
+      <div class="champ"><label for="f-type">Type</label><select id="f-type">${[['', 'Tout'], ['recettes', 'Recettes'], ['depenses', 'Dépenses'], ['amortissable', 'Achats amortissables'], ['hors', 'Hors résultat']].map(([v, t]) => `<option value="${v}" ${filtres.type === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="champ"><label for="f-mois">Mois</label><select id="f-mois"><option value="">Toute l'année</option>${['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'].map((m, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}" ${filtres.mois === v ? 'selected' : ''}>${m}</option>`; }).join('')}</select></div>
+      <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    </form></div>` : ''}
+    ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
+    ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat"><col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
 
@@ -234,36 +239,31 @@ function vueLiasse() {
 
 const VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueControles, vueLiasse];
 
-// ---------------------------------------------------------------- encarts « Pourquoi ? »
-const POURQUOI = {
-  1: ["Pourquoi ces informations ?", "La liasse fiscale est la déclaration de résultat de votre activité de location meublée. Elle commence par l'identité de l'entreprise : en LMNP, c'est vous, avec votre numéro SIRET."],
-  2: ["Pourquoi reprendre l'an dernier ?", "Une comptabilité se continue d'une année sur l'autre : le bilan de fin d'année dernière est le point de départ de cette année. Si les deux ne se raccordent pas, la liasse sera fausse."],
-  3: ["Pourquoi tout noter ?", "Au régime réel, vous déduisez vos vraies charges de vos loyers. Chaque catégorie correspond à une ligne de la liasse 2033-B : vous n'avez pas à connaître les numéros de case."],
-  4: ["Pourquoi pas le capital ?", "Rembourser le capital, c'est payer votre logement, pas une charge. Les intérêts et l'assurance emprunteur, eux, se déduisent. Le capital restant dû apparaît au bilan."],
-  5: ["Pourquoi amortir ?", "Le logement s'use : chaque année, une part de son prix est déduite des loyers. Mais en LMNP, l'amortissement ne peut pas créer de déficit. La part en trop est mise de côté et servira les années suivantes, sans limite de durée."],
-  6: ["Pourquoi vérifier ?", "Une liasse cohérente, c'est un bilan qui s'équilibre, des charges bien classées et des reprises justes. L'appli fait ces contrôles pour vous, comme le ferait un relecteur."],
-  7: ["Et après ?", "Gardez le certificat de dépôt. Le résultat se reporte ensuite sur votre déclaration de revenus, annexe 2042-C-PRO. Déposez la liasse en premier : la case sera alors préremplie."],
+// ---------------------------------------------------------------- vidéo de l'étape (colonne de droite)
+const VIDEOS = {
+  1: 'votre bien', 2: "reprendre l'an dernier", 3: 'saisir loyers et dépenses', 4: "l'emprunt",
+  5: "l'amortissement, simplement", 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
 };
+export const blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (1 min)"><span class="video-duree">1 min</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3><p>Pas de jargon : on vous montre quoi saisir, et où.</p></div>`;
 
 function rendreAside() {
-  const [t, p] = POURQUOI[etape];
-  const verif = resultat.controles.filter((c) => c.etape === etape && c.niveau !== 'ok');
-  $('#aside').innerHTML = `<div class="pourquoi"><h3>${esc(t)}</h3><p>${esc(p)}</p></div>
-    ${etape === 3 ? '<div class="encart"><h3>Charge ou achat amortissable ?</h3><p>Un objet de plus de 500 € ne passe pas en charge : choisissez « Achat amortissable » et ajoutez-le aussi à l\'étape 5.</p></div>' : ''}
-    ${verif.length ? `<div class="encart jaune"><h3>${verif.length} point(s) à regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join(' · ')}</p></div>` : ''}
-`;
+  const verif = etape === 3 ? [] : resultat.controles.filter((c) => c.etape === etape && c.niveau !== 'ok');
+  $('#aside').innerHTML = blocVideo(etape)
+    + (verif.length ? `<div class="encart jaune"><h3>${verif.length} point(s) à regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join(' · ')}</p></div>` : '');
 }
 
 // ---------------------------------------------------------------- fil d'étapes (piste C : pas de colonne à gauche)
 function filEtapes(mod) {
+  // Même bandeau sur toutes les pages : marche jaune = page en cours ; chiffre jaune = étape faite, blanc = à faire.
   const marches = ETAPES.map((e) => {
     const faite = etapeFaite(e.n, resultat);
     const ici = !mod && e.n === etape;
-    return `<button type="button" class="fil-marche ${faite ? 'faite' : ''} ${ici ? 'ici' : ''}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} title="${e.n}. ${esc(e.titre)}"><span class="sr-only">Étape ${e.n} : ${esc(e.titre)}${faite ? ' (faite)' : ''}</span></button>`;
+    const etat = ici ? (faite ? ' (faite, vous êtes ici)' : ' (vous êtes ici)') : (faite ? ' (faite)' : '');
+    return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
   }).join('');
   const ou = mod ? esc(mod.titre) : `Étape ${etape} sur 7 · ${esc(ETAPES[etape - 1].titre)}`;
-  return `<nav class="fil" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
-    <div class="fil-marches">${marches}</div><span class="fil-ou">${ou}</span></nav>`;
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou">${ou}</span></nav></div>`;
 }
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
@@ -295,17 +295,17 @@ function bullesAide(racine) {
   });
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('.bulle-btn');
-  document.querySelectorAll('.bulle-btn[aria-expanded="true"]').forEach((x) => { if (x !== b) x.setAttribute('aria-expanded', 'false'); });
+  const b = e.target.closest('.bulle-btn, .titre-q');
+  document.querySelectorAll('.bulle-btn[aria-expanded="true"], .titre-q[aria-expanded="true"]').forEach((x) => { if (x !== b) x.setAttribute('aria-expanded', 'false'); });
   if (b) b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.bulle-btn[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false')); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.bulle-btn[aria-expanded="true"], .titre-q[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false')); });
 
 // ---------------------------------------------------------------- rendu global
 function rendre() {
   resultat = calculer(store.dossier);
   const actif = document.activeElement;
-  const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id } : null;
+  const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id, debut: actif.selectionStart, fin: actif.selectionEnd } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
@@ -324,7 +324,10 @@ function rendre() {
   $('#etat-sauvegarde').classList.toggle('alerte-sauvegarde', !!store.erreurAuto);
   if (focus) {
     const el = focus.bind ? document.querySelector(`[data-bind="${CSS.escape(focus.bind)}"]`) : document.getElementById(focus.id);
-    if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+    if (el && el !== document.activeElement) {
+      el.focus({ preventScroll: true });
+      if (typeof focus.debut === 'number' && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(focus.debut, focus.fin); } catch { /* champ sans curseur (date, nombre) */ } }
+    }
   }
 }
 
@@ -337,8 +340,20 @@ function allerA(n) {
 }
 
 // ---------------------------------------------------------------- événements
+// Filtres du journal (étape 3) : ils ne touchent pas au dossier, seulement à l'affichage.
+const CHAMPS_FILTRE = { 'f-rech': 'texte', 'f-type': 'type', 'f-mois': 'mois', 'f-justif': 'justif' };
+function majFiltre(e) {
+  const cle = CHAMPS_FILTRE[e.target.id];
+  if (!cle || !e.target.closest('#filtres-journal')) return false;
+  filtres = nettoyerFiltres({ ...filtres, [cle]: e.target.value });
+  rendre();
+  return true;
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'f-rech') majFiltre(e); });
+document.addEventListener('submit', (e) => { if (e.target.id === 'filtres-journal') e.preventDefault(); }, true);
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (CHAMPS_FILTRE[el.id] && el.id !== 'f-rech' && majFiltre(e)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
   if (el.dataset.liasse !== undefined) {
     store.dossier.liasseFaites[el.dataset.liasse] = el.checked;
@@ -379,29 +394,12 @@ document.addEventListener('click', (e) => {
     document.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
     return;
   }
+  if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer') return window.print();
 });
 
 document.addEventListener('submit', (e) => {
   for (const m of MODULES) if (m.onSubmit && m.onSubmit(e.target, ctx, e)) { e.preventDefault(); return; }
-  if (e.target.id !== 'form-loyers') return;
-  e.preventDefault();
-  const hc = lireNombre($('#l-hc').value), ch = lireNombre($('#l-ch').value) || 0;
-  const jour = Math.min(28, Math.max(1, Number($('#l-j').value) || 1));
-  if (typeof hc !== 'number' || hc <= 0) return toast('Indiquez le loyer hors charges.');
-  const d = store.dossier;
-  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-  const dejaFaits = new Set(d.journal.filter((l) => l.categorie === 'loyers' && l.date?.startsWith(String(d.annee))).map((l) => Number(l.date.slice(5, 7))));
-  let n = 0;
-  for (let m = 1; m <= 12; m++) {
-    if (dejaFaits.has(m)) continue;
-    const date = `${d.annee}-${String(m).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
-    d.journal.push({ id: uid(), date, libelle: `Loyer — ${MOIS[m - 1]} ${d.annee}`, categorie: 'loyers', montant: hc, justificatif: '', remarque: '' });
-    if (typeof ch === 'number' && ch > 0) d.journal.push({ id: uid(), date, libelle: `Charges — ${MOIS[m - 1]} ${d.annee}`, categorie: 'charges_refact', montant: ch, justificatif: '', remarque: '' });
-    n++;
-  }
-  toast(n ? `${n} mois ajoutés au journal.` : 'Les 12 mois sont déjà saisis.');
-  changer();
 });
 
 // ---- Fenêtre « Enregistrer mon dossier » : nom, emplacement, options. Tout reste sur l'ordinateur.

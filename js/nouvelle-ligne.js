@@ -1,6 +1,9 @@
 // Fenêtre « Nouvelle ligne » : saisie guidée d'une recette ou d'une dépense.
 import { CATEGORIES, CAT } from './categories.js';
 import { esc, lireNombre } from './ui.js';
+import { creerLoyersAnnee, moisACreer } from './loyers.js';
+
+const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
 // Les catégories les plus courantes, en tuiles ; les autres restent dans « Autre catégorie ».
 const TUILES = {
@@ -62,9 +65,37 @@ function rendre(ctx) {
   }
   const aide = etat.categorie && CAT[etat.categorie] ? CAT[etat.categorie].aide : '';
   const nomCat = TUILES[etat.sens].find(([id]) => id === etat.categorie)?.[1] || CAT[etat.categorie]?.label || '';
+  const loyer = etat.categorie === 'loyers';
+  const recap = `<p class="nl-recap"><span>${esc(sensLib)}</span><span>${esc(nomCat)}</span><button type="button" class="nl-lien" data-nl="retour">Changer</button></p>`;
+  const periode = loyer ? `<fieldset class="nl-quand"><legend>Pour quelle période ?</legend>
+      <label><input type="radio" name="nl-periode" value="mois" ${etat.periode !== 'annee' ? 'checked' : ''}> Un seul mois</label>
+      <label><input type="radio" name="nl-periode" value="annee" ${etat.periode === 'annee' ? 'checked' : ''}> Tous les mois de l'année</label>
+    </fieldset>` : '';
+  if (loyer && etat.periode === 'annee') {
+    const debut = Number(etat.debut) || 1;
+    const n = moisACreer(ctx.dossier, debut);
+    dlg.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
+    ${tete(3, 'Les informations')}
+    ${recap}
+    ${periode}
+    <div class="nl-deux">
+      <div class="champ"><label for="nl-hc">Loyer mensuel hors charges (€)</label><input id="nl-hc" class="nombre" inputmode="decimal" value="${esc(etat.hc)}" autocomplete="off" maxlength="14" required></div>
+      <div class="champ"><label for="nl-ch">Charges mensuelles (€)</label><input id="nl-ch" class="nombre" inputmode="decimal" value="${esc(etat.ch)}" autocomplete="off" maxlength="14"></div>
+    </div>
+    <div class="nl-deux">
+      <div class="champ"><label for="nl-jour">Jour du paiement</label><input id="nl-jour" type="number" min="1" max="28" value="${esc(etat.jour)}"></div>
+      <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+    </div>
+    <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">réglez le bail</button>.</p>
+    <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
+    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button><button type="submit" class="bouton citron" ${n ? '' : 'disabled'}>${n ? `Créer ${n === 12 ? 'les 12 mois' : `${n} mois`}` : 'Tous les mois sont déjà saisis'}</button></div>
+  </form>`;
+    return;
+  }
   dlg.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
     ${tete(3, 'Les informations')}
-    <p class="nl-recap"><span>${esc(sensLib)}</span><span>${esc(nomCat)}</span><button type="button" class="nl-lien" data-nl="retour">Changer</button></p>
+    ${recap}
+    ${periode}
     ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}
     ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : ajoutez-le aussi à l\'étape 5 « Biens amortis ».</p>' : ''}
     <div class="nl-deux">
@@ -89,11 +120,13 @@ function choisirCategorie(id) {
 
 /** Place le curseur au bon endroit de la fenêtre affichée. */
 function focusPas(dlg) {
-  const cible = etat.pas === 1 ? dlg.querySelector('.nl-gros') : etat.pas === 2 ? (dlg.querySelector('.nl-tuile[aria-pressed="true"]') || dlg.querySelector('.nl-tuile')) : dlg.querySelector('#nl-montant');
+  const cible = etat.pas === 1 ? dlg.querySelector('.nl-gros') : etat.pas === 2 ? (dlg.querySelector('.nl-tuile[aria-pressed="true"]') || dlg.querySelector('.nl-tuile')) : (dlg.querySelector('#nl-hc') || dlg.querySelector('#nl-montant'));
   cible?.focus();
 }
 
 function lireFormulaire() {
+  const v = (id, cle) => { const el = document.getElementById(id); if (el) etat[cle] = el.value; };
+  v('nl-hc', 'hc'); v('nl-ch', 'ch'); v('nl-jour', 'jour'); v('nl-debut', 'debut');
   etat.date = document.getElementById('nl-date')?.value ?? etat.date;
   etat.montant = document.getElementById('nl-montant')?.value ?? etat.montant;
   etat.libelle = document.getElementById('nl-libelle')?.value ?? etat.libelle;
@@ -120,13 +153,26 @@ export function ouvrirNouvelleLigne(ctx) {
         etat.sens = t.dataset.nlSens; etat.erreur = ''; etat.pas = 2; rendre(ctx); return focusPas(dlg);
       }
       if (t.dataset.nlCat) { choisirCategorie(t.dataset.nlCat); rendre(ctx); return focusPas(dlg); }
+      if (t.dataset.nl === 'bail') { dlg.close(); return ctx.aller('reglages'); }
     });
     dlg.addEventListener('change', (e) => {
       if (e.target.id === 'nl-autre' && CAT[e.target.value]) { choisirCategorie(e.target.value); rendre(ctx); focusPas(dlg); }
+      if (e.target.name === 'nl-periode') { lireFormulaire(); etat.periode = e.target.value === 'annee' ? 'annee' : 'mois'; etat.erreur = ''; rendre(ctx); dlg.querySelector('input[name="nl-periode"]:checked')?.focus(); }
+      if (e.target.id === 'nl-debut') { lireFormulaire(); rendre(ctx); dlg.querySelector('#nl-debut')?.focus(); }
     });
     dlg.addEventListener('submit', (e) => {
       e.preventDefault();
       lireFormulaire();
+      if (etat.categorie === 'loyers' && etat.periode === 'annee') {
+        const hc = lireNombre(etat.hc), ch = lireNombre(etat.ch);
+        if (typeof hc !== 'number' || hc <= 0) { etat.erreur = 'Indiquez le loyer hors charges (par exemple 610).'; rendre(ctx); return; }
+        if (etat.ch !== '' && etat.ch !== '0' && (typeof ch !== 'number' || ch < 0)) { etat.erreur = 'Les charges doivent être un montant (ou 0).'; rendre(ctx); return; }
+        const n = creerLoyersAnnee(ctx.dossier, { hc, ch: typeof ch === 'number' ? ch : 0, jour: etat.jour, debut: etat.debut, uid: ctx.uid });
+        dlg.close();
+        ctx.toast(n ? `${n} mois ajoutés au journal.` : 'Tous les mois sont déjà saisis.');
+        ctx.changer();
+        return;
+      }
       const m = lireNombre(etat.montant);
       if (!etat.categorie) etat.erreur = 'Choisissez ce que c\'est.';
       else if (typeof m !== 'number' || m <= 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
@@ -139,7 +185,9 @@ export function ouvrirNouvelleLigne(ctx) {
       ctx.changer();
     });
   }
-  etat = { pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '' };
+  // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.
+  const periode = moisACreer(ctx.dossier, 1) === 12 ? 'annee' : 'mois';
+  etat = { pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
   rendre(ctx);
   dlg.showModal();
   focusPas(dlg);

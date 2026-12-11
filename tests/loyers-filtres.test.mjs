@@ -1,0 +1,46 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { creerLoyersAnnee, moisACreer } from '../js/loyers.js';
+import { filtrerJournal, nettoyerFiltres, filtresActifs } from '../js/filtres.js';
+
+let k = 0; const uid = () => 'id' + (++k);
+const dossier = (journal = []) => ({ annee: 2026, journal });
+
+test('loyers : 12 mois et charges, sans doublon', () => {
+  const d = dossier([{ id: 'x', date: '2026-03-05', categorie: 'loyers', montant: 600, libelle: 'Loyer mars' }]);
+  assert.equal(moisACreer(d), 11);
+  const n = creerLoyersAnnee(d, { hc: 610, ch: 50, jour: 5, debut: 1, uid });
+  assert.equal(n, 11);
+  assert.equal(d.journal.filter((l) => l.categorie === 'loyers').length, 12);
+  assert.equal(d.journal.filter((l) => l.categorie === 'charges_refact').length, 11);
+  assert.equal(creerLoyersAnnee(d, { hc: 610, uid }), 0);
+});
+
+test('loyers : mois de début, jour borné, montant refusé', () => {
+  const d = dossier();
+  assert.equal(creerLoyersAnnee(d, { hc: 500, jour: 31, debut: 10, uid }), 3);
+  assert.deepEqual(d.journal.map((l) => l.date), ['2026-10-28', '2026-11-28', '2026-12-28']);
+  assert.throws(() => creerLoyersAnnee(d, { hc: -1, uid }));
+  assert.throws(() => creerLoyersAnnee(d, { hc: NaN, uid }));
+});
+
+test('filtres : type, mois, justificatif, recherche sans accents', () => {
+  const j = [
+    { id: 1, date: '2026-01-05', categorie: 'loyers', libelle: 'Loyer janvier', justificatif: '' },
+    { id: 2, date: '2026-09-15', categorie: 'taxe_fonciere', libelle: 'Taxe foncière', justificatif: 'avis.pdf' },
+    { id: 3, date: '2026-09-20', categorie: 'achat_amortissable', libelle: 'Canapé', justificatif: 'Sans justificatif (récurrence)' },
+  ];
+  assert.deepEqual(filtrerJournal(j, { type: 'recettes' }).map((l) => l.id), [1]);
+  assert.deepEqual(filtrerJournal(j, { type: 'depenses' }).map((l) => l.id), [2]);
+  assert.deepEqual(filtrerJournal(j, { type: 'amortissable' }).map((l) => l.id), [3]);
+  assert.deepEqual(filtrerJournal(j, { mois: '09' }).map((l) => l.id), [2, 3]);
+  assert.deepEqual(filtrerJournal(j, { justif: 'avec' }).map((l) => l.id), [2]);
+  assert.deepEqual(filtrerJournal(j, { justif: 'sans' }).map((l) => l.id), [1, 3]);
+  assert.deepEqual(filtrerJournal(j, { texte: 'FONCIERE' }).map((l) => l.id), [2]);
+});
+
+test('filtres : valeurs inattendues ignorées', () => {
+  assert.deepEqual(nettoyerFiltres({ type: '__proto__', mois: '13', justif: '<x>', texte: 'a'.repeat(500) }), { texte: 'a'.repeat(100), type: '', mois: '', justif: '' });
+  assert.equal(filtresActifs({}), false);
+  assert.equal(filtresActifs({ mois: '02' }), true);
+});

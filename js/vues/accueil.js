@@ -84,6 +84,8 @@ export default {
     const faites = ETAPES.map(([n]) => etapeFaite(n, d, r));
     const nbFaites = faites.filter(Boolean).length;
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
+    // Prénom : premier mot du nom du loueur (« Camille Exemple » → « Camille »).
+    const prenom = String(d.bien.nom || '').trim().split(/\s+/)[0].slice(0, 40);
     // Accueil visible : « Bienvenue » puis la prochaine étape (cliquable).
     const suite = prochaine
       ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span> <span class="fleche" aria-hidden="true">→</span></button>`
@@ -114,13 +116,15 @@ export default {
     return `<div class="m-accueil">
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
-        <h1 id="t-heros">Bienvenue<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
-        ${suite}
+        <h1 id="t-heros">Bienvenue${prenom ? ' ' + esc(prenom) : ''}<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
         <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
       </div>
-      <div class="heros-chiffres">
-        <div class="heros-tuile"><p>Loyers de l'année</p><strong>${entier(v.recettes)} €</strong></div>
-        <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
+      <div class="heros-droite">
+        ${suite}
+        <div class="heros-chiffres">
+          <div class="heros-tuile"><p>Loyers de l'année</p><strong>${entier(v.recettes)} €</strong></div>
+          <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
+        </div>
       </div>
     </section>
 

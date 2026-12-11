@@ -1,6 +1,6 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Il ne voit jamais les données du dossier, qui restent dans la page et dans le fichier de l'utilisateur.
-const VERSION = 'lmnp-pas-a-pas-v0.9.4';
+const VERSION = 'lmnp-pas-a-pas-v0.9.5';
 const FICHIERS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const FICHIERS = [
   './js/simulateur.js',
   './js/pdf.js',
   './js/quittances.js',
+  './js/loyers.js',
+  './js/filtres.js',
   './js/vues/quittances.js',
   './css/m-quittances.css',
   './manifest.webmanifest',

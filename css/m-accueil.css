@@ -87,3 +87,46 @@
 .m-accueil .heros-suite-lib, .m-accueil .heros-suite-n, .m-accueil .heros-suite .fleche { flex: none; }
 @media (max-width: 520px) { .m-accueil .heros-suite { white-space: normal; text-align: left; border-radius: 22px; } .m-accueil .heros-suite-lib { white-space: nowrap; } }
 @media (max-width: 520px) { .m-accueil .heros-suite { flex-wrap: wrap; row-gap: 4px; padding: 8px 14px 10px; } .m-accueil .heros-suite-lib { flex-basis: 100%; font-size: 14px; } }
+
+/* ===== v0.9.5 (maquette) ===== */
+/* Cases cochées des étapes : bleu pétrole au lieu de vert. */
+.case-etape.cochee { background: #1F6F99; border-color: #1F6F99; color: #fff; }
+
+/* Marches : jaune = page en cours (ou prochaine étape au tableau de bord), bleu à contour jaune sinon ;
+   chiffre jaune quand l'étape est faite, blanc quand elle reste à faire. */
+.m-accueil .marches-grandes .marche,
+.m-accueil .marches-grandes .marche.faite { box-sizing: border-box; background: var(--canard); border: 2px solid var(--citron); box-shadow: none; color: #fff; }
+.m-accueil .marches-grandes .marche.faite { color: var(--citron); }
+.m-accueil .marches-grandes .marche.ici { background: var(--citron); border-color: var(--citron); color: var(--canard); }
+
+/* Bandeau d'étapes, identique sur toutes les pages (étapes et outils). */
+.fil-accueil .heros.fil { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 20px 28px; margin: 0 0 8px; border: 0; }
+.fil-accueil .fil-retour { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; background: var(--canard); border: 2px solid var(--citron); border-radius: 10px; color: #fff; font-weight: 700; }
+.fil-accueil .fil-retour:hover { background: var(--canard-fonce); }
+.fil-accueil .fil-ou { color: #fff; font-weight: 700; font-size: 15px; }
+.fil-accueil .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; flex: 1 1 320px; margin: 0; }
+.fil-accueil .marches-grandes .marche { height: 44px; font-size: 17px; }
+@media (max-width: 520px) { .fil-accueil .heros.fil { padding: 18px; } .fil-accueil .marches-grandes { gap: 8px; } }
+
+/* Tableau de bord : « Bienvenue Prénom » et les marches à gauche ; prochaine étape et chiffres à droite. */
+.m-accueil .heros:not(.fil) { align-items: stretch; flex-wrap: nowrap; gap: 24px 48px; padding: 32px 36px; }
+.m-accueil .heros:not(.fil) .heros-texte { flex: 1 1 0; min-width: 0; justify-content: space-between; gap: 20px; }
+.m-accueil .heros-texte .marches-grandes { gap: 10px; }
+.m-accueil .heros-texte .marches-grandes .marche { height: 44px; font-size: 17px; }
+.m-accueil .heros-droite { flex: 0 0 400px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; }
+.m-accueil .heros-droite .heros-suite { align-self: stretch; justify-content: center; height: 44px; box-sizing: border-box; padding: 0 18px; margin: 0; font-size: 16px; }
+.m-accueil .heros-droite .heros-chiffres { flex: 1 1 auto; gap: 14px; }
+.m-accueil .heros-droite .heros-tuile { display: flex; flex-direction: column; justify-content: space-between; padding: 14px 18px; }
+.m-accueil .heros-droite .heros-tuile p { white-space: nowrap; }
+@media (max-width: 1000px) {
+  .m-accueil .heros:not(.fil) { flex-wrap: wrap; }
+  .m-accueil .heros-droite { flex: 1 1 100%; }
+}
+@media (max-width: 520px) {
+  .m-accueil .heros:not(.fil) { padding: 22px; gap: 18px; }
+  .m-accueil .heros:not(.fil) h1 { font-size: 30px; }
+  .m-accueil .heros-droite .heros-suite { flex-wrap: nowrap; white-space: nowrap; border-radius: 999px; padding: 0 14px; font-size: 15px; }
+  .m-accueil .heros-droite .heros-suite-lib { flex-basis: auto; font-size: 15px; }
+  .m-accueil .heros-texte .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .m-accueil .heros-droite .heros-tile, .m-accueil .heros-droite .heros-tuile { padding: 14px 16px; }
+}

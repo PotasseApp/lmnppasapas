@@ -44,4 +44,11 @@ export const choix = (chemin, label, valeur, options, { aide = '', vide = true }
 };
 
 /** En-tête standard d'un écran. */
-export const entete = (surTitre, titre, chapo) => `<div><p class="sur-titre">${esc(surTitre)}</p><h1>${esc(titre)}</h1>${chapo ? `<p class="chapo">${chapo}</p>` : ''}</div>`;
+let nAideTitre = 0;
+/** Titre de page ; la phrase d'introduction (texte écrit par l'appli, déjà échappé) se lit dans le « ? » du titre. */
+export const titreAvecAide = (titre, aide) => {
+  if (!aide) return `<h1>${esc(titre)}</h1>`;
+  const id = 'aide-titre-' + (++nAideTitre);
+  return `<h1>${esc(titre)}<button type="button" class="titre-q" aria-label="Aide : ${esc(titre)}" aria-describedby="${id}" aria-expanded="false">?<span class="titre-bulle" id="${id}" role="tooltip">${aide}</span></button></h1>`;
+};
+export const entete = (surTitre, titre, chapo) => `<div>${surTitre ? `<p class="sur-titre">${esc(surTitre)}</p>` : ''}${titreAvecAide(titre, chapo)}</div>`;
