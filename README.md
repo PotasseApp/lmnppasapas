@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.3.0
+## État : v0.4.0 — tableau de bord en cartes
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -78,3 +78,7 @@ tests/                tests du moteur (données fictives)
 ## Cadre
 
 LMNP pas à pas est un logiciel : c'est l'utilisateur qui tient sa comptabilité. L'appli explique les règles en général. Elle ne donne pas de conseil personnalisé et ne remplace pas un expert-comptable.
+
+## Droits
+
+© 2026 LMNP pas à pas — tous droits réservés. Voir le fichier `LICENSE`.

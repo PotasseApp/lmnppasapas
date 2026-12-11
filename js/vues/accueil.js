@@ -55,84 +55,104 @@ function ligneSaisie(label, valeur, fait, cible) {
     ${cible ? `<button type="button" class="bouton petit" data-${cible[0]}="${cible[1]}" aria-label="${esc(label)} : y aller">Voir</button>` : '<span></span>'}</li>`;
 }
 
+const OUTILS = [
+  ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
+  ['reglages', 'Réglages', 'Bailleur, locataire, bail'],
+  ['justificatifs', 'Justificatifs', 'Factures et quittances'],
+  ['annee', 'Année suivante', 'Reprise des soldes'],
+  ['categories', 'Catégories', 'Aide-mémoire du journal'],
+];
+
+/** Détail court affiché sur la carte d'une étape. */
+function detail(n, d, r, k) {
+  const v = r.valeurs;
+  switch (n) {
+    case 1: return d.bien.nom ? esc(d.bien.nom) : 'Nom, SIRET, adresse';
+    case 2: return Number(d.reprise.brut) > 0 ? (v.ecart_ouv === 0 ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Soldes de la liasse N−1';
+    case 3: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
+    case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Pas d\'emprunt ?';
+    case 5: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';
+    case 6: return '';
+    case 7: { const f = r.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length; return `${f}/${r.liasse.length} cases recopiées`; }
+    default: return '';
+  }
+}
+
 export default {
   id: 'accueil',
-  titre: "Accueil",
-  sous: "tableau de bord",
+  titre: "Tableau de bord",
+  sous: "toutes les étapes",
   icone: '⌂',
+  menu: false,
   rendre(ctx) {
     const d = ctx.dossier, r = ctx.resultat, v = r.valeurs;
     const etat = etatDossier(r.controles);
-    const nb = (n) => r.controles.filter((c) => c.niveau === n).length;
     const k = compteurs(d, r);
-    const seuil = Number(d.foyer.seuilLMP) || 23000;
-    const pct = Math.round((v.recettes / seuil) * 100);
-    const charges = v.c242 + v.c244 + v.c294;
     const faites = ETAPES.map(([n]) => etapeFaite(n, d, r));
+    const nbFaites = faites.filter(Boolean).length;
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
-    const aEmprunt = Number(d.reprise.emprunt) > 0 || k.echeances > 0;
+    const titre = nbFaites === 0 ? 'Bienvenue : commencez par l\'étape 1.'
+      : nbFaites === 7 ? 'Tout est prêt : il reste à déclarer.'
+      : `Vous avez fait ${nbFaites} étape${nbFaites > 1 ? 's' : ''} sur 7.`;
+    const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}"></button>`).join('');
 
-    const sous = [`Exercice ${d.annee}`, d.bien.nom, 'Réel simplifié — LMNP'].filter(Boolean).map(esc).join('<span aria-hidden="true"> · </span>');
+    const carte = ([n, t]) => {
+      const al = r.controles.filter((c) => c.etape === n && c.niveau === 'alerte').length;
+      const vf = r.controles.filter((c) => c.etape === n && c.niveau === 'verifier').length;
+      const enCours = prochaine && prochaine[0] === n;
+      let puce, cls;
+      if (al) { puce = `${al} alerte${al > 1 ? 's' : ''}`; cls = 'alerte'; }
+      else if (faites[n - 1]) { puce = 'Fait'; cls = 'fait'; }
+      else if (enCours) { puce = 'À faire maintenant'; cls = 'encours'; }
+      else if (vf && n === 6) { puce = `${vf} point${vf > 1 ? 's' : ''} à voir`; cls = 'verif'; }
+      else { puce = 'À faire'; cls = 'afaire'; }
+      const vt = r.controles.filter((c) => c.niveau === 'verifier').length, at = r.controles.filter((c) => c.niveau === 'alerte').length;
+      const det = n === 6 ? { pret: 'Prêt à déclarer', a_revoir: `${vt} point${vt > 1 ? 's' : ''} à relire`, bloquant: `${at} alerte${at > 1 ? 's' : ''} à corriger` }[etat] : detail(n, d, r, k);
+      return `<button type="button" class="carte-etape ${enCours ? 'active' : ''}" data-etape="${n}">
+        <span class="carte-haut"><span class="num" aria-hidden="true">${n}</span><span class="puce ${cls}">${puce}</span></span>
+        <span class="carte-titre">${esc(t)}</span>
+        <span class="carte-detail">${det}</span>
+        <span class="carte-bas" aria-hidden="true">${enCours ? 'Continuer' : 'Ouvrir'} <span class="fleche">→</span></span></button>`;
+    };
 
     return `<div class="m-accueil">
-    <div class="bandeau-titre"><p class="sur-titre">Tableau de bord</p><h1>Comptabilité LMNP${d.bien.adresse ? ` <span class="adresse">${esc(d.bien.adresse)}</span>` : ''}</h1><p class="sous-titre">${sous}</p></div>
+    <section class="heros" aria-labelledby="t-heros">
+      <div class="heros-texte">
+        <p class="heros-sur">Déclaration ${d.annee}${d.bien.nom ? ' · ' + esc(d.bien.nom) : ''}</p>
+        <h1 id="t-heros">${titre}</h1>
+        <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
+      </div>
+      <div class="heros-chiffres">
+        <div class="heros-tuile"><p>Loyers de l'année</p><strong>${entier(v.recettes)} €</strong></div>
+        <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
+      </div>
+    </section>
 
-    ${prochaine ? `<section class="prochaine" aria-labelledby="t-prochaine">
-      <div><p class="sur">Prochaine étape conseillée</p><h2 id="t-prochaine">Étape ${prochaine[0]} : ${esc(prochaine[1])}</h2>
-      <p>${faites.filter(Boolean).length} étape(s) sur 7 terminée(s).</p></div>
-      <button type="button" class="bouton citron" data-etape="${prochaine[0]}">Reprendre à l'étape ${prochaine[0]}</button></section>`
-      : `<section class="prochaine finie" aria-labelledby="t-prochaine"><div><p class="sur">Les 7 étapes sont terminées</p><h2 id="t-prochaine">Votre liasse ${d.annee} est recopiée</h2><p>Gardez le certificat de dépôt. L'année close, créez le dossier ${d.annee + 1}.</p></div>
-      <button type="button" class="bouton citron" data-vue="annee">Préparer ${d.annee + 1}</button></section>`}
-
-    <div class="tuiles" role="list">
-      <div class="tuile" role="listitem"><p>Recettes de l'année</p><strong>${euros(v.recettes)}</strong><span class="det">${pct} % du seuil LMP (${entier(seuil)} €)</span></div>
-      <div class="tuile" role="listitem"><p>Charges hors amortissements</p><strong>${euros(charges)}</strong><span class="det">dont intérêts d'emprunt : ${euros(v.c294)}</span></div>
-      <div class="tuile" role="listitem"><p>Amortissements</p><strong>${euros(v.c254)}</strong><span class="det">déduits cette année : ${euros(v.dot_ded)}</span></div>
-      <div class="tuile resultat ${v.rf < 0 ? 'deficit' : ''}" role="listitem"><p>Résultat fiscal</p><strong>${euros(v.rf)}</strong><span class="det">${v.rf < 0 ? 'déficit reportable' : 'bénéfice imposable'}</span></div>
+    <div class="grille-cartes">
+      ${ETAPES.map(carte).join('')}
+      <button type="button" class="carte-etape carte-pdf" data-vue="formulaires">
+        <span class="carte-haut"><span class="num" aria-hidden="true">★</span><span class="puce ${etat === 'bloquant' ? 'alerte' : 'pdf'}">${etat === 'bloquant' ? 'Brouillon' : 'À imprimer'}</span></span>
+        <span class="carte-titre">Formulaires PDF</span>
+        <span class="carte-detail">La liasse au format officiel, à garder</span>
+        <span class="carte-bas" aria-hidden="true">Ouvrir <span class="fleche">→</span></span></button>
     </div>
 
-    <section class="carte" aria-labelledby="t-etat"><div class="carte-tete"><h2 id="t-etat">État du dossier</h2></div>
-      <div class="carte-corps">
-        <div class="etat ${etat}"><span class="gros">${LIB_ETAT[etat]}</span><span>${nb('alerte')} alerte(s) · ${nb('verifier')} point(s) à vérifier · ${nb('ok')} contrôle(s) OK</span></div>
-        <p class="note">${PHRASE_ETAT[etat]} Le détail de chaque point est à l'étape 6.</p>
-        <button type="button" class="bouton" data-etape="6">Voir les vérifications</button>
-      </div></section>
-
-    <section class="carte" aria-labelledby="t-actions"><div class="carte-tete"><h2 id="t-actions">Actions</h2></div>
-      <div class="carte-corps actions">
-        <button type="button" class="bouton plein" data-etape="${prochaine ? prochaine[0] : 7}">Continuer la saisie</button>
-        <button type="button" class="bouton" data-vue="recurrences">Générer les écritures</button>
-        <button type="button" class="bouton" data-vue="justificatifs">Joindre les justificatifs</button>
-        <button type="button" class="bouton" data-vue="reglages">Réglages de la location</button>
-        <button type="button" class="bouton" data-vue="formulaires">Exporter le PDF</button>
-        <button type="button" class="bouton" data-vue="annee">Créer le dossier de l'année suivante</button>
-      </div></section>
-
-    <div class="deux">
-    <section class="carte" aria-labelledby="t-saisie"><div class="carte-tete"><h2 id="t-saisie">Où en est la saisie ?</h2></div>
-      <ul class="saisie">
-        ${ligneSaisie('Loyers saisis', `${k.loyers} mois / 12`, k.loyers >= 12, ['etape', 3])}
-        ${ligneSaisie("Échéances d'emprunt saisies", aEmprunt ? `${k.echeances} / 12` : 'pas d’emprunt', !aEmprunt || k.echeances >= 12, ['etape', 4])}
-        ${ligneSaisie('Taxe foncière', k.taxeFonciere > 0 ? euros(k.taxeFonciere) : 'à saisir (septembre-octobre)', k.taxeFonciere > 0, ['etape', 3])}
-        ${ligneSaisie('CFE', k.cfe > 0 ? euros(k.cfe) : 'à saisir (novembre-décembre)', k.cfe > 0, ['etape', 3])}
-        ${ligneSaisie('Assurance propriétaire non occupant', k.pno > 0 ? euros(k.pno) : 'à saisir', k.pno > 0, ['etape', 3])}
-        ${ligneSaisie('Lignes sans justificatif', `${k.sansJustif} ligne(s)`, k.sansJustif === 0, ['vue', 'justificatifs'])}
-        ${ligneSaisie('Montants à compléter', `${k.aCompleter} ligne(s)`, k.aCompleter === 0, ['etape', 3])}
-      </ul></section>
-
-    <section class="carte" aria-labelledby="t-cal"><div class="carte-tete"><h2 id="t-cal">Calendrier</h2></div>
-      <dl class="calendrier">
-        <div><dt>Chaque mois</dt><dd>Générer les écritures (écran Récurrences), compléter les montants variables, joindre les factures. Recopier la ligne du mois de l'emprunt.</dd></div>
-        <div><dt>Sept. – oct.</dt><dd>Taxe foncière : saisir le montant total de l'avis.</dd></div>
-        <div><dt>Nov. – 15 déc.</dt><dd>CFE : avis dans l'espace professionnel impots.gouv.fr. Payer, puis saisir.</dd></div>
-        <div><dt>Janvier</dt><dd>Clôture : relire les vérifications (étape 6), mettre à jour les réglages, exporter le PDF.</dd></div>
-        <div><dt>Avril – mai</dt><dd>Déclarer la liasse en ligne (étape 7), puis la reporter sur la déclaration de revenus.</dd></div>
-        <div><dt>Ensuite</dt><dd>Créer le dossier de l'année suivante (écran Année suivante).</dd></div>
-      </dl></section>
+    <h2 class="titre-outils">Outils</h2>
+    <div class="grille-outils">
+      ${OUTILS.map(([id, t, s2]) => `<button type="button" class="carte-outil" data-vue="${id}"><strong>${esc(t)}</strong><span>${esc(s2)}</span></button>`).join('')}
     </div>
+
+    <details class="calendrier">
+      <summary>Le calendrier de l'année</summary>
+      <dl>
+        <div><dt>Chaque mois</dt><dd>Ajoutez loyers et factures (ou générez les récurrences), joignez les justificatifs, saisissez l'échéance d'emprunt.</dd></div>
+        <div><dt>Sept. – oct.</dt><dd>Taxe foncière : le montant total de l'avis.</dd></div>
+        <div><dt>Nov. – 15 déc.</dt><dd>CFE : l'avis est dans votre espace professionnel impots.gouv.fr.</dd></div>
+        <div><dt>Janvier</dt><dd>Clôture : relisez les vérifications, complétez l'emprunt et les revenus du foyer.</dd></div>
+        <div><dt>Avril – mai</dt><dd>Déclarez la liasse en ligne (étape 7), puis reportez le résultat sur la déclaration de revenus.</dd></div>
+        <div><dt>Ensuite</dt><dd>Créez le dossier de l'année suivante.</dd></div>
+      </dl>
+    </details>
     </div>`;
-  },
-  aside(ctx) {
-    return `<div class="pourquoi"><h3>Comment ça marche ?</h3><p>Suivez les 7 étapes dans l'ordre. L'appli calcule tout au fur et à mesure.</p><p>Au printemps, l'étape 7 vous donne chaque case de la liasse à recopier sur impots.gouv.fr.</p></div>`;
   },
 };

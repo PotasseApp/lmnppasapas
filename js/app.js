@@ -254,6 +254,18 @@ function rendreAside() {
 `;
 }
 
+// ---------------------------------------------------------------- fil d'étapes (piste C : pas de colonne à gauche)
+function filEtapes(mod) {
+  const marches = ETAPES.map((e) => {
+    const faite = etapeFaite(e.n, resultat);
+    const ici = !mod && e.n === etape;
+    return `<button type="button" class="fil-marche ${faite ? 'faite' : ''} ${ici ? 'ici' : ''}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} title="${e.n}. ${esc(e.titre)}"><span class="sr-only">Étape ${e.n} : ${esc(e.titre)}${faite ? ' (faite)' : ''}</span></button>`;
+  }).join('');
+  const ou = mod ? esc(mod.titre) : `Étape ${etape} sur 7 · ${esc(ETAPES[etape - 1].titre)}`;
+  return `<nav class="fil" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
+    <div class="fil-marches">${marches}</div><span class="fil-ou">${ou}</span></nav>`;
+}
+
 // ---------------------------------------------------------------- bulles d'aide « ? »
 let nBulle = 0;
 function bullesAide(racine) {
@@ -295,7 +307,8 @@ function rendre() {
   const actif = document.activeElement;
   const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
-  $('#principal').innerHTML = mod ? mod.rendre(ctx) : VUES[etape]();
+  document.body.classList.toggle('vue-accueil', vue === 'accueil');
+  $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($('#principal'));
   rendreEtapes();
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
