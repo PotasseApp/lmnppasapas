@@ -11,8 +11,9 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.7.10">
-<script type="module" src="js/site.js?v=0.7.10"></script>
+<link rel="stylesheet" href="css/site.css?v=0.8.0">
+<script type="module" src="js/site.js?v=0.8.0"></script>
+<script type="module" src="js/simulateur.js?v=0.8.0"></script>
 </head>
 <body class="s-page-bleue">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -21,9 +22,14 @@
     <span class="s-badge">LMNP</span>
     <span class="s-nom"><span>pas à pas<span class="s-tld">.fr</span><span class="s-marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span><span class="s-slogan">Votre déclaration, sans faux pas.</span></span>
   </a>
+  <div class="s-entete-actions">
+  <button type="button" class="s-btn-simu" id="ouvrir-simu" aria-haspopup="dialog" aria-controls="dlg-simu">
+    <span class="s-btn-simu-icone" aria-hidden="true">€</span>Micro ou réel ? Simuler
+  </button>
   <button type="button" class="s-btn-videos" id="ouvrir-videos" aria-haspopup="dialog" aria-controls="dlg-videos">
     <span class="s-btn-videos-icone" aria-hidden="true"></span>Vidéos d'une minute
   </button>
+  </div>
 </header>
 
 <main id="contenu">
@@ -92,6 +98,41 @@
     <button type="button" class="s-fleche" data-carrousel="-1" aria-controls="carrousel" aria-label="Vidéos précédentes">←</button>
     <button type="button" class="s-fleche" data-carrousel="1" aria-controls="carrousel" aria-label="Vidéos suivantes">→</button>
   </div>
+</dialog>
+
+<dialog class="s-dlg s-dlg-simu" id="dlg-simu" aria-labelledby="t-simu">
+  <div class="s-dlg-tete">
+    <div>
+      <h2 id="t-simu">Micro-BIC ou réel : lequel vous convient ?</h2>
+      <p class="s-note">Une estimation en 1 minute. Rien n'est envoyé : tout se calcule sur votre ordinateur.</p>
+    </div>
+    <button type="button" class="s-dlg-fermer" id="fermer-simu" aria-label="Fermer">✕</button>
+  </div>
+  <form id="form-simu" class="sim-form" novalidate>
+    <div class="s-champ sim-large">
+      <label for="sim-type">Type de location</label>
+      <select id="sim-type" name="type">
+        <option value="longue">Location meublée classique (bail d'habitation, étudiant, mobilité)</option>
+        <option value="classe">Meublé de tourisme classé ou chambre d'hôtes</option>
+        <option value="nonclasse">Meublé de tourisme non classé (type Airbnb)</option>
+      </select>
+    </div>
+    <div class="s-champ"><label for="sim-recettes">Loyers encaissés sur l'année (€)</label><input id="sim-recettes" name="recettes" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="9 600" required></div>
+    <div class="s-champ"><label for="sim-charges">Charges de l'année (€)</label><input id="sim-charges" name="charges" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="2 400" aria-describedby="sim-aide-charges"><small id="sim-aide-charges">Copropriété non récupérée, taxe foncière, assurance, gestion, CFE, entretien…</small></div>
+    <div class="s-champ"><label for="sim-interets">Intérêts et assurance d'emprunt (€/an)</label><input id="sim-interets" name="interets" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0"></div>
+    <div class="s-champ"><label for="sim-prix">Prix d'achat du logement, frais compris (€)</label><input id="sim-prix" name="prix" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="200 000"></div>
+    <div class="s-champ"><label for="sim-meubles">Valeur des meubles et de l'équipement (€)</label><input id="sim-meubles" name="meubles" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="5 000"></div>
+    <div class="s-champ"><label for="sim-autres">Autres revenus d'activité du foyer (€/an)</label><input id="sim-autres" name="autres" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="30 000" aria-describedby="sim-aide-autres"><small id="sim-aide-autres">Salaires, retraites… pour vérifier que vous restez non professionnel.</small></div>
+    <div class="s-champ">
+      <label for="sim-tmi">Votre tranche d'imposition</label>
+      <select id="sim-tmi" name="tmi">
+        <option value="0">0 %</option><option value="0.11">11 %</option><option value="0.3" selected>30 %</option><option value="0.41">41 %</option><option value="0.45">45 %</option>
+      </select>
+    </div>
+    <div class="sim-large"><button type="submit" class="s-bouton">Voir le résultat</button></div>
+  </form>
+  <div id="sim-resultat" class="sim-resultat" tabindex="-1" aria-live="polite"></div>
+  <p class="sim-suite"><a class="s-bouton" id="sim-commencer" href="app.html" hidden>Commencer avec l'appli</a></p>
 </dialog>
 
 <footer class="s-pied">
