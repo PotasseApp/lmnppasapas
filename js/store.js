@@ -8,7 +8,7 @@ const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
 const ecouteurs = new Set();
 
 export const store = {
-  dossier: chargerBrouillon() || dossierVide(),
+  dossier: null,          // chargé en fin de module, une fois toutes les règles de lecture définies
   fichier: null,          // FileSystemFileHandle quand le navigateur le permet
   nomFichier: null,
   modifie: false,
@@ -102,10 +102,13 @@ export function normaliser(brut) {
 }
 
 function chargerBrouillon() {
-  try {
-    const s = localStorage.getItem(CLE_BROUILLON);
-    return s ? normaliser(JSON.parse(s)) : null;
-  } catch { return null; }
+  let s = null;
+  try { s = localStorage.getItem(CLE_BROUILLON); } catch { return null; } // stockage indisponible
+  if (!s) return null;
+  try { return normaliser(JSON.parse(s)); } catch (e) {
+    console.warn('Copie de travail illisible, ignorée :', e && e.message);
+    return null;
+  }
 }
 
 /** Efface la copie de travail gardée par le navigateur (ordinateur partagé). Le fichier .lmnp n'est pas touché. */
@@ -254,3 +257,6 @@ export async function ouvrirDepuisFichier(file, handle = null) {
   try { brut = JSON.parse(texte); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }
   remplacer(normaliser(brut), { fichier: handle, nomFichier: file.name });
 }
+
+// Chargement de la copie de travail du navigateur, après la définition de toutes les règles de lecture.
+store.dossier = chargerBrouillon() || dossierVide();
