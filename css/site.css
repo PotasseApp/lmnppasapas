@@ -172,3 +172,14 @@ a { color: var(--canard); }
 .s-nom .s-marches { display: flex; gap: 6px; margin-top: 4px; }
 .s-nom .s-marches i { flex: 1 1 0; width: auto; }
 .s-slogan { margin: 0; line-height: 1; }
+.s-page-bleue .s-pied { padding-top: 16px; padding-bottom: 16px; }
+
+/* ---- « J'ai déjà l'appli » dans la carte d'inscription (maquette du 11/12) */
+.s-carte-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.s-carte-tete h2 { margin: 0; }
+.s-lien-acces { color: var(--canard); font-weight: 700; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
+.s-lien-acces:hover { color: var(--canard-fonce); }
+.s-page-bleue .s-pied { margin-top: 0; }
+/* ---- pas de traits de séparation sur la page d'accueil */
+.s-chemin { border-bottom: 0; }
+.s-page-bleue .s-pied { border-top: 0; }

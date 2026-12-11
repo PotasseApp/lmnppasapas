@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.7.3">
-<script type="module" src="js/site.js?v=0.7.3"></script>
+<link rel="stylesheet" href="css/site.css?v=0.7.5">
+<script type="module" src="js/site.js?v=0.7.5"></script>
 </head>
 <body class="s-page-bleue">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -24,7 +24,6 @@
   <button type="button" class="s-btn-videos" id="ouvrir-videos" aria-haspopup="dialog" aria-controls="dlg-videos">
     <span class="s-btn-videos-icone" aria-hidden="true"></span>Vidéos d'une minute
   </button>
-  <a class="s-lien" href="app.html">J'ai déjà l'appli</a>
 </header>
 
 <main id="contenu">
@@ -53,7 +52,7 @@
     </div>
 
     <form class="s-carte" id="form-acces" novalidate aria-labelledby="t-acces">
-      <h2 id="t-acces">Créer mon accès</h2>
+      <div class="s-carte-tete"><h2 id="t-acces">Créer mon accès</h2><a class="s-lien-acces" href="app.html">J'ai déjà l'appli</a></div>
       <p class="s-note">Essayez gratuitement. Vous payez seulement pour accéder à votre liasse.</p>
       <div class="s-champ">
         <label for="s-mail">Votre adresse mail</label>
