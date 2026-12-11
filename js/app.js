@@ -262,7 +262,7 @@ function filEtapes(mod) {
     const etat = ici ? (faite ? ' (faite, vous êtes ici)' : ' (vous êtes ici)') : (faite ? ' (faite)' : '');
     return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
   }).join('');
-  const ou = mod ? esc(mod.titre) : `Étape ${etape} sur 7 · ${esc(ETAPES[etape - 1].titre)}`;
+  const ou = mod ? esc(mod.titre) : `<span class="fil-ou-num">Étape ${etape} sur 7 · </span>${esc(ETAPES[etape - 1].titre)}`;
   return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
     <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou">${ou}</span></nav></div>`;
 }

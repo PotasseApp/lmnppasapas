@@ -130,3 +130,28 @@
   .m-accueil .heros-texte .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
   .m-accueil .heros-droite .heros-tile, .m-accueil .heros-droite .heros-tuile { padding: 14px 16px; }
 }
+
+/* ===== v0.9.8 : bandeau d'étapes toujours sur une ligne, carrés de taille fixe ===== */
+.fil-accueil .heros.fil { flex-wrap: nowrap; gap: 20px; }
+.fil-accueil .fil-retour { flex: none; white-space: nowrap; }
+.fil-accueil .marches-grandes { flex: none; display: grid; grid-template-columns: repeat(7, 46px); gap: 10px; }
+.fil-accueil .marches-grandes .marche { width: 46px; height: 46px; padding: 0; }
+.fil-accueil .fil-ou { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) {
+  .fil-accueil .heros.fil { gap: 14px; padding: 16px 20px; }
+  .fil-accueil .marches-grandes { grid-template-columns: repeat(7, 40px); gap: 8px; }
+  .fil-accueil .marches-grandes .marche { width: 40px; height: 40px; font-size: 16px; }
+  .fil-accueil .fil-ou { font-size: 14px; }
+}
+/* Téléphone : retour, puis les 7 carrés sur toute la largeur, puis le nom de l'étape. */
+@media (max-width: 760px) {
+  .fil-accueil .heros.fil { flex-wrap: wrap; }
+  .fil-accueil .marches-grandes { flex: 1 1 100%; grid-template-columns: repeat(7, 1fr); }
+  .fil-accueil .marches-grandes .marche { width: auto; aspect-ratio: 1; height: auto; max-height: 48px; }
+  .fil-accueil .fil-ou { flex-basis: 100%; white-space: normal; }
+}
+/* Écrans de portable : le carré jaune donne déjà le numéro, on garde seulement le nom de l'étape. */
+@media (max-width: 1366px) { .fil-accueil .fil-ou-num { display: none; } }
+@media (max-width: 760px) { .fil-accueil .fil-ou-num { display: inline; } }
+/* Entre tablette et petit portable, le titre de la page juste dessous suffit. */
+@media (min-width: 761px) and (max-width: 1100px) { .fil-accueil .fil-ou { display: none; } }
