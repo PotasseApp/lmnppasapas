@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8080/app.html#etape-3'); pg.wait_for_timeout(350)
     lignes = pg.locator('table.journal tbody tr').count()
     assert lignes == 2, f'le dossier piégé doit être chargé (2 lignes attendues, {lignes} affichées)'
-    assert pg.inner_text('#dossier-nom').startswith('"><img'), 'le nom piégé doit s\'afficher en texte'
+    assert '"><img' in pg.inner_text('#dossier-nom'), 'le nom piégé doit s\'afficher en texte'
     print('dossier piégé chargé : 2 lignes, nom affiché en texte')
     for e in ecrans:
         pg.goto('http://localhost:8080/app.html#'+e); pg.wait_for_timeout(350)

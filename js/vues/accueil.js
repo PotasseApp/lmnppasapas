@@ -55,14 +55,6 @@ function ligneSaisie(label, valeur, fait, cible) {
     ${cible ? `<button type="button" class="bouton petit" data-${cible[0]}="${cible[1]}" aria-label="${esc(label)} : y aller">Voir</button>` : '<span></span>'}</li>`;
 }
 
-const OUTILS = [
-  ['quittances', 'Quittances', 'Préparer et envoyer'],
-  ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
-  ['reglages', 'Réglages', 'Bailleur, locataire, bail'],
-  ['justificatifs', 'Justificatifs', 'Factures et quittances'],
-  ['annee', 'Année suivante', 'Reprise des soldes'],
-  ['categories', 'Catégories', 'Aide-mémoire du journal'],
-];
 
 /** Détail court affiché sur la carte d'une étape. */
 function detail(n, d, r, k) {
@@ -95,22 +87,24 @@ export default {
     const titre = nbFaites === 0 ? 'Bienvenue : commencez par l\'étape 1.'
       : nbFaites === 7 ? 'Tout est prêt : il reste à déclarer.'
       : `Vous avez fait ${nbFaites} étape${nbFaites > 1 ? 's' : ''} sur 7.`;
-    const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}"></button>`).join('');
+    const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}">${n}</button>`).join('');
 
     const carte = ([n, t]) => {
       const al = r.controles.filter((c) => c.etape === n && c.niveau === 'alerte').length;
       const vf = r.controles.filter((c) => c.etape === n && c.niveau === 'verifier').length;
       const enCours = prochaine && prochaine[0] === n;
-      let puce, cls;
-      if (al) { puce = `${al} alerte${al > 1 ? 's' : ''}`; cls = 'alerte'; }
-      else if (faites[n - 1]) { puce = 'Fait'; cls = 'fait'; }
-      else if (enCours) { puce = 'À faire maintenant'; cls = 'encours'; }
-      else if (vf && n === 6) { puce = `${vf} point${vf > 1 ? 's' : ''} à voir`; cls = 'verif'; }
-      else { puce = 'À faire'; cls = 'afaire'; }
+      // Case cochée verte quand l'étape est faite, grise sinon ; rouge avec « ! » s'il reste des alertes.
+      let lu, cls;
+      if (al) { lu = `${al} alerte${al > 1 ? 's' : ''}`; cls = 'alerte'; }
+      else if (faites[n - 1]) { lu = 'Fait'; cls = 'cochee'; }
+      else if (enCours) { lu = 'À faire maintenant'; cls = ''; }
+      else if (vf && n === 6) { lu = `${vf} point${vf > 1 ? 's' : ''} à voir`; cls = ''; }
+      else { lu = 'À faire'; cls = ''; }
+      const coche = cls === 'alerte' ? '<span aria-hidden="true">!</span>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
       const vt = r.controles.filter((c) => c.niveau === 'verifier').length, at = r.controles.filter((c) => c.niveau === 'alerte').length;
       const det = n === 6 ? { pret: 'Prêt à déclarer', a_revoir: `${vt} point${vt > 1 ? 's' : ''} à relire`, bloquant: `${at} alerte${at > 1 ? 's' : ''} à corriger` }[etat] : detail(n, d, r, k);
       return `<button type="button" class="carte-etape ${enCours ? 'active' : ''}" data-etape="${n}">
-        <span class="carte-haut"><span class="num" aria-hidden="true">${n}</span><span class="puce ${cls}">${puce}</span></span>
+        <span class="carte-haut"><span class="num" aria-hidden="true">${n}</span><span class="case-etape ${cls}">${coche}<span class="sr-only">${lu}</span></span></span>
         <span class="carte-titre">${esc(t)}</span>
         <span class="carte-detail">${det}</span>
         <span class="carte-bas" aria-hidden="true">${enCours ? 'Continuer' : 'Ouvrir'} <span class="fleche">→</span></span></button>`;
@@ -119,8 +113,7 @@ export default {
     return `<div class="m-accueil">
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
-        <p class="heros-sur">Déclaration ${d.annee}${d.bien.nom ? ' · ' + esc(d.bien.nom) : ''}</p>
-        <h1 id="t-heros">${titre}</h1>
+        <h1 id="t-heros" class="sr-only">Tableau de bord — ${titre}</h1>
         <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
       </div>
       <div class="heros-chiffres">
@@ -138,22 +131,6 @@ export default {
         <span class="carte-bas" aria-hidden="true">Ouvrir <span class="fleche">→</span></span></button>
     </div>
 
-    <h2 class="titre-outils">Outils</h2>
-    <div class="grille-outils">
-      ${OUTILS.map(([id, t, s2]) => `<button type="button" class="carte-outil" data-vue="${id}"><strong>${esc(t)}</strong><span>${esc(s2)}</span></button>`).join('')}
-    </div>
-
-    <details class="calendrier">
-      <summary>Le calendrier de l'année</summary>
-      <dl>
-        <div><dt>Chaque mois</dt><dd>Ajoutez loyers et factures (ou générez les récurrences), joignez les justificatifs, saisissez l'échéance d'emprunt.</dd></div>
-        <div><dt>Sept. – oct.</dt><dd>Taxe foncière : le montant total de l'avis.</dd></div>
-        <div><dt>Nov. – 15 déc.</dt><dd>CFE : l'avis est dans votre espace professionnel impots.gouv.fr.</dd></div>
-        <div><dt>Janvier</dt><dd>Clôture : relisez les vérifications, complétez l'emprunt et les revenus du foyer.</dd></div>
-        <div><dt>Avril – mai</dt><dd>Déclarez la liasse en ligne (étape 7), puis reportez le résultat sur la déclaration de revenus.</dd></div>
-        <div><dt>Ensuite</dt><dd>Créez le dossier de l'année suivante.</dd></div>
-      </dl>
-    </details>
     </div>`;
   },
 };

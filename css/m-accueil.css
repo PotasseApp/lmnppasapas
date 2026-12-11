@@ -54,3 +54,23 @@
 .m-accueil .calendrier dt { font-weight: 700; }
 .m-accueil .calendrier dd { margin: 0; color: var(--gris); }
 @media (max-width: 520px) { .m-accueil .calendrier dl div { grid-template-columns: 1fr; gap: 0; } .m-accueil .heros { padding: 22px; } }
+
+/* ---- retouches de la maquette (11/12, 14h) */
+/* marches numérotées, plus hautes, qui se soulèvent au survol */
+.m-accueil .marche { height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; line-height: 1; color: #fff; transition: transform .15s, filter .15s; }
+.m-accueil .marche::after { inset: -6px 0; }
+.m-accueil .marche.faite { color: var(--canard); }
+.m-accueil .marche.ici { color: var(--citron); }
+.m-accueil .marche:hover { transform: translateY(-4px); filter: brightness(1.1); }
+.m-accueil .marche:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .m-accueil .marche { transition: none; } .m-accueil .marche:hover { transform: none; } }
+/* le chemin est centré en hauteur avec les tuiles de droite */
+.m-accueil .heros-texte { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.m-accueil .heros-texte .marches-grandes { margin-top: 0; margin-bottom: 0; }
+/* cartes des étapes : coins carrés, ombre, case cochée, « Ouvrir » contre la flèche */
+.m-accueil .carte-etape { border-radius: 0; box-shadow: 0 2px 12px rgba(10, 40, 44, .14); }
+.m-accueil .carte-etape .carte-bas { display: flex; justify-content: flex-end; align-items: center; gap: .4em; }
+.m-accueil .carte-etape .carte-bas .fleche { margin: 0; }
+.case-etape { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid #A9B4B5; border-radius: 6px; background: #EEF1F1; color: #A9B4B5; font-weight: 700; }
+.case-etape.cochee { background: #1F8A4C; border-color: #1F8A4C; color: #fff; }
+.case-etape.alerte { background: var(--alerte-fond); border-color: var(--alerte); color: var(--alerte); }

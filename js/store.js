@@ -5,6 +5,15 @@ import { dossierVide } from './engine.js';
 import { CATEGORIES } from './categories.js';
 
 const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
+const CLE_COPIE = 'lmnp-pas-a-pas:copie-navigateur'; // « non » si le bailleur ne veut pas de copie dans le navigateur
+
+/** Le bailleur garde-t-il une copie de travail dans ce navigateur ? (oui par défaut) */
+export function copieNavigateur() {
+  try { return localStorage.getItem(CLE_COPIE) !== 'non'; } catch { return true; }
+}
+export function choisirCopieNavigateur(oui) {
+  try { if (oui) localStorage.removeItem(CLE_COPIE); else { localStorage.setItem(CLE_COPIE, 'non'); localStorage.removeItem(CLE_BROUILLON); } } catch { /* stockage indisponible */ }
+}
 const ecouteurs = new Set();
 
 export const store = {
@@ -123,7 +132,11 @@ export function effacerBrouillon() {
   try { localStorage.removeItem(CLE_BROUILLON); } catch { /* rien à effacer */ }
 }
 
+/** Écrit la copie de travail dans ce navigateur (si le bailleur la garde). */
+export function ecrireCopie() { enregistrerBrouillon(); }
+
 function enregistrerBrouillon() {
+  if (!copieNavigateur()) return;
   try { localStorage.setItem(CLE_BROUILLON, JSON.stringify(store.dossier)); } catch { /* stockage indisponible : le fichier reste la référence */ }
 }
 
@@ -212,19 +225,30 @@ export function remplacer(dossier, { fichier = null, nomFichier = null } = {}) {
   notifier();
 }
 
-function nomParDefaut() {
+/** Nom de fichier sûr : lettres, chiffres, espaces, « - » et « _ » ; extension .lmnp ajoutée. */
+export function nomFichierSur(nom, { date = false } = {}) {
+  let n = String(nom || '').replace(/\.lmnp$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!n) n = nomParDefaut().replace(/\.lmnp$/, '');
+  if (date) n += ' ' + new Date().toISOString().slice(0, 10);
+  return n + '.lmnp';
+}
+
+export function nomParDefaut() {
   const n = (store.dossier.bien.nom || 'mon-meuble').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
   return `LMNP-${n || 'mon-meuble'}-${store.dossier.annee}.lmnp`;
 }
 
 /** Enregistre dans un fichier. Chrome et Edge écrivent directement dans le fichier choisi ; les autres téléchargent une copie. */
-export async function enregistrer({ sous = false } = {}) {
+export async function enregistrer({ sous = false, nom = null, lieu = null } = {}) {
   const texte = JSON.stringify(store.dossier, null, 2);
+  // lieu : 'meme' (le fichier déjà choisi), 'choisir' (l'utilisateur choisit l'emplacement), 'telechargements'
+  if (lieu === 'telechargements') { store.fichier = null; store.auto = false; return telecharger(texte, nom || store.nomFichier || nomParDefaut()); }
+  if (lieu === 'choisir') sous = true;
   if ('showSaveFilePicker' in window) {
     try {
       if (!store.fichier || sous) {
         store.fichier = await window.showSaveFilePicker({
-          suggestedName: store.nomFichier || nomParDefaut(),
+          suggestedName: nom || store.nomFichier || nomParDefaut(),
           types: [{ description: 'Dossier LMNP pas à pas', accept: { 'application/json': ['.lmnp'] } }],
         });
         store.nomFichier = store.fichier.name;
@@ -238,10 +262,16 @@ export async function enregistrer({ sous = false } = {}) {
       store.fichier = null; // repli sur le téléchargement
     }
   }
+  return telecharger(texte, nom || store.nomFichier || nomParDefaut());
+}
+
+export const choixEmplacementPossible = () => typeof window !== 'undefined' && 'showSaveFilePicker' in window;
+
+function telecharger(texte, nom) {
   const url = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = store.nomFichier || nomParDefaut();
+  a.download = nom;
   document.body.append(a);
   a.click();
   a.remove();

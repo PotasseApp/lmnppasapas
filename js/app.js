@@ -1,7 +1,7 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
-import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon } from './store.js';
+import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ } from './ui.js';
 import { MODULES } from './vues/index.js';
@@ -313,7 +313,7 @@ function rendre() {
   rendreEtapes();
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
   else rendreAside();
-  $('#dossier-nom').textContent = `${store.dossier.bien.nom || 'Nouveau dossier'} · exercice ${store.dossier.annee}`;
+  $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${store.dossier.bien.nom || 'Nouveau dossier'}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
   $('#btn-enregistrer').title = store.modifie ? 'Des modifications ne sont pas encore enregistrées dans votre fichier' : 'Dossier enregistré';
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -404,8 +404,56 @@ document.addEventListener('submit', (e) => {
   changer();
 });
 
-$('#btn-enregistrer').addEventListener('click', async () => {
-  if (await enregistrer()) toast('Dossier enregistré sur votre ordinateur.');
+// ---- Fenêtre « Enregistrer mon dossier » : nom, emplacement, options. Tout reste sur l'ordinateur.
+$('#btn-enregistrer').addEventListener('click', () => {
+  const f = $('#form-enreg');
+  const lie = !!store.fichier;
+  $('#lieu-meme-label').hidden = !lie;
+  $('#enreg-fichier').textContent = store.nomFichier || '';
+  $('#lieu-choisir-label').hidden = !choixEmplacementPossible();
+  f.elements.nom.value = (store.nomFichier || nomParDefaut()).replace(/\.lmnp$/i, '');
+  f.elements.lieu.value = lie ? 'meme' : (choixEmplacementPossible() ? 'choisir' : 'telechargements');
+  f.elements.nom.disabled = lie;
+  f.elements.copie.checked = copieNavigateur();
+  f.elements.date.checked = false;
+  $('#dlg-enreg').showModal();
+});
+$('#form-enreg').addEventListener('change', (e) => {
+  const f = e.currentTarget;
+  if (e.target.name === 'lieu') f.elements.nom.disabled = f.elements.lieu.value === 'meme';
+});
+$('#form-enreg').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget;
+  const lieu = f.elements.lieu.value || 'telechargements';
+  choisirCopieNavigateur(f.elements.copie.checked);
+  const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
+  $('#dlg-enreg').close();
+  if (await enregistrer({ lieu, nom })) {
+    if (f.elements.copie.checked) ecrireCopie();
+    toast(lieu === 'telechargements' ? `Dossier enregistré dans vos téléchargements : ${store.nomFichier}.` : 'Dossier enregistré sur votre ordinateur.');
+  }
+});
+
+// ---- Fenêtre « Ma boîte à outils » : les outils en cartes.
+const OUTILS_BOITE = [
+  ['quittances', 'Quittances', 'Préparer et envoyer'],
+  ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
+  ['reglages', 'Réglages', 'Bailleur, locataire, bail'],
+  ['justificatifs', 'Justificatifs', 'Factures et quittances'],
+  ['formulaires', 'Formulaires PDF', 'La liasse au format officiel'],
+  ['annee', 'Année suivante', 'Reprise des soldes'],
+  ['categories', 'Catégories', 'Aide-mémoire du journal'],
+];
+$('#grille-boite').innerHTML = OUTILS_BOITE.map(([id, t, s2]) => `<button type="button" class="carte-outil" data-vue="${id}"><strong>${esc(t)}</strong><span>${esc(s2)}</span></button>`).join('');
+$('#btn-boite').addEventListener('click', () => $('#dlg-boite').showModal());
+$('#dlg-boite').addEventListener('click', (e) => { if (e.target.closest('[data-vue]')) $('#dlg-boite').close(); });
+for (const dlg of document.querySelectorAll('dialog.dlg-boite, dialog.dlg-enreg')) {
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fermer]');
+  if (b) document.getElementById(b.dataset.fermer)?.close();
 });
 $('#btn-enregistrer-sous').addEventListener('click', async () => {
   $('#menu-dossier').open = false;
