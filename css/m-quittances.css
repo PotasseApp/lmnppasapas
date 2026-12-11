@@ -1,0 +1,29 @@
+/* Module Quittances */
+.m-quittances { display: grid; gap: 18px; }
+.m-quittances .etat { flex-wrap: wrap; }
+.m-quittances .champs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 18px; align-items: end; }
+.m-quittances .champs .erreur, .m-quittances .champs .q-actions { grid-column: 1 / -1; }
+.m-quittances .erreur { color: var(--alerte); font-weight: 700; margin: 0; }
+.q-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.q-apercu { border: 1px solid var(--brume); padding: 22px 26px; background: #fff; max-width: 640px; margin: 0 auto 16px; line-height: 1.5; }
+.q-apercu .q-titre { font-family: 'Outfit'; font-size: 22px; font-weight: 700; color: var(--canard); margin: 0 0 2px; text-transform: uppercase; letter-spacing: .02em; }
+.q-apercu p { margin: 0 0 10px; }
+.q-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0 6px; }
+.q-detail { width: 100%; border-collapse: collapse; margin: 12px 0; font-variant-numeric: tabular-nums; }
+.q-detail th { text-align: left; font-weight: 400; padding: 6px 0; border-bottom: 1px solid var(--brume); }
+.q-detail td { text-align: right; padding: 6px 0; border-bottom: 1px solid var(--brume); }
+.q-detail .q-total th, .q-detail .q-total td { font-weight: 700; border-bottom: 0; }
+.q-liste { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.q-liste th, .q-liste td { padding: 10px 8px; border-bottom: 1px solid var(--brume); text-align: left; }
+.q-liste .nombre { text-align: right; }
+.q-boutons { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.q-danger { color: var(--alerte); }
+@media (max-width: 760px) {
+  .m-quittances .champs { grid-template-columns: 1fr 1fr; }
+  .q-parties { grid-template-columns: 1fr; }
+  .q-liste thead { display: none; }
+  .q-liste tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--brume); }
+  .q-liste td { border: 0; padding: 0; }
+  .q-liste td:nth-child(3), .q-liste td:nth-child(4) { font-size: 14px; color: var(--gris); }
+  .q-boutons { grid-column: 1 / -1; justify-content: flex-start; }
+}

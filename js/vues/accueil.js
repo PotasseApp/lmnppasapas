@@ -56,6 +56,7 @@ function ligneSaisie(label, valeur, fait, cible) {
 }
 
 const OUTILS = [
+  ['quittances', 'Quittances', 'Préparer et envoyer'],
   ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
   ['reglages', 'Réglages', 'Bailleur, locataire, bail'],
   ['justificatifs', 'Justificatifs', 'Factures et quittances'],

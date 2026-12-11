@@ -29,7 +29,7 @@ export function uid() {
 // Un fichier .lmnp vient de l'extérieur : il peut être abîmé ou piégé. Chaque champ est donc
 // reconstruit selon le schéma attendu (type, longueur, format) ; tout le reste est ignoré.
 export const TAILLE_MAX_DOSSIER = 5 * 1024 * 1024;   // 5 Mo : un vrai dossier pèse quelques dizaines de Ko
-const MAX = { journal: 5000, immos: 500, recurrences: 200, liasse: 2000 };
+const MAX = { journal: 5000, immos: 500, recurrences: 200, liasse: 2000, quittances: 600 };
 const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
 // Caractères de contrôle et marques de direction (qui peuvent maquiller un texte) retirés.
 const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
@@ -95,6 +95,13 @@ export function normaliser(brut) {
     justif: choixDe(r.justif, ['echeance', 'periode', 'aucun'], 'echeance'), dates: txt(r.dates, 300),
     lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua),
   }));
+  const vusQ = new Set(), moisVus = new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
+  d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
+    id: idSur(q.id, vusQ), mois: typeof q.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois) ? q.mois : '',
+    loyer: nb(q.loyer) ?? 0, charges: nb(q.charges) ?? 0, paiement: date(q.paiement), emise: date(q.emise),
+    lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
+    fichier: txt(q.fichier, 500),
+  })).filter((q) => q.mois && !moisVus.has(q.mois) && moisVus.add(q.mois));
   d.liasseFaites = {};
   const LF = o(brut.liasseFaites);
   for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;

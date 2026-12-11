@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.7.0 — tableau de bord en cartes et page d'accueil
+## État : v0.9.0 — tableau de bord en cartes et page d'accueil
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -33,6 +33,10 @@ Le moteur (`js/engine.js`) reprend les formules du classeur de référence audit
 - **Catégories** : l'aide-mémoire du journal.
 
 L'aide se trouve à côté de chaque case : survolez ou touchez le **?**. La fenêtre « Nouvelle ligne » guide la saisie d'une recette ou d'une dépense. Une fois le dossier enregistré dans un fichier (Chrome, Edge), chaque modification s'y enregistre automatiquement.
+
+### Quittances (module)
+
+Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie et la valide. Le loyer et les charges sont rangés dans le journal sans doublon, le PDF (fabriqué dans le navigateur, `js/pdf.js`) est rangé avec les justificatifs si leur dossier est choisi. « Envoyer » passe par la messagerie ou le partage du bailleur : rien ne transite par un serveur.
 
 ### Page d'accueil
 

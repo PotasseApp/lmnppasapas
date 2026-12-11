@@ -58,6 +58,8 @@ export function dossierVide(annee = anneeParDefaut()) {
     gestion: { mailGestion: '', locNom: '', locMail: '', bailDebut: '', bailType: '', loyerHC: null, charges: null, chargesMode: '', jourPaiement: null, depot: null, irl: '' },
     // Récurrences : { id:'R1', active:true, libelle, categorie, frequence:'mensuelle'|'trimestrielle'|'semestrielle'|'annuelle'|'dates', debut:'AAAA-MM-JJ', fin:'', variable:false, montant, justif:'echeance'|'periode'|'aucun', dates:'15/01, 15/04', lien:'', remarque:'', jusqua:'' }
     recurrences: [],
+    // Quittances validées par le bailleur : { id, mois:'AAAA-MM', loyer, charges, paiement, emise, lignes:[ids du journal], fichier }
+    quittances: [],
     // Lien avec le dossier de l'année précédente (rempli par « Créer l'année suivante »)
     source: { annee: null, date: null },
   };

@@ -9,5 +9,6 @@ import justificatifs from './justificatifs.js';
 import formulaires from './formulaires.js';
 import annee from './annee.js';
 import categories from './categories.js';
+import quittances from './quittances.js';
 
-export const MODULES = [accueil, recurrences, reglages, justificatifs, formulaires, annee, categories];
+export const MODULES = [accueil, quittances, recurrences, reglages, justificatifs, formulaires, annee, categories];

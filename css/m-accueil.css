@@ -39,7 +39,7 @@
 .m-accueil .fleche { font-size: 20px; }
 
 .m-accueil .titre-outils { margin: 8px 0 0; font-size: 20px; color: var(--canard); }
-.m-accueil .grille-outils { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.m-accueil .grille-outils { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1100px) { .m-accueil .grille-outils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .m-accueil .grille-outils { grid-template-columns: 1fr 1fr; } }
 .m-accueil .carte-outil { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 14px 16px; min-height: 72px; border-radius: 16px; border: 1.5px solid var(--brume); background: #fff; color: var(--encre); cursor: pointer; }

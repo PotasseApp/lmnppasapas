@@ -12,7 +12,7 @@ d = {"format":"lmnp-pas-a-pas","annee":2026,
  "recurrences":[{"id":"R1","libelle":P,"categorie":"loyers","frequence":"mensuelle","debut":"2026-01-05","montant":650,"dates":P,"lien":P,"remarque":P}],
  "gestion":{"mailGestion":P,"locNom":P,"locMail":P,"bailType":P,"chargesMode":P,"irl":P},
  "liasseFaites":{P:True}}
-ecrans = [f'etape-{i}' for i in range(1,8)] + ['vue-'+v for v in ['accueil','recurrences','reglages','justificatifs','formulaires','annee','categories']]
+ecrans = [f'etape-{i}' for i in range(1,8)] + ['vue-'+v for v in ['accueil','quittances','recurrences','reglages','justificatifs','formulaires','annee','categories']]
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(); alertes=[]; errs=[]
     pg.on('dialog', lambda dlg: (alertes.append(dlg.message), dlg.dismiss()))
