@@ -74,3 +74,16 @@
 .case-etape { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid #A9B4B5; border-radius: 6px; background: #EEF1F1; color: #A9B4B5; font-weight: 700; }
 .case-etape.cochee { background: #1F8A4C; border-color: #1F8A4C; color: #fff; }
 .case-etape.alerte { background: var(--alerte-fond); border-color: var(--alerte); color: var(--alerte); }
+
+/* « Bienvenue » visible, puis la prochaine étape en bouton (maquette) */
+.m-accueil .heros-texte { gap: 12px; }
+.m-accueil .heros-suite { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px 16px 8px 10px; border: 2px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.m-accueil button.heros-suite:hover, .m-accueil button.heros-suite:focus-visible { border-color: var(--citron); }
+.m-accueil .heros-suite-lib { color: var(--citron); }
+.m-accueil .heros-suite-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--citron); color: var(--canard); font-family: 'Outfit', sans-serif; }
+.m-accueil .heros-suite.fini { border-color: var(--citron); padding: 8px 16px; }
+.m-accueil .heros-suite { white-space: nowrap; max-width: 100%; }
+@media (max-width: 520px) { .m-accueil .heros-suite { font-size: 15px; gap: 8px; padding: 7px 12px 7px 8px; } }
+.m-accueil .heros-suite-lib, .m-accueil .heros-suite-n, .m-accueil .heros-suite .fleche { flex: none; }
+@media (max-width: 520px) { .m-accueil .heros-suite { white-space: normal; text-align: left; border-radius: 22px; } .m-accueil .heros-suite-lib { white-space: nowrap; } }
+@media (max-width: 520px) { .m-accueil .heros-suite { flex-wrap: wrap; row-gap: 4px; padding: 8px 14px 10px; } .m-accueil .heros-suite-lib { flex-basis: 100%; font-size: 14px; } }

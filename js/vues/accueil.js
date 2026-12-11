@@ -84,9 +84,10 @@ export default {
     const faites = ETAPES.map(([n]) => etapeFaite(n, d, r));
     const nbFaites = faites.filter(Boolean).length;
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
-    const titre = nbFaites === 0 ? 'Bienvenue : commencez par l\'étape 1.'
-      : nbFaites === 7 ? 'Tout est prêt : il reste à déclarer.'
-      : `Vous avez fait ${nbFaites} étape${nbFaites > 1 ? 's' : ''} sur 7.`;
+    // Accueil visible : « Bienvenue » puis la prochaine étape (cliquable).
+    const suite = prochaine
+      ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span> <span class="fleche" aria-hidden="true">→</span></button>`
+      : '<p class="heros-suite fini">Tout est prêt : il ne reste plus qu\'à déclarer.</p>';
     const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}">${n}</button>`).join('');
 
     const carte = ([n, t]) => {
@@ -113,7 +114,8 @@ export default {
     return `<div class="m-accueil">
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
-        <h1 id="t-heros" class="sr-only">Tableau de bord — ${titre}</h1>
+        <h1 id="t-heros">Bienvenue<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
+        ${suite}
         <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
       </div>
       <div class="heros-chiffres">
