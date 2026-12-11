@@ -11,9 +11,9 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.8.4">
-<script type="module" src="js/site.js?v=0.8.4"></script>
-<script type="module" src="js/simulateur.js?v=0.8.4"></script>
+<link rel="stylesheet" href="css/site.css?v=0.8.5">
+<script type="module" src="js/site.js?v=0.8.5"></script>
+<script type="module" src="js/simulateur.js?v=0.8.5"></script>
 </head>
 <body class="s-page-bleue">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -74,11 +74,9 @@
 
 </main>
 
-<dialog class="s-dlg" id="dlg-videos" aria-labelledby="t-videos">
+<dialog class="s-dlg s-dlg-videos" id="dlg-videos" aria-label="Comprendre en une minute">
   <div class="s-dlg-tete">
     <div>
-      <h2 id="t-videos">Comprendre en une minute</h2>
-      <p class="s-note">Une courte vidéo par étape. Elles arrivent bientôt.</p>
     </div>
     <button type="button" class="s-dlg-fermer" id="fermer-videos" aria-label="Fermer">✕</button>
   </div>
@@ -118,18 +116,19 @@
       </select>
     </div>
     <div class="s-champ"><label for="sim-recettes">Loyers encaissés sur l'année (€)</label><input id="sim-recettes" name="recettes" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="9 600" required></div>
-    <div class="s-champ"><label for="sim-charges">Charges de l'année (€)</label><input id="sim-charges" name="charges" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="2 400" aria-describedby="sim-aide-charges"><small id="sim-aide-charges">Copropriété non récupérée, taxe foncière, assurance, gestion, CFE, entretien…</small></div>
+    <div class="s-champ"><label for="sim-charges">Charges de l'année (€)<span class="sim-q" aria-hidden="true">?<span class="sim-bulle" id="sim-aide-charges">Copropriété non récupérée, taxe foncière, assurance, gestion, CFE, entretien…</span></span></label><input id="sim-charges" name="charges" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="2 400" aria-describedby="sim-aide-charges"></div>
     <div class="s-champ"><label for="sim-interets">Intérêts et assurance d'emprunt (€/an)</label><input id="sim-interets" name="interets" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0"></div>
     <div class="s-champ"><label for="sim-prix">Prix d'achat du logement, frais compris (€)</label><input id="sim-prix" name="prix" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="200 000"></div>
     <div class="s-champ"><label for="sim-meubles">Valeur des meubles et de l'équipement (€)</label><input id="sim-meubles" name="meubles" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="5 000"></div>
-    <div class="s-champ"><label for="sim-autres">Autres revenus d'activité du foyer (€/an)</label><input id="sim-autres" name="autres" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="30 000" aria-describedby="sim-aide-autres"><small id="sim-aide-autres">Salaires, retraites… pour vérifier que vous restez non professionnel.</small></div>
+    <div class="s-champ"><label for="sim-autres">Autres revenus d'activité du foyer (€/an)<span class="sim-q" aria-hidden="true">?<span class="sim-bulle" id="sim-aide-autres">Salaires, retraites… pour vérifier que vous restez non professionnel.</span></span></label><input id="sim-autres" name="autres" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="30 000" aria-describedby="sim-aide-autres"></div>
     <div class="s-champ">
       <label for="sim-tmi">Votre tranche d'imposition</label>
       <select id="sim-tmi" name="tmi">
         <option value="0">0 %</option><option value="0.11">11 %</option><option value="0.3" selected>30 %</option><option value="0.41">41 %</option><option value="0.45">45 %</option>
       </select>
     </div>
-    <div class="sim-large sim-actions"><button type="submit" class="s-bouton">Voir le résultat</button><p class="sim-erreur" id="sim-erreur" role="alert" hidden></p></div>
+    <div class="sim-actions"><button type="submit" class="s-bouton">Voir le résultat</button></div>
+    <p class="sim-erreur sim-large" id="sim-erreur" role="alert" hidden></p>
   </form>
   <div id="sim-vue-resultat" class="sim-vue-resultat" hidden>
     <div id="sim-resultat" class="sim-resultat" tabindex="-1" aria-live="polite"></div>

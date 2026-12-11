@@ -297,3 +297,26 @@ a { color: var(--canard); }
 .s-btn-simu:hover { background: rgba(255, 255, 255, .08); filter: none; }
 .s-btn-simu:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
 .s-btn-simu-icone { background: var(--citron); color: var(--canard); }
+
+/* ---- retouches de la maquette (11/12, 13h) */
+/* fenêtre des vidéos : pas de cadre blanc ni de titre, vidéos plus grandes et centrées, flèches dessous */
+.s-dlg-videos { background: transparent; border: 0; box-shadow: none; width: min(1120px, 94vw); max-width: 94vw; box-sizing: border-box; color: #fff; }
+.s-dlg-videos::backdrop { background: rgba(10, 40, 44, .8); }
+.s-dlg-videos .s-dlg-tete { justify-content: flex-end; }
+.s-dlg-videos .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
+.s-dlg-videos .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
+.s-dlg-videos .s-carrousel .s-liste-videos { gap: 24px; padding: 0 0 12px; }
+.s-dlg-videos .s-carrousel .s-liste-videos li { width: auto; flex: 0 0 min(340px, 82%); scroll-snap-align: center; font-size: 1.125rem; }
+.s-dlg-videos .s-liste-videos strong { white-space: normal; }
+.s-dlg-videos .s-fleches { justify-content: center; gap: 16px; }
+/* simulateur : aides en petit « ? » en exposant, bulle au survol ou quand on est dans le champ */
+.sim-form label { position: relative; }
+.sim-q { position: relative; top: -.9em; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.5em; height: 1.5em; margin-left: .3em; border: 1px solid currentColor; border-radius: 50%; font-size: .6em; font-weight: 700; line-height: 1; opacity: .45; cursor: help; transition: opacity .15s; }
+.s-champ:hover .sim-q, .s-champ:focus-within .sim-q { opacity: 1; }
+.sim-bulle { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; padding: 8px 12px; border-radius: 8px; background: #0A4247; color: #fff; font-size: .875rem; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; z-index: 5; box-shadow: 0 2px 12px rgba(10, 40, 44, .14); }
+.sim-q:hover .sim-bulle, .s-champ:focus-within .sim-bulle { display: block; }
+@media (prefers-reduced-motion: reduce) { .sim-q { transition: none; } }
+/* « Voir le résultat » : à droite, sur la ligne de la tranche d'imposition, plus gros */
+.sim-actions { grid-column: 3; justify-self: center; align-self: end; display: flex; flex-direction: column; align-items: center; }
+.sim-actions .s-bouton { font-size: 20px; padding: 16px 36px; min-height: 56px; }
+@media (max-width: 900px) { .sim-actions { grid-column: 1 / -1; } }
