@@ -155,3 +155,11 @@ a { color: var(--canard); }
   .s-btn-videos-icone { width: 28px; height: 28px; }
   .s-btn-videos-icone::after { left: 11px; top: 8px; }
 }
+
+/* ---- page d'accueil : tout en bleu, ajustée à la hauteur de l'écran */
+.s-page-bleue { background: var(--canard); min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.s-page-bleue main { flex: 1 0 auto; display: flex; flex-direction: column; }
+.s-page-bleue .s-heros { flex: 1 0 auto; }
+.s-page-bleue .s-pied { margin-top: 0; width: 100%; box-sizing: border-box; border-top: 1px solid rgba(255, 255, 255, .15); color: var(--brume); }
+.s-page-bleue .s-pied strong { color: #fff; }
+.s-page-bleue .s-pied a { color: var(--citron); }
