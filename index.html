@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.7.0">
-<script type="module" src="js/site.js?v=0.7.0"></script>
+<link rel="stylesheet" href="css/site.css?v=0.7.1">
+<script type="module" src="js/site.js?v=0.7.1"></script>
 </head>
 <body>
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -21,6 +21,9 @@
     <span class="s-badge">LMNP</span>
     <span class="s-nom"><span>pas à pas<span class="s-tld">.fr</span></span><span class="s-marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span><span class="s-slogan">Votre déclaration, sans faux pas.</span></span>
   </a>
+  <button type="button" class="s-btn-videos" id="ouvrir-videos" aria-haspopup="dialog" aria-controls="dlg-videos">
+    <span class="s-btn-videos-icone" aria-hidden="true"></span>Vidéos d'une minute
+  </button>
   <a class="s-lien" href="app.html">J'ai déjà l'appli</a>
 </header>
 
@@ -63,18 +66,18 @@
     </form>
   </section>
 
-  <section class="s-videos" aria-labelledby="t-videos">
-    <div class="s-videos-tete">
-      <div>
-        <h2 id="t-videos">Comprendre en une minute</h2>
-        <p class="s-note">Les vidéos arrivent bientôt.</p>
-      </div>
-      <div class="s-fleches">
-        <button type="button" class="s-fleche" data-carrousel="-1" aria-controls="carrousel" aria-label="Vidéos précédentes">←</button>
-        <button type="button" class="s-fleche" data-carrousel="1" aria-controls="carrousel" aria-label="Vidéos suivantes">→</button>
-      </div>
+
+</main>
+
+<dialog class="s-dlg" id="dlg-videos" aria-labelledby="t-videos">
+  <div class="s-dlg-tete">
+    <div>
+      <h2 id="t-videos">Comprendre en une minute</h2>
+      <p class="s-note">Une courte vidéo par étape. Elles arrivent bientôt.</p>
     </div>
-    <div class="s-carrousel" id="carrousel" tabindex="0" role="region" aria-label="Vidéos, faites défiler de gauche à droite">
+    <button type="button" class="s-dlg-fermer" id="fermer-videos" aria-label="Fermer">✕</button>
+  </div>
+  <div class="s-carrousel" id="carrousel" tabindex="0" role="region" aria-label="Vidéos, faites défiler de gauche à droite">
       <ul class="s-liste-videos">
         <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Qu'est-ce que le LMNP au réel ?</strong></li>
         <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 1 : votre bien</strong></li>
@@ -85,10 +88,12 @@
         <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 6 : les vérifications</strong></li>
         <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 7 : recopier sur impots.gouv.fr</strong></li>
       </ul>
-    </div>
-  </section>
-
-</main>
+  </div>
+  <div class="s-fleches">
+    <button type="button" class="s-fleche" data-carrousel="-1" aria-controls="carrousel" aria-label="Vidéos précédentes">←</button>
+    <button type="button" class="s-fleche" data-carrousel="1" aria-controls="carrousel" aria-label="Vidéos suivantes">→</button>
+  </div>
+</dialog>
 
 <footer class="s-pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr</p>
