@@ -7,7 +7,7 @@ let messageBail = null;   // { ok, texte } : résultat de la dernière création
 const refus = {};         // chemin -> { saisie, msg } : saisie refusée, affichée jusqu'à correction
 
 const LIBELLES = {
-  'bien.nom': 'Nom et prénom', 'bien.domicile': 'Adresse de votre domicile', 'gestion.mailGestion': 'Adresse e-mail de gestion',
+  'bien.nom': 'Nom et prénom', 'bien.prenom': 'Votre prénom', 'bien.domicile': 'Adresse de votre domicile', 'gestion.mailGestion': 'Adresse e-mail de gestion',
   'bien.adresse': 'Adresse du logement loué', 'bien.siret': 'Numéro SIRET', 'bien.sie': 'Service des impôts des entreprises (SIE)',
   'gestion.locNom': 'Nom et prénom du locataire', 'gestion.locMail': 'Adresse e-mail du locataire',
   'gestion.bailDebut': 'Début du bail', 'gestion.bailType': 'Type de bail', 'gestion.loyerHC': 'Loyer mensuel hors charges (€)',
@@ -55,6 +55,7 @@ export default {
       <section class="carte"><div class="carte-tete"><h2>Le bailleur</h2></div><div class="carte-corps champs">
         ${c('bien.nom', { attrs: 'autocomplete="name"' })}
         ${c('bien.domicile', { attrs: 'autocomplete="street-address"' })}
+        ${c('bien.prenom', { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
         ${c('gestion.mailGestion', { type: 'email', aide: "L'adresse que vous utilisez pour la location.", attrs: 'autocomplete="email"' })}
       </div></section>
 

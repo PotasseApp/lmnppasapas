@@ -68,7 +68,8 @@ function vueBien() {
   const opt = d.optionSuperSimplifiee;
   return entete('Votre bien', "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
   <section class="carte"><div class="carte-tete"><h2>Le loueur et le logement</h2></div><div class="carte-corps champs">
-    ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { attrs: 'autocomplete="name"' })}
+    ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.', attrs: 'autocomplete="name"' })}
+    ${champ('bien.prenom', 'Votre prénom', d.bien.prenom, { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
     ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
     ${champ('bien.adresse', 'Adresse du logement loué', d.bien.adresse)}
     ${champ('bien.domicile', 'Adresse de votre domicile', d.bien.domicile)}

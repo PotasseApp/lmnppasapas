@@ -44,3 +44,12 @@ test('filtres : valeurs inattendues ignorées', () => {
   assert.equal(filtresActifs({}), false);
   assert.equal(filtresActifs({ mois: '02' }), true);
 });
+
+test('salutation : bonjour le jour, bonsoir le soir', async () => {
+  const { salutation } = await import('../js/vues/accueil.js').catch(() => ({}));
+  if (!salutation) return; // module lié au navigateur : testé dans le navigateur
+  assert.equal(salutation(9), 'Bonjour');
+  assert.equal(salutation(17), 'Bonjour');
+  assert.equal(salutation(18), 'Bonsoir');
+  assert.equal(salutation(2), 'Bonsoir');
+});

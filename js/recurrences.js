@@ -270,7 +270,7 @@ export const MODES_CHARGES = ['Forfait', 'Provision'];
 
 /** Type de contrôle de chaque case des réglages (chemin dans le dossier → type de verifierReglage). */
 export const TYPES_REGLAGES = {
-  'bien.nom': 'texte', 'bien.domicile': 'texte', 'gestion.mailGestion': 'mail',
+  'bien.nom': 'texte', 'bien.prenom': 'texte', 'bien.domicile': 'texte', 'gestion.mailGestion': 'mail',
   'bien.adresse': 'texte', 'bien.siret': 'siret', 'bien.sie': 'texte',
   'gestion.locNom': 'texte', 'gestion.locMail': 'mail',
   'gestion.bailDebut': 'date', 'gestion.bailType': 'choix:' + TYPES_BAIL.join('|'),

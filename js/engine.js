@@ -46,7 +46,7 @@ export function dossierVide(annee = anneeParDefaut()) {
     format: 'lmnp-pas-a-pas',
     version: 1,
     annee,
-    bien: { nom: '', siret: '', adresse: '', domicile: '', sie: '', activite: 'Location meublée non professionnelle' },
+    bien: { nom: '', prenom: '', siret: '', adresse: '', domicile: '', sie: '', activite: 'Location meublée non professionnelle' },
     optionSuperSimplifiee: null,
     reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0 },
     foyer: { autresRevenus: null, rembN1: null, seuilLMP: 23000, seuilAlerte: 20000, seuilImmo: 500 },

@@ -71,6 +71,10 @@ function detail(n, d, r, k) {
   }
 }
 
+export function salutation(heure = new Date().getHours()) {
+  return heure >= 5 && heure < 18 ? 'Bonjour' : 'Bonsoir';
+}
+
 export default {
   id: 'accueil',
   titre: "Tableau de bord",
@@ -84,8 +88,10 @@ export default {
     const faites = ETAPES.map(([n]) => etapeFaite(n, d, r));
     const nbFaites = faites.filter(Boolean).length;
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
-    // Prénom : premier mot du nom du loueur (« Camille Exemple » → « Camille »).
-    const prenom = String(d.bien.nom || '').trim().split(/\s+/)[0].slice(0, 40);
+    // Prénom saisi à l'étape 1 ; tant qu'il manque, on accueille sur la déclaration de l'année.
+    const prenom = String(d.bien.prenom || '').trim().slice(0, 40);
+    // « Bonjour » en journée, « Bonsoir » à partir de 18 h ; sans prénom : « Bonjour, alors on commence ? ».
+    const salut = salutation();
     // Accueil visible : « Bienvenue » puis la prochaine étape (cliquable).
     const suite = prochaine
       ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span> <span class="fleche" aria-hidden="true">→</span></button>`
@@ -116,7 +122,7 @@ export default {
     return `<div class="m-accueil">
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
-        <h1 id="t-heros">Bienvenue${prenom ? ' ' + esc(prenom) : ''}<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
+        <h1 id="t-heros">${prenom ? `${salut} ${esc(prenom)}` : `${salut}, alors on commence ?`}<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
         <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
       </div>
       <div class="heros-droite">
