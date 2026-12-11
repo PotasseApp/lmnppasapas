@@ -104,14 +104,21 @@ function afficher(zone, r) {
 
   const n = ajout('ul', 'sim-notes');
   const note = (x) => { const li = document.createElement('li'); li.textContent = x; n.append(li); };
-  note(`Amortissement estimé : ${eur(r.amortAnnuel)} par an (logement hors terrain sur ${BAREME.dureeBati} ans, meubles sur ${BAREME.dureeMeubles} ans).`);
-  if (r.amortReporte > 0) note(`${eur(r.amortReporte)} d'amortissement ne sert pas cette année : il est gardé pour les années suivantes.`);
+  note(`Amortissement estimé : ${eur(r.amortAnnuel)} par an (logement hors terrain sur ${BAREME.dureeBati} ans, meubles sur ${BAREME.dureeMeubles} ans)` + (r.amortReporte > 0 ? `, dont ${eur(r.amortReporte)} gardés pour les années suivantes.` : '.'));
   if (r.deficit > 0) note(`Vos charges dépassent vos loyers de ${eur(r.deficit)} : ce déficit se reporte sur vos loyers meublés des 10 années suivantes.`);
-  note('À la revente, les amortissements déduits augmentent la plus-value imposable (règle en vigueur depuis 2025).');
-  note(`Estimation sur les barèmes des revenus ${BAREME.annee}, sans valeur de conseil. Rien de ce que vous avez saisi n'a quitté votre ordinateur.`);
+  note('À la revente, les amortissements déduits augmentent la plus-value imposable.');
+  note(`Estimation sur les barèmes des revenus ${BAREME.annee}, sans valeur de conseil. Rien n'a quitté votre ordinateur.`);
 
   const cta = document.getElementById('sim-commencer');
   cta.hidden = !(r.verdict === 'reel' || r.verdict === 'reel-oblige');
+}
+
+// Le résultat remplace le formulaire dans la fenêtre (pas de défilement) ; « Modifier » revient aux réponses.
+function vue(resultat) {
+  document.getElementById('form-simu').hidden = resultat;
+  document.getElementById('sim-vue-resultat').hidden = !resultat;
+  const intro = document.querySelector('#dlg-simu .s-dlg-tete .s-note');
+  if (intro) intro.hidden = resultat;
 }
 
 (() => {
@@ -121,13 +128,16 @@ function afficher(zone, r) {
   const form = document.getElementById('form-simu');
   const zone = document.getElementById('sim-resultat');
   if (!dlg || !ouvrir || !form || !zone || typeof dlg.showModal !== 'function') { if (ouvrir) ouvrir.hidden = true; return; }
-  ouvrir.addEventListener('click', () => { dlg.showModal(); form.elements.recettes.focus(); });
+  ouvrir.addEventListener('click', () => { vue(false); dlg.showModal(); form.elements.recettes.focus(); });
+  document.getElementById('sim-modifier').addEventListener('click', () => { vue(false); form.elements.recettes.focus(); });
   document.getElementById('fermer-simu').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('close', () => ouvrir.focus());
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (lire(form, 'recettes') <= 0) { zone.replaceChildren(); const p = document.createElement('p'); p.className = 'sim-erreur'; p.textContent = 'Indiquez au moins le montant de vos loyers sur l\'année.'; zone.append(p); form.elements.recettes.focus(); return; }
+    const erreur = document.getElementById('sim-erreur');
+    if (lire(form, 'recettes') <= 0) { erreur.textContent = 'Indiquez au moins le montant de vos loyers sur l\'année.'; erreur.hidden = false; form.elements.recettes.setAttribute('aria-invalid', 'true'); form.elements.recettes.focus(); return; }
+    erreur.hidden = true; form.elements.recettes.removeAttribute('aria-invalid');
     const r = simuler({
       type: form.elements.type.value,
       recettes: lire(form, 'recettes'), charges: lire(form, 'charges'), interets: lire(form, 'interets'),
@@ -135,6 +145,7 @@ function afficher(zone, r) {
       tmi: Number(form.elements.tmi.value),
     });
     afficher(zone, r);
+    vue(true);
     zone.focus();
   });
 })();

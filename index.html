@@ -11,9 +11,9 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.8.2">
-<script type="module" src="js/site.js?v=0.8.2"></script>
-<script type="module" src="js/simulateur.js?v=0.8.2"></script>
+<link rel="stylesheet" href="css/site.css?v=0.8.3">
+<script type="module" src="js/site.js?v=0.8.3"></script>
+<script type="module" src="js/simulateur.js?v=0.8.3"></script>
 </head>
 <body class="s-page-bleue">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -129,10 +129,15 @@
         <option value="0">0 %</option><option value="0.11">11 %</option><option value="0.3" selected>30 %</option><option value="0.41">41 %</option><option value="0.45">45 %</option>
       </select>
     </div>
-    <div class="sim-large"><button type="submit" class="s-bouton">Voir le résultat</button></div>
+    <div class="sim-large sim-actions"><button type="submit" class="s-bouton">Voir le résultat</button><p class="sim-erreur" id="sim-erreur" role="alert" hidden></p></div>
   </form>
-  <div id="sim-resultat" class="sim-resultat" tabindex="-1" aria-live="polite"></div>
-  <p class="sim-suite"><a class="s-bouton" id="sim-commencer" href="app.html" hidden>Commencer avec l'appli</a></p>
+  <div id="sim-vue-resultat" class="sim-vue-resultat" hidden>
+    <div id="sim-resultat" class="sim-resultat" tabindex="-1" aria-live="polite"></div>
+    <p class="sim-suite">
+      <button type="button" class="sim-retour" id="sim-modifier">← Modifier mes réponses</button>
+      <a class="s-bouton" id="sim-commencer" href="app.html" hidden>Commencer avec l'appli</a>
+    </p>
+  </div>
 </dialog>
 
 <footer class="s-pied">
