@@ -270,12 +270,6 @@ a { color: var(--canard); }
 .sim-erreur { color: #B3261E; font-weight: 700; margin: 16px 0 0; }
 .sim-suite { margin: 18px 0 0; text-align: right; }
 @media (max-width: 640px) { .sim-form { grid-template-columns: 1fr; } .s-btn-simu { font-size: 15px; } }
-/* ---- bouton « Vidéos » identique au bouton « Micro ou réel ? » */
-.s-btn-videos { background: var(--citron); color: var(--canard); border: 1.5px solid var(--citron); }
-.s-btn-videos:hover { background: var(--citron); filter: brightness(1.05); }
-.s-btn-videos-icone { background: var(--canard); }
-.s-btn-videos-icone::after { border-color: transparent transparent transparent var(--citron); }
-.s-btn-videos:focus-visible { outline-color: #fff; }
 
 /* ---- simulateur sans défilement : formulaire compact sur 3 colonnes, le résultat remplace le formulaire */
 .s-dlg-simu { width: min(980px, 94vw); padding: 24px 28px; }
@@ -297,3 +291,9 @@ a { color: var(--canard); }
 .sim-retour:focus-visible { outline: 3px solid var(--citron); outline-offset: 2px; }
 @media (max-width: 900px) { .s-dlg-simu .sim-form { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .s-dlg-simu { padding: 18px 16px; } .s-dlg-simu .sim-form { grid-template-columns: 1fr; } .sim-suite { flex-direction: column-reverse; align-items: stretch; } .sim-suite .s-bouton { text-align: center; } }
+
+/* ---- bouton « Micro ou réel ? » identique au bouton « Vidéos d'une minute » (contour jaune, fond transparent) */
+.s-btn-simu { background: transparent; color: #fff; border: 1.5px solid var(--citron); }
+.s-btn-simu:hover { background: rgba(255, 255, 255, .08); filter: none; }
+.s-btn-simu:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.s-btn-simu-icone { background: var(--citron); color: var(--canard); }
