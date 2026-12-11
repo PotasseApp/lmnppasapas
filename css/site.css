@@ -183,3 +183,9 @@ a { color: var(--canard); }
 /* ---- pas de traits de séparation sur la page d'accueil */
 .s-chemin { border-bottom: 0; }
 .s-page-bleue .s-pied { border-top: 0; }
+/* ---- logo fidèle à la planche « Logo » : pastille à la hauteur du nom + traits, alignée en haut */
+.s-badge { align-self: flex-start; height: 38px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.s-nom .s-marches { height: 8px; align-items: flex-start; }
+@media (max-width: 560px) { .s-badge { height: 32px; } }
+.s-logo { align-items: flex-start; }
+.s-nom { justify-content: flex-start; }

@@ -295,3 +295,9 @@ body.vue-accueil .principal { flex-basis: 100%; }
 .logo .nom .marches i { flex: 1 1 0; width: auto; }
 .logo .slogan { margin: 0; line-height: 1; }
 .logo .nom span.tld { color: var(--citron); font-weight: 500; }
+/* ---- logo fidèle à la planche « Logo » : pastille à la hauteur du nom + traits, alignée en haut */
+.logo .badge { align-self: flex-start; height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.logo .nom .marches { height: 8px; align-items: flex-start; }
+@media (max-width: 640px) { .logo .badge { height: 30px; } }
+.logo { align-items: flex-start; }
+.logo .nom { justify-content: flex-start; }
