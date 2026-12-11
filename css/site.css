@@ -320,3 +320,27 @@ a { color: var(--canard); }
 .sim-actions { grid-column: 3; justify-self: center; align-self: end; display: flex; flex-direction: column; align-items: center; }
 .sim-actions .s-bouton { font-size: 20px; padding: 16px 36px; min-height: 56px; }
 @media (max-width: 900px) { .sim-actions { grid-column: 1 / -1; } }
+
+/* ===== v0.9.7 : écrans moyens (portables à 1280–1536 px de large, Windows à 125–150 %) ===== */
+@media (min-width: 1150px) and (max-width: 1351px) {
+  /* les 7 étapes tiennent sur une ligne, en plus compact */
+  .s-chemin ol { flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+  .s-chemin li { flex: 1 1 auto; font-size: 13px; }
+  .s-chemin li::before { width: 24px; height: 24px; font-size: 13px; margin-right: 6px; }
+  .s-chemin li:not(:last-child)::after { display: block; flex: 1 1 6px; min-width: 6px; margin: 0 8px; }
+  .s-chemin li .s-bulle { left: 0; right: auto; }
+  .s-chemin li .s-bulle::before { left: 12px; right: auto; }
+  .s-chemin li:nth-last-child(-n+2) .s-bulle { left: auto; right: 0; }
+  .s-chemin li:nth-last-child(-n+2) .s-bulle::before { left: auto; right: 12px; }
+  .s-page-bleue .s-chemin { padding-top: 10px; padding-bottom: 10px; }
+}
+@media (min-width: 1000px) and (max-width: 1600px) {
+  .s-heros { gap: 40px 56px; }
+  .s-heros h1 { font-size: clamp(40px, 4.2vw, 64px); }
+  .s-entete .s-logo { zoom: 1.15; }
+}
+@media (max-height: 820px) and (min-width: 1000px) {
+  /* écrans peu hauts : on resserre le haut de la page pour voir le formulaire sans défiler */
+  .s-heros { padding-top: 24px; }
+  .s-heros-texte { gap: 18px; }
+}

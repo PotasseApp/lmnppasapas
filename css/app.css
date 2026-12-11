@@ -403,3 +403,19 @@ h1 { position: relative; }
 .nl-quand input { accent-color: var(--citron); }
 .nl-quand label:focus-within { outline: 3px solid #F2C21B; outline-offset: 2px; }
 .nl-note { margin: 0; font-size: .9375rem; color: var(--gris); }
+
+/* ===== v0.9.7 : écrans moyens (portables à 1280–1536 px de large, Windows à 125–150 %) ===== */
+@media (max-width: 1500px) {
+  #btn-enregistrer .libelle-long { display: none; }
+  #btn-enregistrer .libelle-court { display: inline; }
+  .entete { gap: 12px 16px; }
+}
+@media (max-width: 1180px) {
+  .entete .dossier-nom { display: none; }
+}
+@media (max-width: 1000px) {
+  .btn-boite .libelle-long { display: none; }
+  .btn-boite .libelle-court { display: inline; }
+}
+/* Vidéo verticale : jamais plus haute que ~60 % de l'écran (portables peu hauts). */
+@media (min-width: 901px) { .video-cadre { width: auto; height: min(520px, 58vh); max-width: 100%; } }
