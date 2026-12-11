@@ -51,7 +51,7 @@ a { color: var(--canard); }
 .s-message { margin: 0; font-size: 15px; padding: 12px 14px; border-radius: 12px; }
 .s-message.erreur { background: #FBE6DF; color: var(--alerte); font-weight: 700; }
 .s-message.ok { background: #E3F1EC; color: var(--ok); }
-.s-prix { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--brume); padding-top: 14px; color: var(--gris); }
+.s-prix { margin: 0; display: flex; align-items: baseline; gap: 8px; border-top: 1px solid var(--brume); padding-top: 14px; color: var(--gris); font-size: 17px; }
 .s-prix strong { font-size: 32px; color: var(--canard); }
 
 .s-videos { max-width: 1240px; margin: 0 auto; padding: clamp(36px, 5vw, 56px) clamp(18px, 5vw, 56px) 0; }

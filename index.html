@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css">
-<script type="module" src="js/site.js"></script>
+<link rel="stylesheet" href="css/site.css?v=0.6.3">
+<script type="module" src="js/site.js?v=0.6.3"></script>
 </head>
 <body>
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -46,7 +46,7 @@
 
     <form class="s-carte" id="form-acces" novalidate aria-labelledby="t-acces">
       <h2 id="t-acces">Créer mon accès</h2>
-      <p class="s-note">Essayez gratuitement. Vous payez seulement quand votre liasse est prête.</p>
+      <p class="s-note">Essayez gratuitement. Vous payez seulement pour accéder à votre liasse.</p>
       <div class="s-champ">
         <label for="s-mail">Votre adresse mail</label>
         <input id="s-mail" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="vous@exemple.fr">
@@ -54,7 +54,7 @@
       <label class="s-case"><input type="checkbox" id="s-cgu" required> <span>J'accepte les conditions d'utilisation. Mon adresse sert seulement à mon accès, jamais mes chiffres.</span></label>
       <button class="s-bouton" type="submit">Recevoir mon lien d'accès</button>
       <p class="s-message" id="s-message" role="status" aria-live="polite"></p>
-      <div class="s-prix"><span>Par déclaration</span><strong>39 €</strong></div>
+      <p class="s-prix"><strong>39 €</strong> <span>par déclaration</span></p>
     </form>
   </section>
 

@@ -1,6 +1,6 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Il ne voit jamais les données du dossier, qui restent dans la page et dans le fichier de l'utilisateur.
-const VERSION = 'lmnp-pas-a-pas-v0.6.2';
+const VERSION = 'lmnp-pas-a-pas-v0.6.3';
 const FICHIERS = [
   './',
   './index.html',
@@ -56,6 +56,6 @@ self.addEventListener('fetch', (e) => {
       if (r.ok && r.type === 'basic') { const copie = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copie)); }
       return r;
     })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('./app.html')))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./app.html')))
   );
 });
