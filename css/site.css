@@ -226,3 +226,8 @@ a { color: var(--canard); }
 .s-page-bleue .s-pied { position: relative; top: -8px; }
 .s-page-bleue .s-pied p { position: relative; top: -6px; }
 .s-page-bleue .s-pied p:first-child { top: -11px; }
+/* « ? » discrets, pleinement visibles au survol de l'étape ; titre remonté */
+.s-aide { opacity: .45; border-width: 1px; transition: opacity .15s; }
+.s-chemin li:hover .s-aide, .s-chemin li:focus .s-aide { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .s-aide { transition: none; } }
+#t-heros { position: relative; top: -8px; }
