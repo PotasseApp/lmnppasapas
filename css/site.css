@@ -202,3 +202,23 @@ a { color: var(--canard); }
 .s-page-bleue .s-pied { padding: 16px 0; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 1.2em; text-align: center; line-height: 1.4; }
 .s-page-bleue .s-pied p { margin: 0; line-height: 1.3; }
 @media (max-width: 560px) { .s-entete { display: flex; flex-wrap: wrap; } }
+
+/* ---- retouches de la maquette (11/12, matin) */
+/* « ? » en petit cercle, en exposant, collé au nom de l'étape */
+.s-aide { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.5em; height: 1.5em; margin-left: .04em; border: 1.5px solid currentColor; border-radius: 50%; font-size: .6em; font-weight: 700; line-height: 1; position: relative; top: -.9em; align-self: flex-start; }
+.s-chemin li { gap: 0; }
+.s-chemin li::before { margin-right: 8px; }
+@media (min-width: 1352px) {
+  /* bulles au-dessus de l'étape, centrées */
+  .s-chemin .s-bulle, .s-chemin li:nth-last-child(-n+2) .s-bulle { top: auto; bottom: calc(100% + 12px); left: 50%; right: auto; transform: translateX(-50%); }
+  .s-chemin li:hover .s-bulle, .s-chemin li:focus .s-bulle { transform: translateX(-50%); }
+  .s-chemin .s-bulle::before, .s-chemin li:nth-last-child(-n+2) .s-bulle::before { top: auto; bottom: -6px; left: calc(50% - 6px); right: auto; }
+  .s-page-bleue .s-chemin { padding-top: 38px; padding-bottom: 14px; }
+}
+#t-heros { line-height: 1.3; }
+.s-heros .s-bouton-clair { display: inline-flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; }
+/* « J'ai déjà l'appli » discret, sur la ligne du prix, tout à droite */
+.s-lien-acces-bas { font-size: .875rem; font-weight: 400; color: #6B7280; text-decoration-color: rgba(107, 114, 128, .45); margin: 0 0 0 auto; }
+.s-lien-acces-bas:hover { color: #4B5563; }
+/* pied de page : phrases les unes sous les autres, centrées */
+.s-page-bleue .s-pied { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 6px; }
