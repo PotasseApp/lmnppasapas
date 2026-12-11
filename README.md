@@ -79,6 +79,10 @@ tests/                tests du moteur (données fictives)
 
 LMNP pas à pas est un logiciel : c'est l'utilisateur qui tient sa comptabilité. L'appli explique les règles en général. Elle ne donne pas de conseil personnalisé et ne remplace pas un expert-comptable.
 
+## Sécurité
+
+Voir `SECURITY.md` : modèle de menace, protections en place et règles pour tout nouveau code.
+
 ## Droits
 
 © 2026 LMNP pas à pas — tous droits réservés. Voir le fichier `LICENSE`.

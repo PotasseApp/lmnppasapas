@@ -38,7 +38,9 @@ export function verifierFichier(f) {
   if (!f) return 'Choisissez d’abord un fichier.';
   const type = String(f.type || '');
   const ext = extension(f.name, type);
-  const accepte = type === 'application/pdf' || type.startsWith('image/') || /^\.(pdf|jpe?g|png|heic|heif|webp|gif|tiff?)$/.test(ext);
+  // Images matricielles seulement : un SVG peut contenir du script, il est refusé.
+  if (type === 'image/svg+xml' || ext === '.svg' || ext === '.svgz') return 'Les images SVG ne sont pas acceptées : utilisez un PDF ou une photo (JPEG, PNG).';
+  const accepte = type === 'application/pdf' || /^image\/(jpeg|png|gif|webp|heic|heif|tiff)$/.test(type) || /^\.(pdf|jpe?g|png|heic|heif|webp|gif|tiff?)$/.test(ext);
   if (!accepte) return 'Ce fichier n’est ni un PDF ni une image (photo).';
   if (!(f.size > 0)) return 'Ce fichier est vide.';
   if (f.size > TAILLE_MAX) return `Ce fichier dépasse 10 Mo (${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo). Réduisez-le ou scannez-le en qualité plus faible.`;
@@ -233,4 +235,21 @@ export async function lireDansDossier(racine, chemin) {
   } catch {
     throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}`);
   }
+}
+
+/**
+ * Type sous lequel un justificatif peut s'ouvrir sans risque dans un onglet de l'appli.
+ * PDF et images matricielles seulement, d'après le CONTENU du fichier (signature), pas d'après son nom :
+ * un fichier HTML ou SVG renommé en .pdf ne s'exécutera jamais dans l'origine de l'appli.
+ * Renvoie null pour tout le reste (le fichier est alors téléchargé, pas affiché).
+ */
+export async function typeOuvrableSur(fichier) {
+  const t = new Uint8Array(await fichier.slice(0, 16).arrayBuffer());
+  const debut = (...octets) => octets.every((o, i) => t[i] === o);
+  if (debut(0x25, 0x50, 0x44, 0x46, 0x2d)) return 'application/pdf';                  // %PDF-
+  if (debut(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (debut(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (debut(0x47, 0x49, 0x46, 0x38)) return 'image/gif';                                // GIF8
+  if (debut(0x52, 0x49, 0x46, 0x46) && t[8] === 0x57 && t[9] === 0x45 && t[10] === 0x42 && t[11] === 0x50) return 'image/webp';
+  return null;
 }

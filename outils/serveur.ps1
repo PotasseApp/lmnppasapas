@@ -8,7 +8,7 @@ $types = @{
   '.html' = 'text/html; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'
   '.mjs' = 'text/javascript; charset=utf-8'; '.json' = 'application/json'; '.webmanifest' = 'application/manifest+json'
   '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.ico' = 'image/x-icon'
-  '.woff2' = 'font/woff2'; '.txt' = 'text/plain; charset=utf-8'; '.md' = 'text/plain; charset=utf-8'
+  '.woff2' = 'font/woff2'
 }
 $ecoute = New-Object System.Net.HttpListener
 $adresse = "http://localhost:$Port/"
@@ -27,15 +27,27 @@ while ($ecoute.IsListening) {
   try { $ctx = $ecoute.GetContext() } catch { break }
   $rep = $ctx.Response
   try {
+    # En-têtes de sécurité sur chaque réponse
+    $rep.Headers.Add('X-Content-Type-Options', 'nosniff')
+    $rep.Headers.Add('Referrer-Policy', 'no-referrer')
+    $rep.Headers.Add('X-Frame-Options', 'DENY')
+    $rep.Headers.Add('Cross-Origin-Opener-Policy', 'same-origin')
+    $rep.Headers.Add('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+    $rep.Headers.Add('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'")
+    # Lecture seulement
+    if ($ctx.Request.HttpMethod -ne 'GET' -and $ctx.Request.HttpMethod -ne 'HEAD') { $rep.StatusCode = 405; continue }
+    # Seuls les appels venant de cet ordinateur sont servis
+    if (-not $ctx.Request.IsLocal) { $rep.StatusCode = 403; continue }
     $chemin = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
     if ($chemin -eq '') { $chemin = 'index.html' }
     $fichier = [System.IO.Path]::GetFullPath((Join-Path $racine $chemin))
     # Refuse tout chemin qui sortirait du dossier de l'appli, et les dossiers cachés (.git…)
     if (-not $fichier.StartsWith($racine, [StringComparison]::OrdinalIgnoreCase) -or $chemin -match '(^|[\\/])\.') {
       $rep.StatusCode = 403
-    } elseif (Test-Path $fichier -PathType Leaf) {
+    } elseif ((Test-Path $fichier -PathType Leaf) -and $types.ContainsKey([System.IO.Path]::GetExtension($fichier).ToLower()) -and $chemin -notmatch '^(outils|tests)[\\/]') {
+      # Liste blanche : seuls les fichiers de l'appli (html, css, js, polices, images…) sont servis, jamais les scripts du lanceur
       $ext = [System.IO.Path]::GetExtension($fichier).ToLower()
-      $rep.ContentType = if ($types.ContainsKey($ext)) { $types[$ext] } else { 'application/octet-stream' }
+      $rep.ContentType = $types[$ext]
       $rep.Headers.Add('Cache-Control', 'no-cache')
       $octets = [System.IO.File]::ReadAllBytes($fichier)
       $rep.ContentLength64 = $octets.Length

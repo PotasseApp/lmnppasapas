@@ -7,8 +7,7 @@ import { CAT } from '../categories.js';
 import {
   SANS_JUSTIF, verifierFichier, cheminJustificatif, appliquerJustificatif, recurrencesPeriode,
   lignesSansJustificatif, aUnFichier, apiDossierDisponible, memoriserDossier, lireDossierMemorise,
-  permission, copierDansDossier, lireDansDossier,
-} from '../justificatifs.js';
+  permission, copierDansDossier, lireDansDossier, typeOuvrableSur } from '../justificatifs.js';
 
 // État de l'écran (gardé ici : le HTML est recalculé à chaque modification du dossier)
 const etat = {
@@ -27,7 +26,7 @@ let ctxCourant = null;
 const nomCat = (id) => (CAT[id] ? CAT[id].label : 'Sans catégorie');
 const taille = (o) => (o < 1048576 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1048576).toFixed(1).replace('.', ',')} Mo`);
 const montant = (m) => (typeof m === 'number' ? euros(m, 2) : '—');
-const estLien = (s) => /^https?:\/\//i.test(String(s || ''));
+const estLien = (s) => /^https:\/\/[^\s<>"']+$/i.test(String(s || '')); // https seulement : ni http, ni javascript:, ni data:
 
 function lignesTriees(d) {
   return [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -192,9 +191,19 @@ async function ouvrirChemin(chemin, ctx) {
   if (etat.perm !== 'granted') { ctx.rendre(); return ctx.toast('L’accès au dossier a été refusé.'); }
   try {
     const f = await lireDansDossier(etat.racine, chemin);
-    const url = URL.createObjectURL(f);
-    const w = window.open(url, '_blank');
-    if (!w) ctx.toast('Le navigateur a bloqué l’ouverture d’un nouvel onglet. Autorisez les fenêtres pour cette appli.');
+    // Sécurité : on n'affiche que des PDF et des images reconnus à leur contenu, sous un type imposé.
+    // Tout autre fichier est téléchargé, jamais affiché dans l'origine de l'appli.
+    const type = await typeOuvrableSur(f);
+    const url = URL.createObjectURL(type ? new Blob([f], { type }) : new Blob([f], { type: 'application/octet-stream' }));
+    if (type) {
+      const w = window.open(url, '_blank', 'noopener');
+      if (!w) ctx.toast('Le navigateur a bloqué l’ouverture d’un nouvel onglet. Autorisez les fenêtres pour cette appli.');
+    } else {
+      const a = document.createElement('a');
+      a.href = url; a.download = f.name; a.rel = 'noopener';
+      document.body.append(a); a.click(); a.remove();
+      ctx.toast('Ce fichier n’est ni un PDF ni une image reconnue : il est téléchargé au lieu d’être affiché.');
+    }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { ctx.toast(e.message); }
 }

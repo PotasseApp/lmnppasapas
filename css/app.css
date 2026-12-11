@@ -202,7 +202,8 @@ table.grille { border-collapse: collapse; width: 100%; }
 .menu-liste { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(10, 66, 71, .18); padding: 6px; min-width: 230px; display: flex; flex-direction: column; }
 .menu-item { text-align: left; border: 0; background: transparent; padding: 12px 14px; border-radius: 8px; color: var(--encre); cursor: pointer; min-height: 44px; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--fond); }
-#btn-nouveau { color: var(--alerte); border-top: 1px solid var(--brume); border-radius: 0 0 8px 8px; }
+#btn-nouveau { border-top: 1px solid var(--brume); }
+#btn-effacer { color: var(--alerte); }
 
 /* Lien tableau de bord en tête de la navigation */
 .accueil-lien { margin-bottom: 10px; font-weight: 700; }

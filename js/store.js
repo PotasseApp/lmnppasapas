@@ -2,6 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
 import { dossierVide } from './engine.js';
+import { CATEGORIES } from './categories.js';
 
 const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
 const ecouteurs = new Set();
@@ -24,18 +25,79 @@ export function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-/** Complète un dossier lu (fichier ancien ou incomplet) avec les valeurs par défaut. */
+// ------------------------------------------------------------ lecture stricte d'un dossier
+// Un fichier .lmnp vient de l'extérieur : il peut être abîmé ou piégé. Chaque champ est donc
+// reconstruit selon le schéma attendu (type, longueur, format) ; tout le reste est ignoré.
+export const TAILLE_MAX_DOSSIER = 5 * 1024 * 1024;   // 5 Mo : un vrai dossier pèse quelques dizaines de Ko
+const MAX = { journal: 5000, immos: 500, recurrences: 200, liasse: 2000 };
+const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
+// Caractères de contrôle et marques de direction (qui peuvent maquiller un texte) retirés.
+const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
+
+const txt = (x, max = 300) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(INVISIBLES, '').slice(0, max) : '');
+const nb = (x) => {
+  if (x === null || x === undefined || x === '') return null;
+  const n = typeof x === 'number' ? x : Number(String(x).replace(/\s| |€/g, '').replace(',', '.'));
+  return Number.isFinite(n) && Math.abs(n) < 1e12 ? n : null;
+};
+const date = (x) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '');
+const choixDe = (x, liste, defaut = '') => (liste.includes(x) ? x : defaut);
+const bool = (x) => x === true || x === 'true';
+function idSur(x, vus) {
+  let id = typeof x === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(x) && !CLES_INTERDITES.has(x) ? x : uid();
+  while (vus.has(id)) id = uid();
+  vus.add(id);
+  return id;
+}
+const liste = (x, max) => (Array.isArray(x) ? x.slice(0, max).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) : []);
+
+/** Reconstruit un dossier sûr à partir d'un objet lu (fichier, brouillon). Lève une erreur si ce n'est pas un dossier. */
 export function normaliser(brut) {
-  if (!brut || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
-  const base = dossierVide(Number(brut.annee) || undefined);
-  const d = { ...base, ...brut };
-  for (const k of ['bien', 'reprise', 'foyer', 'emprunt', 'gestion', 'source']) d[k] = { ...base[k], ...(brut[k] || {}) };
-  const mois = Array.isArray(d.emprunt.mois) ? d.emprunt.mois : [];
-  d.emprunt.mois = Array.from({ length: 12 }, (_, i) => ({ capital: null, interets: null, assurance: null, ...(mois[i] || {}) }));
-  d.journal = (Array.isArray(brut.journal) ? brut.journal : []).map((l) => ({ id: l.id || uid(), date: '', libelle: '', categorie: '', montant: null, justificatif: '', remarque: '', ...l }));
-  d.immos = (Array.isArray(brut.immos) ? brut.immos : []).map((i) => ({ id: i.id || uid(), designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: null, cumulDebut: 0, ...i }));
-  d.recurrences = Array.isArray(brut.recurrences) ? brut.recurrences : [];
-  d.liasseFaites = brut.liasseFaites && typeof brut.liasseFaites === 'object' ? brut.liasseFaites : {};
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut) || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
+  const annee = Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100 ? Number(brut.annee) : undefined;
+  const d = dossierVide(annee);
+  const o = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const B = o(brut.bien), R = o(brut.reprise), F = o(brut.foyer), E = o(brut.emprunt), G = o(brut.gestion), S = o(brut.source);
+
+  for (const k of Object.keys(d.bien)) d.bien[k] = txt(B[k], 200) || d.bien[k];
+  for (const k of Object.keys(d.reprise)) d.reprise[k] = nb(R[k]) ?? 0;
+  for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
+  for (const k of ['seuilLMP', 'seuilAlerte', 'seuilImmo']) d.foyer[k] = nb(F[k]) ?? d.foyer[k];
+  d.optionSuperSimplifiee = brut.optionSuperSimplifiee === true ? true : (brut.optionSuperSimplifiee === false ? false : null);
+
+  const mois = Array.isArray(E.mois) ? E.mois : [];
+  d.emprunt.mois = Array.from({ length: 12 }, (_, i) => { const m = o(mois[i]); return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) }; });
+  d.emprunt.crdBanque = nb(E.crdBanque);
+
+  for (const k of Object.keys(d.gestion)) {
+    d.gestion[k] = ['loyerHC', 'charges', 'depot', 'jourPaiement'].includes(k) ? nb(G[k]) : (k === 'bailDebut' ? date(G[k]) : txt(G[k], 200));
+  }
+  d.source = { annee: Number.isInteger(S.annee) ? S.annee : null, date: date(S.date) || null };
+
+  const vusJ = new Set();
+  d.journal = liste(brut.journal, MAX.journal).map((l) => ({
+    id: idSur(l.id, vusJ), date: date(l.date), libelle: txt(l.libelle, 200), categorie: choixDe(l.categorie, CATEGORIES.map((c) => c.id)),
+    montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500),
+    ...(typeof l.ref === 'string' && /^R\d{1,5}\|\d{4}-\d{2}-\d{2}$/.test(l.ref) ? { ref: l.ref } : {}),
+  }));
+  const vusI = new Set();
+  d.immos = liste(brut.immos, MAX.immos).map((i) => ({
+    id: idSur(i.id, vusI), designation: txt(i.designation, 200), poste: choixDe(i.poste, ['terrains', 'constructions', 'autres'], 'autres'),
+    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0,
+  }));
+  const vusR = new Set();
+  d.recurrences = liste(brut.recurrences, MAX.recurrences).map((r) => ({
+    id: typeof r.id === 'string' && /^R\d{1,5}$/.test(r.id) && !vusR.has(r.id) ? (vusR.add(r.id), r.id) : '',
+    active: r.active === undefined ? true : (typeof r.active === 'string' ? r.active.trim().toLowerCase() !== 'non' : r.active !== false),
+    libelle: txt(r.libelle, 200), categorie: choixDe(r.categorie, CATEGORIES.map((c) => c.id)),
+    frequence: choixDe(r.frequence, ['mensuelle', 'trimestrielle', 'semestrielle', 'annuelle', 'dates']),
+    debut: date(r.debut), fin: date(r.fin), variable: bool(r.variable), montant: nb(r.montant),
+    justif: choixDe(r.justif, ['echeance', 'periode', 'aucun'], 'echeance'), dates: txt(r.dates, 300),
+    lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua),
+  }));
+  d.liasseFaites = {};
+  const LF = o(brut.liasseFaites);
+  for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;
   return d;
 }
 
@@ -46,23 +108,33 @@ function chargerBrouillon() {
   } catch { return null; }
 }
 
+/** Efface la copie de travail gardée par le navigateur (ordinateur partagé). Le fichier .lmnp n'est pas touché. */
+export function effacerBrouillon() {
+  try { localStorage.removeItem(CLE_BROUILLON); } catch { /* rien à effacer */ }
+}
+
 function enregistrerBrouillon() {
   try { localStorage.setItem(CLE_BROUILLON, JSON.stringify(store.dossier)); } catch { /* stockage indisponible : le fichier reste la référence */ }
 }
 
 /** Modifie une valeur du dossier. Chemin : "bien.nom", "emprunt.mois.3.capital", "journal#<id>.montant". */
 export function modifier(chemin, valeur) {
-  const morceaux = chemin.split('.');
+  const morceaux = String(chemin).split('.');
+  // Un chemin ne peut viser que les données du dossier, jamais les objets internes du navigateur.
+  if (morceaux.some((m) => m.split('#').some((x) => CLES_INTERDITES.has(x)))) return;
   let cible = store.dossier;
   for (let i = 0; i < morceaux.length - 1; i++) {
     const m = morceaux[i];
     if (m.includes('#')) {
       const [liste, id] = m.split('#');
-      cible = cible[liste].find((x) => x.id === id);
-    } else cible = cible[m];
+      cible = Array.isArray(cible[liste]) ? cible[liste].find((x) => x.id === id) : null;
+    } else cible = Object.prototype.hasOwnProperty.call(cible, m) ? cible[m] : null;
     if (!cible) return;
   }
-  cible[morceaux.at(-1)] = valeur;
+  const cle = morceaux.at(-1);
+  // Seuls les champs qui existent déjà dans le dossier peuvent être modifiés.
+  if (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function') return;
+  cible[cle] = valeur;
   changer();
 }
 
@@ -176,6 +248,7 @@ function terminer() {
 }
 
 export async function ouvrirDepuisFichier(file, handle = null) {
+  if (file.size > TAILLE_MAX_DOSSIER) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
   const texte = await file.text();
   let brut;
   try { brut = JSON.parse(texte); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }

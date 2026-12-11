@@ -1,7 +1,7 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
-import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto } from './store.js';
+import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon } from './store.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ } from './ui.js';
 import { MODULES } from './vues/index.js';
@@ -410,6 +410,18 @@ $('#btn-enregistrer').addEventListener('click', async () => {
 $('#btn-enregistrer-sous').addEventListener('click', async () => {
   $('#menu-dossier').open = false;
   if (await enregistrer({ sous: true })) toast('Dossier enregistré sur votre ordinateur.');
+});
+$('#btn-effacer').addEventListener('click', () => {
+  $('#menu-dossier').open = false;
+  const msg = store.modifie && !store.auto
+    ? 'Des modifications ne sont pas enregistrées dans votre fichier : elles seront perdues. Effacer quand même ce dossier de ce navigateur ?'
+    : 'Effacer ce dossier de ce navigateur ? Votre fichier .lmnp sur l\'ordinateur n\'est pas touché. À faire sur un ordinateur partagé, avant de partir.';
+  if (!confirm(msg)) return;
+  remplacer(dossierVide());
+  effacerBrouillon();
+  store.modifie = false;
+  allerA('accueil');
+  toast('Ce navigateur ne garde plus aucune donnée de ce dossier.');
 });
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });

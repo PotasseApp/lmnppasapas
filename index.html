@@ -6,7 +6,8 @@
 <title>LMNP pas à pas — la compta de votre meublé, étape par étape</title>
 <meta name="description" content="Faites vous-même la comptabilité et la liasse fiscale de votre location meublée (LMNP au réel). Vos chiffres ne quittent jamais votre ordinateur.">
 <meta name="theme-color" content="#0F5C63">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
@@ -35,6 +36,7 @@
       <button class="menu-item" id="btn-ouvrir" type="button">Ouvrir un dossier…</button>
       <button class="menu-item" id="btn-enregistrer-sous" type="button">Enregistrer sous…</button>
       <button class="menu-item" id="btn-nouveau" type="button">Nouveau dossier</button>
+      <button class="menu-item" id="btn-effacer" type="button">Effacer de ce navigateur</button>
     </div>
   </details>
   <button class="bouton citron" id="btn-enregistrer" type="button"><span class="pastille-modif" aria-hidden="true"></span><span class="libelle-long">Enregistrer sur mon ordinateur</span><span class="libelle-court">Enregistrer</span></button>
