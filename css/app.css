@@ -281,3 +281,7 @@ body.vue-accueil .principal { flex-basis: 100%; }
 .fil-marche.faite { background: var(--canard); }
 .fil-marche.ici { background: var(--citron); box-shadow: 0 0 0 2px var(--canard) inset; }
 .fil-ou { font-size: 14px; color: var(--gris); font-weight: 700; }
+
+/* ---- slogan sous le logo */
+.logo .slogan { color: var(--brume); font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 13px; font-style: italic; line-height: 1.2; margin-top: 2px; }
+@media (max-width: 560px) { .logo .slogan { font-size: 12px; } }

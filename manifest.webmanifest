@@ -1,7 +1,7 @@
 {
   "name": "LMNP pas à pas",
   "short_name": "LMNP pas à pas",
-  "description": "La compta de votre meublé, étape par étape.",
+  "description": "Votre déclaration LMNP, sans faux pas.",
   "lang": "fr",
   "start_url": "./index.html",
   "scope": "./",

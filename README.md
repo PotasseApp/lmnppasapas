@@ -1,6 +1,6 @@
 # LMNP pas à pas
 
-**La compta de votre meublé, étape par étape.**
+**Votre déclaration, sans faux pas.**
 
 Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fiscale d'une location meublée non professionnelle (LMNP) au régime réel simplifié.
 
