@@ -1,10 +1,11 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
-import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid } from './store.js';
+import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto } from './store.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ } from './ui.js';
 import { MODULES } from './vues/index.js';
+import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 export { lireNombre };
 
 // ---------------------------------------------------------------- étapes
@@ -253,6 +254,41 @@ function rendreAside() {
 `;
 }
 
+// ---------------------------------------------------------------- bulles d'aide « ? »
+let nBulle = 0;
+function bullesAide(racine) {
+  racine.querySelectorAll('.champ > .aide, .champ > fieldset + .aide').forEach((span) => {
+    const champEl = span.closest('.champ');
+    const label = champEl.querySelector('label, legend');
+    if (!label || !span.textContent.trim()) return;
+    const id = 'bulle-' + (++nBulle);
+    const tete = document.createElement('div');
+    tete.className = 'champ-tete';
+    label.replaceWith(tete);
+    tete.append(label);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'bulle-btn';
+    btn.textContent = '?';
+    btn.setAttribute('aria-label', 'Aide : ' + label.textContent.trim());
+    btn.setAttribute('aria-describedby', id);
+    btn.setAttribute('aria-expanded', 'false');
+    const bulle = document.createElement('div');
+    bulle.className = 'bulle';
+    bulle.id = id;
+    bulle.setAttribute('role', 'tooltip');
+    bulle.innerHTML = span.innerHTML; // texte écrit par l'appli, déjà échappé
+    tete.append(btn, bulle);
+    span.remove();
+  });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.bulle-btn');
+  document.querySelectorAll('.bulle-btn[aria-expanded="true"]').forEach((x) => { if (x !== b) x.setAttribute('aria-expanded', 'false'); });
+  if (b) b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.bulle-btn[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false')); });
+
 // ---------------------------------------------------------------- rendu global
 function rendre() {
   resultat = calculer(store.dossier);
@@ -260,15 +296,19 @@ function rendre() {
   const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
   $('#principal').innerHTML = mod ? mod.rendre(ctx) : VUES[etape]();
+  bullesAide($('#principal'));
   rendreEtapes();
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
   else rendreAside();
   $('#dossier-nom').textContent = `${store.dossier.bien.nom || 'Nouveau dossier'} · exercice ${store.dossier.annee}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
   $('#btn-enregistrer').title = store.modifie ? 'Des modifications ne sont pas encore enregistrées dans votre fichier' : 'Dossier enregistré';
-  $('#etat-sauvegarde').textContent = store.modifie
-    ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Pensez à enregistrer votre dossier sur votre ordinateur.')
-    : (store.derniereSauvegarde ? `Enregistré à ${store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : '');
+  const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  $('#etat-sauvegarde').textContent = store.erreurAuto
+    || (store.auto ? (store.modifie ? 'Enregistrement…' : `Enregistré automatiquement dans ${store.nomFichier}${heure ? ' à ' + heure : ''}.`)
+    : (store.modifie ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Enregistrez votre dossier une fois : ensuite, tout s\'enregistre automatiquement (Chrome, Edge).')
+    : (heure ? `Enregistré à ${heure}.` : '')));
+  $('#etat-sauvegarde').classList.toggle('alerte-sauvegarde', !!store.erreurAuto);
   if (focus) {
     const el = focus.bind ? document.querySelector(`[data-bind="${CSS.escape(focus.bind)}"]`) : document.getElementById(focus.id);
     if (el && el !== document.activeElement) el.focus({ preventScroll: true });
@@ -318,13 +358,7 @@ document.addEventListener('click', (e) => {
     store.dossier.immos = store.dossier.immos.filter((l) => l.id !== b.dataset.supprImmo);
     return changer();
   }
-  if (b.id === 'ajout-journal') {
-    const id = uid();
-    store.dossier.journal.push({ id, date: `${store.dossier.annee}-01-01`, libelle: '', categorie: '', montant: null, justificatif: '', remarque: '' });
-    changer();
-    document.querySelector(`[data-bind="journal#${id}.libelle"]`)?.focus();
-    return;
-  }
+  if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
   if (b.id === 'ajout-immo') {
     const id = uid();
     store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0 });
@@ -373,7 +407,9 @@ $('#btn-ouvrir').addEventListener('click', async () => {
     try {
       const [h] = await window.showOpenFilePicker({ types: [{ description: 'Dossier LMNP pas à pas', accept: { 'application/json': ['.lmnp', '.json'] } }] });
       await ouvrirDepuisFichier(await h.getFile(), h);
-      return toast('Dossier ouvert.');
+      const auto = await activerAuto(h);
+      rendre();
+      return toast(auto ? 'Dossier ouvert. Vos modifications s\'enregistreront toutes seules dans ce fichier.' : 'Dossier ouvert.');
     } catch (e) { if (e.name === 'AbortError') return; if (e.message) return toast(e.message); }
   }
   $('#fichier').click();

@@ -12,6 +12,9 @@ export const store = {
   nomFichier: null,
   modifie: false,
   derniereSauvegarde: null,
+  // Enregistrement automatique : actif quand le navigateur a une poignée d'écriture sur le fichier (Chrome, Edge)
+  auto: false,
+  erreurAuto: '',
 };
 
 export function abonner(fn) { ecouteurs.add(fn); }
@@ -67,11 +70,60 @@ export function changer() {
   store.modifie = true;
   enregistrerBrouillon();
   notifier();
+  programmerAuto();
+}
+
+// ------------------------------------------------------------ enregistrement automatique
+let minuterie = null;
+let enCours = false;
+
+function programmerAuto() {
+  if (!store.auto || !store.fichier) return;
+  clearTimeout(minuterie);
+  minuterie = setTimeout(ecrireAuto, 1200);
+}
+
+async function ecrireAuto() {
+  if (!store.auto || !store.fichier || !store.modifie) return;
+  if (enCours) { programmerAuto(); return; }
+  enCours = true;
+  try {
+    const perm = store.fichier.queryPermission ? await store.fichier.queryPermission({ mode: 'readwrite' }) : 'granted';
+    if (perm !== 'granted') throw new Error('permission');
+    await ecrireFichier(store.fichier, JSON.stringify(store.dossier, null, 2));
+    store.erreurAuto = '';
+    terminer();
+  } catch {
+    store.auto = false;
+    store.erreurAuto = 'L\'enregistrement automatique s\'est arrêté : cliquez sur Enregistrer pour le relancer.';
+    notifier();
+  } finally {
+    enCours = false;
+  }
+}
+
+async function ecrireFichier(handle, texte) {
+  const w = await handle.createWritable();
+  await w.write(texte);
+  await w.close();
+}
+
+/** Active l'enregistrement automatique sur une poignée de fichier (à appeler pendant un geste de l'utilisateur). */
+export async function activerAuto(handle) {
+  if (!handle || !handle.createWritable) return false;
+  try {
+    let perm = handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'granted';
+    if (perm !== 'granted' && handle.requestPermission) perm = await handle.requestPermission({ mode: 'readwrite' });
+    store.auto = perm === 'granted';
+  } catch { store.auto = false; }
+  store.erreurAuto = '';
+  return store.auto;
 }
 
 export function remplacer(dossier, { fichier = null, nomFichier = null } = {}) {
   store.dossier = dossier;
   store.fichier = fichier;
+  if (!fichier) store.auto = false;
   store.nomFichier = nomFichier;
   store.modifie = false;
   enregistrerBrouillon();
@@ -95,9 +147,9 @@ export async function enregistrer({ sous = false } = {}) {
         });
         store.nomFichier = store.fichier.name;
       }
-      const w = await store.fichier.createWritable();
-      await w.write(texte);
-      await w.close();
+      await ecrireFichier(store.fichier, texte);
+      store.auto = true;            // les prochaines modifications s'enregistrent toutes seules
+      store.erreurAuto = '';
       return terminer();
     } catch (e) {
       if (e && e.name === 'AbortError') return false;

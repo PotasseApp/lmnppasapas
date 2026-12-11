@@ -8,7 +8,6 @@ import reglages from './reglages.js';
 import justificatifs from './justificatifs.js';
 import formulaires from './formulaires.js';
 import annee from './annee.js';
-import guide from './guide.js';
 import categories from './categories.js';
 
-export const MODULES = [accueil, recurrences, reglages, justificatifs, formulaires, annee, guide, categories];
+export const MODULES = [accueil, recurrences, reglages, justificatifs, formulaires, annee, categories];

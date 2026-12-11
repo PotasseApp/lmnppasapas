@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.2.0 — reprise complète du classeur de référence
+## État : v0.3.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -30,7 +30,9 @@ Le moteur (`js/engine.js`) reprend les formules du classeur de référence audit
 - **Justificatifs** : copie de chaque facture dans un dossier de votre ordinateur, rangée par année et catégorie.
 - **Formulaires PDF** : 2031, 2033-A à G et trois annexes, au format des formulaires, à imprimer ou garder en PDF.
 - **Année suivante** : nouveau dossier N+1 avec les soldes repris, et mise à jour des soldes d'ouverture.
-- **Mode d'emploi** et **Catégories** : l'aide complète.
+- **Catégories** : l'aide-mémoire du journal.
+
+L'aide se trouve à côté de chaque case : survolez ou touchez le **?**. La fenêtre « Nouvelle ligne » guide la saisie d'une recette ou d'une dépense. Une fois le dossier enregistré dans un fichier (Chrome, Edge), chaque modification s'y enregistre automatiquement.
 
 ### Pas encore fait
 

@@ -42,6 +42,6 @@ export default {
       <p><strong>Ligne 2033-B :</strong> la case du compte de résultat où le montant est reporté. 218 : recettes ; 230 : autres produits ; 242 : charges externes ; 244 : impôts et taxes.</p>
       <p><strong>Plafond 39 C :</strong> en LMNP, l’amortissement ne peut pas créer de déficit. Les charges marquées « Oui » réduisent la part d’amortissement déductible ; le reste est mis de côté pour les années suivantes.</p>
       <p><strong>Réintégrée :</strong> comptée en charge, puis ajoutée au résultat fiscal car non déductible.</p></div>
-      <div class="encart"><h3>Un doute sur une dépense ?</h3><p>Lisez « Quelle catégorie ? » et « Charge ou immobilisation ? » dans le mode d’emploi. <button type="button" class="bouton" data-vue="guide">Ouvrir le mode d’emploi</button></p></div>`;
+      <div class="encart"><h3>Un doute sur une dépense ?</h3><p>Un objet de plus de 500 € ou des travaux qui améliorent le logement ne sont pas des charges : choisissez « Achat amortissable » et ajoutez le bien à l’étape 5.</p></div>`;
   },
 };
