@@ -101,7 +101,7 @@ a { color: var(--canard); }
 .s-chemin li:nth-last-child(-n+2) .s-bulle::before { left: auto; right: 12px; }
 .s-chemin li:hover .s-bulle, .s-chemin li:focus .s-bulle { opacity: 1; visibility: visible; transform: none; }
 @media (prefers-reduced-motion: reduce) { .s-bulle { transition: none; } }
-@media (max-width: 900px) {
+@media (max-width: 1351px) {
   .s-chemin ol { flex-wrap: wrap; gap: 10px 14px; justify-content: flex-start; }
   .s-chemin li { flex: 0 0 auto; }
   .s-chemin li:not(:last-child)::after { display: none; }
@@ -189,3 +189,16 @@ a { color: var(--canard); }
 @media (max-width: 560px) { .s-badge { height: 32px; } }
 .s-logo { align-items: flex-start; }
 .s-nom { justify-content: flex-start; }
+
+/* ---- retouches de la maquette (11/12, 2h) : bouton vidéos au-dessus de l'étape 7, pied de page resserré */
+.s-entete { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.s-entete .s-logo { justify-self: start; }
+@media (min-width: 1352px) {
+  /* le chemin des étapes fait au plus 1240px, centré : on centre le bouton au-dessus de l'étape 7 (dernière étape du chemin) */
+  .s-page-bleue .s-entete .s-btn-videos { justify-self: end; margin-right: calc((100vw - 112px - 1240px) / 2 - 30px); }
+}
+.s-page-bleue main { flex: 0 0 auto; }
+.s-page-bleue .s-heros { flex: 0 0 auto; padding-bottom: 40px; }
+.s-page-bleue .s-pied { padding: 16px 0; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 1.2em; text-align: center; line-height: 1.4; }
+.s-page-bleue .s-pied p { margin: 0; line-height: 1.3; }
+@media (max-width: 560px) { .s-entete { display: flex; flex-wrap: wrap; } }
