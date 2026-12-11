@@ -163,3 +163,12 @@ a { color: var(--canard); }
 .s-page-bleue .s-pied { margin-top: 0; width: 100%; box-sizing: border-box; border-top: 1px solid rgba(255, 255, 255, .15); color: var(--brume); }
 .s-page-bleue .s-pied strong { color: #fff; }
 .s-page-bleue .s-pied a { color: var(--citron); }
+
+/* ---- logo retravaillé (maquette du 11/12) : traits sous « pas à pas.fr », pastille à pleine hauteur */
+.s-logo { align-items: stretch; }
+.s-badge { display: flex; align-items: center; justify-content: center; font-size: 1.5em; line-height: 1; }
+.s-nom { justify-content: center; gap: 4px; }
+.s-nom > span:first-child { display: block; align-self: flex-start; line-height: 1; }
+.s-nom .s-marches { display: flex; gap: 6px; margin-top: 4px; }
+.s-nom .s-marches i { flex: 1 1 0; width: auto; }
+.s-slogan { margin: 0; line-height: 1; }

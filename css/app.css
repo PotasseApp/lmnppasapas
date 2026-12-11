@@ -285,3 +285,13 @@ body.vue-accueil .principal { flex-basis: 100%; }
 /* ---- slogan sous le logo */
 .logo .slogan { color: var(--brume); font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 13px; font-style: italic; line-height: 1.2; margin-top: 2px; }
 @media (max-width: 560px) { .logo .slogan { font-size: 12px; } }
+
+/* ---- logo retravaillé (maquette du 11/12) : traits sous « pas à pas.fr », pastille à pleine hauteur */
+.logo { align-items: stretch; }
+.logo .badge { display: flex; align-items: center; justify-content: center; font-size: 1.5em; line-height: 1; }
+.logo .nom { justify-content: center; gap: 4px; }
+.logo .nom > span:first-child { display: block; align-self: flex-start; line-height: 1; }
+.logo .nom .marches { display: flex; gap: 6px; margin-top: 4px; }
+.logo .nom .marches i { flex: 1 1 0; width: auto; }
+.logo .slogan { margin: 0; line-height: 1; }
+.logo .nom span.tld { color: var(--citron); font-weight: 500; }
