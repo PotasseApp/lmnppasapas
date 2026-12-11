@@ -333,3 +333,19 @@ body.vue-accueil .principal { flex-basis: 100%; }
 .enreg-champs small { color: var(--gris); }
 .enreg-champs input[type="text"] { width: 100%; box-sizing: border-box; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+
+/* ---- « Nouvelle ligne » en trois fenêtres */
+.nl-pas { margin: 0 0 2px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gris); }
+.nl-progres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.nl-progres i { height: 6px; border-radius: 6px; background: var(--brume); }
+.nl-progres i.fait { background: var(--canard); }
+.nl-choix-sens { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nl-gros { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 22px 20px; min-height: 140px; border: 1.5px solid var(--brume); border-radius: 0; background: #fff; box-shadow: 0 2px 12px rgba(10, 40, 44, .1); cursor: pointer; font: inherit; color: var(--encre); }
+.nl-gros strong { font-family: 'Outfit', sans-serif; font-size: 24px; color: var(--canard); }
+.nl-gros span { font-size: 15px; color: var(--gris); }
+.nl-gros:hover, .nl-tuile:hover { border-color: var(--canard); }
+.nl-gros:focus-visible, .nl-tuile:focus-visible, .nl-lien:focus-visible { outline: 3px solid var(--citron); outline-offset: 2px; }
+.nl-recap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.nl-recap span { background: var(--fond); color: var(--canard); font-weight: 700; padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+.nl-lien { background: none; border: 0; color: var(--canard); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; min-height: 44px; padding: 0 6px; }
+@media (max-width: 560px) { .nl-choix-sens { grid-template-columns: 1fr; } .nl-gros { min-height: 0; } }

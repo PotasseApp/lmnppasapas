@@ -28,33 +28,69 @@ function aujourdhui(annee) {
   return d.getFullYear() === annee ? iso : `${annee}-12-31`;
 }
 
+// La saisie se fait en trois fenêtres : 1. recette ou dépense ; 2. c'est quoi ? ; 3. les infos, le justificatif, la validation.
+function tete(n, titre) {
+  return `<div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${n} sur 3</p><h2 id="nl-titre">${titre}</h2></div><button type="button" class="nl-fermer" data-nl="fermer" aria-label="Fermer">✕</button></div>
+    <div class="nl-progres" aria-hidden="true">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'fait' : ''}"></i>`).join('')}</div>`;
+}
+
 function rendre(ctx) {
   const dlg = document.getElementById('dlg-ligne');
-  const tuiles = TUILES[etat.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat.categorie === id}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join('');
-  const autres = CATEGORIES.filter((c) => (etat.sens === 'recette' ? c.type === 'produit' : c.type !== 'produit') && !TUILES[etat.sens].some(([id]) => id === c.id));
-  const enTuile = TUILES[etat.sens].some(([id]) => id === etat.categorie);
-  const aide = etat.categorie && CAT[etat.categorie] ? CAT[etat.categorie].aide : '';
-  dlg.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
-    <div class="nl-tete"><h2 id="nl-titre">Nouvelle ligne</h2><button type="button" class="nl-fermer" data-nl="fermer" aria-label="Fermer">✕</button></div>
-    <div class="nl-sens" role="group" aria-label="Recette ou dépense">
-      <button type="button" data-nl-sens="recette" aria-pressed="${etat.sens === 'recette'}">Recette</button>
-      <button type="button" data-nl-sens="depense" aria-pressed="${etat.sens === 'depense'}">Dépense</button>
-    </div>
-    <fieldset class="nl-cats"><legend>C'est quoi ?</legend><div class="nl-grille">${tuiles}</div>
+  const sensLib = etat.sens === 'recette' ? 'Recette' : 'Dépense';
+  if (etat.pas === 1) {
+    dlg.innerHTML = `<div class="nl">
+      ${tete(1, 'Nouvelle ligne : recette ou dépense ?')}
+      <div class="nl-choix-sens">
+        <button type="button" class="nl-gros" data-nl-sens="recette"><strong>Recette</strong><span>De l'argent qui rentre : loyer, charges payées par le locataire…</span></button>
+        <button type="button" class="nl-gros" data-nl-sens="depense"><strong>Dépense</strong><span>De l'argent qui sort : facture, taxe, assurance, travaux…</span></button>
+      </div>
+      <div class="nl-actions"><button type="button" class="bouton" data-nl="fermer">Annuler</button></div>
+    </div>`;
+    return;
+  }
+  if (etat.pas === 2) {
+    const tuiles = TUILES[etat.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat.categorie === id}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join('');
+    const autres = CATEGORIES.filter((c) => (etat.sens === 'recette' ? c.type === 'produit' : c.type !== 'produit') && !TUILES[etat.sens].some(([id]) => id === c.id));
+    dlg.innerHTML = `<div class="nl">
+      ${tete(2, `${sensLib} : c'est quoi ?`)}
+      <div class="nl-grille" role="group" aria-label="C'est quoi ?">${tuiles}</div>
       <label class="nl-autre">Autre catégorie
-        <select id="nl-autre"><option value="">—</option>${autres.map((c) => `<option value="${c.id}" ${!enTuile && etat.categorie === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
-      ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}
-      ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : ajoutez-le aussi à l\'étape 5 « Biens amortis ».</p>' : ''}
-    </fieldset>
+        <select id="nl-autre"><option value="">—</option>${autres.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
+      <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button></div>
+    </div>`;
+    return;
+  }
+  const aide = etat.categorie && CAT[etat.categorie] ? CAT[etat.categorie].aide : '';
+  const nomCat = TUILES[etat.sens].find(([id]) => id === etat.categorie)?.[1] || CAT[etat.categorie]?.label || '';
+  dlg.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
+    ${tete(3, 'Les informations')}
+    <p class="nl-recap"><span>${esc(sensLib)}</span><span>${esc(nomCat)}</span><button type="button" class="nl-lien" data-nl="retour">Changer</button></p>
+    ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}
+    ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : ajoutez-le aussi à l\'étape 5 « Biens amortis ».</p>' : ''}
     <div class="nl-deux">
       <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date de la facture'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
-      <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" required></div>
+      <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" autocomplete="off" maxlength="14" required></div>
     </div>
-    <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
+    <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
     <div class="champ"><label for="nl-justif">Justificatif (facultatif)</label><input id="nl-justif" type="file" accept="application/pdf,image/*"><span class="note">Pour ranger la facture dans votre dossier de justificatifs, utilisez ensuite « Joindre » sur la ligne.</span></div>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
-    <div class="nl-actions"><button type="button" class="bouton" data-nl="fermer">Annuler</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
+    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
+}
+
+function choisirCategorie(id) {
+  lireFormulaire();
+  const avant = TUILES[etat.sens]?.find(([x]) => x === etat.categorie)?.[1] || CAT[etat.categorie]?.label;
+  etat.categorie = id;
+  if (!etat.libelle || etat.libelle === avant) etat.libelle = TUILES[etat.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
+  etat.erreur = '';
+  etat.pas = 3;
+}
+
+/** Place le curseur au bon endroit de la fenêtre affichée. */
+function focusPas(dlg) {
+  const cible = etat.pas === 1 ? dlg.querySelector('.nl-gros') : etat.pas === 2 ? (dlg.querySelector('.nl-tuile[aria-pressed="true"]') || dlg.querySelector('.nl-tuile')) : dlg.querySelector('#nl-montant');
+  cible?.focus();
 }
 
 function lireFormulaire() {
@@ -78,19 +114,15 @@ export function ouvrirNouvelleLigne(ctx) {
       if (e.target === dlg) return dlg.close(); // clic sur le fond
       if (!t) return;
       if (t.dataset.nl === 'fermer') return dlg.close();
-      if (t.dataset.nlSens) { lireFormulaire(); etat.sens = t.dataset.nlSens; etat.categorie = ''; etat.erreur = ''; rendre(ctx); return; }
-      if (t.dataset.nlCat) {
-        lireFormulaire();
-        const avant = CAT[etat.categorie]?.label;
-        etat.categorie = t.dataset.nlCat;
-        if (!etat.libelle || etat.libelle === avant) etat.libelle = TUILES[etat.sens].find(([id]) => id === etat.categorie)?.[1] || CAT[etat.categorie].label;
-        etat.erreur = '';
-        rendre(ctx);
-        document.getElementById('nl-montant')?.focus();
+      if (t.dataset.nl === 'retour') { lireFormulaire(); etat.erreur = ''; etat.pas = Math.max(1, etat.pas - 1); rendre(ctx); return focusPas(dlg); }
+      if (t.dataset.nlSens) {
+        if (t.dataset.nlSens !== etat.sens) etat.categorie = '';
+        etat.sens = t.dataset.nlSens; etat.erreur = ''; etat.pas = 2; rendre(ctx); return focusPas(dlg);
       }
+      if (t.dataset.nlCat) { choisirCategorie(t.dataset.nlCat); rendre(ctx); return focusPas(dlg); }
     });
     dlg.addEventListener('change', (e) => {
-      if (e.target.id === 'nl-autre') { lireFormulaire(); etat.categorie = e.target.value; rendre(ctx); }
+      if (e.target.id === 'nl-autre' && CAT[e.target.value]) { choisirCategorie(e.target.value); rendre(ctx); focusPas(dlg); }
     });
     dlg.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -100,15 +132,15 @@ export function ouvrirNouvelleLigne(ctx) {
       else if (typeof m !== 'number' || m <= 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else etat.erreur = '';
-      if (etat.erreur) { rendre(ctx); return; }
+      if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
       ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '' });
       dlg.close();
       ctx.toast('Ligne ajoutée au journal.');
       ctx.changer();
     });
   }
-  etat = { sens: 'depense', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '' };
+  etat = { pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '' };
   rendre(ctx);
   dlg.showModal();
-  dlg.querySelector('[data-nl-sens="depense"]')?.focus();
+  focusPas(dlg);
 }
