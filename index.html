@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.6.4">
-<script type="module" src="js/site.js?v=0.6.4"></script>
+<link rel="stylesheet" href="css/site.css?v=0.7.0">
+<script type="module" src="js/site.js?v=0.7.0"></script>
 </head>
 <body>
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -27,8 +27,13 @@
 <main id="contenu">
   <nav class="s-chemin" aria-label="Les sept étapes de l'appli">
     <ol>
-      <li>Votre bien</li><li>Reprise de l'an dernier</li><li>Recettes et dépenses</li><li>L'emprunt</li>
-      <li>Biens amortis</li><li>Vérifications</li><li>Liasse à recopier</li>
+      <li tabindex="0" aria-describedby="bulle-e1">Votre bien<span class="s-bulle" role="tooltip" id="bulle-e1">L'adresse, le SIRET et la date de début de la location.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e2">Reprise de l'an dernier<span class="s-bulle" role="tooltip" id="bulle-e2">Les chiffres de votre dernière déclaration, pour repartir sur de bonnes bases.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e3">Recettes et dépenses<span class="s-bulle" role="tooltip" id="bulle-e3">Chaque loyer et chaque facture, rangés dans la bonne catégorie.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e4">L'emprunt<span class="s-bulle" role="tooltip" id="bulle-e4">Les intérêts et l'assurance, d'après votre tableau d'amortissement.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e5">Biens amortis<span class="s-bulle" role="tooltip" id="bulle-e5">Le logement, les meubles et les travaux, déduits sur plusieurs années.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e6">Vérifications<span class="s-bulle" role="tooltip" id="bulle-e6">L'appli repère ce qui manque ou ce qui cloche avant de déclarer.</span></li>
+      <li tabindex="0" aria-describedby="bulle-e7">Liasse à recopier<span class="s-bulle" role="tooltip" id="bulle-e7">Chaque case du formulaire, prête à reporter sur impots.gouv.fr.</span></li>
     </ol>
   </nav>
 
@@ -88,7 +93,7 @@
 <footer class="s-pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr</p>
   <p>LMNP pas à pas est un logiciel : vous tenez votre comptabilité vous-même. Il explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p>© 2026 LMNP pas à pas — tous droits réservés.</p>
+  <p>© 2026 LMNP pas à pas — tous droits réservés · <a href="mentions-legales.html">Mentions légales</a></p>
 </footer>
 </body>
 </html>

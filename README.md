@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.6.0 — tableau de bord en cartes et page d'accueil
+## État : v0.7.0 — tableau de bord en cartes et page d'accueil
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -70,6 +70,7 @@ node --test tests/*.test.mjs
 ```
 index.html            page d'accueil du site (présentation, inscription)
 app.html              l'appli (page unique)
+mentions-legales.html mentions légales (éditeur à compléter)
 css/app.css           charte C6 (bleu canard, citron, brume)
 js/engine.js          moteur de calcul pur (aucun accès au navigateur)
 js/categories.js      catégories du journal → lignes de la 2033-B
