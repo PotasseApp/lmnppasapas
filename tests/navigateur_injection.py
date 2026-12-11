@@ -19,16 +19,16 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script(f"localStorage.setItem('lmnp-pas-a-pas:brouillon', {json.dumps(json.dumps(d))});")
     injecte = []
-    pg.goto('http://localhost:8080/index.html#etape-3'); pg.wait_for_timeout(350)
+    pg.goto('http://localhost:8080/app.html#etape-3'); pg.wait_for_timeout(350)
     lignes = pg.locator('table.journal tbody tr').count()
     assert lignes == 2, f'le dossier piégé doit être chargé (2 lignes attendues, {lignes} affichées)'
     assert pg.inner_text('#dossier-nom').startswith('"><img'), 'le nom piégé doit s\'afficher en texte'
     print('dossier piégé chargé : 2 lignes, nom affiché en texte')
     for e in ecrans:
-        pg.goto('http://localhost:8080/index.html#'+e); pg.wait_for_timeout(350)
+        pg.goto('http://localhost:8080/app.html#'+e); pg.wait_for_timeout(350)
         n = pg.evaluate("document.querySelectorAll('#pwn,#pwn2,#pwn3,img[src=x],svg[onload]').length")
         if n: injecte.append((e,n))
-    pg.goto('http://localhost:8080/index.html#etape-3'); pg.wait_for_timeout(300)
+    pg.goto('http://localhost:8080/app.html#etape-3'); pg.wait_for_timeout(300)
     pg.click('#ajout-journal'); pg.wait_for_timeout(200)
     n = pg.evaluate("document.querySelectorAll('#pwn,#pwn2,#pwn3,img[src=x]').length")
     if n: injecte.append(('nouvelle-ligne',n))

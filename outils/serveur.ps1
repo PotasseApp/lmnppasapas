@@ -15,14 +15,14 @@ $adresse = "http://localhost:$Port/"
 $ecoute.Prefixes.Add($adresse)
 try { $ecoute.Start() } catch {
   Write-Host "Le port $Port est déjà utilisé. L'appli tourne peut-être déjà : ouvrez $adresse dans votre navigateur." -ForegroundColor Yellow
-  Start-Process $adresse; Read-Host 'Appuyez sur Entrée pour fermer'; exit 1
+  Start-Process "${adresse}app.html"; Read-Host 'Appuyez sur Entrée pour fermer'; exit 1
 }
 Write-Host ''
 Write-Host '  LMNP pas à pas est lancé.' -ForegroundColor Green
 Write-Host "  Adresse : $adresse"
 Write-Host '  Vos chiffres restent sur cet ordinateur. Fermez cette fenêtre pour arrêter l''appli.'
 Write-Host ''
-Start-Process $adresse
+Start-Process "${adresse}app.html"
 while ($ecoute.IsListening) {
   try { $ctx = $ecoute.GetContext() } catch { break }
   $rep = $ctx.Response
@@ -40,6 +40,7 @@ while ($ecoute.IsListening) {
     if (-not $ctx.Request.IsLocal) { $rep.StatusCode = 403; continue }
     $chemin = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
     if ($chemin -eq '') { $chemin = 'index.html' }
+    elseif ($chemin -eq 'app') { $chemin = 'app.html' }   # adresse courte de l'appli
     $fichier = [System.IO.Path]::GetFullPath((Join-Path $racine $chemin))
     # Refuse tout chemin qui sortirait du dossier de l'appli, et les dossiers cachés (.git…)
     if (-not $fichier.StartsWith($racine, [StringComparison]::OrdinalIgnoreCase) -or $chemin -match '(^|[\\/])\.') {

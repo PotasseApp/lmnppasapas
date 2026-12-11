@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.5.0 — tableau de bord en cartes et page d'accueil
+## État : v0.6.0 — tableau de bord en cartes et page d'accueil
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -36,7 +36,7 @@ L'aide se trouve à côté de chaque case : survolez ou touchez le **?**. La fen
 
 ### Page d'accueil
 
-`bienvenue.html` présente l'appli et prépare l'inscription. Tant que le service d'accès n'est pas décidé, le formulaire vérifie la saisie mais n'envoie ni ne garde rien.
+`index.html` est la page d'accueil du site : elle présente l'appli et prépare l'inscription. L'appli elle-même est `app.html` (adresse courte `/app` avec le lanceur Windows et GitHub Pages). Tant que le service d'accès n'est pas décidé, le formulaire vérifie la saisie mais n'envoie ni ne garde rien.
 
 ### Pas encore fait
 
@@ -48,13 +48,13 @@ L'aide se trouve à côté de chaque case : survolez ou touchez le **?**. La fen
 
 Aucune installation ni compilation n'est nécessaire : ce sont des fichiers statiques.
 
-**Sous Windows** : double-cliquez sur `Lancer LMNP pas a pas.bat`. L'appli s'ouvre dans le navigateur sur http://localhost:8080 ; le petit serveur n'accepte que votre ordinateur. Fermez la fenêtre noire pour l'arrêter.
+**Sous Windows** : double-cliquez sur `Lancer LMNP pas a pas.bat`. L'appli s'ouvre dans le navigateur sur http://localhost:8080/app.html (la page d'accueil est sur http://localhost:8080) ; le petit serveur n'accepte que votre ordinateur. Fermez la fenêtre noire pour l'arrêter.
 
 **Ailleurs** :
 
 ```bash
 python3 -m http.server 8080
-# puis ouvrir http://localhost:8080
+# puis ouvrir http://localhost:8080/app.html
 ```
 
 Pour la mettre en ligne, n'importe quel hébergement statique convient (GitHub Pages, Infomaniak…). Un serveur est nécessaire pour le service worker : l'appli ne marche pas hors ligne si on l'ouvre directement en `file://`.
@@ -68,7 +68,8 @@ node --test tests/*.test.mjs
 ## Organisation
 
 ```
-index.html            page unique
+index.html            page d'accueil du site (présentation, inscription)
+app.html              l'appli (page unique)
 css/app.css           charte C6 (bleu canard, citron, brume)
 js/engine.js          moteur de calcul pur (aucun accès au navigateur)
 js/categories.js      catégories du journal → lignes de la 2033-B

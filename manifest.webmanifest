@@ -3,7 +3,7 @@
   "short_name": "LMNP pas à pas",
   "description": "Votre déclaration LMNP, sans faux pas.",
   "lang": "fr",
-  "start_url": "./index.html",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#F2F6F6",
@@ -15,6 +15,6 @@
     { "src": "icons/icone.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "file_handlers": [
-    { "action": "./index.html", "accept": { "application/json": [".lmnp"] } }
+    { "action": "./app.html", "accept": { "application/json": [".lmnp"] } }
   ]
 }
