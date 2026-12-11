@@ -1,6 +1,6 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Il ne voit jamais les données du dossier, qui restent dans la page et dans le fichier de l'utilisateur.
-const VERSION = 'lmnp-pas-a-pas-v0.6.0';
+const VERSION = 'lmnp-pas-a-pas-v0.6.1';
 const FICHIERS = [
   './',
   './index.html',
@@ -42,7 +42,7 @@ const FICHIERS = [
   './js/vues/reglages.js',
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -51,7 +51,11 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((r) => { const copie = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copie)); return r; })
+    // cache: 'no-cache' : le navigateur redemande toujours au serveur si le fichier a changé (pas de vieille copie servie)
+    fetch(e.request, { cache: 'no-cache' }).then((r) => {
+      if (r.ok && r.type === 'basic') { const copie = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copie)); }
+      return r;
+    })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('./app.html')))
   );
 });
