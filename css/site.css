@@ -3,6 +3,9 @@
 @font-face { font-family: 'Outfit'; font-weight: 700; font-display: swap; src: url('../fonts/outfit-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url('../fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url('../fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2'); }
+/* Chiffres : Atkinson Hyperlegible dessine un zéro barré ; on prend les chiffres d'Outfit (zéro rond) pour tout le texte. */
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; font-display: swap; src: url('../fonts/outfit-latin-500-normal.woff2') format('woff2'); unicode-range: U+0030-0039; }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: swap; src: url('../fonts/outfit-latin-700-normal.woff2') format('woff2'); unicode-range: U+0030-0039; }
 
 :root { --canard: #0F5C63; --canard-fonce: #0A4247; --canard-clair: #3D8A91; --citron: #F4D35E; --brume: #DCEBEA; --fond: #F2F6F6; --encre: #12393D; --gris: #3D6B70; --ok: #1D5E45; --alerte: #9C2B12; }
 * { box-sizing: border-box; }
