@@ -54,17 +54,14 @@ a { color: var(--canard); }
 .s-prix { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--brume); padding-top: 14px; color: var(--gris); }
 .s-prix strong { font-size: 32px; color: var(--canard); }
 
-.s-videos, .s-etapes { max-width: 1240px; margin: 0 auto; padding: clamp(36px, 5vw, 56px) clamp(18px, 5vw, 56px) 0; }
-.s-videos h2, .s-etapes h2 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 32px); color: var(--canard); }
+.s-videos { max-width: 1240px; margin: 0 auto; padding: clamp(36px, 5vw, 56px) clamp(18px, 5vw, 56px) 0; }
+.s-videos h2 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 32px); color: var(--canard); }
 .s-liste-videos { list-style: none; margin: 20px 0 0; padding: 0; display: flex; gap: 20px; flex-wrap: wrap; }
 .s-liste-videos li { position: relative; width: 170px; aspect-ratio: 9 / 16; border-radius: 16px; background: linear-gradient(180deg, var(--canard-fonce) 55%, #06292c); color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; }
 .s-duree { position: absolute; top: 10px; right: 10px; background: rgba(255, 255, 255, .92); color: var(--canard); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 .s-lecture { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; background: var(--citron); opacity: .5; }
 .s-lecture::after { content: ''; position: absolute; left: 22px; top: 17px; border-left: 16px solid var(--canard); border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
 .s-liste-videos strong { font-size: 14px; line-height: 1.2; }
-.s-etapes ol { list-style: none; counter-reset: e; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.s-etapes li { counter-increment: e; background: var(--fond); border-radius: 16px; padding: 16px; font-weight: 700; display: flex; flex-direction: column; gap: 8px; }
-.s-etapes li::before { content: counter(e); width: 36px; height: 36px; border-radius: 10px; background: var(--canard); color: var(--citron); font-family: 'Outfit'; display: grid; place-items: center; }
 
 .s-pied { max-width: 1240px; margin: 48px auto 0; padding: 24px clamp(18px, 5vw, 56px) 40px; border-top: 1px solid var(--brume); color: var(--gris); font-size: 14px; }
 .s-pied p { margin: 0 0 6px; max-width: 900px; }
@@ -73,3 +70,27 @@ a { color: var(--canard); }
 /* ---- slogan sous le logo */
 .s-slogan { color: var(--brume); white-space: nowrap; font-size: 14px; font-style: italic; line-height: 1.2; margin-top: 2px; }
 @media (max-width: 560px) { .s-slogan { font-size: 11.5px; } .s-lien { font-size: 15px; } }
+
+/* ---- chemin des 7 étapes, tout en haut */
+.s-chemin { background: var(--canard-fonce); padding: 12px clamp(18px, 5vw, 56px); overflow-x: auto; }
+.s-chemin ol { list-style: none; counter-reset: e; margin: 0 auto; padding: 0; max-width: 1240px; display: flex; align-items: center; gap: 0; }
+.s-chemin li { counter-increment: e; display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; flex: 1 1 auto; }
+.s-chemin li::before { content: counter(e); flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--citron); color: var(--canard); font-family: 'Outfit'; display: grid; place-items: center; font-size: 14px; }
+.s-chemin li:not(:last-child)::after { content: ''; flex: 1 1 12px; min-width: 12px; height: 3px; border-radius: 3px; background: var(--citron); opacity: .5; margin: 0 10px; }
+
+/* ---- carrousel des vidéos */
+.s-videos-tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.s-fleches { display: flex; gap: 8px; }
+.s-fleche { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--canard); background: #fff; color: var(--canard); font-size: 20px; cursor: pointer; }
+.s-fleche:hover { background: var(--brume); }
+.s-fleche:disabled { opacity: .35; cursor: default; }
+.s-fleche:focus-visible, .s-carrousel:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.s-carrousel { overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; margin-top: 20px; border-radius: 16px; }
+.s-carrousel::-webkit-scrollbar { display: none; }
+.s-carrousel .s-liste-videos { flex-wrap: nowrap; margin: 0; padding-bottom: 4px; }
+.s-carrousel .s-liste-videos li { flex: none; width: 190px; scroll-snap-align: start; }
+@media (prefers-reduced-motion: reduce) { .s-carrousel { scroll-behavior: auto; } }
+@media (max-width: 560px) {
+  .s-chemin li { font-size: 13px; }
+  .s-carrousel .s-liste-videos li { width: 62vw; }
+}

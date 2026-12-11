@@ -32,3 +32,24 @@ form.addEventListener('submit', (e) => {
   message.classList.add('ok');
   form.reset();
 });
+
+// ---- carrousel des vidéos : les flèches font défiler d'une largeur de vidéo
+(() => {
+  const piste = document.getElementById('carrousel');
+  if (!piste) return;
+  const fleches = document.querySelectorAll('[data-carrousel]');
+  const pas = () => { const li = piste.querySelector('li'); return li ? li.getBoundingClientRect().width + 20 : 200; };
+  const majFleches = () => {
+    const max = piste.scrollWidth - piste.clientWidth - 2;
+    fleches.forEach((b) => { b.disabled = b.dataset.carrousel === '-1' ? piste.scrollLeft <= 2 : piste.scrollLeft >= max; });
+  };
+  fleches.forEach((b) => b.addEventListener('click', () => {
+    piste.scrollBy({ left: Number(b.dataset.carrousel) * pas() });
+  }));
+  piste.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); piste.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * pas() }); }
+  });
+  piste.addEventListener('scroll', majFleches, { passive: true });
+  window.addEventListener('resize', majFleches);
+  majFleches();
+})();

@@ -25,6 +25,13 @@
 </header>
 
 <main id="contenu">
+  <nav class="s-chemin" aria-label="Les sept étapes de l'appli">
+    <ol>
+      <li>Votre bien</li><li>Reprise de l'an dernier</li><li>Recettes et dépenses</li><li>L'emprunt</li>
+      <li>Biens amortis</li><li>Vérifications</li><li>Liasse à recopier</li>
+    </ol>
+  </nav>
+
   <section class="s-heros" aria-labelledby="t-heros">
     <div class="s-heros-texte">
       <h1 id="t-heros">Votre déclaration LMNP, sans vous perdre en chemin.</h1>
@@ -52,23 +59,30 @@
   </section>
 
   <section class="s-videos" aria-labelledby="t-videos">
-    <h2 id="t-videos">Comprendre en une minute</h2>
-    <p class="s-note">Les vidéos arrivent bientôt.</p>
-    <ul class="s-liste-videos">
-      <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Qu'est-ce que le LMNP au réel ?</strong></li>
-      <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Saisir son premier loyer</strong></li>
-      <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>L'amortissement, simplement</strong></li>
-      <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Déposer sa liasse en ligne</strong></li>
-    </ul>
+    <div class="s-videos-tete">
+      <div>
+        <h2 id="t-videos">Comprendre en une minute</h2>
+        <p class="s-note">Les vidéos arrivent bientôt.</p>
+      </div>
+      <div class="s-fleches">
+        <button type="button" class="s-fleche" data-carrousel="-1" aria-controls="carrousel" aria-label="Vidéos précédentes">←</button>
+        <button type="button" class="s-fleche" data-carrousel="1" aria-controls="carrousel" aria-label="Vidéos suivantes">→</button>
+      </div>
+    </div>
+    <div class="s-carrousel" id="carrousel" tabindex="0" role="region" aria-label="Vidéos, faites défiler de gauche à droite">
+      <ul class="s-liste-videos">
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Qu'est-ce que le LMNP au réel ?</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 1 : votre bien</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 2 : reprendre l'an dernier</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 3 : saisir loyers et dépenses</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 4 : l'emprunt</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 5 : l'amortissement, simplement</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 6 : les vérifications</strong></li>
+        <li><span class="s-duree">1 min</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 7 : recopier sur impots.gouv.fr</strong></li>
+      </ul>
+    </div>
   </section>
 
-  <section class="s-etapes" aria-labelledby="t-etapes">
-    <h2 id="t-etapes">Sept étapes, une carte chacune</h2>
-    <ol>
-      <li>Votre bien</li><li>Reprise de l'an dernier</li><li>Recettes et dépenses</li><li>L'emprunt</li>
-      <li>Biens amortis</li><li>Vérifications</li><li>Liasse à recopier</li>
-    </ol>
-  </section>
 </main>
 
 <footer class="s-pied">
