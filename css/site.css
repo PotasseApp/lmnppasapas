@@ -39,7 +39,7 @@ a { color: var(--canard); }
 .s-bouton:hover { filter: brightness(.96); }
 .s-bouton-clair { background: transparent; color: #fff; border: 1.5px solid var(--canard-clair); }
 
-.s-carte { flex: 0 1 440px; background: #fff; color: var(--encre); border-radius: 28px; padding: clamp(24px, 4vw, 36px); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 30px 60px rgba(0, 0, 0, .25); }
+.s-carte { flex: 0 1 440px; background: #fff; color: var(--encre); border-radius: 0; padding: clamp(24px, 4vw, 36px); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 10px 22px rgba(4, 30, 33, .28); }
 .s-carte h2 { margin: 0; font-size: 30px; color: var(--canard); }
 .s-note { margin: 0; color: var(--gris); font-size: 16px; }
 .s-champ { display: flex; flex-direction: column; gap: 6px; }
