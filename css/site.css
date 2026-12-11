@@ -266,3 +266,9 @@ a { color: var(--canard); }
 .sim-erreur { color: #B3261E; font-weight: 700; margin: 16px 0 0; }
 .sim-suite { margin: 18px 0 0; text-align: right; }
 @media (max-width: 640px) { .sim-form { grid-template-columns: 1fr; } .s-btn-simu { font-size: 15px; } }
+/* ---- bouton « Vidéos » identique au bouton « Micro ou réel ? » */
+.s-btn-videos { background: var(--citron); color: var(--canard); border: 1.5px solid var(--citron); }
+.s-btn-videos:hover { background: var(--citron); filter: brightness(1.05); }
+.s-btn-videos-icone { background: var(--canard); }
+.s-btn-videos-icone::after { border-color: transparent transparent transparent var(--citron); }
+.s-btn-videos:focus-visible { outline-color: #fff; }
