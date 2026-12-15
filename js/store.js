@@ -4,6 +4,7 @@
 import { dossierVide, POSTES_BILAN } from './engine.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
+import { MAX_LOGEMENTS } from './logements.js';
 
 const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
 const CLE_COPIE = 'lmnp-pas-a-pas:copie-navigateur'; // « non » si le bailleur ne veut pas de copie dans le navigateur
@@ -97,16 +98,23 @@ export function normaliser(brut) {
   }
   d.source = { annee: Number.isInteger(S.annee) ? S.annee : null, date: date(S.date) || null };
 
+  // Logements (une seule activité, une seule liasse). Ancien dossier : un logement, à l'adresse du bien.
+  const vusL = new Set();
+  d.logements = liste(brut.logements, MAX_LOGEMENTS).map((l) => ({ id: idSur(l.id, vusL), adresse: txt(l.adresse, 200) }));
+  if (!d.logements.length) d.logements = [{ id: idSur('L1', vusL), adresse: d.bien.adresse }];
+  d.bien.adresse = d.logements[0].adresse;
+  const idsL = new Set(d.logements.map((l) => l.id));
+  const logement = (x) => (typeof x === 'string' && idsL.has(x) ? x : '');
   const vusJ = new Set();
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({
     id: idSur(l.id, vusJ), date: date(l.date), libelle: txt(l.libelle, 200), categorie: choixDe(l.categorie, CATEGORIES.map((c) => c.id)),
-    montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500),
+    montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500), logement: logement(l.logement),
     ...(typeof l.ref === 'string' && /^R\d{1,5}\|\d{4}-\d{2}-\d{2}$/.test(l.ref) ? { ref: l.ref } : {}),
   }));
   const vusI = new Set();
   d.immos = liste(brut.immos, MAX.immos).map((i) => ({
     id: idSur(i.id, vusI), designation: txt(i.designation, 200), poste: choixDe(i.poste, ['terrains', 'constructions', 'autres'], 'autres'),
-    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0, sortie: date(i.sortie), prixSortie: nb(i.prixSortie),
+    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0, sortie: date(i.sortie), prixSortie: nb(i.prixSortie), logement: logement(i.logement),
   }));
   const vusR = new Set();
   d.recurrences = liste(brut.recurrences, MAX.recurrences).map((r) => ({
@@ -169,9 +177,15 @@ export function modifier(chemin, valeur) {
     if (!cible) return;
   }
   const cle = morceaux.at(-1);
-  // Seuls les champs qui existent déjà dans le dossier peuvent être modifiés.
-  if (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function') return;
+  // Seuls les champs qui existent déjà dans le dossier peuvent être modifiés. Exception : le logement d'une ligne ou
+  // d'un bien (créés par d'autres modules sans ce champ), limité aux identifiants de logements existants.
+  const rattachement = cle === 'logement' && /^(journal|immos)#/.test(morceaux[0]) && morceaux.length === 2;
+  if (rattachement) {
+    if (valeur !== '' && !(store.dossier.logements || []).some((l) => l.id === valeur)) return;
+  } else if (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function') return;
   cible[cle] = valeur;
+  // L'adresse du premier logement reste aussi celle du bien (en-tête de liasse, quittances).
+  if (/^logements#/.test(morceaux[0]) && cle === 'adresse' && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur;
   changer();
 }
 

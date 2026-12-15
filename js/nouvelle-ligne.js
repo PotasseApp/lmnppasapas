@@ -37,6 +37,20 @@ function tete(n, titre) {
     <div class="nl-progres" aria-hidden="true">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'fait' : ''}"></i>`).join('')}</div>`;
 }
 
+// Plusieurs logements : chaque ligne est rattachée à l'un d'eux (une seule liasse additionne tout).
+function champLogement(ctx) {
+  const L = ctx.dossier.logements || [];
+  if (L.length < 2) return '';
+  return `<div class="champ"><label for="nl-logement">Logement</label><select id="nl-logement" required>
+    <option value="" ${etat.logement ? '' : 'selected'}>— choisir —</option>
+    ${L.map((l, i) => `<option value="${esc(l.id)}" ${l.id === etat.logement ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>`;
+}
+function logementChoisi(ctx) {
+  const L = ctx.dossier.logements || [];
+  if (L.length < 2) return L[0]?.id || '';
+  return L.some((l) => l.id === etat.logement) ? etat.logement : null;
+}
+
 function rendre(ctx) {
   const dlg = document.getElementById('dlg-ligne');
   const sensLib = etat.sens === 'recette' ? 'Recette' : 'Dépense';
@@ -79,6 +93,7 @@ function rendre(ctx) {
     ${recap}
     ${periode}
     <div class="nl-deux">
+      ${champLogement(ctx)}
       <div class="champ"><label for="nl-hc">Loyer mensuel hors charges (€)</label><input id="nl-hc" class="nombre" inputmode="decimal" value="${esc(etat.hc)}" autocomplete="off" maxlength="14" required></div>
       <div class="champ"><label for="nl-ch">Charges mensuelles (€)</label><input id="nl-ch" class="nombre" inputmode="decimal" value="${esc(etat.ch)}" autocomplete="off" maxlength="14"></div>
     </div>
@@ -102,6 +117,7 @@ function rendre(ctx) {
       <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date de la facture'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
       <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" autocomplete="off" maxlength="14" required></div>
     </div>
+    ${champLogement(ctx)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
     <div class="champ"><label for="nl-justif">Justificatif (facultatif)</label><input id="nl-justif" type="file" accept="application/pdf,image/*"><span class="note">Pour ranger la facture dans votre dossier de justificatifs, utilisez ensuite « Joindre » sur la ligne.</span></div>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
@@ -130,6 +146,7 @@ function lireFormulaire() {
   etat.date = document.getElementById('nl-date')?.value ?? etat.date;
   etat.montant = document.getElementById('nl-montant')?.value ?? etat.montant;
   etat.libelle = document.getElementById('nl-libelle')?.value ?? etat.libelle;
+  etat.logement = document.getElementById('nl-logement')?.value ?? etat.logement;
   const f = document.getElementById('nl-justif')?.files?.[0];
   if (f) etat.justif = f.name;
 }
@@ -167,7 +184,9 @@ export function ouvrirNouvelleLigne(ctx) {
         const hc = lireNombre(etat.hc), ch = lireNombre(etat.ch);
         if (typeof hc !== 'number' || hc <= 0) { etat.erreur = 'Indiquez le loyer hors charges (par exemple 610).'; rendre(ctx); return; }
         if (etat.ch !== '' && etat.ch !== '0' && (typeof ch !== 'number' || ch < 0)) { etat.erreur = 'Les charges doivent être un montant (ou 0).'; rendre(ctx); return; }
-        const n = creerLoyersAnnee(ctx.dossier, { hc, ch: typeof ch === 'number' ? ch : 0, jour: etat.jour, debut: etat.debut, uid: ctx.uid });
+        const lg = logementChoisi(ctx);
+        if (lg === null) { etat.erreur = 'Choisissez le logement.'; rendre(ctx); return; }
+        const n = creerLoyersAnnee(ctx.dossier, { hc, ch: typeof ch === 'number' ? ch : 0, jour: etat.jour, debut: etat.debut, uid: ctx.uid, logement: lg });
         dlg.close();
         ctx.toast(n ? `${n} mois ajoutés au journal.` : 'Tous les mois sont déjà saisis.');
         ctx.changer();
@@ -177,9 +196,10 @@ export function ouvrirNouvelleLigne(ctx) {
       if (!etat.categorie) etat.erreur = 'Choisissez ce que c\'est.';
       else if (typeof m !== 'number' || m <= 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
+      else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
-      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '' });
+      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx) });
       dlg.close();
       ctx.toast('Ligne ajoutée au journal.');
       ctx.changer();
@@ -187,7 +207,7 @@ export function ouvrirNouvelleLigne(ctx) {
   }
   // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.
   const periode = moisACreer(ctx.dossier, 1) === 12 ? 'annee' : 'mois';
-  etat = { pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
+  etat = { logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
   rendre(ctx);
   dlg.showModal();
   focusPas(dlg);

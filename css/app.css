@@ -463,3 +463,12 @@ h1 { position: relative; }
 .dlg-reprise .reprise-pied { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--brume); z-index: 1; display: flex; flex-direction: column; gap: 8px; }
 .dlg-reprise .reprise-pied .nl-erreur { margin: 0; font-size: .9375rem; }
 @media (max-width: 560px) { .dlg-reprise .reprise-pied { bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px; } .dlg-reprise .reprise-pied .nl-erreur { font-size: .875rem; } }
+/* Plusieurs logements : onglets de l'étape 1 (maquette) */
+.biens-onglets { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.bien-onglet { min-height: 44px; padding: 0 16px; box-sizing: border-box; border: 2px solid #0F5C63; border-radius: 10px; background: #fff; color: #0F5C63; font: inherit; font-weight: 700; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bien-onglet:hover { background: #F2F6F6; }
+.bien-onglet[aria-pressed="true"] { background: #0F5C63; color: #fff; border-color: #F4D35E; }
+.bien-onglet:focus-visible { outline: 3px solid #F2C21B; outline-offset: 3px; }
+.bien-ajout { border-style: dashed; background: transparent; }
+.grille select.sous-champ { display: block; margin-top: 6px; width: 100%; font-size: .875rem; }
+.journal col.c-log { width: 160px; }

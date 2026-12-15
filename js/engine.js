@@ -5,6 +5,7 @@
 import { CATEGORIES, CAT } from './categories.js';
 import { probleme as problemeRecurrence } from './recurrences.js';
 import { imputerDeficits, nettoyerDeficits, utilisable } from './deficits.js';
+import { nonAttribues } from './logements.js';
 
 // Autres postes du bilan (2033-A), au 1er janvier (reprise.bilan) et au 31 décembre (cloture).
 export const POSTES_ACTIF = [
@@ -78,6 +79,7 @@ export function dossierVide(annee = anneeParDefaut()) {
     reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0, deficits: [], bilan: bilanVide() },
     // Autres postes du bilan au 31 décembre (null = identique au 1er janvier)
     cloture: clotureVide(),
+    logements: [{ id: 'L1', adresse: '' }],
     foyer: { autresRevenus: null, rembN1: null },
     journal: [],
     emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null },
@@ -172,8 +174,10 @@ export function calculer(dossier) {
   const poste = {};
   for (const p of ['terrains', 'constructions', 'autres']) {
     const de = immos.filter((i) => i.poste === p);
-    const sum = (f) => de.reduce((s, i) => s + f(i), 0);
+    // Chaque bien est arrondi à l'euro AVANT les sommes (valeur, cumul début, cumul fin) : début + augmentations −
+    // diminutions = fin, à l'euro, sans ±1 € fantôme ; stable d'une année à l'autre (cumul fin N = cumul début N+1).
     const sorti = (i) => i.statut === 'sorti';
+    const sum = (f) => de.reduce((t, i) => t + Math.round((Number(f(i)) || 0) + 1e-9), 0);
     const ancien = (i) => i.statut === 'ancien' || (sorti(i) && lireDate(i.miseEnService) && cle(lireDate(i.miseEnService)) < cle({ a: dossier.annee, m: 1, j: 1 }));
     const brutDeb = arrondi(sum((i) => (ancien(i) ? Number(i.valeur) || 0 : 0)));
     const brutFin = arrondi(sum((i) => (i.statut === 'ancien' || i.statut === 'acquis' ? Number(i.valeur) || 0 : 0)));
@@ -308,6 +312,7 @@ function controler(dossier, v, lignes, immos) {
   // indépendants (CSS art. L.611-1 6°) ; lignes dédiées du 2031 bis et de la 2042-C-PRO, non gérées par l'appli.
   const cd = dossier.bien?.courteDuree;
   if (cd === 'oui' && v.recettes > SEUILS.cotisations) add('alerte', 1, 'Location de courte durée', `Recettes de ${fmt(v.recettes)} en courte durée : au-delà de 23 000 €, vous relevez des cotisations sociales des indépendants et de lignes spéciales de la déclaration. Ce cas n'est pas encore pris en charge : faites-vous accompagner.`);
+  else if (cd !== 'oui' && cd !== 'non' && v.recettes > SEUILS.cotisations) add('alerte', 1, 'Type de location', `Recettes de ${fmt(v.recettes)} : indiquez à l'étape 1 si vous louez à la nuitée ou à la semaine. Au-delà de 23 000 € en courte durée, la déclaration change.`);
   else if (cd !== 'oui' && cd !== 'non') add('verifier', 1, 'Type de location', 'Indiquez à l\'étape 1 si vous louez à la nuitée ou à la semaine (courte durée) : cela change la déclaration au-delà de 23 000 €.');
 
   const n = (f) => avecMontant.filter(f).length;
@@ -323,6 +328,8 @@ function controler(dossier, v, lignes, immos) {
   add(negatifs ? 'verifier' : 'ok', 3, 'Montants négatifs', `${negatifs} montant(s) négatif(s) : normal seulement pour un remboursement reçu ou un trop-perçu de charges rendu au locataire.`);
   const sansJustif = n((l) => !l.justificatif);
   add(sansJustif ? 'verifier' : 'ok', 3, 'Justificatifs', `${sansJustif} ligne(s) sans justificatif. Les pièces se gardent 6 ans.`);
+  const na = nonAttribues(dossier);
+  if (na.lignes || na.biens) add('verifier', 3, 'Logement de chaque ligne', `${na.lignes} ligne(s) du journal et ${na.biens} bien(s) ne sont rattachés à aucun logement. La liasse reste juste (elle additionne tout) ; c'est le détail par logement qui en dépend.`);
   add(v.moisLoyer < 12 ? 'verifier' : 'ok', 3, 'Loyers des 12 mois', `${v.moisLoyer} mois sur 12 ont un loyer. Un mois vacant est normal s'il l'était vraiment.`);
   add(v.totCat.taxe_fonciere ? 'ok' : 'verifier', 3, 'Taxe foncière', v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
   add(v.c243 ? 'ok' : 'verifier', 3, 'CFE', v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
@@ -331,7 +338,10 @@ function controler(dossier, v, lignes, immos) {
   add(gros ? 'verifier' : 'ok', 3, 'Petit équipement de plus de 500 €', gros ? `${gros} ligne(s) : un objet de plus de 500 € s'amortit. Normal si la ligne regroupe plusieurs petits achats.` : 'Rien à signaler.');
 
   const jImmo = arrondi(v.totCat.achat_amortissable);
-  add(Math.abs(jImmo - v.acq) > 1 ? 'alerte' : 'ok', 5, 'Achats amortissables reportés', `Journal : ${fmt(jImmo)} · biens acquis dans l'année : ${fmt(v.acq)}. Les deux doivent être égaux.`);
+  // Chaque bien est porté à l'euro sur la liasse : jusqu'à 0,50 € d'écart par bien acheté dans l'année.
+  const nAcquis = immos.filter((i) => i.statut === 'acquis').length;
+  const tolerance = Math.max(1, Math.ceil(nAcquis / 2));
+  add(Math.abs(jImmo - v.acq) > tolerance ? 'alerte' : 'ok', 5, 'Achats amortissables reportés', `Journal : ${fmt(jImmo)} · biens acquis dans l'année : ${fmt(v.acq)}. Les deux doivent être égaux.`);
   const immoKO = immos.filter((i) => i.problemes.length);
   add(immoKO.length ? 'alerte' : 'ok', 5, 'Biens amortis', immoKO.length ? `${immoKO.length} bien(s) à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || 'sans nom'} (${i.problemes[0]})`).join(' ; ')}.` : 'Tous les biens sont complets.');
   const B = dossier.bien || {};
@@ -356,6 +366,8 @@ function controler(dossier, v, lignes, immos) {
   // Le bilan tombe juste par construction (les prélèvements sont le solde) : ce qui se contrôle, ce sont les soldes saisis.
   const vide = (x) => x === null || x === undefined || x === '';
   if (vide(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) add(v.ouv.dispo !== 0 ? 'alerte' : 'verifier', 6, 'Banque au 31 décembre', 'Indiquez le solde du compte bancaire de la location au 31 décembre (étape 2, « Autres postes du bilan ») : sans lui, le bilan reprend le solde du 1er janvier et les prélèvements sont faux. Saisissez 0 si vous n\'avez pas de compte dédié.');
+  const neg = POSTES_BILAN.filter((p) => v.clo[p.cle] < 0 || v.ouv[p.cle] < 0);
+  if (neg.length) add('alerte', 6, 'Montant négatif au bilan', `${neg.map((p) => p.label).join(', ')} : un montant du bilan ne peut pas être négatif. Un compte bancaire à découvert est une dette envers la banque : ce cas n'est pas encore pris en charge, faites-vous accompagner (ou indiquez 0 si le découvert était passager).`);
   if (v.prelev < 0) add('verifier', 6, 'Apport de l\'exploitant', `Le bilan fait apparaître un apport de ${fmt(-v.prelev)} : normal seulement si vous avez versé de l'argent personnel sur le compte de la location. Sinon, vérifiez le solde bancaire et les autres postes au 31 décembre.`);
   else if (v.prelev > v.p232 + Math.max(0, -v.remb)) add('verifier', 6, 'Prélèvements de l\'exploitant', `Prélèvements de ${fmt(v.prelev)}, plus que les loyers de l'année : vérifiez le solde bancaire et les autres postes au 31 décembre.`);
   const mvtDepot = lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie' && Number(l.montant)).length;
@@ -398,6 +410,21 @@ export function etatDossier(controles) {
   return 'pret';
 }
 
+// ---------------------------------------------------------------- exercice
+
+/**
+ * Dates et durée de l'exercice. Le premier s'ouvre au début de l'activité ; durées en mois entiers, arrondies à l'unité
+ * la plus proche (notice 2033-NOT-SD). moisPrec : durée de l'exercice précédent, null s'il n'y en a pas.
+ */
+export function exercice(dossier) {
+  const an = dossier.annee;
+  const da = lireDate(dossier.bien?.debutActivite);
+  const dd = (x) => `${String(x.j).padStart(2, '0')}/${String(x.m).padStart(2, '0')}/${x.a}`;
+  const mois = (x) => { const nj = new Date(Date.UTC(x.a, x.m, 0)).getUTCDate(); return Math.max(1, Math.round(12 - x.m + (nj - x.j + 1) / nj)); };
+  if (da && da.a === an) return { ouvert: dd(da), clos: `31/12/${an}`, mois: mois(da), moisPrec: null };
+  return { ouvert: `01/01/${an}`, clos: `31/12/${an}`, mois: 12, moisPrec: da && da.a === an - 1 ? mois(da) : 12 };
+}
+
 // ---------------------------------------------------------------- liasse à recopier
 
 function liasse(dossier, v) {
@@ -409,14 +436,11 @@ function liasse(dossier, v) {
   const B = dossier.bien || {};
   add('En-tête', '', 'SIRET', B.siret || '—');
   // Premier exercice : il s'ouvre au début de l'activité, dure moins de 12 mois et n'a pas d'exercice précédent.
-  const da = lireDate(B.debutActivite);
-  const premier = da && da.a === v.annee && !(da.m === 1 && da.j === 1);
-  const dd = (x) => `${String(x.j).padStart(2, '0')}/${String(x.m).padStart(2, '0')}/${x.a}`;
-  const moisEx = premier ? 13 - da.m - (da.j > 15 ? 1 : 0) : 12;
-  add('En-tête', '', "Exercice ouvert le", premier ? dd(da) : `01/01/${v.annee}`);
-  add('En-tête', '', "Exercice clos le", `31/12/${v.annee}`);
-  const premiereAnnee = da && da.a === v.annee;
-  add('En-tête', '', "Durée de l'exercice / de l'exercice précédent (en mois)", premiereAnnee ? `${Math.max(1, moisEx)} / —` : '12 / 12', premiereAnnee ? "Premier exercice : pas d'exercice précédent. Mois entamés comptés à partir du 15." : '');
+  const ex = exercice(dossier);
+  add('En-tête', '', "Exercice ouvert le", ex.ouvert);
+  add('En-tête', '', "Exercice clos le", ex.clos);
+  add('En-tête', '', "Durée de l'exercice / de l'exercice précédent (en mois)", `${ex.mois} / ${ex.moisPrec ?? '—'}`,
+    ex.moisPrec === null ? "Premier exercice : pas d'exercice précédent." : (ex.moisPrec < 12 ? "L'exercice précédent était le premier : il a duré moins de 12 mois." : ''));
   add('2033-B', '018', "Formulaire déposé au titre de l'impôt sur le revenu", 'Cocher', 'Case à cocher en haut du 2033-B (nouvelle en 2026).');
   add('2033-B', '218', 'Production vendue — services', v.p218, (v.varProduits ? `Loyers encaissés, corrigés des loyers à recevoir et perçus d'avance au 31/12 (${v.varProduits > 0 ? '+' : ''}${fmt(v.varProduits)}). ` : '') + 'Vos loyers et les charges refacturées.');
   add('2033-B', '230', 'Autres produits', v.p230);
@@ -482,6 +506,13 @@ function liasse(dossier, v) {
   add('2033-C', '570', 'Total — amortissements au début', v.amo_deb);
   add('2033-C', '572', 'Total — dotations', v.c254);
   if (v.dimAmo) add('2033-C', '574', 'Total — diminutions (biens sortis)', v.dimAmo);
+  if (v.dim) {
+    // Cadre III : immobilisations mises hors service. Biens totalement amortis, sans prix : ni plus ni moins-value.
+    add('2033-C', '578', 'Cadre III (mise hors service) — valeur d\'actif', v.dim, 'Biens mis au rebut, totalement amortis : détaillez-les sur les lignes du cadre III.');
+    add('2033-C', '580', 'Cadre III — amortissements', v.dimAmo);
+    add('2033-C', '582', 'Cadre III — valeur résiduelle', v.dim - v.dimAmo);
+    add('2033-C', '584', 'Cadre III — prix de cession', 0, 'Aucun prix : bien jeté ou donné. Plus ou moins-value nulle.');
+  }
   add('2033-C', '576', 'Total — amortissements à la fin', v.amo_fin);
 
   add('2033-D', '', 'Provisions, amortissements dérogatoires, déficits', 'Néant', 'Aucune provision. Le cadre « déficits reportables » est réservé aux sociétés à l\'IS : ne rien y saisir.');
@@ -511,7 +542,9 @@ function liasse(dossier, v) {
   add('Suivi 39 C', '', 'Limite : loyers acquis diminués des autres charges', v.plaf);
   add('Suivi 39 C', '', 'Imputation des amortissements non déduits antérieurement', v.ard_use, 'Hors fonds ALUR (qui figure en case 350 avec ces amortissements).');
   add('Suivi 39 C', '', 'Amortissements restant à déduire sur les exercices ultérieurs', v.ard_fin);
-  if (B.adresse) add('2042-C-PRO', '', 'Adresse de la location', B.adresse, 'Champ ajouté sur la 2042-C-PRO 2026.');
+  const adresses = (dossier.logements || []).map((l) => l.adresse).filter(Boolean);
+  if (!adresses.length && B.adresse) adresses.push(B.adresse);
+  if (adresses.length) add('2042-C-PRO', '', adresses.length > 1 ? 'Adresses des locations' : 'Adresse de la location', adresses.join(' ; '), adresses.length > 1 ? 'Une seule activité : la liasse additionne tous les logements. Champ ajouté sur la 2042-C-PRO 2026.' : 'Champ ajouté sur la 2042-C-PRO 2026.');
   add('2042-C-PRO', '5NA', 'Locations meublées non professionnelles au réel — bénéfice', pos(v.rf), '5NA pour le déclarant 1, 5OA pour le déclarant 2.');
   add('2042-C-PRO', '5NY', 'Locations meublées non professionnelles au réel — déficit', neg(v.rf), '5NY pour le déclarant 1, 5OY pour le déclarant 2. Imputable sur les seuls revenus LMNP des 10 années suivantes.');
   // Déficits antérieurs : une case par année d'origine. 5GA = année N−10 … 5GJ = année N−1 (2042-C-PRO).

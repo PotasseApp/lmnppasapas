@@ -29,7 +29,7 @@ export function soldesCloture(dossier, resultat = calculer(dossier)) {
   // Autres postes du bilan : la clôture devient l'ouverture
   reprise.bilan = { ...v.clo };
   const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin,
-    bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, sortie: i.statut === 'sorti' ? i.sortie : '' } }));
+    bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, sortie: i.statut === 'sorti' ? i.sortie : '', logement: i.logement || '' } }));
   return { annee: dossier.annee, reprise, immos, etat: etatDossier(resultat.controles), ecart: v.ecart };
 }
 
@@ -70,13 +70,16 @@ export function controleOuverture(dossierN1) {
 /** Associe chaque bien du dossier courant à un bien du dossier précédent : par identifiant, sinon par désignation
  *  identique et unique des deux côtés. Jamais par position : un ordre différent mettrait un cumul sur le mauvais bien.
  *  Un bien non associé est signalé (biensNonRattaches). */
-function associerBiens(immos, sources) {
+function associerBiens(immos, sources, anneeSource) {
   const parId = new Map(sources.map((s) => [s.id, s]));
   const nom = (x) => String(x.designation || '').trim().toLowerCase();
   const compte = (L) => L.reduce((m, x) => m.set(nom(x), (m.get(nom(x)) || 0) + 1), new Map());
   const nI = compte(immos), nS = compte(sources);
-  const parNom = new Map(sources.filter((s) => nom(s) && nS.get(nom(s)) === 1).map((s) => [nom(s), s]));
-  return immos.map((im) => parId.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 ? parNom.get(nom(im)) : null) || null);
+  // Par désignation : seulement les sources pas déjà prises par identifiant, et jamais un achat de l'année.
+  const prisesParId = new Set(immos.map((im) => parId.get(im.id)?.id).filter(Boolean));
+  const parNom = new Map(sources.filter((s) => nom(s) && nS.get(nom(s)) === 1 && !prisesParId.has(s.id)).map((s) => [nom(s), s]));
+  const achatAnnee = (im) => anneeSource && typeof im.miseEnService === 'string' && im.miseEnService > `${anneeSource}-12-31`;
+  return immos.map((im) => parId.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 && !achatAnnee(im) ? parNom.get(nom(im)) : null) || null);
 }
 
 /** Liste des changements qu'apporterait la mise à jour des soldes d'ouverture. */
@@ -97,7 +100,7 @@ export function changementsOuverture(dossier, soldes) {
     if (cents(m(dossier.reprise.deficits)) !== cents(m(soldes.reprise.deficits))) out.push({ label: `Déficit de ${a} restant`, avant: m(dossier.reprise.deficits), apres: m(soldes.reprise.deficits) });
   }
   for (const b of biensManquants(dossier, soldes)) out.push({ label: `Bien ajouté : ${b.designation || 'bien sans nom'}`, avant: 0, apres: Number(b.valeur) || 0 });
-  const assoc = associerBiens(dossier.immos, soldes.immos);
+  const assoc = associerBiens(dossier.immos, soldes.immos, soldes.annee);
   dossier.immos.forEach((im, i) => {
     const s = assoc[i];
     if (!s) return;
@@ -111,23 +114,24 @@ export function changementsOuverture(dossier, soldes) {
 export function appliquerSoldes(dossier, soldes, date = aujourdhui()) {
   const d = copie(dossier);
   d.reprise = { ...d.reprise, ...soldes.reprise, deficits: (soldes.reprise.deficits || []).map((l) => ({ ...l })), bilan: { ...(soldes.reprise.bilan || d.reprise.bilan) } };
-  const assoc = associerBiens(d.immos, soldes.immos);
-  d.immos = d.immos.map((im, i) => (assoc[i] ? { ...im, cumulDebut: assoc[i].cumulFin } : im));
+  const assoc = associerBiens(d.immos, soldes.immos, soldes.annee);
+  // Bien sorti de l'actif en N (mis au rebut) : il ne doit plus figurer en N+1.
+  d.immos = d.immos.map((im, i) => (assoc[i] ? { ...im, cumulDebut: assoc[i].cumulFin } : im)).filter((im, i) => !(assoc[i] && assoc[i].bien && assoc[i].bien.sortie));
   // Biens ajoutés au dossier précédent après la création de celui-ci : on les crée, avec leur cumul de fin.
   for (const s of biensManquants(dossier, soldes)) d.immos.push({ ...s.bien, cumulDebut: s.cumulFin });
   d.source = { annee: soldes.annee, date };
   return d;
 }
 
-/** Biens du dossier précédent absents du dossier courant (rattachement par identifiant seulement). */
+/** Biens du dossier précédent absents du dossier courant (ni par identifiant, ni par désignation), hors biens sortis. */
 export function biensManquants(dossier, soldes) {
-  const pris = new Set(associerBiens(dossier.immos, soldes.immos).filter(Boolean).map((s) => s.id));
+  const pris = new Set(associerBiens(dossier.immos, soldes.immos, soldes.annee).filter(Boolean).map((s) => s.id));
   return soldes.immos.filter((s) => s.bien && !pris.has(s.id) && !s.bien.sortie);
 }
 
 /** Biens du dossier courant qu'on n'a pas pu rattacher au dossier précédent (hors achats de l'année). */
 export function biensNonRattaches(dossier, soldes) {
-  const assoc = associerBiens(dossier.immos, soldes.immos);
+  const assoc = associerBiens(dossier.immos, soldes.immos, soldes.annee);
   return dossier.immos.filter((im, i) => !assoc[i] && !(im.miseEnService || '').startsWith(String(dossier.annee)));
 }
 

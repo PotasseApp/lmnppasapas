@@ -2,6 +2,7 @@
 import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF, SEUILS } from './engine.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
+import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ, titreAvecAide } from './ui.js';
@@ -63,20 +64,41 @@ const navigation = () => `<div class="navigation">
   ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">← ${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
   ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>` : ''}</div>`;
 
-// ---- étape 1
+/** Options « logement » d'une ligne ou d'un bien (avec « Non attribué » si la valeur est vide). */
+function optsLogement(sel) {
+  const d = store.dossier;
+  return (sel ? '' : '<option value="" selected>— non attribué —</option>') + d.logements.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(libelleLogement(d, x.id))}</option>`).join('');
+}
+
+// ---- étape 1 : plusieurs logements = une seule activité, une seule liasse (un onglet par logement)
+let logementActif = '';
+function blocLogements() {
+  const d = store.dossier, L = d.logements;
+  if (!L.some((l) => l.id === logementActif)) logementActif = L[0].id;
+  const i = L.findIndex((l) => l.id === logementActif), l = L[i];
+  const nb = (id) => d.journal.filter((x) => x.logement === id).length + d.immos.filter((x) => x.logement === id).length;
+  return `<section class="carte"><div class="carte-tete"><h2>${L.length > 1 ? `Vos ${L.length} logements` : 'Le logement loué'}</h2></div><div class="carte-corps">
+    <div class="biens-onglets" role="group" aria-label="Logements">${L.map((x, k) => `<button type="button" class="bien-onglet" data-logement="${esc(x.id)}" aria-pressed="${x.id === logementActif}">${esc(libelleLogement(d, x.id))}</button>`).join('')}
+      ${L.length < MAX_LOGEMENTS ? '<button type="button" class="bien-onglet bien-ajout" id="ajout-logement">+ Ajouter un bien</button>' : ''}</div>
+    <div class="champs">${champ(`logements#${l.id}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}</div>
+    ${L.length > 1 ? `<p class="aide">Tous vos logements meublés forment une seule activité : une seule liasse les additionne. À chaque recette, dépense ou bien amorti, vous indiquez le logement : l'appli vous montre ensuite le détail par logement.</p>
+      ${i > 0 ? `<button type="button" class="bouton petit danger" data-suppr-logement="${esc(l.id)}">Retirer ce logement${nb(l.id) ? ` (${nb(l.id)} ligne(s) et bien(s) repassent au logement 1)` : ''}</button>` : ''}` : ''}
+  </div></section>`;
+}
+
 function vueBien() {
   const d = store.dossier;
   const opt = d.optionSuperSimplifiee;
   return entete('Votre bien', "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
-  <section class="carte"><div class="carte-tete"><h2>Le loueur et le logement</h2></div><div class="carte-corps champs">
+  <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs">
     ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.', attrs: 'autocomplete="name"' })}
     ${champ('bien.prenom', 'Votre prénom', d.bien.prenom, { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
     ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
-    ${champ('bien.adresse', 'Adresse du logement loué', d.bien.adresse)}
     ${champ('bien.domicile', 'Adresse de votre domicile', d.bien.domicile)}
     ${champ('bien.sie', "Service des impôts des entreprises (SIE)", d.bien.sie, { aide: "Indiqué dans votre espace professionnel." })}
     ${champ('annee', "Année déclarée", d.annee, { type: 'number', attrs: 'min="2020" max="2100"' })}
   </div></section>
+  ${blocLogements()}
   <section class="carte"><div class="carte-tete"><h2>Votre situation</h2></div><div class="carte-corps champs">
     <fieldset class="choix"><legend>Avez-vous opté pour la comptabilité super-simplifiée ?</legend>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="true" ${opt === true ? 'checked' : ''}> Oui</label>
@@ -166,13 +188,15 @@ function vueJournal() {
     const lab = { produit: 'Recettes', charge: 'Dépenses', fiscal: 'Fonds ALUR', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' }[t];
     return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
   }).join('');
+  const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
     const p = `journal#${l.id}`;
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
       <td><input type="date" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p}.libelle" value="${esc(l.libelle)}"></td>
-      <td><select aria-label="Catégorie" data-bind="${p}.categorie">${opts(l.categorie)}</select></td>
+      <td><select aria-label="Catégorie" data-bind="${p}.categorie">${opts(l.categorie)}</select></td>${plusieurs ? `
+      <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif">${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
         ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${l.id}" title="${esc(l.justificatif)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle)}">Ouvrir</button> `
@@ -194,7 +218,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </form></div>` : ''}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
-    ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat"><col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
@@ -232,14 +256,15 @@ function vueImmos() {
     const p = `immos#${im.id}`;
     const pb = im.problemes.length ? `<br><small class="note">${esc(im.problemes.join(' · '))}</small>` : '';
     return `<tr>
-      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}">${pb}</td>
+      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}">${d.logements.length > 1 ? `<select class="sous-champ" aria-label="Logement de ${esc(im.designation || 'ce bien')}" data-bind="${p}.logement">${optsLogement(im.logement)}</select>` : ''}${pb}</td>
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 1er janvier" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td class="num">${euros(im.dotation, 2)}</td><td class="num">${euros(im.valeurNette, 2)}</td>
-      <td><input type="date" aria-label="Sorti le (vendu, jeté, donné)" data-bind="${p}.sortie" value="${esc(im.sortie || '')}"></td>
+      <td><input type="date" aria-label="Sorti le (jeté, donné ou vendu)" data-bind="${p}.sortie" value="${esc(im.sortie || '')}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="Prix de vente (vide si jeté ou donné)" data-bind="${p}.prixSortie" value="${esc(nombrePourSaisie(im.prixSortie))}" placeholder="—"></td>
       <td><button type="button" class="bouton petit danger" data-suppr-immo="${im.id}" aria-label="Supprimer ${esc(im.designation)}">✕</button></td></tr>`;
   }).join('');
   return entete('Biens amortis', "Le logement, les gros travaux et les meubles de plus de 500 € ne sont pas des charges : leur prix se déduit par morceaux, chaque année, sur leur durée d'utilisation. C'est l'amortissement.") + `
@@ -249,9 +274,9 @@ function vueImmos() {
     <div class="tuile"><p>Mis de côté (39 C)</p><strong>${euros(v.r318)}</strong></div>
   </div>
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
-  ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, vendu)</span></th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="2"></td></tr></tfoot></table></div>
-  <p class="aide">Un bien jeté ou donné ? Indiquez la date de sortie : ne le supprimez pas, la liasse doit montrer sa sortie (2033-C, « diminutions »).</p>`
+  ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
+  <p class="aide">Un bien jeté, donné ou vendu ? Indiquez la date de sortie (et le prix s'il est vendu) : ne le supprimez pas, la liasse doit montrer sa sortie (2033-C). La vente n'est pas encore prise en charge : l'appli vous le signalera.</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
 }
@@ -268,6 +293,17 @@ function vueControles() {
   <section class="carte">${cs.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
     ${c.niveau !== 'ok' ? `<button type="button" class="bouton petit" data-etape="${c.etape}">Aller à l'étape ${c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
+}
+
+// Détail indicatif par logement (la liasse reste unique)
+function blocDetailLogements() {
+  const d = store.dossier;
+  if (d.logements.length < 2) return '';
+  const det = detailParLogement(d, resultat);
+  return `<section class="carte"><div class="carte-tete"><h2>Détail par logement</h2><span class="note">Pour votre suivi : la liasse additionne tout</span></div>
+    <div class="defile"><table class="grille"><thead><tr><th scope="col">Logement</th><th scope="col" class="num">Recettes</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Amortissements</th><th scope="col" class="num">Solde</th></tr></thead>
+    <tbody>${det.map((x) => `<tr><th scope="row">${esc(x.libelle)}</th><td class="num">${euros(x.recettes)}</td><td class="num">${euros(x.depenses)}</td><td class="num">${euros(x.dotations)}</td><td class="num">${euros(x.solde)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
 
 // ---- étape 7
@@ -288,6 +324,7 @@ function vueLiasse() {
     <div class="tuile"><p>Résultat fiscal</p><strong>${v.rf < 0 ? 'Déficit ' + euros(-v.rf) : euros(v.rf)}</strong></div>
     <div class="tuile"><p>Cases recopiées</p><strong>${faites} sur ${resultat.liasse.length}</strong></div>
   </div>
+  ${blocDetailLogements()}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
@@ -453,9 +490,44 @@ document.addEventListener('click', (e) => {
     return changer();
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
+  if (b.dataset.logement !== undefined && b.classList.contains('bien-onglet')) {
+    logementActif = b.dataset.logement;
+    rendre();
+    document.querySelector(`.bien-onglet[data-logement="${CSS.escape(logementActif)}"]`)?.focus();
+    return;
+  }
+  if (b.id === 'ajout-logement') {
+    const L = store.dossier.logements;
+    if (L.length >= MAX_LOGEMENTS) return;
+    // Le premier logement garde ses lignes : jusqu'ici, tout lui revenait implicitement.
+    if (L.length === 1) {
+      for (const x of store.dossier.journal) if (!x.logement) x.logement = L[0].id;
+      for (const x of store.dossier.immos) if (!x.logement) x.logement = L[0].id;
+    }
+    const id = uid();
+    L.push({ id, adresse: '' });
+    logementActif = id;
+    changer();
+    document.querySelector(`[data-bind="logements#${CSS.escape(id)}.adresse"]`)?.focus();
+    toast('Logement ajouté : indiquez son adresse. Une seule liasse additionnera tous vos logements.');
+    return;
+  }
+  if (b.dataset.supprLogement) {
+    const d = store.dossier, id = b.dataset.supprLogement;
+    if (d.logements[0].id === id || !d.logements.some((x) => x.id === id)) return;
+    const nb = d.journal.filter((x) => x.logement === id).length + d.immos.filter((x) => x.logement === id).length;
+    if (nb && !confirm(`${nb} ligne(s) et bien(s) de ce logement seront rattachés au logement 1. Continuer ?`)) return;
+    for (const x of [...d.journal, ...d.immos]) if (x.logement === id) x.logement = d.logements[0].id;
+    d.logements = d.logements.filter((x) => x.id !== id);
+    logementActif = d.logements[0].id;
+    changer();
+    return;
+  }
   if (b.id === 'ajout-immo' || b.dataset.ajoutImmo !== undefined) {
     const id = uid();
-    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0, sortie: '', prixSortie: null });
+    const Ls = store.dossier.logements;
+    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0, sortie: '', prixSortie: null,
+      logement: Ls.length > 1 ? (Ls.some((x) => x.id === logementActif) ? logementActif : '') : Ls[0].id });
     changer();
     const zone = $('#dlg-reprise').open ? $('#dlg-reprise') : document;
     zone.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
@@ -568,7 +640,7 @@ function tableBiensReprise() {
     const p = `immos#${im.id}`;
     const note = im.statut === 'acquis' ? `<br><small class="note">Acheté en ${d.annee} : il ne fait pas partie de la liasse ${n} (c'est un achat de cette année).</small>` : '';
     return `<tr>
-      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre">${note}</td>
+      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre">${d.logements.length > 1 ? `<select class="sous-champ" aria-label="Logement de ${esc(im.designation || 'ce bien')}" data-bind="${p}.logement">${optsLogement(im.logement)}</select>` : ''}${note}</td>
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
@@ -745,14 +817,23 @@ const ctx = {
 // Clic juste après une saisie : la saisie est enregistrée au « mousedown » (perte du focus) ; si l'écran était redessiné
 // à ce moment, le bouton visé disparaîtrait avant le « click » et le clic serait perdu. Le calcul est donc fait tout
 // de suite (les actions du clic voient les bons chiffres), et le dessin attend la fin du clic.
-let boutonEnfonce = false, dessinEnAttente = false;
-document.addEventListener('pointerdown', () => { boutonEnfonce = true; }, true);
-const finClic = () => {
+let boutonEnfonce = false, dessinEnAttente = false, secours = 0;
+document.addEventListener('pointerdown', (e) => {
+  // Seulement un clic sur un bouton ou un lien : une liste déroulante, un calendrier ou un sélecteur de fichier
+  // peuvent ne jamais renvoyer « pointerup ».
+  if (!e.target.closest?.('button, a[href], [role="button"]')) return;
+  boutonEnfonce = true;
+  clearTimeout(secours);
+  secours = setTimeout(finClic, 600); // bouton relâché hors de la fenêtre : on redessine quand même
+}, true);
+function finClic() {
   if (!boutonEnfonce) return;
   boutonEnfonce = false;
+  clearTimeout(secours);
   // après la distribution du « click » (qui suit « pointerup ») : setTimeout
   if (dessinEnAttente) setTimeout(() => { if (dessinEnAttente) { dessinEnAttente = false; rendre(); planifierReprise(); } }, 0);
-};
+}
+document.addEventListener('keydown', finClic, true);
 document.addEventListener('pointerup', finClic, true);
 document.addEventListener('pointercancel', finClic, true);
 abonner(() => {

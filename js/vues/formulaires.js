@@ -3,7 +3,7 @@
 // cases non servies grisées, zéro = case vide). Aucune valeur n'est recalculée ici : tout vient de
 // ctx.resultat (js/engine.js), comme l'onglet Liasse du classeur lit l'onglet Calculs.
 import { entete, esc } from '../ui.js';
-import { etatDossier, SEUILS } from '../engine.js';
+import { etatDossier, SEUILS, exercice, arrondi } from '../engine.js';
 import { CATEGORIES } from '../categories.js';
 
 // ---------------------------------------------------------------- formats
@@ -246,7 +246,11 @@ function formulaires(ctx) {
       amo('Autres immobilisations corporelles', 560, 'autres'),
       c4('TOTAL', ['570', '572', '574', '576'], [v.amo_deb, v.c254, v.dimAmo || undefined, v.amo_fin], 'tot'),
       blanc(),
-      sub(v.dim ? "III — PLUS-VALUES, MOINS-VALUES : néant (biens mis au rebut totalement amortis, sans prix de cession)" : "III — PLUS-VALUES, MOINS-VALUES : néant (aucune cession dans l'exercice)"),
+      ...(v.dim ? [
+        sub('III — IMMOBILISATIONS MISES HORS SERVICE (biens jetés ou donnés, totalement amortis, sans prix)'),
+        row([lib("Total — valeur d'actif / amortissements / valeur résiduelle / prix de cession"), cs('578'), val(v.dim, '2033-C:578'), cs('580'), val(v.dimAmo, '2033-C:580'), cs('582'), val(v.dim - v.dimAmo, '2033-C:582'), cs('584'), val(0, '2033-C:584')]),
+        note('Plus ou moins-value : néant.'),
+      ] : [sub("III — PLUS-VALUES, MOINS-VALUES : néant (aucune cession dans l'exercice)")]),
     ],
   };
 
@@ -328,8 +332,9 @@ function formulaires(ctx) {
       blanc(),
       sec(["B — Emprunt et compte de l'exploitant", 1], ['Montant', 2]),
       a3('Capital restant dû au 1er janvier', '', Number(R.emprunt) || 0, '', false),
-      a3("Capital remboursé dans l'exercice", '', v.remb, '', false),
-      a3('Capital restant dû au 31 décembre', '156', v.emp_fin, 'suivi:crd'),
+      ...(v.nouveauPret ? [a3("Emprunt débloqué dans l'exercice", '', arrondi(v.nouveauPret), '', false)] : []),
+      a3("Capital remboursé dans l'exercice", '', arrondi(v.capRemb), '', false),
+      a3('Capital restant dû au 31 décembre (hors dépôt de garantie)', '', v.emp_fin, 'suivi:crd'),
       a3('Capitaux propres au 1er janvier', '', Number(R.capitaux) || 0, '', false),
       a3("Prélèvements nets de l'exploitant (− si apport)", '', v.prelev, '', false),
       a3("Résultat de l'exercice", '136', v.r310, '2033-A:136', false),
@@ -377,7 +382,7 @@ function feuille(f, d, brouillon) {
     ["Désignation de l'entreprise", d.bien.nom],
     ["Adresse de l'entreprise", d.bien.adresse],
     ['SIRET', d.bien.siret],
-    ['Exercice', `du 01/01/${d.annee} au 31/12/${d.annee}  (durée : 12 mois)`],
+    ['Exercice', (() => { const ex = exercice(d); return `du ${ex.ouvert} au ${ex.clos}  (durée : ${ex.mois} mois${ex.moisPrec === null ? ', premier exercice' : `, exercice précédent : ${ex.moisPrec} mois`})`; })()],
   ];
   return `<section class="feuille ${f.classe}${f.id === actif ? ' active' : ''}" id="feuille-${esc(f.id)}" aria-labelledby="titre-${esc(f.id)}"${f.id === actif ? '' : ' hidden'}>
     ${brouillon ? '<p class="filigrane" aria-hidden="true">BROUILLON</p>' : ''}

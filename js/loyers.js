@@ -7,21 +7,22 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
  * @param {object} d dossier
  * @param {{hc:number, ch?:number, jour?:number, debut?:number, uid:()=>string}} o
  */
-export function creerLoyersAnnee(d, { hc, ch = 0, jour = 5, debut = 1, uid }) {
+export function creerLoyersAnnee(d, { hc, ch = 0, jour = 5, debut = 1, uid, logement = '' }) {
   if (typeof hc !== 'number' || !Number.isFinite(hc) || hc <= 0) throw new Error('loyer');
   const j = Math.min(28, Math.max(1, Math.trunc(Number(jour)) || 1));
   const m0 = Math.min(12, Math.max(1, Math.trunc(Number(debut)) || 1));
   const charges = typeof ch === 'number' && Number.isFinite(ch) && ch > 0 ? ch : 0;
   const an = String(d.annee);
   const dejaFaits = new Set(d.journal
-    .filter((l) => l.categorie === 'loyers' && typeof l.date === 'string' && l.date.startsWith(an))
+    // Un mois déjà saisi POUR CE LOGEMENT n'est pas recréé (plusieurs logements : un loyer chacun).
+    .filter((l) => l.categorie === 'loyers' && typeof l.date === 'string' && l.date.startsWith(an) && (!logement || (l.logement || '') === logement))
     .map((l) => Number(l.date.slice(5, 7))));
   let n = 0;
   for (let m = m0; m <= 12; m++) {
     if (dejaFaits.has(m)) continue;
     const date = `${an}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
-    d.journal.push({ id: uid(), date, libelle: `Loyer — ${MOIS[m - 1]} ${an}`, categorie: 'loyers', montant: hc, justificatif: '', remarque: '' });
-    if (charges) d.journal.push({ id: uid(), date, libelle: `Charges — ${MOIS[m - 1]} ${an}`, categorie: 'charges_refact', montant: charges, justificatif: '', remarque: '' });
+    d.journal.push({ id: uid(), date, libelle: `Loyer — ${MOIS[m - 1]} ${an}`, categorie: 'loyers', montant: hc, justificatif: '', remarque: '', logement });
+    if (charges) d.journal.push({ id: uid(), date, libelle: `Charges — ${MOIS[m - 1]} ${an}`, categorie: 'charges_refact', montant: charges, justificatif: '', remarque: '', logement });
     n++;
   }
   return n;

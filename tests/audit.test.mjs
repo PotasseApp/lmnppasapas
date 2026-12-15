@@ -191,3 +191,62 @@ test('Revenus du foyer remis à zéro chaque année ; année illisible = fichier
   assert.equal(construireAnneeSuivante(base()).foyer.autresRevenus, null);
   assert.throws(() => normaliser({ format: 'lmnp-pas-a-pas', annee: 1999 }), /année/);
 });
+
+// ---- Contre-vérification (2e passage)
+import { exercice } from '../js/engine.js';
+import F from '../js/vues/formulaires.js';
+
+test('CV-B1 : mise au rebut avec des valeurs au centime → aucun ±1 € fantôme', () => {
+  const d = dossierVide(2025);
+  d.bien.courteDuree = 'non';
+  d.immos = [
+    { id: 'a', designation: 'A', poste: 'autres', miseEnService: '2018-01-01', valeur: 500.4, duree: 5, cumulDebut: 500.4 },
+    { id: 'b', designation: 'B', poste: 'autres', miseEnService: '2018-01-01', valeur: 300.4, duree: 5, cumulDebut: 300.4, sortie: '2025-03-01' },
+  ];
+  d.reprise = { ...d.reprise, brut: 801, amort: 801 };
+  const v = calculer(d).valeurs;
+  assert.deepEqual([v.acq, v.c254, v.r310], [0, 0, 0]);
+  assert.equal(v.brut_fin, v.brut_deb + v.acq - v.dim);
+});
+
+test('CV-B2/B3 : premier exercice et exercice suivant (durées en mois arrondies)', () => {
+  const d = dossierVide(2025); d.bien.debutActivite = '2025-07-01';
+  assert.deepEqual(exercice(d), { ouvert: '01/07/2025', clos: '31/12/2025', mois: 6, moisPrec: null });
+  d.bien.debutActivite = '2025-04-10';
+  assert.equal(exercice(d).mois, 9);
+  const html = F.rendre({ dossier: d, resultat: calculer(d) });
+  assert.match(html, /du 10\/04\/2025 au 31\/12\/2025/);
+  const n1 = dossierVide(2026); n1.bien.debutActivite = '2025-07-01';
+  assert.equal(exercice(n1).moisPrec, 6);
+  assert.match(calculer(n1).liasse.find((l) => l.label.startsWith("Durée de l'exercice")).valeur, /^12 \/ 6$/);
+});
+
+test('CV-I1/I3/I4 : vente avec prix bloquée ; courte durée non répondue au-delà de 23 000 € bloquée ; banque négative bloquée', () => {
+  const d = base();
+  d.immos[3] = { ...d.immos[3], cumulDebut: 5000, sortie: '2026-06-01', prixSortie: 150 };
+  d.reprise.amort += 2000;
+  d.reprise.capitaux -= 2000;
+  assert.match(calculer(d).immos[3].problemes.join(), /Vendu/);
+  const e = base(); e.bien.courteDuree = '';
+  e.journal.push({ id: 'g', date: '2026-07-01', categorie: 'loyers', montant: 20000 });
+  assert.equal(calculer(e).controles.find((c) => c.titre === 'Type de location').niveau, 'alerte');
+  const f = base(); f.cloture.dispo = -500;
+  assert.equal(calculer(f).controles.find((c) => c.titre === 'Montant négatif au bilan').niveau, 'alerte');
+});
+
+test('CV : rattachement par désignation sans doublon, bien mis au rebut retiré par la mise à jour des soldes', () => {
+  const d = base();
+  const n1 = construireAnneeSuivante(d);
+  n1.immos.find((i) => i.id === 'm').designation = 'Mobilier ancien';
+  n1.immos.push({ id: 'neuf', designation: 'Mobilier', poste: 'autres', miseEnService: '2027-02-01', valeur: 800, duree: 5, cumulDebut: 0 });
+  const maj = appliquerSoldes(n1, soldesCloture(d));
+  assert.equal(maj.immos.find((i) => i.id === 'neuf').cumulDebut, 0);
+  // rebut saisi dans N après la création de N+1
+  const d2 = base(); d2.immos.push({ id: 'four', designation: 'Four', poste: 'autres', miseEnService: '2020-01-01', valeur: 400, duree: 5, cumulDebut: 400 });
+  d2.reprise.brut += 400; d2.reprise.amort += 400;
+  const m1 = construireAnneeSuivante(d2);
+  d2.immos.find((i) => i.id === 'four').sortie = '2026-09-01';
+  const m2 = appliquerSoldes(m1, soldesCloture(d2));
+  assert.equal(m2.immos.some((i) => i.id === 'four'), false);
+  assert.equal(calculer(m2).valeurs.ecart_ouv, 0);
+});
