@@ -361,3 +361,11 @@ a { color: var(--canard); }
 @media (min-width: 1352px) { .s-page-bleue .s-chemin { padding-top: 14px; } }
 /* la bulle ne pointe vers aucune étape en particulier : l'étape survolée passe en jaune */
 .s-chemin .s-bulle::before, .s-chemin li .s-bulle::before { display: none; }
+
+/* ===== v0.10 : inscription (prénom, nom, mail, lettre d'info) ===== */
+.s-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .s-deux { grid-template-columns: 1fr; } }
+.s-case a { color: inherit; text-decoration: underline; }
+/* champ piège pour les robots : invisible pour les personnes et les lecteurs d'écran */
+.s-piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.s-bouton[aria-busy="true"] { opacity: .7; cursor: progress; }

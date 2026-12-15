@@ -296,4 +296,8 @@ export async function ouvrirDepuisFichier(file, handle = null) {
 }
 
 // Chargement de la copie de travail du navigateur, après la définition de toutes les règles de lecture.
-store.dossier = chargerBrouillon() || dossierVide();
+{
+  const b = chargerBrouillon();
+  store.dossier = b || dossierVide();
+  store.depuisBrouillon = !!b;   // une copie de travail existait : on reprend là où on en était
+}

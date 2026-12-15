@@ -473,6 +473,54 @@ $('#btn-effacer').addEventListener('click', () => {
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
+// ---- Fenêtre de départ : nouveau dossier, dossier en cours, liasse de l'an dernier, ancien dossier.
+let apresOuverture = null;   // 'annee' : après l'ouverture de l'ancien dossier, aller à « Année suivante »
+function suiteOuverture() {
+  const a = apresOuverture;
+  apresOuverture = null;
+  if (a === 'annee') { allerA('annee'); toast('Ancien dossier ouvert. Créez maintenant le dossier de l\'année suivante.'); }
+}
+const CLE_INSCRIPTION = 'lmnp-pas-a-pas:inscription';
+let identite = null;          // prénom et nom saisis à l'inscription (jamais envoyés ailleurs que dans le dossier)
+function lireInscription() {
+  try {
+    const brut = sessionStorage.getItem(CLE_INSCRIPTION);
+    sessionStorage.removeItem(CLE_INSCRIPTION);
+    if (!brut || brut.length > 500) return null;
+    const o = JSON.parse(brut);
+    const t = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) : '');
+    const r = { prenom: t(o && o.prenom), nom: t(o && o.nom) };
+    return r.prenom || r.nom ? r : null;
+  } catch { return null; }
+}
+function dossierDepart() {
+  const d = dossierVide();
+  if (identite) { d.bien.prenom = identite.prenom; d.bien.nom = [identite.nom.toUpperCase(), identite.prenom].filter(Boolean).join(' '); }
+  return d;
+}
+function ouvrirDepart() {
+  const p = identite?.prenom || store.dossier.bien.prenom;
+  $('#t-depart').textContent = p ? `${salutationDepart()} ${p}, par quoi on commence ?` : 'Par quoi on commence ?';
+  $('#dlg-depart').showModal();
+}
+const salutationDepart = () => { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; };
+$('#dlg-depart').addEventListener('click', (e) => {
+  const dlg = $('#dlg-depart');
+  if (e.target === dlg) return dlg.close();
+  const b = e.target.closest('[data-depart]');
+  if (!b) return;
+  const choix = b.dataset.depart;
+  const vierge = !store.depuisBrouillon && !store.fichier && !store.modifie;
+  if ((choix === 'nouveau' || choix === 'liasse') && store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?')) return;
+  dlg.close();
+  if (choix === 'nouveau') { remplacer(dossierDepart()); allerA(1); $('#btn-enregistrer').click(); return; }
+  if (choix === 'liasse') { remplacer(dossierDepart()); allerA(2); toast('Recopiez les soldes de votre dernière liasse (formulaire 2033-A).'); return; }
+  if (choix === 'ancien') apresOuverture = 'annee';
+  if (vierge) store.modifie = false;
+  $('#btn-ouvrir').click();
+});
+$('#btn-depart').addEventListener('click', () => { $('#menu-dossier').open = false; ouvrirDepart(); });
+
 $('#btn-ouvrir').addEventListener('click', async () => {
   if (store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Ouvrir un autre dossier quand même ?')) return;
   if ('showOpenFilePicker' in window) {
@@ -481,6 +529,7 @@ $('#btn-ouvrir').addEventListener('click', async () => {
       await ouvrirDepuisFichier(await h.getFile(), h);
       const auto = await activerAuto(h);
       rendre();
+      suiteOuverture();
       return toast(auto ? 'Dossier ouvert. Vos modifications s\'enregistreront toutes seules dans ce fichier.' : 'Dossier ouvert.');
     } catch (e) { if (e.name === 'AbortError') return; if (e.message) return toast(e.message); }
   }
@@ -489,7 +538,7 @@ $('#btn-ouvrir').addEventListener('click', async () => {
 $('#fichier').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  try { await ouvrirDepuisFichier(f); toast('Dossier ouvert.'); } catch (err) { toast(err.message); }
+  try { await ouvrirDepuisFichier(f); toast('Dossier ouvert.'); suiteOuverture(); } catch (err) { toast(err.message); }
   e.target.value = '';
 });
 $('#btn-nouveau').addEventListener('click', () => {
@@ -516,7 +565,11 @@ const ctx = {
 
 abonner(rendre);
 for (const m of MODULES) if (m.init) m.init(ctx);
+identite = lireInscription();
+if (identite && !store.depuisBrouillon) remplacer(dossierDepart());
 rendre();
+// Fenêtre de départ : après l'inscription, ou à la première visite (aucune copie de travail dans ce navigateur).
+if (identite || !store.depuisBrouillon) ouvrirDepart();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

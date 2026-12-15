@@ -7,13 +7,14 @@
 <meta name="description" content="Faites vous-même la comptabilité et la déclaration de votre location meublée au réel (LMNP), en comprenant ce que vous déclarez. Vos chiffres ne quittent jamais votre ordinateur.">
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="lmnp-inscription" content="">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.9.9">
-<script type="module" src="js/site.js?v=0.9.9"></script>
-<script type="module" src="js/simulateur.js?v=0.9.9"></script>
+<link rel="stylesheet" href="css/site.css?v=0.10.0">
+<script type="module" src="js/site.js?v=0.10.0"></script>
+<script type="module" src="js/simulateur.js?v=0.10.0"></script>
 </head>
 <body class="s-page-bleue">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -60,12 +61,24 @@
     <form class="s-carte" id="form-acces" novalidate aria-labelledby="t-acces">
       <div class="s-carte-tete"><h2 id="t-acces">Créer mon accès</h2></div>
       <p class="s-note">Essayez gratuitement. Vous payez seulement pour accéder à votre liasse.</p>
+      <div class="s-deux">
+        <div class="s-champ">
+          <label for="s-prenom">Prénom</label>
+          <input id="s-prenom" name="prenom" type="text" autocomplete="given-name" maxlength="60" required>
+        </div>
+        <div class="s-champ">
+          <label for="s-nom">Nom</label>
+          <input id="s-nom" name="nom" type="text" autocomplete="family-name" maxlength="60" required>
+        </div>
+      </div>
       <div class="s-champ">
         <label for="s-mail">Votre adresse mail</label>
-        <input id="s-mail" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="vous@exemple.fr">
+        <input id="s-mail" name="mail" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="vous@exemple.fr">
       </div>
-      <label class="s-case"><input type="checkbox" id="s-cgu" required> <span>J'accepte les conditions d'utilisation. Mon adresse sert seulement à mon accès, jamais mes chiffres.</span></label>
-      <button class="s-bouton" type="submit">Recevoir mon lien d'accès</button>
+      <div class="s-piege" aria-hidden="true"><label for="s-site">Ne pas remplir</label><input id="s-site" name="site" type="text" tabindex="-1" autocomplete="off"></div>
+      <label class="s-case"><input type="checkbox" id="s-cgu" name="cgu" required> <span>J'accepte les <a href="mentions-legales.html">conditions d'utilisation</a>. Mon adresse sert à mon accès, jamais mes chiffres.</span></label>
+      <label class="s-case"><input type="checkbox" id="s-lettre" name="lettre"> <span>Je veux recevoir la lettre d'info (nouveautés, rappels fiscaux). Désinscription en un clic.</span></label>
+      <button class="s-bouton" type="submit">Créer mon accès</button>
       <p class="s-message" id="s-message" role="status" aria-live="polite"></p>
       <p class="s-prix"><strong>39 €</strong> <span>par déclaration</span><a class="s-lien-acces s-lien-acces-bas" href="app.html">J'ai déjà l'appli</a></p>
     </form>

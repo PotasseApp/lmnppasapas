@@ -1,3 +1,6 @@
 node_modules/
 *.lmnp
 .DS_Store
+
+# secrets du service d'inscription (jamais sur GitHub)
+serveur/inscription/config.php

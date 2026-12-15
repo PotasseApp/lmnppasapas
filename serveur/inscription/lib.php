@@ -1,0 +1,148 @@
+<?php
+// Outils communs du service d'inscription. Ce fichier n'est jamais appelé directement (voir .htaccess).
+declare(strict_types=1);
+
+if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_code(404); exit; }
+
+mb_internal_encoding('UTF-8');
+
+function config(): array {
+    static $c = null;
+    if ($c !== null) return $c;
+    $f = __DIR__ . '/config.php';
+    if (!is_file($f)) { http_response_code(503); exit; }
+    $c = require $f;
+    if (!is_array($c) || strlen((string)($c['secret'] ?? '')) < 32 || str_contains((string)$c['secret'], 'A_REMPLACER')) {
+        http_response_code(503); exit;   // pas de secret : on refuse de tourner
+    }
+    return $c;
+}
+
+/** En-têtes de sécurité communs à toutes les réponses. */
+function entetes_securite(string $type = 'application/json; charset=utf-8'): void {
+    header('Content-Type: ' . $type);
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('X-Frame-Options: DENY');
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    header('Cache-Control: no-store');
+}
+
+function repondre(int $code, array $corps = ['ok' => true]): void {
+    http_response_code($code);
+    entetes_securite();
+    echo json_encode($corps, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function dossier_donnees(): string {
+    $d = config()['donnees'];
+    if (!is_dir($d) && !mkdir($d, 0700, true) && !is_dir($d)) { http_response_code(503); exit; }
+    return $d;
+}
+
+/**
+ * Lit, modifie et réécrit un fichier JSON des données sous verrou exclusif (pas de course entre deux requêtes).
+ * @param callable(array):array $fn
+ */
+function avec_fichier(string $nom, callable $fn): array {
+    $chemin = dossier_donnees() . '/' . $nom;
+    $h = fopen($chemin, 'c+');
+    if ($h === false) { http_response_code(503); exit; }
+    @chmod($chemin, 0600);
+    try {
+        flock($h, LOCK_EX);
+        $brut = stream_get_contents($h);
+        $donnees = $brut ? json_decode($brut, true) : [];
+        if (!is_array($donnees)) $donnees = [];
+        $donnees = $fn($donnees);
+        ftruncate($h, 0);
+        rewind($h);
+        fwrite($h, json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        fflush($h);
+        return $donnees;
+    } finally {
+        flock($h, LOCK_UN);
+        fclose($h);
+    }
+}
+
+/** Empreinte de l'adresse IP (on ne garde jamais l'IP en clair). */
+function empreinte_ip(): string {
+    return substr(hash_hmac('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''), config()['secret']), 0, 32);
+}
+
+/** Limite de débit : renvoie false si la connexion a déjà fait trop de demandes dans l'heure. */
+function limite_ok(string $quoi, int $max): bool {
+    $cle = $quoi . ':' . empreinte_ip();
+    $ok = true;
+    avec_fichier('limites.json', function (array $l) use ($cle, $max, &$ok) {
+        $maintenant = time();
+        foreach ($l as $k => $t) { $l[$k] = array_values(array_filter((array)$t, fn($x) => is_int($x) && $x > $maintenant - 3600)); if (!$l[$k]) unset($l[$k]); }
+        $l[$cle] = $l[$cle] ?? [];
+        if (count($l[$cle]) >= $max) { $ok = false; return $l; }
+        $l[$cle][] = $maintenant;
+        return $l;
+    });
+    return $ok;
+}
+
+/** Signature d'un lien (confirmer, se désinscrire) : rien à stocker, impossible à deviner. */
+function signer(string $action, string $id): string {
+    return substr(hash_hmac('sha256', $action . '|' . $id, config()['secret']), 0, 40);
+}
+function signature_ok(string $action, string $id, string $sig): bool {
+    return preg_match('/^[a-f0-9]{32}$/', $id) === 1 && preg_match('/^[a-f0-9]{40}$/', $sig) === 1 && hash_equals(signer($action, $id), $sig);
+}
+function lien(string $page, string $action, string $id): string {
+    return config()['site'] . '/inscription/' . $page . '?i=' . $id . '&s=' . signer($action, $id);
+}
+
+/** Nettoie un texte court venant du formulaire : pas de caractère de contrôle, pas de retour à la ligne. */
+function texte_court(mixed $v, int $max): string {
+    $v = is_string($v) ? $v : '';
+    $v = preg_replace('/[\x00-\x1F\x7F]/u', '', $v) ?? '';
+    $v = trim(preg_replace('/\s+/u', ' ', $v) ?? '');
+    return mb_substr($v, 0, $max);
+}
+
+function nom_valide(string $v): bool {
+    return $v !== '' && preg_match("/^\\p{L}[\\p{L}\\p{M}' ’.-]{0,59}$/u", $v) === 1;
+}
+
+function mail_valide(string $v): bool {
+    return strlen($v) <= 254 && filter_var($v, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n]/', $v);
+}
+
+/**
+ * Envoie un mail texte (UTF-8). Seule l'adresse du destinataire vient de l'extérieur, et elle est validée :
+ * aucune donnée du formulaire n'entre dans les en-têtes (pas d'injection d'en-tête possible).
+ */
+function envoyer_mail(string $a, string $sujet, string $corps, ?string $lienDesinscription = null): bool {
+    if (!mail_valide($a)) return false;
+    $c = config();
+    $de = $c['expediteur'];
+    $entetes = [
+        'From' => mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q') . ' <' . $de . '>',
+        'Reply-To' => $de,
+        'MIME-Version' => '1.0',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding' => '8bit',
+        'X-Auto-Response-Suppress' => 'All',
+    ];
+    if ($lienDesinscription) {
+        $entetes['List-Unsubscribe'] = '<' . $lienDesinscription . '>';
+        $entetes['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+    }
+    return mail($a, mb_encode_mimeheader($sujet, 'UTF-8', 'Q'), $corps, $entetes, '-f' . $de);
+}
+
+/** Page HTML minimale (confirmation, désinscription). Tous les textes variables sont échappés. */
+function page(string $titre, string $contenuHtml): void {
+    entetes_securite('text/html; charset=utf-8');
+    $t = htmlspecialchars($titre, ENT_QUOTES, 'UTF-8');
+    echo "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>$t</title>"
+       . '<style>body{margin:0;font:18px/1.5 system-ui,sans-serif;background:#0F5C63;color:#fff;display:grid;place-items:center;min-height:100vh}main{max-width:520px;padding:32px;background:#fff;color:#14302F}h1{color:#0F5C63;margin-top:0}button,a.b{display:inline-block;margin-top:12px;padding:12px 20px;background:#F4D35E;color:#0F5C63;border:0;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}</style>'
+       . "</head><body><main><h1>$t</h1>$contenuHtml</main></body></html>";
+    exit;
+}
