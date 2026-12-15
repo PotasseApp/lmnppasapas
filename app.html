@@ -12,16 +12,16 @@
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-annee.css?v=0.12.1">
-<link rel="stylesheet" href="css/m-categories.css?v=0.12.1">
-<script type="module" src="js/app.js?v=0.12.1"></script>
+<link rel="stylesheet" href="css/app.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-annee.css?v=0.12.2">
+<link rel="stylesheet" href="css/m-categories.css?v=0.12.2">
+<script type="module" src="js/app.js?v=0.12.2"></script>
 </head>
 <body>
 <header class="entete">
@@ -78,6 +78,56 @@
     <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>Vous aviez déjà l'appli : elle reprend tout et prépare l'année suivante.</span></button>
   </div>
   <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-depart">Plus tard, je regarde d'abord</button></div>
+</dialog>
+<dialog class="dlg dlg-depart" id="dlg-choix-reprise" aria-labelledby="t-choix-reprise">
+  <div class="dlg-tete"><h2 id="t-choix-reprise">L'an dernier, aviez-vous déjà une liasse au régime réel ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-choix-reprise" aria-label="Fermer">✕</button></div>
+  <div class="grille-depart">
+    <button type="button" class="carte-depart" data-choix="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Oui, je recopie ma liasse</strong><span>On vous montre, case par case, quel chiffre de votre liasse de l'an dernier va où.</span></button>
+    <button type="button" class="carte-depart" data-choix="zero"><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Non, je commence de zéro</strong><span>Première année au réel (micro-BIC avant, ou première location) : on vous explique quoi préparer et où le saisir.</span></button>
+  </div>
+</dialog>
+<dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">
+  <div class="nl">
+    <div class="nl-tete"><div><p class="nl-pas" id="zero-num" aria-hidden="true">Étape 1 sur 3</p><h2 id="t-zero">Ce qu'il vous faut</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-zero" aria-label="Fermer">✕</button></div>
+    <div class="nl-progres nl-progres-3" aria-hidden="true"><i class="fait"></i><i></i><i></i></div>
+    <div class="reprise-contenu">
+      <div data-zero-pas data-titre="Ce qu'il vous faut">
+        <p>C'est votre première année au réel : il n'y a pas de liasse à recopier. Vous n'avez rien à remplir ici. On vous explique ce qui compte, puis vous saisirez chaque chiffre dans l'étape qui lui correspond.</p>
+        <h3>Rassemblez ces papiers</h3>
+        <ul>
+          <li><strong>L'acte notarié</strong> : le prix d'achat et les frais (notaire, agence). Vous le saisirez à l'étape 5, « Biens amortis ».</li>
+          <li><strong>Les factures des meubles et des travaux</strong> : chaque achat de plus de 500 € devient un bien amorti, à l'étape 5 aussi.</li>
+          <li><strong>Le tableau d'amortissement de votre prêt</strong>, s'il y en a un : le capital restant dû au 1er janvier, puis les échéances, à l'étape 4.</li>
+          <li><strong>Le relevé du compte de la location</strong> au 1er janvier, s'il existe : il servira au bilan, à l'étape 2.</li>
+        </ul>
+        <div class="encart jaune"><h3>Ce qui est important</h3><ul>
+          <li>Le terrain ne s'amortit pas : il faut séparer sa part du prix du logement. Gardez une justification de la part retenue (estimation, avis de valeur).</li>
+          <li>L'amortissement commence à la date où vous passez au réel, ou à la mise en location si elle est plus tard.</li>
+          <li>Gardez toutes ces pièces : elles justifient vos chiffres en cas de contrôle.</li>
+        </ul></div>
+      </div>
+      <div data-zero-pas data-titre="Dans quel ordre" hidden>
+        <p>Trois étapes à remplir, dans cet ordre. Chacune s'appuie sur la précédente.</p>
+        <ol>
+          <li><strong>Étape 5 · Biens amortis</strong> : créez le logement (prix d'achat, part du terrain, date de début), puis vos meubles et vos travaux de plus de 500 €. Notez les frais de notaire et d'agence à part : l'étape 5 vous dit comment les compter.</li>
+          <li><strong>Étape 4 · L'emprunt</strong> : le capital restant dû au 1er janvier, puis les 12 échéances de l'année (capital, intérêts, assurance). Pas de prêt ? Passez cette étape.</li>
+          <li><strong>Étape 2 · Le bilan</strong> : l'appli calcule l'ouverture à partir de vos biens et de votre prêt. Vous indiquez seulement le solde du compte de la location au 1er janvier, et un dépôt de garantie reçu s'il y en a un.</li>
+        </ol>
+        <div class="encart"><h3>Bon à savoir</h3><p>Les loyers et les dépenses de l'année se saisissent ensuite à l'étape 3, comme pour tout le monde.</p></div>
+      </div>
+      <div data-zero-pas data-titre="C'est parti" hidden>
+        <p>Vous avez tout ce qu'il faut. On commence par vos biens, à l'étape 5.</p>
+        <ul>
+          <li>Gardez l'acte notarié et vos factures à côté de vous.</li>
+          <li>En cas de doute, la bulle « ? » à côté de chaque champ vous dit où trouver le chiffre.</li>
+          <li>Vous pouvez rouvrir cet assistant à tout moment depuis l'étape 2, avec le bouton « Commencer pas à pas ».</li>
+        </ul>
+      </div>
+    </div>
+    <div class="reprise-pied"><div class="nl-actions"><button type="button" class="bouton" id="zero-retour" hidden>← Retour</button>
+      <button type="button" class="bouton citron" id="zero-suivant">Suivant →</button>
+      <button type="button" class="bouton citron" id="zero-fin" hidden>Ouvrir l'étape 5 →</button></div></div>
+  </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-reprise" aria-labelledby="t-reprise">
   <div id="reprise-corps"></div>

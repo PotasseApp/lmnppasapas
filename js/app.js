@@ -176,14 +176,11 @@ function etatOuverture() {
 
 function blocPremierReel() {
   const pr = store.dossier.reprise.premierReel === true;
-  return `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>L'an dernier, aviez-vous déjà une liasse au régime réel ?</legend>
-    <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="false" ${pr ? '' : 'checked'}> Oui : je recopie ma liasse de l'an dernier</label>
-    <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="true" ${pr ? 'checked' : ''}> Non : c'est ma première année au réel (micro-BIC avant, ou première location)</label>
-  </fieldset></div></section>`;
+  return `<div class="etat ${pr ? 'a_revoir' : 'pret'}" role="status"><span>Point de départ : ${pr ? 'première année au réel (pas de liasse à recopier)' : "je recopie ma liasse de l'an dernier"}.</span> <button type="button" class="bouton petit" id="changer-depart">Changer</button></div>`;
 }
 
 function vueReprise() {
-  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? Indiquez-le ci-dessous : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise">Recopier ma liasse pas à pas</button>') + blocPremierReel() + `
+  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? L'assistant vous explique quoi faire : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + blocPremierReel() + `
   <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
   ${etatOuverture()}
@@ -289,6 +286,7 @@ function vueImmos() {
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
+  <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement (ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix) ou, seulement l'année de l'achat, les déduire en charges. Logement acheté avant votre passage au réel : ajoutez-les au prix.</p>
   <p class="aide">Un bien jeté, donné ou vendu ? Indiquez la date de sortie (et le prix s'il est vendu) : ne le supprimez pas, la liasse doit montrer sa sortie (2033-C). La vente n'est pas encore prise en charge : l'appli vous le signalera.</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
@@ -578,7 +576,7 @@ document.addEventListener('click', (e) => {
     zone.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
     return;
   }
-  if (b.id === 'ouvrir-reprise') return ouvrirReprise();
+  if (b.id === 'ouvrir-reprise' || b.id === 'changer-depart') return $('#dlg-choix-reprise').showModal();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
 });
@@ -910,3 +908,32 @@ if (identite || !store.depuisBrouillon) ouvrirDepart();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// ---- Étape 2 : choix du point de départ, puis assistant « je recopie ma liasse » ou « je commence de zéro ».
+$('#dlg-choix-reprise').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-choix]');
+  if (!b) return;
+  $('#dlg-choix-reprise').close();
+  const zero = b.dataset.choix === 'zero';
+  if (store.dossier.reprise.premierReel !== zero) { modifier('reprise.premierReel', zero); changer(); }
+  if (!zero) return ouvrirReprise();
+  pasZero = 0; montrerZero(); $('#dlg-zero').showModal();
+});
+let pasZero = 0;
+function montrerZero() {
+  const pas = [...document.querySelectorAll('#dlg-zero [data-zero-pas]')];
+  pas.forEach((p, i) => { p.hidden = i !== pasZero; });
+  document.querySelectorAll('#dlg-zero .nl-progres i').forEach((t, i) => t.classList.toggle('fait', i <= pasZero));
+  $('#zero-num').textContent = `Étape ${pasZero + 1} sur ${pas.length}`;
+  $('#t-zero').textContent = pas[pasZero].dataset.titre;
+  $('#zero-retour').hidden = pasZero === 0;
+  $('#zero-suivant').hidden = pasZero === pas.length - 1;
+  $('#zero-fin').hidden = pasZero !== pas.length - 1;
+}
+$('#dlg-zero').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'zero-retour') { pasZero = Math.max(0, pasZero - 1); montrerZero(); }
+  if (b.id === 'zero-suivant') { pasZero = Math.min(2, pasZero + 1); montrerZero(); }
+  if (b.id === 'zero-fin') { $('#dlg-zero').close(); allerA(5); }
+});
