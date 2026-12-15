@@ -60,7 +60,7 @@ const entete = (titre, chapo, apres = '') => apres
   ? `<div class="titre-ligne"><div>${titreAvecAide(titre, chapo)}</div>${apres}</div>`
   : `<div>${titreAvecAide(titre, chapo)}</div>`;
 let filtres = { ...FILTRES_VIDES };
-const navigation = () => `<div class="navigation">
+const navigation = () => `<div class="navigation nav-bas">
   ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">← ${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
   ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>` : ''}</div>`;
 
@@ -342,7 +342,7 @@ function vueLiasse() {
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
   </tbody></table></div></section>
-  <div class="navigation"><button type="button" class="bouton" data-etape="6">← Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
+  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">← Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
 }
 
 const VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueControles, vueLiasse];
@@ -370,8 +370,12 @@ function filEtapes(mod) {
     return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
   }).join('');
   const ou = mod ? esc(mod.titre) : `<span class="fil-ou-num">Étape ${etape} sur 7 · </span>${esc(ETAPES[etape - 1].titre)}`;
+  // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
+  const suite = mod ? '' : etape < 7
+    ? `<button type="button" class="bouton citron fil-suivant" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>`
+    : '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>';
   return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou">${ou}</span></nav></div>`;
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou${mod ? '' : ' fil-ou-tel'}">${ou}</span>${suite}</nav></div>`;
 }
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
@@ -576,7 +580,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'ouvrir-reprise') return ouvrirReprise();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
-  if (b.id === 'imprimer') return window.print();
+  if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
 });
 
 document.addEventListener('submit', (e) => {

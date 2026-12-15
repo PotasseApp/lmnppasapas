@@ -474,3 +474,12 @@ h1 { position: relative; }
 .journal col.c-log { width: 160px; }
 /* Montant illisible : signalé, jamais enregistré */
 input[aria-invalid="true"] { border-color: #B42318 !important; box-shadow: 0 0 0 2px rgba(180, 35, 24, .18); }
+
+/* Bouton « Enregistrer » : disquette sur fond bleu, contour jaune (maquette) */
+#btn-enregistrer.btn-disquette { background: #0F5C63; border: 2px solid #F2C94C; color: #fff; width: 44px; height: 44px; min-width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; position: relative; box-sizing: border-box; }
+#btn-enregistrer.btn-disquette:hover { background: #0A4247; }
+#btn-enregistrer.btn-disquette .pastille-modif { position: absolute; top: -4px; right: -4px; }
+/* Ordinateur : « suivant » en haut, pas de boutons en bas. Téléphone : l'inverse. */
+.fil-suivant { margin-left: auto; }
+@media (min-width: 761px) { .fil-ou-tel, .nav-bas { display: none !important; } }
+@media (max-width: 760px) { .fil-suivant { display: none !important; } }
