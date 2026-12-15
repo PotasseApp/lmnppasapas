@@ -500,7 +500,7 @@ function dossierDepart() {
 }
 function ouvrirDepart() {
   const p = identite?.prenom || store.dossier.bien.prenom;
-  $('#t-depart').textContent = p ? `${salutationDepart()} ${p}, par quoi on commence ?` : 'Par quoi on commence ?';
+  $('#t-depart').textContent = p ? `${salutationDepart()} ${p}, par quoi commence-t-on ?` : 'Par quoi commence-t-on ?';
   $('#dlg-depart').showModal();
 }
 const salutationDepart = () => { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; };

@@ -437,3 +437,7 @@ h1 { position: relative; }
 .carte-depart[data-depart="nouveau"] > span:last-child { color: #fff; }
 .carte-depart-ico { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; background: var(--citron); color: var(--canard); font-family: 'Outfit', sans-serif; font-size: 22px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .carte-depart { transition: none; } .carte-depart:hover { transform: none; } }
+/* titre de la carte à côté de son icône (maquette) */
+.carte-depart { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; column-gap: 12px; row-gap: 10px; }
+.carte-depart-ico { margin-bottom: 0; }
+.carte-depart > span:last-child { grid-column: 1 / -1; }
