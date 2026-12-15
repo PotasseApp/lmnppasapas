@@ -1,7 +1,8 @@
 // État du dossier, brouillon local et enregistrement dans un fichier sur l'ordinateur.
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
-import { dossierVide } from './engine.js';
+import { dossierVide, POSTES_BILAN } from './engine.js';
+import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
 
 const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
@@ -69,7 +70,14 @@ export function normaliser(brut) {
   const B = o(brut.bien), R = o(brut.reprise), F = o(brut.foyer), E = o(brut.emprunt), G = o(brut.gestion), S = o(brut.source);
 
   for (const k of Object.keys(d.bien)) d.bien[k] = txt(B[k], 200) || d.bien[k];
-  for (const k of Object.keys(d.reprise)) d.reprise[k] = nb(R[k]) ?? 0;
+  for (const k of ['brut', 'amort', 'capitaux', 'emprunt', 'ard', 'deficit', 'alur', 'pv']) d.reprise[k] = nb(R[k]) ?? 0;
+  // Déficits par année d'origine : années entières, montants positifs, une ligne par année (au plus 30)
+  d.reprise.deficits = nettoyerDeficits(Array.isArray(R.deficits) ? R.deficits.slice(0, 30) : [], d.annee);
+  const RB = o(R.bilan), C = o(brut.cloture);
+  for (const p of POSTES_BILAN) {
+    d.reprise.bilan[p.cle] = nb(RB[p.cle]) ?? 0;
+    d.cloture[p.cle] = nb(C[p.cle]);
+  }
   for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
   for (const k of ['seuilLMP', 'seuilAlerte', 'seuilImmo']) d.foyer[k] = nb(F[k]) ?? d.foyer[k];
   d.optionSuperSimplifiee = brut.optionSuperSimplifiee === true ? true : (brut.optionSuperSimplifiee === false ? false : null);

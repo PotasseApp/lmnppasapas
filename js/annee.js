@@ -2,7 +2,7 @@
 // Reprend le classeur de référence : section 8 de l'onglet Calculs (« Soldes à reporter ») et les fonctions
 // « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture ».
 
-import { calculer, etatDossier } from './engine.js';
+import { calculer, etatDossier, POSTES_BILAN } from './engine.js';
 
 /** Correspondance clôture N → ouverture N+1 (section 8 de Calculs). Clé de reprise ← valeur calculée. */
 export const REPRISE = [
@@ -23,6 +23,10 @@ export const aujourdhui = (d = new Date()) => `${d.getFullYear()}-${String(d.get
 export function soldesCloture(dossier, resultat = calculer(dossier)) {
   const v = resultat.valeurs;
   const reprise = Object.fromEntries(REPRISE.map((r) => [r.cle, v[r.source]]));
+  // Déficits restant à reporter, par année d'origine (le déficit de l'année y est ajouté, les périmés retirés)
+  reprise.deficits = v.defs.fin.map((l) => ({ ...l }));
+  // Autres postes du bilan : la clôture devient l'ouverture
+  reprise.bilan = { ...v.clo };
   const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin }));
   return { annee: dossier.annee, reprise, immos, etat: etatDossier(resultat.controles), ecart: v.ecart };
 }
@@ -40,7 +44,8 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   const s = soldesCloture(dossier, resultat);
   const d = copie(dossier);
   d.annee = Number(dossier.annee) + 1;
-  d.reprise = { ...s.reprise };
+  d.reprise = { ...s.reprise, deficits: s.reprise.deficits.map((l) => ({ ...l })), bilan: { ...s.reprise.bilan } };
+  d.cloture = Object.fromEntries(POSTES_BILAN.map((p) => [p.cle, null]));
   const fins = new Map(s.immos.map((i) => [i.id, i.cumulFin]));
   d.immos = d.immos.map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
@@ -72,6 +77,15 @@ export function changementsOuverture(dossier, soldes) {
     const avant = Number(dossier.reprise[r.cle]) || 0, apres = Number(soldes.reprise[r.cle]) || 0;
     if (cents(avant) !== cents(apres)) out.push({ label: r.label, avant, apres });
   }
+  for (const p of POSTES_BILAN) {
+    const avant = Number(dossier.reprise.bilan?.[p.cle]) || 0, apres = Number(soldes.reprise.bilan?.[p.cle]) || 0;
+    if (cents(avant) !== cents(apres)) out.push({ label: p.label, avant, apres });
+  }
+  const annees = new Set([...(dossier.reprise.deficits || []), ...(soldes.reprise.deficits || [])].map((l) => l.annee));
+  for (const a of [...annees].sort()) {
+    const m = (L) => Number((L || []).find((l) => l.annee === a)?.montant) || 0;
+    if (cents(m(dossier.reprise.deficits)) !== cents(m(soldes.reprise.deficits))) out.push({ label: `Déficit de ${a} restant`, avant: m(dossier.reprise.deficits), apres: m(soldes.reprise.deficits) });
+  }
   const assoc = associerBiens(dossier.immos, soldes.immos);
   dossier.immos.forEach((im, i) => {
     const s = assoc[i];
@@ -85,7 +99,7 @@ export function changementsOuverture(dossier, soldes) {
 /** Remplace les soldes d'ouverture du dossier par les soldes de clôture du dossier précédent. Renvoie un nouveau dossier. */
 export function appliquerSoldes(dossier, soldes, date = aujourdhui()) {
   const d = copie(dossier);
-  d.reprise = { ...d.reprise, ...soldes.reprise };
+  d.reprise = { ...d.reprise, ...soldes.reprise, deficits: (soldes.reprise.deficits || []).map((l) => ({ ...l })), bilan: { ...(soldes.reprise.bilan || d.reprise.bilan) } };
   const assoc = associerBiens(d.immos, soldes.immos);
   d.immos = d.immos.map((im, i) => (assoc[i] ? { ...im, cumulDebut: assoc[i].cumulFin } : im));
   d.source = { annee: soldes.annee, date };

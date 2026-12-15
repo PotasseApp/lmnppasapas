@@ -60,7 +60,14 @@ function ligneSaisie(label, valeur, fait, cible) {
 function detail(n, d, r, k) {
   const v = r.valeurs;
   switch (n) {
-    case 1: return d.bien.nom ? esc(d.bien.nom) : 'Nom, SIRET, adresse';
+    case 1: {
+      // Prénom puis nom (« Camille MARTIN ») ; le prénom n'est pas répété s'il figure déjà dans le nom.
+      const nom = String(d.bien.nom || '').trim(), prenom = String(d.bien.prenom || '').trim();
+      if (!nom && !prenom) return 'Nom, SIRET, adresse';
+      const dedans = prenom && nom.toLowerCase().split(/\s+/).includes(prenom.toLowerCase());
+      const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(' ');
+      return esc(qui.slice(0, 80));
+    }
     case 2: return Number(d.reprise.brut) > 0 ? (v.ecart_ouv === 0 ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Soldes de la liasse N−1';
     case 3: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
     case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Pas d\'emprunt ?';

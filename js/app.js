@@ -1,5 +1,6 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
-import { calculer, etatDossier, calculerImmos, dossierVide } from './engine.js';
+import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
 
@@ -85,24 +86,68 @@ function vueBien() {
   </div></section>` + navigation();
 }
 
-// ---- étape 2
+// ---- étape 2 (et assistant « Recopier ma liasse ») : blocs de saisie réutilisables
+// Un zéro s'affiche en grisé (placeholder) : sinon on tape devant « 0 » et 15 000 devient 150 000.
+const champR = (k, label, aide) => champ('reprise.' + k, label, store.dossier.reprise[k] || null, { nombre: true, aide, attrs: 'placeholder="0"' });
+const anneePrec = () => store.dossier.annee - 1;
+
+function blocBilanPrincipal() {
+  const n = anneePrec();
+  return `${champR('brut', 'Valeur des biens (brut)', `Liasse ${n}, 2033-A, case 028 (colonne 1).`)}
+    ${champR('amort', 'Amortissements cumulés', `Liasse ${n}, 2033-A, case 030 (colonne 2).`)}
+    ${champR('capitaux', 'Capitaux propres (total I du passif)', `Liasse ${n}, 2033-A, case 142.`)}
+    ${champR('emprunt', "Capital restant dû de l'emprunt", `Liasse ${n}, 2033-A, case 156, sans le dépôt de garantie s'il y est compris.`)}`;
+}
+
+function blocAutresPostes({ cloture = true } = {}) {
+  const d = store.dossier, n = anneePrec(), B = d.reprise.bilan, C = d.cloture;
+  const ligne = (p, cote) => {
+    const v0 = B[p.cle], v1 = C[p.cle];
+    return `<tr><th scope="row">${esc(p.label)}<br><small class="note">2033-A, case ${p.c}${p.cle === 'depot' ? ' (souvent compté avec l\'emprunt)' : ''}</small></th>
+      <td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="${esc(p.label)} au 31/12/${n}" data-bind="reprise.bilan.${p.cle}" value="${esc(nombrePourSaisie(v0 || null))}" placeholder="0"></td>
+      ${cloture ? `<td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="${esc(p.label)} au 31/12/${d.annee}" data-bind="cloture.${p.cle}" value="${esc(nombrePourSaisie(v1))}" placeholder="${esc(nombrePourSaisie(v0 || 0))}"></td>` : ''}</tr>`;
+  };
+  return `<div class="defile"><table class="grille postes-bilan"><thead><tr><th scope="col">Poste</th><th scope="col" class="num">Au 31/12/${n}</th>${cloture ? `<th scope="col" class="num">Au 31/12/${d.annee}</th>` : ''}</tr></thead>
+    <tbody><tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">À l'actif</th></tr>${POSTES_ACTIF.map((p) => ligne(p)).join('')}
+    <tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">Au passif</th></tr>${POSTES_PASSIF.map((p) => ligne(p)).join('')}</tbody></table></div>
+    ${cloture ? `<p class="note">Colonne ${d.annee} : laissez vide si rien n'a changé (le montant du 1er janvier est repris).</p>` : ''}`;
+}
+
+function blocDeficits() {
+  const d = store.dossier, N = d.annee;
+  const liste = d.reprise.deficits || [];
+  const montant = (a) => liste.find((l) => l.annee === a)?.montant ?? null;
+  const lettres = 'ABCDEFGHIJ';
+  // Sur la déclaration de l'an dernier (revenus N−1) : 5GA = N−11 … 5GJ = N−2, et 5NY = déficit de N−1 lui-même.
+  const caseAvant = (a) => (a === N - 1 ? '5NY' : `5G${lettres[a - (N - 11)]}`);
+  const lignes = Array.from({ length: 10 }, (_, i) => N - 10 + i).map((a, i) => `<tr><th scope="row">Déficit de ${a}<br><small class="note">l'an dernier : case ${caseAvant(a)}, moins ce qui a été déduit</small></th>
+    <td class="num"><input class="nombre" inputmode="decimal" data-nombre data-deficit="${a}" aria-label="Déficit de ${a} non encore déduit" value="${esc(nombrePourSaisie(montant(a)))}" placeholder="0"></td>
+    <td><small class="note">case 5G${lettres[i]} cette année</small></td></tr>`).join('');
+  const vieux = liste.filter((l) => l.annee < N - 10);
+  return `<p class="note">Les déficits LMNP ne servent que pendant 10 ans, sur vos seuls revenus de location meublée. Recopiez, année par année, ce qui n'a pas encore été déduit (déclaration de revenus et avis d'impôt de l'an dernier).</p>
+    <div class="defile"><table class="grille"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    ${vieux.length ? `<p class="etat a_revoir"><span>Déficits de plus de 10 ans ignorés : ${vieux.map((l) => `${l.annee} (${euros(l.montant)})`).join(', ')}.</span></p>` : ''}
+    ${!liste.length && Number(d.reprise.deficit) > 0 ? `<p class="etat bloquant"><span>Ancien total sans année : ${euros(d.reprise.deficit)}. Ventilez-le par année ci-dessus.</span></p>` : ''}`;
+}
+
+function blocSuivis() {
+  return `${champR('ard', 'Amortissements mis de côté (art. 39 C)', "État de suivi joint à la liasse de l'an dernier : « amortissements restant à déduire ».")}
+    ${champR('alur', 'Fonds travaux ALUR réintégré (cumul)', 'Cotisations pas encore utilisées par le syndic.')}
+    ${champR('pv', "Amortissements de l'immeuble déjà déduits (cumul depuis le début)", 'Depuis 2025, ils sont réintégrés dans la plus-value en cas de vente : gardez le cumul exact.')}`;
+}
+
+function etatOuverture() {
+  const v = resultat.valeurs;
+  return `<div class="etat ${v.ecart_ouv === 0 ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
+}
+
 function vueReprise() {
-  const r = store.dossier.reprise, v = resultat.valeurs;
-  const f = (k, label, aide) => champ('reprise.' + k, label, r[k], { nombre: true, aide });
-  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? Laissez vide et passez à l'étape suivante.") + `
-  <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">
-    ${f('brut', 'Valeur des biens (brut)', 'Liasse N−1, 2033-A case 028.')}
-    ${f('amort', 'Amortissements cumulés', 'Liasse N−1, 2033-A case 030.')}
-    ${f('capitaux', 'Capitaux propres', 'Liasse N−1, 2033-A case 142.')}
-    ${f('emprunt', "Capital restant dû de l'emprunt", 'Liasse N−1, 2033-A case 156.')}
-  </div></section>
-  <div class="etat ${v.ecart_ouv === 0 ? 'pret' : 'bloquant'}"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : `Écart de ${euros(v.ecart_ouv)} : valeur des biens − amortissements doit égaler capitaux propres + emprunt.`}</span></div>
-  <section class="carte"><div class="carte-tete"><h2>Ce qui se reporte d'une année sur l'autre</h2></div><div class="carte-corps champs">
-    ${f('ard', 'Amortissements mis de côté (art. 39 C)', "État de suivi joint à la liasse N−1, « restant à déduire ».")}
-    ${f('deficit', 'Déficits LMNP non encore utilisés', 'Votre déclaration de revenus, cases 5GA à 5GJ.')}
-    ${f('alur', 'Fonds travaux ALUR réintégré (cumul)', 'Cotisations pas encore utilisées par le syndic.')}
-    ${f('pv', "Amortissements de l'immeuble déduits (cumul)", 'Utile en cas de vente, pour la plus-value.')}
-  </div></section>` + navigation();
+  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? Laissez vide et passez à l'étape suivante.", '<button type="button" class="bouton plein" id="ouvrir-reprise">Recopier ma liasse pas à pas</button>') + `
+  <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
+  <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
+  ${etatOuverture()}
+  <section class="carte"><div class="carte-tete"><h2>Déficits non encore déduits, par année</h2></div><div class="carte-corps">${blocDeficits()}</div></section>
+  <section class="carte"><div class="carte-tete"><h2>Ce qui se reporte d'une année sur l'autre</h2></div><div class="carte-corps champs">${blocSuivis()}</div></section>` + navigation();
 }
 
 // ---- étape 3
@@ -360,6 +405,14 @@ document.addEventListener('change', (e) => {
     store.dossier.liasseFaites[el.dataset.liasse] = el.checked;
     return changer();
   }
+  if (el.dataset.deficit) {
+    // Déficit d'une année d'origine : la liste est reconstruite proprement (années entières, montants positifs).
+    const a = Number(el.dataset.deficit), m = lireNombre(el.value);
+    const autres = (store.dossier.reprise.deficits || []).filter((l) => l.annee !== a);
+    store.dossier.reprise.deficits = nettoyerDeficits(typeof m === 'number' && m > 0 ? [...autres, { annee: a, montant: m }] : autres, store.dossier.annee);
+    if (store.dossier.reprise.deficits.length) store.dossier.reprise.deficit = 0;   // l'ancien total sans année n'a plus lieu d'être
+    return changer();
+  }
   const chemin = el.dataset.bind;
   if (!chemin) return;
   let v = el.value;
@@ -388,13 +441,15 @@ document.addEventListener('click', (e) => {
     return changer();
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
-  if (b.id === 'ajout-immo') {
+  if (b.id === 'ajout-immo' || b.dataset.ajoutImmo !== undefined) {
     const id = uid();
     store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0 });
     changer();
-    document.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
+    const zone = $('#dlg-reprise').open ? $('#dlg-reprise') : document;
+    zone.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
     return;
   }
+  if (b.id === 'ouvrir-reprise') return ouvrirReprise();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer') return window.print();
 });
@@ -473,6 +528,117 @@ $('#btn-effacer').addEventListener('click', () => {
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
+// ---- Assistant « Recopier ma liasse de l'an dernier » : une fenêtre par partie de la liasse, avec contrôle.
+let pasReprise = 0;
+const PAS_REPRISE = [
+  { titre: 'Ce qu\'il vous faut' },
+  { titre: 'Le bilan de l\'an dernier' },
+  { titre: 'Vos biens et leurs amortissements' },
+  { titre: 'Les déficits non encore déduits' },
+  { titre: 'Ce qui se reporte encore' },
+  { titre: 'Tout est repris ?' },
+];
+function controleReprise(n) {
+  const v = resultat.valeurs, R = store.dossier.reprise;
+  if (n === 1) return v.ecart_ouv === 0 ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dépôt de garantie, dette).`;
+  if (n === 2) {
+    const pb = calculerImmos(store.dossier).filter((i) => i.problemes.length && i.statut !== 'acquis');
+    if (pb.length) return `${pb.length} bien(s) incomplet(s) : ${pb.map((i) => i.designation || 'sans nom').join(', ')}.`;
+    if (v.brut_deb !== Math.round(Number(R.brut) || 0)) return `Total des valeurs : ${euros(v.brut_deb)}, alors que le bilan indique ${euros(Number(R.brut) || 0)} (case 028).`;
+    if (v.amo_deb !== Math.round(Number(R.amort) || 0)) return `Total des cumuls : ${euros(v.amo_deb)}, alors que le bilan indique ${euros(Number(R.amort) || 0)} (case 030).`;
+  }
+  return '';
+}
+function tableBiensReprise() {
+  const d = store.dossier, n = d.annee - 1;
+  const immos = calculerImmos(d).filter((i) => i.statut !== 'acquis');
+  const rows = immos.map((im) => {
+    const p = `immos#${im.id}`;
+    return `<tr>
+      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre"></td>
+      <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
+      <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 31/12/${n}" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
+      <td><button type="button" class="bouton petit danger" data-suppr-immo="${im.id}" aria-label="Supprimer ${esc(im.designation || 'ce bien')}">✕</button></td></tr>`;
+  }).join('');
+  const v = resultat.valeurs;
+  return `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur d'origine</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 31/12/${n}</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="7" class="vide">Aucun bien pour l'instant.</td></tr>`}</tbody>
+    <tfoot><tr><td colspan="3">Total (doit égaler les cases 028 et 030)</td><td class="num">${euros(v.brut_deb)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td></td></tr></tfoot></table></div>
+    <button type="button" class="bouton" data-ajout-immo>+ Ajouter un bien</button>`;
+}
+function corpsReprise() {
+  const n = store.dossier.annee - 1, i = pasReprise, total = PAS_REPRISE.length;
+  const erreur = controleReprise(i);
+  const contenu = [
+    () => `<p>Vous allez recopier votre liasse ${n} (faite par vous, un comptable ou un autre logiciel). Gardez ces documents sous la main :</p>
+      <ul class="liste-docs"><li><strong>La liasse ${n}</strong> : bilan 2033-A et tableau des immobilisations 2033-C.</li>
+      <li><strong>Le tableau d'amortissement</strong> détaillé, bien par bien (fourni par le comptable).</li>
+      <li><strong>L'état de suivi des amortissements non déduits</strong> (article 39 C), s'il y en a un.</li>
+      <li><strong>Votre déclaration de revenus ${n}</strong> (2042-C-PRO) ou votre avis d'impôt, pour les déficits.</li></ul>
+      <p>Comptez 15 minutes. L'appli vérifie chaque partie avant de passer à la suivante.</p>`,
+    () => `<p>Recopiez la colonne « Net » ou les cases indiquées de votre bilan ${n} (2033-A).</p><div class="champs">${blocBilanPrincipal()}</div>${blocAutresPostes({ cloture: false })}${etatOuverture()}`,
+    () => `<p>Un bien par ligne, tel que dans le tableau d'amortissement : terrain (jamais amorti), chaque composant du logement (gros œuvre, toiture, installations…), puis les meubles. Le cumul est celui au 31/12/${n}.</p>${tableBiensReprise()}`,
+    () => blocDeficits(),
+    () => `<div class="champs">${blocSuivis()}</div>`,
+    () => {
+      const cs = resultat.controles.filter((c) => c.etape === 2 || c.titre.startsWith('Reprise'));
+      const ok = [1, 2].every((k) => !controleReprise(k));
+      return `<div class="etat ${ok ? 'pret' : 'bloquant'}" role="status"><span>${ok ? `Votre liasse ${n} est reprise. Le bilan d'ouverture et le détail des biens tombent juste.` : 'Il reste un écart : revenez à la partie signalée.'}</span></div>
+        <ul class="liste-docs">${cs.map((c) => `<li><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span> ${esc(c.titre)} — ${esc(c.detail)}</li>`).join('')}</ul>`;
+    },
+  ][i]();
+  return `<div class="nl">
+    <div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${i + 1} sur ${total}</p><h2 id="t-reprise">${esc(PAS_REPRISE[i].titre)}</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-reprise" aria-label="Fermer (vos saisies sont gardées)">✕</button></div>
+    <div class="nl-progres nl-progres-${total}" aria-hidden="true">${PAS_REPRISE.map((_, k) => `<i class="${k <= i ? 'fait' : ''}"></i>`).join('')}</div>
+    <p class="sr-only">Étape ${i + 1} sur ${total}.</p>
+    <div class="reprise-contenu">${contenu}</div>
+    ${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ''}
+    <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">← Retour</button>' : '<span></span>'}
+      ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant →'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div>
+  </div>`;
+}
+function rendreReprise() {
+  const dlg = $('#dlg-reprise');
+  if (!dlg.open) return;
+  const a = document.activeElement;
+  const garde = a && dlg.contains(a) ? { bind: a.dataset.bind, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd } : null;
+  $('#reprise-corps').innerHTML = corpsReprise();
+  if (garde) {
+    const sel = garde.bind ? `[data-bind="${CSS.escape(garde.bind)}"]` : garde.deficit ? `[data-deficit="${CSS.escape(garde.deficit)}"]` : garde.rep ? `[data-reprise="${CSS.escape(garde.rep)}"]` : null;
+    const el = sel && dlg.querySelector(sel);
+    if (el) { el.focus({ preventScroll: true }); if (typeof garde.debut === 'number' && el.setSelectionRange) { try { el.setSelectionRange(garde.debut, garde.fin); } catch { /* champ sans curseur */ } } }
+  }
+}
+function ouvrirReprise() {
+  pasReprise = 0;
+  $('#dlg-reprise').showModal();
+  rendreReprise();
+  $('#dlg-reprise').querySelector('[data-reprise="suivant"]')?.focus();
+}
+$('#dlg-reprise').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-reprise]');
+  if (!b) return;
+  const dlg = $('#dlg-reprise');
+  if (b.dataset.reprise === 'retour') pasReprise = Math.max(0, pasReprise - 1);
+  if (b.dataset.reprise === 'suivant') {
+    const err = controleReprise(pasReprise);
+    if (err) { dlg.querySelector('.nl-erreur')?.focus(); return toast(err); }
+    pasReprise = Math.min(PAS_REPRISE.length - 1, pasReprise + 1);
+  }
+  if (b.dataset.reprise === 'fin') {
+    dlg.close();
+    allerA(3);
+    toast(`Liasse ${store.dossier.annee - 1} reprise. Vous pouvez saisir les loyers et dépenses de ${store.dossier.annee}.`);
+    return;
+  }
+  rendreReprise();
+  dlg.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
+  dlg.scrollTop = 0;
+});
+
 // ---- Fenêtre de départ : nouveau dossier, dossier en cours, liasse de l'an dernier, ancien dossier.
 let apresOuverture = null;   // 'annee' : après l'ouverture de l'ancien dossier, aller à « Année suivante »
 function suiteOuverture() {
@@ -514,7 +680,7 @@ $('#dlg-depart').addEventListener('click', (e) => {
   if ((choix === 'nouveau' || choix === 'liasse') && store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?')) return;
   dlg.close();
   if (choix === 'nouveau') { remplacer(dossierDepart()); allerA(1); $('#btn-enregistrer').click(); return; }
-  if (choix === 'liasse') { remplacer(dossierDepart()); allerA(2); toast('Recopiez les soldes de votre dernière liasse (formulaire 2033-A).'); return; }
+  if (choix === 'liasse') { remplacer(dossierDepart()); allerA(2); ouvrirReprise(); return; }
   if (choix === 'ancien') apresOuverture = 'annee';
   if (vierge) store.modifie = false;
   $('#btn-ouvrir').click();
@@ -564,6 +730,9 @@ const ctx = {
 };
 
 abonner(rendre);
+// Après le recalcul (rendre), et une fois le focus posé par Tab : sinon le message d'écart a une saisie de retard.
+let repriseEnAttente = 0;
+abonner(() => { clearTimeout(repriseEnAttente); repriseEnAttente = setTimeout(rendreReprise, 0); });
 for (const m of MODULES) if (m.init) m.init(ctx);
 identite = lireInscription();
 if (identite && !store.depuisBrouillon) remplacer(dossierDepart());

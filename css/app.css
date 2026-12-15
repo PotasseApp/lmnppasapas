@@ -441,3 +441,19 @@ h1 { position: relative; }
 .carte-depart { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; column-gap: 12px; row-gap: 10px; }
 .carte-depart-ico { margin-bottom: 0; }
 .carte-depart > span:last-child { grid-column: 1 / -1; }
+
+/* ===== v0.11 : reprise (autres postes du bilan, déficits par année) ===== */
+.postes-bilan th[scope="row"] { font-weight: 400; }
+.postes-bilan tr.sous-titre th { padding-top: 14px; color: var(--canard); font-family: 'Outfit', sans-serif; font-size: 15px; text-align: left; }
+.postes-bilan input, .grille input.nombre { max-width: 160px; }
+/* Assistant « Recopier ma liasse de l'an dernier » */
+.dlg-reprise { border: 0; border-radius: 12px; padding: 24px; color: var(--encre); box-shadow: 0 2px 12px rgba(10, 40, 44, .14); box-sizing: border-box; width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); }
+.dlg-reprise::backdrop { background: rgba(10, 40, 44, .55); }
+.dlg-reprise .nl-progres-6 { grid-template-columns: repeat(6, 1fr); }
+.dlg-reprise .reprise-contenu { display: flex; flex-direction: column; gap: 14px; margin: 16px 0; }
+.dlg-reprise .reprise-contenu > p { margin: 0; }
+.liste-docs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.liste-docs .niveau { margin-right: 6px; }
+.dlg-reprise [aria-disabled="true"] { opacity: .55; }
+.grille input.nombre, .grille input[type="date"], .grille select, .grille input:not([type]) { border: 1px solid var(--brume); border-radius: 8px; padding: 6px 8px; }
+@media (max-width: 560px) { .dlg-reprise { padding: 16px; } }
