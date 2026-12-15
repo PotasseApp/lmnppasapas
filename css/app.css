@@ -483,3 +483,7 @@ input[aria-invalid="true"] { border-color: #B42318 !important; box-shadow: 0 0 0
 .fil-suivant { margin-left: auto; }
 @media (min-width: 761px) { .fil-ou-tel, .nav-bas { display: none !important; } }
 @media (max-width: 760px) { .fil-suivant { display: none !important; } }
+
+/* Bouton « Copier » à côté des montants de la liasse */
+.btn-copie { margin-left: 8px; min-height: 32px; padding: 0 10px; font-size: .8125rem; }
+@media print { .btn-copie { display: none !important; } }

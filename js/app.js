@@ -338,7 +338,7 @@ function vueLiasse() {
   ${blocDetailLogements()}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
-  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
+  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
   </tbody></table></div></section>
   <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">← Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
 }
@@ -427,6 +427,8 @@ function rendre() {
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($('#principal'));
+  // Titre de l'onglet : l'étape ou l'outil en cours (pratique avec plusieurs onglets, lu par les lecteurs d'écran).
+  document.title = `${vue === 'accueil' ? 'Tableau de bord' : mod ? mod.titre : `Étape ${etape} · ${ETAPES[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
   else rendreAside();
@@ -579,6 +581,12 @@ document.addEventListener('click', (e) => {
   if (b.id === 'ouvrir-reprise' || b.id === 'changer-depart') return $('#dlg-choix-reprise').showModal();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
+  if (b.dataset.copie !== undefined) {
+    const t = String(Number(b.dataset.copie));
+    if (!navigator.clipboard) return toast(`Copie impossible dans ce navigateur : recopiez ${t}.`);
+    navigator.clipboard.writeText(t).then(() => toast(`${t} copié : collez-le sur impots.gouv.fr.`), () => toast(`Copie refusée par le navigateur : recopiez ${t}.`));
+    return;
+  }
 });
 
 document.addEventListener('submit', (e) => {
@@ -655,6 +663,10 @@ $('#btn-effacer').addEventListener('click', () => {
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
+// Ctrl+S (Cmd+S sur Mac) : enregistrer le dossier, comme dans un traitement de texte.
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); $('#btn-enregistrer').click(); }
+});
 // ---- Assistant « Recopier ma liasse de l'an dernier » : une fenêtre par partie de la liasse, avec contrôle.
 let pasReprise = 0;
 const PAS_REPRISE = [
