@@ -5,7 +5,7 @@ import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
 
-import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, toast, champ, titreAvecAide } from './ui.js';
+import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
@@ -33,7 +33,7 @@ function etapeFaite(n, r) {
   const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
   switch (n) {
     case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ecart_ouv === 0 && (Number(d.reprise.brut) > 0) && nbAlertes(2) === 0;
+    case 2: return r.valeurs.ouv_ok && (Number(d.reprise.brut) > 0) && nbAlertes(2) === 0;
     case 3: return d.journal.length > 0 && nbAlertes(3) === 0;
     case 4: return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ''));
     case 5: return d.immos.length > 0 && nbAlertes(5) === 0;
@@ -119,7 +119,12 @@ const champR = (k, label, aide) => champ('reprise.' + k, label, store.dossier.re
 const anneePrec = () => store.dossier.annee - 1;
 
 function blocBilanPrincipal() {
-  const n = anneePrec();
+  const n = anneePrec(), v = resultat.valeurs;
+  if (store.dossier.reprise.premierReel) {
+    return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 5) et votre emprunt.
+      Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.</p>
+      ${champR('emprunt', "Capital restant dû de l'emprunt au 1er janvier", "Tableau d'amortissement de la banque.")}`;
+  }
   return `${champR('brut', 'Valeur des biens (brut)', `Liasse ${n}, 2033-A, case 028 (colonne 1).`)}
     ${champR('amort', 'Amortissements cumulés', `Liasse ${n}, 2033-A, case 030 (colonne 2).`)}
     ${champR('capitaux', 'Capitaux propres (total I du passif)', `Liasse ${n}, 2033-A, case 142.`)}
@@ -166,11 +171,19 @@ function blocSuivis() {
 
 function etatOuverture() {
   const v = resultat.valeurs;
-  return `<div class="etat ${v.ecart_ouv === 0 ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
+  return `<div class="etat ${v.ouv_ok ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : v.ouv_ok ? `Bilan d’ouverture équilibré, à ${euros(Math.abs(v.ecart_ouv))} près : l’arrondi de la liasse précédente est absorbé dans le capital.` : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
+}
+
+function blocPremierReel() {
+  const pr = store.dossier.reprise.premierReel === true;
+  return `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>L'an dernier, aviez-vous déjà une liasse au régime réel ?</legend>
+    <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="false" ${pr ? '' : 'checked'}> Oui : je recopie ma liasse de l'an dernier</label>
+    <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="true" ${pr ? 'checked' : ''}> Non : c'est ma première année au réel (micro-BIC avant, ou première location)</label>
+  </fieldset></div></section>`;
 }
 
 function vueReprise() {
-  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? Laissez vide et passez à l'étape suivante.", '<button type="button" class="bouton plein" id="ouvrir-reprise">Recopier ma liasse pas à pas</button>') + `
+  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? Indiquez-le ci-dessous : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise">Recopier ma liasse pas à pas</button>') + blocPremierReel() + `
   <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
   ${etatOuverture()}
@@ -380,6 +393,11 @@ function bullesAide(racine) {
     btn.setAttribute('aria-label', 'Aide : ' + label.textContent.trim());
     btn.setAttribute('aria-describedby', id);
     btn.setAttribute('aria-expanded', 'false');
+    // Hors de l'ordre de Tab : on passe d'une case à la suivante sans s'arrêter sur « ? ». L'aide reste lue par les
+    // lecteurs d'écran (rattachée à la case) et s'ouvre à la souris ou au doigt.
+    btn.tabIndex = -1;
+    const saisie = champEl.querySelector('input, select, textarea');
+    if (saisie) saisie.setAttribute('aria-describedby', [saisie.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
     const bulle = document.createElement('div');
     bulle.className = 'bulle';
     bulle.id = id;
@@ -400,7 +418,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.q
 function rendre() {
   resultat = calculer(store.dossier);
   const actif = document.activeElement;
-  const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id, debut: actif.selectionStart, fin: actif.selectionEnd } : null;
+  // On garde aussi ce qui est en cours de frappe dans la case active (pas encore validé) : sinon un redessin le perdrait.
+  const enFrappe = actif && actif.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(actif.type);
+  const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, id: actif.id, debut: actif.selectionStart, fin: actif.selectionEnd, valeur: enFrappe ? actif.value : null, defaut: enFrappe ? actif.defaultValue : null } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
@@ -420,6 +440,8 @@ function rendre() {
   if (focus) {
     const el = focus.bind ? document.querySelector(`[data-bind="${CSS.escape(focus.bind)}"]`) : document.getElementById(focus.id);
     if (el && el !== document.activeElement) {
+      // Valeur tapée mais pas encore validée : on la remet (le « change » partira normalement à la sortie de la case).
+      if (focus.valeur !== null && focus.valeur !== focus.defaut && el.tagName === 'INPUT') el.value = focus.valeur;
       el.focus({ preventScroll: true });
       if (typeof focus.debut === 'number' && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(focus.debut, focus.fin); } catch { /* champ sans curseur (date, nombre) */ } }
     }
@@ -446,7 +468,23 @@ function majFiltre(e) {
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'f-rech') majFiltre(e); });
 document.addEventListener('submit', (e) => { if (e.target.id === 'filtres-journal') e.preventDefault(); }, true);
+function montantValide(el) {
+  const v = lireNombre(el.value);
+  if (v === null || typeof v === 'number') {
+    el.removeAttribute('aria-invalid');
+    if (typeof v === 'number' && pointDeMilliers(el.value)) toast(`« ${el.value.trim()} » lu comme ${euros(v, 2)}.`);
+    return true;
+  }
+  el.setAttribute('aria-invalid', 'true');
+  toast(`« ${String(v).slice(0, 30)} » n'est pas un montant : tapez des chiffres, par exemple 1 550,50. Rien n'a été enregistré.`);
+  return false;
+}
+
 document.addEventListener('change', (e) => {
+  saisieEnCours = true;
+  try { surChangement(e); } finally { saisieEnCours = false; }
+});
+function surChangement(e) {
   const el = e.target;
   if (CHAMPS_FILTRE[el.id] && el.id !== 'f-rech' && majFiltre(e)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
@@ -454,6 +492,8 @@ document.addEventListener('change', (e) => {
     store.dossier.liasseFaites[el.dataset.liasse] = el.checked;
     return changer();
   }
+  // Champ chiffré : un texte illisible n'est JAMAIS enregistré (il compterait 0 sans prévenir) ; le champ est signalé.
+  if (el.dataset.nombre !== undefined && !montantValide(el)) return;
   if (el.dataset.deficit) {
     // Déficit d'une année d'origine : la liste est reconstruite proprement (années entières, montants positifs).
     const a = Number(el.dataset.deficit), m = lireNombre(el.value);
@@ -468,8 +508,9 @@ document.addEventListener('change', (e) => {
   if (el.dataset.nombre !== undefined) v = lireNombre(v);
   else if (chemin === 'annee') v = Number(v) || store.dossier.annee;
   else if (chemin === 'optionSuperSimplifiee') v = v === 'true';
+  else if (chemin === 'reprise.premierReel') v = v === 'true';
   modifier(chemin, v);
-});
+}
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -624,7 +665,7 @@ const PAS_REPRISE = [
 ];
 function controleReprise(n) {
   const v = resultat.valeurs, R = store.dossier.reprise;
-  if (n === 1) return v.ecart_ouv === 0 ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dépôt de garantie, dette).`;
+  if (n === 1) return v.ouv_ok ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dépôt de garantie, dette).`;
   if (n === 2) {
     const pb = calculerImmos(store.dossier).filter((i) => i.problemes.length && i.statut !== 'acquis');
     if (pb.length) return `${pb.length} bien(s) incomplet(s) : ${pb.map((i) => i.designation || 'sans nom').join(', ')}.`;
@@ -689,12 +730,12 @@ function rendreReprise() {
   const dlg = $('#dlg-reprise');
   if (!dlg.open) return;
   const a = document.activeElement;
-  const garde = a && dlg.contains(a) ? { bind: a.dataset.bind, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd } : null;
+  const garde = a && dlg.contains(a) ? { bind: a.dataset.bind, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd, valeur: a.tagName === 'INPUT' ? a.value : null, defaut: a.tagName === 'INPUT' ? a.defaultValue : null } : null;
   $('#reprise-corps').innerHTML = corpsReprise();
   if (garde) {
     const sel = garde.bind ? `[data-bind="${CSS.escape(garde.bind)}"]` : garde.deficit ? `[data-deficit="${CSS.escape(garde.deficit)}"]` : garde.rep ? `[data-reprise="${CSS.escape(garde.rep)}"]` : null;
     const el = sel && dlg.querySelector(sel);
-    if (el) { el.focus({ preventScroll: true }); if (typeof garde.debut === 'number' && el.setSelectionRange) { try { el.setSelectionRange(garde.debut, garde.fin); } catch { /* champ sans curseur */ } } }
+    if (el) { if (garde.valeur !== null && garde.valeur !== garde.defaut && el.tagName === 'INPUT') el.value = garde.valeur; el.focus({ preventScroll: true }); if (typeof garde.debut === 'number' && el.setSelectionRange) { try { el.setSelectionRange(garde.debut, garde.fin); } catch { /* champ sans curseur */ } } }
   }
 }
 function ouvrirReprise() {
@@ -836,8 +877,18 @@ function finClic() {
 document.addEventListener('keydown', finClic, true);
 document.addEventListener('pointerup', finClic, true);
 document.addEventListener('pointercancel', finClic, true);
+// Saisie validée par Tab : l'événement « change » part AVANT que le curseur passe à la case suivante. Redessiner tout
+// de suite remplacerait cette case suivante et la frappe d'après serait perdue (1 valeur sur 36 au clavier). Le calcul
+// est immédiat ; le dessin attend que le curseur soit posé, puis le remet sur la bonne case.
+let saisieEnCours = false, dessinDiffere = 0;
 abonner(() => {
   if (boutonEnfonce) { resultat = calculer(store.dossier); dessinEnAttente = true; return; }
+  if (saisieEnCours) {
+    resultat = calculer(store.dossier);
+    clearTimeout(dessinDiffere);
+    dessinDiffere = setTimeout(() => { if (!boutonEnfonce) { rendre(); planifierReprise(); } else dessinEnAttente = true; }, 0);
+    return;
+  }
   dessinEnAttente = false;
   rendre();
   planifierReprise();

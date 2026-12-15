@@ -472,3 +472,5 @@ h1 { position: relative; }
 .bien-ajout { border-style: dashed; background: transparent; }
 .grille select.sous-champ { display: block; margin-top: 6px; width: 100%; font-size: .875rem; }
 .journal col.c-log { width: 160px; }
+/* Montant illisible : signalé, jamais enregistré */
+input[aria-invalid="true"] { border-color: #B42318 !important; box-shadow: 0 0 0 2px rgba(180, 35, 24, .18); }

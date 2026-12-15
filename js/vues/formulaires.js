@@ -67,7 +67,7 @@ const MENTION = "Document de travail établi à partir de la comptabilité tenue
 function formulaires(ctx) {
   const d = ctx.dossier;
   const v = ctx.resultat.valeurs;
-  const p = v.poste;
+  const p = v.poste, pc = v.poste2033C;
   const pos = (x) => Math.max(0, x), neg = (x) => Math.max(0, -x);
   const bic = (x, c1, c2) => [cs(c1), val(pos(x), `2031:${c1}`), cs(c2), val(neg(x), `2031:${c2}`)];
 
@@ -83,10 +83,11 @@ function formulaires(ctx) {
       row([lib('Service des impôts des entreprises'), vide(), txt(d.bien.sie, { span: 3 })]),
       blanc(),
       sec(["C — RÉCAPITULATION DES ÉLÉMENTS D'IMPOSITION", 1], ['Col. 1 — Bénéfice', 2], ['Col. 2 — Déficit', 2]),
-      row([lib('1. Résultat fiscal (report des cases 370 ou 372 du 2033-B)'), ...bic(v.rf, '1', '1')], { total: true }),
+      row([lib('1. Résultat fiscal (report des cases 370 ou 372 du 2033-B)'), ...bic(0, '1', '1')], { total: true }),
       row([lib('2. Revenus de valeurs et capitaux mobiliers'), gris(), gris(), gris(), gris()]),
-      row([lib('3. Total'), ...bic(v.rf, '3', '3')]),
-      row([lib('4. Bénéfice imposable ou déficit déductible'), ...bic(v.rf, '4', '4')], { total: true }),
+      row([lib('3. Total'), ...bic(0, '3', '3')]),
+      row([lib('4. Bénéfice imposable ou déficit déductible'), ...bic(0, '4', '4')], { total: true }),
+      note('Lignes 1, 3 et 4 à 0 : le résultat de la location meublée non professionnelle figure en ligne 7 (notice 2033-NOT-SD).'),
       row([lib('5. Plus-values'), gris(), gris(), gris(), gris()]),
       row([lib("6. Exonérations, abattements et crédits d'impôt"), gris(), gris(), gris(), gris()]),
       row([lib('7. dont BIC non professionnels (2031 bis)'), ...bic(v.rf, '7a', '7b')], { total: true }),
@@ -150,7 +151,7 @@ function formulaires(ctx) {
       passif('Total III', '176', v.emp_fin + v.dettes_fin, '2033-A:176', true),
       passif('Total général (I + II + III)', '180', v.passif, '2033-A:180', true),
       sub('Renvois'),
-      passif("Dont dettes à plus d'un an", '195', v.dette_lt, '2033-A:195'),
+      passif("Dont dettes à plus d'un an", '195', v.dette_lt ?? 0, '2033-A:195'),
       passif('Coût de revient des immobilisations acquises ou créées', '182', v.acq, '2033-A:182'),
       passif('Prix de vente hors TVA des immobilisations cédées', '184', 0),
     ],
@@ -204,21 +205,21 @@ function formulaires(ctx) {
       b('Amortissements excédentaires et autres amortissements non déductibles', '318', v.r318),
       b('Provisions non déductibles', '322'),
       b('Impôts et taxes non déductibles', '324'),
-      b('Divers — fonds de travaux ALUR, charges non déductibles', '330', v.r330),
+      b(v.rf < 0 ? 'Divers à réintégrer — fonds ALUR, charges non déductibles, déficit LMNP non soumis aux CS' : 'Divers à réintégrer — fonds de travaux ALUR, charges non déductibles', '330', v.c330),
       sub('Déductions'),
-      b('Divers — amortissements reportés (art. 39 C) et fonds ALUR utilisé', '350', v.d350),
+      b(v.rf > 0 ? 'Divers à déduire — amortissements reportés, fonds ALUR utilisé, résultat LMNP non soumis aux CS' : 'Divers à déduire — amortissements reportés (art. 39 C) et fonds ALUR utilisé', '350', v.c350),
       sub('Résultat fiscal'),
-      b('Résultat fiscal avant imputation des déficits antérieurs — bénéfice (col. 1)', '352', pos(v.rf), { total: true }),
-      b('Résultat fiscal avant imputation des déficits antérieurs — déficit (col. 2)', '354', neg(v.rf), { total: true }),
-      b('Résultat fiscal après imputation des déficits — bénéfice (col. 1)', '370', pos(v.rf), { total: true }),
-      b('Résultat fiscal après imputation des déficits — déficit (col. 2)', '372', neg(v.rf), { total: true }),
+      b('Résultat fiscal avant imputation des déficits antérieurs — bénéfice (col. 1)', '352', 0, { total: true }),
+      b('Résultat fiscal avant imputation des déficits antérieurs — déficit (col. 2)', '354', 0, { total: true }),
+      b('Résultat fiscal après imputation des déficits — bénéfice (col. 1)', '370', 0, { total: true }),
+      b('Résultat fiscal après imputation des déficits — déficit (col. 2)', '372', 0, { total: true }),
     ],
   };
 
   // ---- 2033-C immobilisations et amortissements
   const c4 = (l, codes, xs = [], prefixe = '') => row([lib(l), ...codes.flatMap((c, i) => [cs(c), val(xs[i], xs[i] === undefined ? '' : `2033-C:${c}`)])], { total: prefixe === 'tot' });
-  const imm = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [p[k].brutDeb, p[k].aug, p[k].dim || undefined, p[k].brutFin] : []);
-  const amo = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [p[k].amoDeb, p[k].dot, p[k].dimAmo || undefined, p[k].amoFin] : []);
+  const imm = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [pc[k].brutDeb, pc[k].aug, p[k].dim || undefined, p[k].brutFin] : []);
+  const amo = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [pc[k].amoDeb, pc[k].dot, p[k].dimAmo || undefined, p[k].amoFin] : []);
   const f2033C = {
     id: '2033-C', onglet: '2033-C', classe: 'f-2033c', cols: 9,
     titre: 'N° 2033-C-SD   —   IMMOBILISATIONS — AMORTISSEMENTS — PLUS-VALUES — MOINS-VALUES',
@@ -234,7 +235,7 @@ function formulaires(ctx) {
       imm('Matériel de transport', 460),
       imm('Autres immobilisations corporelles', 470, 'autres'),
       imm('Immobilisations financières', 480),
-      c4('TOTAL', ['490', '492', '494', '496'], [v.brut_deb, v.acq, v.dim || undefined, v.brut_fin], 'tot'),
+      c4('TOTAL', ['490', '492', '494', '496'], [v.c2033.brut_deb, v.c2033.acq, v.dim || undefined, v.brut_fin], 'tot'),
       blanc(),
       sec(['II — AMORTISSEMENTS', 1], ["Amortissements au début de l'exercice", 2], ["Augmentations : dotations de l'exercice", 2], ['Diminutions', 2], ["Amortissements à la fin de l'exercice", 2]),
       amo('Immobilisations incorporelles — autres', 500),
@@ -244,7 +245,7 @@ function formulaires(ctx) {
       amo('Installations générales, agencements, aménagements', 540),
       amo('Matériel de transport', 550),
       amo('Autres immobilisations corporelles', 560, 'autres'),
-      c4('TOTAL', ['570', '572', '574', '576'], [v.amo_deb, v.c254, v.dimAmo || undefined, v.amo_fin], 'tot'),
+      c4('TOTAL', ['570', '572', '574', '576'], [v.c2033.amo_deb, v.c2033.dot, v.dimAmo || undefined, v.amo_fin], 'tot'),
       blanc(),
       ...(v.dim ? [
         sub('III — IMMOBILISATIONS MISES HORS SERVICE (biens jetés ou donnés, totalement amortis, sans prix)'),
@@ -304,8 +305,8 @@ function formulaires(ctx) {
       sec(['B — Passage du résultat comptable au résultat fiscal', 1], ['Montant', 2]),
       a3('Résultat comptable', '310', v.r310, '2033-B:310', false),
       a3('+ Amortissements non déduits (art. 39 C)', '318', v.r318, '2033-B:318', false),
-      a3('+ Fonds de travaux ALUR et charges non déductibles', '330', v.r330, '2033-B:330', false),
-      a3('− Amortissements reportés imputés et fonds ALUR utilisé', '350', v.d350, '2033-B:350', false),
+      a3('+ Fonds de travaux ALUR et charges non déductibles', '330', v.r330, 'suivi:330', false),
+      a3('− Amortissements reportés imputés et fonds ALUR utilisé', '350', v.d350, 'suivi:350', false),
       a3('Résultat fiscal', '', v.rf, 'rf'),
       a3('Déficits LMNP antérieurs restant à reporter après cet exercice', '', v.def_fin, '', false),
     ],
@@ -364,7 +365,7 @@ function formulaires(ctx) {
     lignes: [
       sec(['Désignation', 1], ['Mise en service', 1], ['Valeur brute', 1], ['Durée (ans)', 1], ['Amort. au 1er janvier', 1], ["Dotation de l'exercice", 1], ['Amort. au 31 décembre', 1], ['Valeur nette', 1]),
       ...lignesBiens,
-      row([lib('TOTAL (= cases de la liasse)'), vide(), val(v.brut_fin, '2033-C:496'), vide(), val(v.amo_deb, '2033-C:570'), val(v.c254, '2033-C:572'), val(v.amo_fin, '2033-C:576'), val(v.imm_net, 'suivi:net-immos')], { total: true }),
+      row([lib('TOTAL (= cases de la liasse)'), vide(), val(v.brut_fin, 'suivi:496'), vide(), val(v.amo_deb, 'suivi:570'), val(v.c254, 'suivi:572'), val(v.amo_fin, '2033-C:576'), val(v.imm_net, 'suivi:net-immos')], { total: true }),
       blanc(),
       note('Le cumul des amortissements déduits est à conserver : en cas de vente, il est réintégré dans le calcul de la plus-value (loi de finances pour 2025).'),
     ],

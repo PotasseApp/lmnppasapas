@@ -13,7 +13,7 @@ function etapeFaite(n, d, r) {
   const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
   switch (n) {
     case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ecart_ouv === 0 && Number(d.reprise.brut) > 0 && nbAlertes(2) === 0;
+    case 2: return r.valeurs.ouv_ok && Number(d.reprise.brut) > 0 && nbAlertes(2) === 0;
     case 3: return d.journal.length > 0 && nbAlertes(3) === 0;
     case 4: return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ''));
     case 5: return d.immos.length > 0 && nbAlertes(5) === 0;
@@ -68,7 +68,7 @@ function detail(n, d, r, k) {
       const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(' ');
       return esc(qui.slice(0, 80));
     }
-    case 2: return Number(d.reprise.brut) > 0 ? (v.ecart_ouv === 0 ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Soldes de la liasse N−1';
+    case 2: return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Soldes de la liasse N−1';
     case 3: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
     case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Pas d\'emprunt ?';
     case 5: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';

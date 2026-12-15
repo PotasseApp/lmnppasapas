@@ -4,6 +4,7 @@
 import { dossierVide, POSTES_BILAN } from './engine.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
+import { lireNombre } from './ui.js';
 import { MAX_LOGEMENTS } from './logements.js';
 
 const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
@@ -46,10 +47,11 @@ const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
 const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
 
 const txt = (x, max = 300) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(INVISIBLES, '').slice(0, max) : '');
+// Montant lu dans un fichier : même lecture que la saisie (« 1.550 » = 1 550, « 4.298,10 » = 4 298,10) ; illisible = null.
 const nb = (x) => {
   if (x === null || x === undefined || x === '') return null;
-  const n = typeof x === 'number' ? x : Number(String(x).replace(/\s| |€/g, '').replace(',', '.'));
-  return Number.isFinite(n) && Math.abs(n) < 1e12 ? n : null;
+  const n = typeof x === 'number' ? x : lireNombre(x);
+  return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e12 ? n : null;
 };
 const date = (x) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '');
 const choixDe = (x, liste, defaut = '') => (liste.includes(x) ? x : defaut);
@@ -75,6 +77,7 @@ export function normaliser(brut) {
   d.bien.debutActivite = date(B.debutActivite) || '';
   d.bien.courteDuree = choixDe(B.courteDuree, ['oui', 'non'], '');
   for (const k of ['brut', 'amort', 'capitaux', 'emprunt', 'ard', 'deficit', 'alur', 'pv']) d.reprise[k] = nb(R[k]) ?? 0;
+  d.reprise.premierReel = R.premierReel === true;
   // Stocks qui ne peuvent pas être négatifs
   for (const k of ['ard', 'alur', 'pv', 'deficit']) d.reprise[k] = Math.max(0, d.reprise[k]);
   // Déficits par année d'origine : années entières, montants positifs, une ligne par année (au plus 30)

@@ -7,12 +7,37 @@ export const nombrePourSaisie = (n) => (n === null || n === undefined || n === '
 export const dateFr = (iso) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
 
 /** "1 234,56 €" -> 1234.56 ; "" -> null ; texte illisible gardé tel quel (signalé par les contrôles). */
+/**
+ * Lit un montant tapé à la française. Renvoie un nombre, null si vide, ou le texte tel quel s'il est illisible
+ * (l'appelant le refuse). Règles :
+ *  - espaces, espaces insécables et « € » ignorés ; signe moins accepté (« - » ou « − ») ;
+ *  - la virgule est le séparateur décimal (« 96,50 ») ;
+ *  - point ET virgule : le dernier des deux est la décimale (« 1.550,50 » = 1 550,50 ; « 1,550.50 » = 1 550,50) ;
+ *  - point seul suivi de groupes de 3 chiffres = séparateur de milliers (« 1.550 » = 1 550 ; « 1.234.567 ») ;
+ *    un point suivi de 1 ou 2 chiffres reste une décimale (« 96.5 »).
+ */
 export function lireNombre(s) {
-  const t = String(s ?? '').replace(/\s| |€/g, '').replace(',', '.');
+  const brut = String(s ?? '');
+  let t = brut.replace(/[\s  €]/g, '').replace(/^−/, '-');
   if (t === '') return null;
+  if (!/^-?[\d.,]+$/.test(t) || !/\d/.test(t)) return brut.trim();
+  const iP = t.lastIndexOf('.'), iV = t.lastIndexOf(',');
+  if (iP >= 0 && iV >= 0) {
+    const dec = Math.max(iP, iV), mil = dec === iP ? ',' : '.';
+    t = t.slice(0, dec).split(mil).join('') + '.' + t.slice(dec + 1);
+    if ((t.match(/\./g) || []).length !== 1) return brut.trim();
+  } else if (iV >= 0) {
+    if ((t.match(/,/g) || []).length !== 1) return brut.trim();
+    t = t.replace(',', '.');
+  } else if (iP >= 0 && /^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+    t = t.split('.').join('');
+  } else if ((t.match(/\./g) || []).length > 1) return brut.trim();
   const n = Number(t);
-  return Number.isFinite(n) ? n : t;
+  return Number.isFinite(n) && Math.abs(n) < 1e12 ? n : brut.trim();
 }
+
+/** Vrai si le texte saisi a un point de milliers (« 1.550 ») : l'appli dit alors comment elle l'a lu. */
+export const pointDeMilliers = (s) => /^-?\d{1,3}(\.\d{3})+$/.test(String(s ?? '').replace(/[\s  €]/g, ''));
 
 export function toast(msg) {
   const t = $('#toast');

@@ -174,7 +174,12 @@ export default {
     let v = el.value;
     if (champ === 'active') v = el.checked;
     else if (champ === 'variable') v = el.value === 'variable';
-    else if (champ === 'montant') v = lireNombre(v);
+    else if (champ === 'montant') {
+      v = lireNombre(v);
+      // Un texte illisible n'est jamais enregistré : il compterait 0 sans prévenir.
+      if (typeof v === 'string') { el.setAttribute('aria-invalid', 'true'); ctx.toast(`« ${v.slice(0, 30)} » n'est pas un montant : tapez des chiffres, par exemple 1 550,50.`); return true; }
+      el.removeAttribute('aria-invalid');
+    }
     if (champ === 'debut' && r.jusqua && v && r.debut && v < r.debut && r.jusqua >= v) {
       ctx.toast("Première échéance avancée : videz « Générée jusqu'au » pour créer les échéances plus anciennes.");
     }

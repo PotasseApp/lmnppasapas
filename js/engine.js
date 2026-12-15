@@ -76,7 +76,7 @@ export function dossierVide(annee = anneeParDefaut()) {
     bien: { nom: '', prenom: '', siret: '', adresse: '', domicile: '', sie: '', activite: 'Location meublée non professionnelle', debutActivite: '', courteDuree: '' },
     optionSuperSimplifiee: null,
     // deficit : total (ancien format, gardé pour les fichiers existants) ; deficits : PAR ANNÉE D'ORIGINE (10 ans)
-    reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0, deficits: [], bilan: bilanVide() },
+    reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0, deficits: [], bilan: bilanVide(), premierReel: false },
     // Autres postes du bilan au 31 décembre (null = identique au 1er janvier)
     cloture: clotureVide(),
     logements: [{ id: 'L1', adresse: '' }],
@@ -174,23 +174,38 @@ export function calculer(dossier) {
   const poste = {};
   for (const p of ['terrains', 'constructions', 'autres']) {
     const de = immos.filter((i) => i.poste === p);
-    // Chaque bien est arrondi à l'euro AVANT les sommes (valeur, cumul début, cumul fin) : début + augmentations −
-    // diminutions = fin, à l'euro, sans ±1 € fantôme ; stable d'une année à l'autre (cumul fin N = cumul début N+1).
+    // Totaux par poste arrondis à l'euro (somme au centime, puis arrondi), comme les liasses des prestataires
+    // (ex. constructions 1 248,75 € → 1 249). Début + augmentations − diminutions = fin, à l'euro, sans ±1 €
+    // fantôme : la ligne qui n'a pas de mouvement propre reste à 0, l'écart d'arrondi va dans celle qui en a un.
     const sorti = (i) => i.statut === 'sorti';
-    const sum = (f) => de.reduce((t, i) => t + Math.round((Number(f(i)) || 0) + 1e-9), 0);
+    const sum = (f) => de.reduce((t, i) => t + (Number(f(i)) || 0), 0);
     const ancien = (i) => i.statut === 'ancien' || (sorti(i) && lireDate(i.miseEnService) && cle(lireDate(i.miseEnService)) < cle({ a: dossier.annee, m: 1, j: 1 }));
-    const brutDeb = arrondi(sum((i) => (ancien(i) ? Number(i.valeur) || 0 : 0)));
-    const brutFin = arrondi(sum((i) => (i.statut === 'ancien' || i.statut === 'acquis' ? Number(i.valeur) || 0 : 0)));
-    const dim = arrondi(sum((i) => (sorti(i) ? Number(i.valeur) || 0 : 0)));
-    const amoDeb = arrondi(sum((i) => (i.statut !== 'futur' ? Number(i.cumulDebut) || 0 : 0)));
+    const aSorti = de.some(sorti), aAcquis = de.some((i) => i.statut === 'acquis');
+    const brutDeb = arrondi(sum((i) => (ancien(i) ? i.valeur : 0)));
+    const brutFin = arrondi(sum((i) => (i.statut === 'ancien' || i.statut === 'acquis' ? i.valeur : 0)));
+    let aug, dim;
+    if (!aSorti) { dim = 0; aug = brutFin - brutDeb; }
+    else if (!aAcquis) { aug = 0; dim = brutDeb - brutFin; }
+    else { aug = arrondi(sum((i) => (i.statut === 'acquis' ? i.valeur : 0))); dim = brutDeb + aug - brutFin; }
+    const amoDeb = arrondi(sum((i) => (i.statut !== 'futur' ? i.cumulDebut : 0)));
     const amoFin = arrondi(sum((i) => (sorti(i) || i.statut === 'futur' ? 0 : i.cumulFin)));
-    const dimAmo = arrondi(sum((i) => (sorti(i) ? i.cumulFin : 0)));
-    // 2033-C : début + augmentations − diminutions = fin (valeurs brutes et amortissements)
-    poste[p] = { brutDeb, brutFin, dim, aug: brutFin - brutDeb + dim, amoDeb, amoFin, dimAmo, dot: amoFin - amoDeb + dimAmo };
+    let dot, dimAmo;
+    if (!aSorti) { dimAmo = 0; dot = amoFin - amoDeb; }
+    else { dot = arrondi(sum((i) => (i.statut !== 'futur' ? i.dotation : 0))); dimAmo = amoDeb + dot - amoFin; }
+    poste[p] = { brutDeb, brutFin, dim, aug, amoDeb, amoFin, dimAmo, dot };
+    // Premier exercice au régime réel (après le micro-BIC) : pas de bilan précédent. Le 2033-C part de 0 ; les biens
+    // déjà en location entrent en « augmentations », avec les amortissements de la période micro (présentation des
+    // liasses déposées par les prestataires). La dotation de l'exercice (case 254) ne change pas.
+    if (R.premierReel) Object.assign(poste[p], { tab: { brutDeb: 0, aug: aug + brutDeb, amoDeb: 0, dot: dot + amoDeb } });
   }
   const tot = (k) => poste.terrains[k] + poste.constructions[k] + poste.autres[k];
   const brut_deb = tot('brutDeb'), acq = tot('aug'), brut_fin = tot('brutFin'), dim = tot('dim');
   const amo_deb = tot('amoDeb'), c254 = tot('dot'), amo_fin = tot('amoFin'), dimAmo = tot('dimAmo');
+  // Colonnes du 2033-C telles qu'à déclarer (premier exercice au réel : tableau parti de 0)
+  const vue2033C = (pk) => (pk.tab ? { ...pk, ...pk.tab } : pk);
+  const c2033 = R.premierReel
+    ? { brut_deb: 0, acq: acq + brut_deb, amo_deb: 0, dot: c254 + amo_deb }
+    : { brut_deb, acq, amo_deb, dot: c254 };
 
   // --- autres postes du bilan : ouverture (reprise.bilan) et clôture (cloture, ou ouverture si non renseigné)
   const B0 = R.bilan || {}, B1 = dossier.cloture || {};
@@ -242,6 +257,12 @@ export function calculer(dossier) {
   const ard_fin = ard + r318 - ard_use;
   const d350 = ard_use + alur_use;
   const rf = r310 + r318 + r330 - d350;
+  // Présentation de la notice 2033-NOT-SD (et des liasses déposées par les prestataires) pour une activité BIC non
+  // professionnelle d'un contribuable à l'IR : le bénéfice de la location meublée est porté en « divers à déduire »
+  // (case 350), le déficit en « divers à réintégrer » (case 330) ; les cases 352 à 372 et les lignes 1, 3 et 4 du 2031
+  // restent à 0 ; le résultat passe par le cadre I du 2031 bis, la ligne 7a/7b du 2031 et la 2042-C-PRO.
+  const c330 = r330 + (rf < 0 ? -rf : 0);
+  const c350 = d350 + (rf > 0 ? rf : 0);
   const defs = imputerDeficits(listeDef, annee, rf);
   const def_imp = defs.impute;
   const def_fin = defs.totalFin;
@@ -262,14 +283,25 @@ export function calculer(dossier) {
   const dettes_ouv = sommeP(ouv, POSTES_PASSIF), dettes_fin = sommeP(clo, POSTES_PASSIF);
   // Prélèvements de l'exploitant : l'argent dégagé qui n'est resté ni en banque, ni en créances, ni en remboursement de dettes.
   const prelev = p232 - c242 - c244 - c294 - remb - acq - (circ_fin - circ_ouv) + (dettes_fin - dettes_ouv);
-  const cap120 = arrondi(R.capitaux) - prelev;
+  // En euros entiers, comme la liasse : un capital restant dû recopié au centime ne bloque pas pour « 0 € ».
+  // Premier exercice au réel : pas de liasse précédente. Les biens (valeur, amortissements de la période micro) et
+  // l'emprunt donnent l'ouverture ; le capital d'ouverture en découle (apport des biens par l'exploitant).
+  const pr = R.premierReel === true;
+  const ouvBrut = pr ? brut_deb : arrondi(R.brut), ouvAmort = pr ? amo_deb : arrondi(R.amort);
+  const ouvCap = pr ? ouvBrut - ouvAmort + circ_ouv - emp_ouv - dettes_ouv : arrondi(R.capitaux);
+  const ecart_ouv = ouvBrut - ouvAmort + circ_ouv - ouvCap - emp_ouv - dettes_ouv;
+  // Une liasse déposée peut être déséquilibrée d'1 € par ses propres arrondis (ex. actif 100 000, passif
+  // 100 001). Cet euro est absorbé dans le capital, comme le font les prestataires ; au-delà, c'est une erreur de saisie.
+  const ouv_ok = Math.abs(ecart_ouv) <= 1;
+  const arrondi_ouv = ouv_ok ? ecart_ouv : 0;
+  const cap120 = ouvCap + arrondi_ouv - prelev;
   const cap142 = cap120 + r310;
   const passif = cap142 + emp_fin + dettes_fin;
   const actif = imm_net + circ_fin;
   const ecart = actif - passif;
-  // En euros entiers, comme la liasse : un capital restant dû recopié au centime ne bloque pas pour « 0 € ».
-  const ecart_ouv = arrondi(R.brut) - arrondi(R.amort) + circ_ouv - arrondi(R.capitaux) - emp_ouv - dettes_ouv;
-  const dette_lt = Math.max(0, emp_fin - arrondi(foyer.rembN1));
+  // Case 195 : seulement si le capital à rembourser l'an prochain est connu (sinon on ne devine pas : case laissée vide).
+  const rembConnu = foyer.rembN1 !== null && foyer.rembN1 !== undefined && foyer.rembN1 !== '';
+  const dette_lt = emp_fin > 0 && rembConnu ? Math.max(0, emp_fin - arrondi(foyer.rembN1)) : (emp_fin > 0 ? null : 0);
 
   // --- suivis
   const alur_fin = alurRepris + alurCotis - alur_use;
@@ -278,10 +310,10 @@ export function calculer(dossier) {
   const moisLoyer = new Set(lignes.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0).map((l) => l.d.m)).size;
 
   const v = {
-    annee, poste, brut_deb, acq, brut_fin, dim, amo_deb, c254, amo_fin, dimAmo,
+    annee, poste, poste2033C: Object.fromEntries(Object.entries(poste).map(([k, x]) => [k, vue2033C(x)])), c2033, brut_deb, acq, brut_fin, dim, amo_deb, c254, amo_fin, dimAmo,
     p218, p230, p232, c242, c243, c244, c264, r270, c294, r310,
-    plaf_ch, plaf, dot_ded, r318, r330, alur_use, avant_imp, ard_use, ard_fin, d350, rf, def_imp, def_fin,
-    imm_net, emp_fin, remb, prelev, cap120, cap142, passif, actif, ecart, ecart_ouv, dette_lt,
+    plaf_ch, plaf, dot_ded, r318, r330, alur_use, avant_imp, ard_use, ard_fin, d350, rf, def_imp, def_fin, c330, c350,
+    imm_net, emp_fin, remb, prelev, cap120, cap142, passif, actif, ecart, ecart_ouv, ouv_ok, arrondi_ouv, ouvCap, dette_lt,
     ouv, clo, circ_ouv, circ_fin, dettes_ouv, dettes_fin, defs, deficit_dispo: deficit,
     alur_fin, pv_ex, pv_fin, recettes: p218, moisLoyer,
     crd_reprise: crdReprise, capRemb, interets, assurance, crdCalcule, nouveauPret, emp_ouv, varProduits, varCharges, totCat: Object.fromEntries(CATEGORIES.map((c) => [c.id, totCat(c.id)])),
@@ -330,6 +362,14 @@ function controler(dossier, v, lignes, immos) {
   add(sansJustif ? 'verifier' : 'ok', 3, 'Justificatifs', `${sansJustif} ligne(s) sans justificatif. Les pièces se gardent 6 ans.`);
   const na = nonAttribues(dossier);
   if (na.lignes || na.biens) add('verifier', 3, 'Logement de chaque ligne', `${na.lignes} ligne(s) du journal et ${na.biens} bien(s) ne sont rattachés à aucun logement. La liasse reste juste (elle additionne tout) ; c'est le détail par logement qui en dépend.`);
+  // Deux loyers le même mois pour le même logement : doublon probable (récurrence regénérée, saisie en double).
+  const parMois = {};
+  for (const l of lignes) if (l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0) {
+    const k = `${(dossier.logements || []).length > 1 ? (l.logement || '') : ''}|${l.d.m}`;
+    parMois[k] = (parMois[k] || 0) + 1;
+  }
+  const doublons = Object.entries(parMois).filter(([, n]) => n > 1).map(([k]) => Number(k.split('|')[1]));
+  if (doublons.length) add('verifier', 3, 'Deux loyers le même mois', `Mois concernés : ${[...new Set(doublons)].sort((a, b) => a - b).map((m) => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][m - 1]).join(', ')}. Normal pour une régularisation ou un rattrapage ; sinon, supprimez le doublon.`);
   add(v.moisLoyer < 12 ? 'verifier' : 'ok', 3, 'Loyers des 12 mois', `${v.moisLoyer} mois sur 12 ont un loyer. Un mois vacant est normal s'il l'était vraiment.`);
   add(v.totCat.taxe_fonciere ? 'ok' : 'verifier', 3, 'Taxe foncière', v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
   add(v.c243 ? 'ok' : 'verifier', 3, 'CFE', v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
@@ -359,9 +399,12 @@ function controler(dossier, v, lignes, immos) {
   }
 
   const R = dossier.reprise;
-  add(v.brut_deb === arrondi(R.brut) ? 'ok' : 'alerte', 2, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.`);
-  add(v.amo_deb === arrondi(R.amort) ? 'ok' : 'alerte', 2, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.`);
-  add(v.ecart_ouv === 0 ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif de la liasse précédente − passif). Un dépôt de garantie, un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
+  if (R.premierReel) add('ok', 2, 'Premier exercice au réel', `Ouverture calculée depuis vos biens et votre emprunt : capital d'ouverture ${fmt(v.ouvCap)}.`);
+  else add(v.brut_deb === arrondi(R.brut) ? 'ok' : 'alerte', 2, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.`);
+  if (!R.premierReel) add(v.amo_deb === arrondi(R.amort) ? 'ok' : 'alerte', 2, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.`);
+  if (v.ecart_ouv !== 0 && v.ouv_ok) add('verifier', 2, "Reprise : écart d'arrondi de la liasse précédente", `Écart de ${fmt(v.ecart_ouv)} entre l'actif et le passif de la liasse précédente, dû à ses arrondis à l'euro : il est absorbé dans le capital (case 120). Vérifiez seulement que vous avez bien recopié chaque case.`);
+  else add(v.ouv_ok ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif de la liasse précédente − passif). Un dépôt de garantie, un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
+  if (v.dette_lt === null) add('verifier', 4, "Capital à rembourser l'an prochain", "Non renseigné : la case 195 du bilan (dettes à plus d'un an) reste à compléter. Le chiffre est dans le tableau d'amortissement de la banque.");
   add(v.ecart === 0 ? 'ok' : 'alerte', 6, 'Bilan de clôture équilibré', `Actif ${fmt(v.actif)} · passif ${fmt(v.passif)}.`);
   // Le bilan tombe juste par construction (les prélèvements sont le solde) : ce qui se contrôle, ce sont les soldes saisis.
   const vide = (x) => x === null || x === undefined || x === '';
@@ -431,7 +474,8 @@ function liasse(dossier, v) {
   const L = [];
   const add = (form, c, label, valeur, aide = '') => L.push({ form, case: c, label, valeur, aide });
   const pos = (x) => Math.max(0, x), neg = (x) => Math.max(0, -x);
-  const p = v.poste;
+  const p = v.poste, pc = v.poste2033C;
+  const R0 = dossier.reprise || {};
 
   const B = dossier.bien || {};
   add('En-tête', '', 'SIRET', B.siret || '—');
@@ -456,12 +500,14 @@ function liasse(dossier, v) {
   add('2033-B', '312', 'Report du bénéfice comptable', pos(v.r310));
   add('2033-B', '314', 'Report du déficit comptable', neg(v.r310));
   add('2033-B', '318', 'Amortissements non déductibles', v.r318, 'Les amortissements ne peuvent pas créer de déficit : la part en trop est mise de côté pour les années suivantes.');
-  add('2033-B', '330', 'Réintégrations diverses', v.r330, 'Fonds travaux ALUR et charges non déductibles.');
-  add('2033-B', '350', 'Déductions diverses', v.d350, 'Amortissements mis de côté les années précédentes et utilisés cette année, fonds ALUR utilisé.');
-  add('2033-B', '352', 'Résultat fiscal avant imputation des déficits — bénéfice', pos(v.rf));
-  add('2033-B', '354', 'Résultat fiscal avant imputation des déficits — déficit', neg(v.rf));
-  add('2033-B', '370', 'Résultat fiscal après imputation des déficits — bénéfice', pos(v.rf), 'Identique à 352 : les déficits LMNP antérieurs se déduisent sur la déclaration de revenus.');
-  add('2033-B', '372', 'Résultat fiscal après imputation des déficits — déficit', neg(v.rf));
+  const det330 = [v.r330 ? `fonds travaux ALUR et charges non déductibles ${fmt(v.r330)}` : '', v.rf < 0 ? `« Déficit LMNP non soumis aux CS » ${fmt(-v.rf)}` : ''].filter(Boolean).join(' ; ');
+  const det350 = [v.ard_use ? `amortissements mis de côté les années précédentes ${fmt(v.ard_use)}` : '', v.alur_use ? `fonds ALUR utilisé ${fmt(v.alur_use)}` : '', v.rf > 0 ? `« Résultat LMNP non soumis aux CS » ${fmt(v.rf)}` : ''].filter(Boolean).join(' ; ');
+  add('2033-B', '330', 'Divers à réintégrer', v.c330, det330 ? `Détail à saisir ligne par ligne : ${det330}.` : '');
+  add('2033-B', '350', 'Divers à déduire', v.c350, det350 ? `Détail à saisir ligne par ligne : ${det350}. Le résultat de la location passe ensuite par le 2031 bis (cadre I) et votre déclaration de revenus.` : '');
+  add('2033-B', '352', 'Résultat fiscal avant imputation des déficits — bénéfice', 0, 'Reste à 0 : le résultat de la location meublée non professionnelle est sorti en case 350 ou 330 (notice 2033-NOT-SD).');
+  add('2033-B', '354', 'Résultat fiscal avant imputation des déficits — déficit', 0);
+  add('2033-B', '370', 'Résultat fiscal après imputation des déficits — bénéfice', 0, 'Reste à 0 : les déficits LMNP antérieurs se déduisent sur la déclaration de revenus.');
+  add('2033-B', '372', 'Résultat fiscal après imputation des déficits — déficit', 0);
 
   add('2033-A', '', 'Bilan simplifié', 'À remplir', "Facultatif si vos recettes de l'année précédente ne dépassent pas 61 000 € HT (notice 2033-NOT-SD) : les 2033-B à E restent obligatoires. Si vous ne le remplissez pas, reportez vos prélèvements et apports au cadre H du 2031 bis. Le remplir ne coûte rien et garde le suivi propre.");
   add('2033-A', '028', 'Immobilisations corporelles — brut (colonne 1)', v.brut_fin);
@@ -485,26 +531,26 @@ function liasse(dossier, v) {
   add('2033-A', '176', 'Total III (dettes)', v.emp_fin + v.dettes_fin);
   add('2033-A', '180', 'Total général du passif', v.passif, "Doit être égal au total net de l'actif.");
   add('2033-A', '182', "Coût des immobilisations acquises dans l'exercice", v.acq);
-  add('2033-A', '195', "Dont dettes à plus d'un an", v.dette_lt);
+  add('2033-A', '195', "Dont dettes à plus d'un an", v.dette_lt === null ? 'À compléter' : v.dette_lt, v.dette_lt === null ? "Indiquez à l'étape 4 le capital à rembourser l'an prochain (tableau de la banque) : la case vaut le capital restant dû moins ce montant." : '');
 
   for (const [lab, k, c] of [['Terrains', 'terrains', 420], ['Constructions', 'constructions', 430], ['Autres immobilisations corporelles', 'autres', 470]]) {
-    add('2033-C', String(c), `${lab} — valeur brute au début`, p[k].brutDeb);
-    add('2033-C', String(c + 2), `${lab} — augmentations`, p[k].aug);
+    add('2033-C', String(c), `${lab} — valeur brute au début`, pc[k].brutDeb);
+    add('2033-C', String(c + 2), `${lab} — augmentations`, pc[k].aug);
     if (p[k].dim) add('2033-C', String(c + 4), `${lab} — diminutions`, p[k].dim, 'Biens sortis de l\'actif (mis au rebut).');
     add('2033-C', String(c + 6), `${lab} — valeur brute à la fin`, p[k].brutFin);
   }
-  add('2033-C', '490', 'Total — valeur brute au début', v.brut_deb);
-  add('2033-C', '492', 'Total — augmentations', v.acq);
+  add('2033-C', '490', 'Total — valeur brute au début', v.c2033.brut_deb);
+  add('2033-C', '492', 'Total — augmentations', v.c2033.acq, R0.premierReel ? 'Premier exercice au réel : les biens déjà loués entrent en augmentations.' : '');
   if (v.dim) add('2033-C', '494', 'Total — diminutions', v.dim);
   add('2033-C', '496', 'Total — valeur brute à la fin', v.brut_fin);
   for (const [lab, k, c] of [['Constructions', 'constructions', 520], ['Autres immobilisations corporelles', 'autres', 560]]) {
-    add('2033-C', String(c), `${lab} — amortissements au début`, p[k].amoDeb);
-    add('2033-C', String(c + 2), `${lab} — dotations`, p[k].dot);
+    add('2033-C', String(c), `${lab} — amortissements au début`, pc[k].amoDeb);
+    add('2033-C', String(c + 2), `${lab} — dotations`, pc[k].dot);
     if (p[k].dimAmo) add('2033-C', String(c + 4), `${lab} — diminutions (biens sortis)`, p[k].dimAmo);
     add('2033-C', String(c + 6), `${lab} — amortissements à la fin`, p[k].amoFin);
   }
-  add('2033-C', '570', 'Total — amortissements au début', v.amo_deb);
-  add('2033-C', '572', 'Total — dotations', v.c254);
+  add('2033-C', '570', 'Total — amortissements au début', v.c2033.amo_deb);
+  add('2033-C', '572', 'Total — dotations', v.c2033.dot, R0.premierReel && v.c2033.dot !== v.c254 ? `Dont ${fmt(v.c2033.dot - v.c254)} d'amortissements de la période au micro-BIC : ils ne sont pas déduits (case 254 = ${fmt(v.c254)}).` : '');
   if (v.dimAmo) add('2033-C', '574', 'Total — diminutions (biens sortis)', v.dimAmo);
   if (v.dim) {
     // Cadre III : immobilisations mises hors service. Biens totalement amortis, sans prix : ni plus ni moins-value.
@@ -525,18 +571,15 @@ function liasse(dossier, v) {
   add('2031', '', 'Régime', "Simplifié d'imposition", 'Case à cocher en tête du formulaire.');
   add('2031', '', 'Option pour la comptabilité super-simplifiée', opt === null || opt === undefined ? 'À renseigner' : (opt ? 'Cocher' : 'Ne pas cocher'), 'Selon l\'étape 1 (choix à garder d\'une année sur l\'autre).');
   add('2031', '', 'Activité exercée', B.activite || 'Location meublée non professionnelle');
-  add('2031', 'C1', 'Résultat fiscal — bénéfice', pos(v.rf), 'Report de la case 370.');
-  add('2031', 'C1', 'Résultat fiscal — déficit', neg(v.rf), 'Report de la case 372.');
-  add('2031', 'C3', 'Total (même colonne que la ligne 1)', Math.abs(v.rf), 'Même montant que la ligne 1.');
-  add('2031', 'C4', 'Bénéfice imposable', pos(v.rf));
-  add('2031', 'C4', 'Déficit déductible', neg(v.rf));
+  add('2031', 'C1', 'Résultat fiscal (cases 370 / 372)', 0, 'Reste à 0 : le résultat de la location meublée non professionnelle figure en ligne 7.');
+  add('2031', 'C3', 'Total', 0);
+  add('2031', 'C4', 'Bénéfice imposable ou déficit déductible', 0);
   add('2031', 'C7a', 'dont BIC non professionnels — bénéfice', pos(v.rf));
   add('2031', 'C7b', 'dont BIC non professionnels — déficit', neg(v.rf));
   add('2031', 'C9', 'Comptabilité informatisée', 'Oui', 'Logiciel : LMNP pas à pas.');
   add('2031 bis', 'I', 'Autres locations meublées non professionnelles — bénéfice', pos(v.rf), 'Cadre « BIC non professionnels » (annexe « 2031 TER » dans la saisie en ligne).');
   add('2031 bis', 'I', 'Autres locations meublées non professionnelles — déficit', neg(v.rf));
 
-  const R0 = dossier.reprise || {};
   add('Suivi 39 C', '', 'Amortissements non déduits au titre des exercices antérieurs', Math.max(0, arrondi(R0.ard)), 'Annexe de texte libre, à joindre seulement si un montant est non nul.');
   add('Suivi 39 C', '', "Amortissements non déduits au titre de l'exercice", v.r318);
   add('Suivi 39 C', '', 'Limite : loyers acquis diminués des autres charges', v.plaf);

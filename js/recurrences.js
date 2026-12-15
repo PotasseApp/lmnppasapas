@@ -192,6 +192,18 @@ export function numeroter(dossier) {
 let compteur = 0;
 const nouvelId = () => 'g' + Date.now().toString(36) + (compteur++).toString(36) + Math.random().toString(36).slice(2, 6);
 
+/** Période couverte par une échéance : le mois, le trimestre, le semestre ou l'année ; la date exacte pour « dates ». */
+export function periodeEcheance(r, cle) {
+  const a = cle.slice(0, 4), m = Number(cle.slice(5, 7));
+  switch (r.frequence) {
+    case 'mensuelle': return `${a}-${cle.slice(5, 7)}`;
+    case 'trimestrielle': return `${a}-T${Math.ceil(m / 3)}`;
+    case 'semestrielle': return `${a}-S${m <= 6 ? 1 : 2}`;
+    case 'annuelle': return a;
+    default: return cle;
+  }
+}
+
 /** Date limite ramenée dans l'exercice (pour la case de l'écran). */
 export function borner(dossier, jusqua) {
   const deb = `${dossier.annee}-01-01`, fin = `${dossier.annee}-12-31`;
@@ -212,11 +224,14 @@ export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}
   const recs = ecrire ? recsOrig : recsOrig.map((r) => ({ ...r }));
   numeroter(ecrire ? dossier : { ...dossier, recurrences: recs });
   const journal = dossier.journal || [];
-  const deja = {}, connues = {};
+  const deja = {}, connues = {}, refs = [];
   for (const l of journal) {
-    if (l.ref) deja[l.ref] = true;
+    if (l.ref) { deja[l.ref] = true; refs.push(l.ref); }
     if (l.date) connues[`${l.date}|${l.categorie}|${l.libelle}`] = true;
   }
+  // Une échéance par période et par récurrence : si le jour a changé (05 → 01) après une première génération, le mois
+  // déjà généré n'est pas recréé (sinon 24 loyers au lieu de 12, sans alerte).
+  const periodesFaites = (r) => new Set(refs.filter((x) => x.startsWith(`${r.id}|`)).map((x) => periodeEcheance(r, x.slice(r.id.length + 1))));
   const nouvelles = [], resume = [], ignorees = [], avancees = [];
   recs.forEach((r, index) => {
     if (estVide(r)) return;
@@ -232,11 +247,13 @@ export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}
     if (r.debut > borne) ignorees.push(`${r.libelle} : première échéance le ${affiche(r.debut)}, après la date choisie`);
     let n = 0, n0 = 0;
     const dates = [];
+    const faites = r.id ? periodesFaites(r) : new Set();
     for (const cle of e.cles) {
       const ref = `${r.id || 'R?'}|${cle}`;
       const lib = libelleEcheance(r, cle);
       const k = `${cle}|${r.categorie}|${lib}`;
-      if (deja[ref] || connues[k]) { n0++; continue; }
+      if (deja[ref] || connues[k] || faites.has(periodeEcheance(r, cle))) { n0++; continue; }
+      faites.add(periodeEcheance(r, cle));
       const justificatif = r.justif === 'aucun' ? SANS_JUSTIF : (r.justif === 'periode' ? String(r.lien || '') : '');
       nouvelles.push({ id: uid(), date: cle, libelle: lib, categorie: r.categorie, montant: r.variable ? null : r.montant, justificatif, remarque: '', ref });
       connues[k] = true; // pas de doublon entre deux récurrences identiques

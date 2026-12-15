@@ -197,8 +197,8 @@ export default {
       const nouveau = appliquerSoldes(ctx.dossier, maj.soldes, aujourdhui());
       Object.assign(ctx.dossier, nouveau);
       maj = null;
-      const ecart = calculer(ctx.dossier).valeurs.ecart_ouv;
-      message = ecart === 0
+      const { ecart_ouv: ecart, ouv_ok: ok } = calculer(ctx.dossier).valeurs;
+      message = ok
         ? { type: 'pret', texte: `${n} solde(s) mis à jour. Bilan d'ouverture équilibré. Pensez à enregistrer.` }
         : { type: 'bloquant', texte: `${n} solde(s) mis à jour, mais le bilan d'ouverture a un écart de ${euros(ecart)}. Vérifiez le dossier ${ctx.dossier.annee - 1} ; si l'écart persiste, faites-vous accompagner.` };
       ctx.changer();
