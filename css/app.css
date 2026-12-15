@@ -457,3 +457,5 @@ h1 { position: relative; }
 .dlg-reprise [aria-disabled="true"] { opacity: .55; }
 .grille input.nombre, .grille input[type="date"], .grille select, .grille input:not([type]) { border: 1px solid var(--brume); border-radius: 8px; padding: 6px 8px; }
 @media (max-width: 560px) { .dlg-reprise { padding: 16px; } }
+/* Boîte à outils : contour jaune, comme sur la maquette */
+.btn-boite { border: 2px solid #F2C21B; }
