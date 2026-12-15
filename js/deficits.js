@@ -12,7 +12,8 @@ export function nettoyerDeficits(liste, annee) {
   const parAnnee = new Map();
   for (const l of Array.isArray(liste) ? liste : []) {
     if (!l || typeof l !== 'object') continue;
-    const a = Number(l.annee), m = cts(l.montant);
+    // Déficits déclarés en euros entiers sur la 2042-C-PRO : arrondi à l'euro (0,50 compte pour 1 €).
+    const a = Number(l.annee), m = Math.round((Number(l.montant) || 0) + 1e-9) * 100;
     if (!Number.isInteger(a) || a < 1990 || a > 2100 || (annee && a >= annee) || !Number.isFinite(m) || !(m > 0) || m > 1e11) continue;
     parAnnee.set(a, (parAnnee.get(a) || 0) + m);
   }

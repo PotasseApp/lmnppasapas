@@ -9,7 +9,7 @@ const PIEGE = '<img src=x onerror=alert(1)><script>alert(2)</script>';
 
 function dossierPiege() {
   return {
-    format: 'lmnp-pas-a-pas', annee: '2026; DROP',
+    format: 'lmnp-pas-a-pas', annee: 2026,
     bien: { nom: PIEGE, siret: { a: 1 }, adresse: 'x'.repeat(10000), domicile: ['tableau'] },
     reprise: { brut: '150 000', amort: 'abc', capitaux: 1e300, emprunt: null },
     journal: [
@@ -35,7 +35,9 @@ test('un fichier qui n\'est pas un dossier est refusé', () => {
 
 test('chaque champ est reconstruit selon le schéma', () => {
   const d = normaliser(dossierPiege());
-  assert.equal(d.annee, new Date().getMonth() >= 8 ? new Date().getFullYear() : new Date().getFullYear() - 1); // année invalide -> défaut
+  assert.equal(d.annee, 2026);
+  // Une année illisible fait refuser le fichier : sinon tout le journal serait rattaché à une autre année.
+  for (const a of ['2026; DROP', 1999, 'abc', 2026.5]) assert.throws(() => normaliser({ format: 'lmnp-pas-a-pas', annee: a }), /année/);
   assert.equal(d.bien.siret, '');
   assert.equal(d.bien.adresse.length, 200);
   assert.equal(d.reprise.brut, 150000);

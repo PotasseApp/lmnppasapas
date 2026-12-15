@@ -74,7 +74,7 @@ test('ce qui est vidé et ce qui est conservé', () => {
   assert.ok(n1.emprunt.mois.length === 12 && n1.emprunt.mois.every((m) => m.capital === null && m.interets === null && m.assurance === null));
   assert.equal(n1.emprunt.crdBanque, null);
   assert.equal(n1.foyer.rembN1, null);
-  assert.equal(n1.foyer.autresRevenus, 30000);
+  assert.equal(n1.foyer.autresRevenus, null); // propre à chaque année (test LMP)
   assert.deepEqual(n1.liasseFaites, {});
   assert.deepEqual(n1.bien, d.bien);
   assert.deepEqual(n1.gestion, d.gestion);

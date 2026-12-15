@@ -9,7 +9,8 @@ export const REPRISE = [
   { cle: 'brut', source: 'brut_fin', label: 'Valeur des biens (brut)' },
   { cle: 'amort', source: 'amo_fin', label: 'Amortissements cumulés' },
   { cle: 'capitaux', source: 'cap142', label: 'Capitaux propres' },
-  { cle: 'emprunt', source: 'emp_fin', label: "Capital restant dû de l'emprunt" },
+  // Non arrondi : l'arrondi à l'euro ne se fait que sur la liasse, sinon il s'accumule d'année en année.
+  { cle: 'emprunt', source: 'crd_reprise', label: "Capital restant dû de l'emprunt" },
   { cle: 'ard', source: 'ard_fin', label: 'Amortissements mis de côté (art. 39 C)' },
   { cle: 'deficit', source: 'def_fin', label: 'Déficits LMNP non encore utilisés' },
   { cle: 'alur', source: 'alur_fin', label: 'Fonds travaux ALUR réintégré (cumul)' },
@@ -27,7 +28,8 @@ export function soldesCloture(dossier, resultat = calculer(dossier)) {
   reprise.deficits = v.defs.fin.map((l) => ({ ...l }));
   // Autres postes du bilan : la clôture devient l'ouverture
   reprise.bilan = { ...v.clo };
-  const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin }));
+  const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin,
+    bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, sortie: i.statut === 'sorti' ? i.sortie : '' } }));
   return { annee: dossier.annee, reprise, immos, etat: etatDossier(resultat.controles), ecart: v.ecart };
 }
 
@@ -47,10 +49,13 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   d.reprise = { ...s.reprise, deficits: s.reprise.deficits.map((l) => ({ ...l })), bilan: { ...s.reprise.bilan } };
   d.cloture = Object.fromEntries(POSTES_BILAN.map((p) => [p.cle, null]));
   const fins = new Map(s.immos.map((i) => [i.id, i.cumulFin]));
-  d.immos = d.immos.map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
+  // Les biens sortis de l'actif (mis au rebut) ne passent pas à l'année suivante.
+  const sortis = new Set(resultat.immos.filter((i) => i.statut === 'sorti').map((i) => i.id));
+  d.immos = d.immos.filter((im) => !sortis.has(im.id)).map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
-  d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null };
-  d.foyer = { ...d.foyer, rembN1: null };
+  d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null };
+  // Revenus d'activité du foyer : propres à chaque année (test du loueur professionnel)
+  d.foyer = { ...d.foyer, rembN1: null, autresRevenus: null };
   d.recurrences = (d.recurrences || []).map((r) => ({ ...r, jusqua: '', lien: '' }));
   d.liasseFaites = {};
   d.source = { annee: Number(dossier.annee), date };
@@ -62,11 +67,16 @@ export function controleOuverture(dossierN1) {
   return calculer(dossierN1).valeurs.ecart_ouv;
 }
 
-/** Associe chaque bien du dossier courant à un bien du dossier précédent : par id, sinon par position. */
+/** Associe chaque bien du dossier courant à un bien du dossier précédent : par identifiant, sinon par désignation
+ *  identique et unique des deux côtés. Jamais par position : un ordre différent mettrait un cumul sur le mauvais bien.
+ *  Un bien non associé est signalé (biensNonRattaches). */
 function associerBiens(immos, sources) {
   const parId = new Map(sources.map((s) => [s.id, s]));
-  const parIdOk = immos.some((im) => parId.has(im.id));
-  return immos.map((im, i) => (parIdOk ? parId.get(im.id) : sources[i]) || null);
+  const nom = (x) => String(x.designation || '').trim().toLowerCase();
+  const compte = (L) => L.reduce((m, x) => m.set(nom(x), (m.get(nom(x)) || 0) + 1), new Map());
+  const nI = compte(immos), nS = compte(sources);
+  const parNom = new Map(sources.filter((s) => nom(s) && nS.get(nom(s)) === 1).map((s) => [nom(s), s]));
+  return immos.map((im) => parId.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 ? parNom.get(nom(im)) : null) || null);
 }
 
 /** Liste des changements qu'apporterait la mise à jour des soldes d'ouverture. */
@@ -86,6 +96,7 @@ export function changementsOuverture(dossier, soldes) {
     const m = (L) => Number((L || []).find((l) => l.annee === a)?.montant) || 0;
     if (cents(m(dossier.reprise.deficits)) !== cents(m(soldes.reprise.deficits))) out.push({ label: `Déficit de ${a} restant`, avant: m(dossier.reprise.deficits), apres: m(soldes.reprise.deficits) });
   }
+  for (const b of biensManquants(dossier, soldes)) out.push({ label: `Bien ajouté : ${b.designation || 'bien sans nom'}`, avant: 0, apres: Number(b.valeur) || 0 });
   const assoc = associerBiens(dossier.immos, soldes.immos);
   dossier.immos.forEach((im, i) => {
     const s = assoc[i];
@@ -102,8 +113,16 @@ export function appliquerSoldes(dossier, soldes, date = aujourdhui()) {
   d.reprise = { ...d.reprise, ...soldes.reprise, deficits: (soldes.reprise.deficits || []).map((l) => ({ ...l })), bilan: { ...(soldes.reprise.bilan || d.reprise.bilan) } };
   const assoc = associerBiens(d.immos, soldes.immos);
   d.immos = d.immos.map((im, i) => (assoc[i] ? { ...im, cumulDebut: assoc[i].cumulFin } : im));
+  // Biens ajoutés au dossier précédent après la création de celui-ci : on les crée, avec leur cumul de fin.
+  for (const s of biensManquants(dossier, soldes)) d.immos.push({ ...s.bien, cumulDebut: s.cumulFin });
   d.source = { annee: soldes.annee, date };
   return d;
+}
+
+/** Biens du dossier précédent absents du dossier courant (rattachement par identifiant seulement). */
+export function biensManquants(dossier, soldes) {
+  const pris = new Set(associerBiens(dossier.immos, soldes.immos).filter(Boolean).map((s) => s.id));
+  return soldes.immos.filter((s) => s.bien && !pris.has(s.id) && !s.bien.sortie);
 }
 
 /** Biens du dossier courant qu'on n'a pas pu rattacher au dossier précédent (hors achats de l'année). */

@@ -1,0 +1,193 @@
+// Corrections issues des deux audits indépendants (décembre 2026). Lancer : node --test tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculer, dossierVide, SEUILS } from '../js/engine.js';
+import { construireAnneeSuivante, soldesCloture, appliquerSoldes, changementsOuverture, biensNonRattaches } from '../js/annee.js';
+import { normaliser } from '../js/store.js';
+
+function base() {
+  const d = dossierVide(2026);
+  d.reprise = { ...d.reprise, brut: 150000, amort: 10000, capitaux: 100000, emprunt: 40000 };
+  d.foyer.autresRevenus = 30000;
+  d.foyer.rembN1 = 4000;
+  d.optionSuperSimplifiee = true;
+  d.bien.courteDuree = 'non';
+  d.immos = [
+    { id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: '2024-01-01', valeur: 30000, duree: 0, cumulDebut: 0 },
+    { id: 'c', designation: 'Gros œuvre', poste: 'constructions', miseEnService: '2024-01-01', valeur: 100000, duree: 50, cumulDebut: 4000 },
+    { id: 'a', designation: 'Aménagements', poste: 'constructions', miseEnService: '2024-01-01', valeur: 15000, duree: 10, cumulDebut: 3000 },
+    { id: 'm', designation: 'Mobilier', poste: 'autres', miseEnService: '2024-01-01', valeur: 5000, duree: 5, cumulDebut: 3000 },
+  ];
+  for (let m = 1; m <= 12; m++) d.journal.push({ id: 'l' + m, date: `2026-${String(m).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 650, justificatif: 'q' });
+  d.journal.push({ id: 'c1', date: '2026-03-01', libelle: 'Copro', categorie: 'copro', montant: 1200, justificatif: 'x' });
+  for (let m = 0; m < 12; m++) d.emprunt.mois[m] = { capital: 300, interets: 100, assurance: 10 };
+  d.emprunt.crdBanque = 36400;
+  d.cloture.dispo = 0;
+  return d;
+}
+const cases = (r) => r.liasse.filter((l) => typeof l.valeur === 'number');
+
+test('B1 : toute case chiffrée de la liasse est en euros entiers, même avec des soldes repris au centime', () => {
+  const d = base();
+  Object.assign(d.reprise, { ard: 1234.56, alur: 10.4, pv: 3.3, deficits: [{ annee: 2020, montant: 100.37 }] });
+  d.foyer.rembN1 = 4321.87;
+  const r = calculer(d);
+  for (const l of cases(r)) assert.ok(Number.isInteger(l.valeur), `${l.form} ${l.case} ${l.label} = ${l.valeur}`);
+});
+
+test('B3 : un loyer couru non encaissé entre dans le résultat (218), sans casser le bilan', () => {
+  const d = base();
+  const sans = calculer(d).valeurs;
+  d.cloture.clients = 650; // loyer de décembre payé en janvier : à recevoir au 31/12
+  d.cloture.fournisseurs = 200; // facture de décembre non payée
+  const v = calculer(d).valeurs;
+  assert.equal(v.p218, sans.p218 + 650);
+  assert.equal(v.c242, sans.c242 + 200);
+  assert.equal(v.r310, sans.r310 + 450);
+  assert.equal(v.prelev, sans.prelev, 'les prélèvements (argent réellement sorti) ne changent pas');
+  assert.equal(v.ecart, 0);
+  // L'an prochain, le loyer encaissé en janvier ne compte pas une 2e fois
+  const n1 = construireAnneeSuivante(d);
+  n1.journal = [{ id: 'j', date: '2027-01-05', libelle: 'Loyer déc.', categorie: 'loyers', montant: 650 }];
+  n1.cloture.clients = 0; n1.cloture.fournisseurs = 0; n1.cloture.dispo = 0;
+  const v1 = calculer(n1).valeurs;
+  assert.equal(v1.p218, 0);
+  assert.equal(v1.ecart_ouv, 0);
+});
+
+test('I3 : le fonds ALUR utilisé réduit la limite de l’art. 39 C', () => {
+  const d = base();
+  d.reprise.alur = 1000;
+  const avant = calculer(d).valeurs.plaf;
+  d.journal.push({ id: 'au', date: '2026-06-01', libelle: 'Travaux ALUR', categorie: 'alur_utilise', montant: 600 });
+  assert.equal(calculer(d).valeurs.plaf, avant - 600);
+});
+
+test('I1 : prélèvements de l’exploitant en case 399 du 2033-D', () => {
+  const r = calculer(base());
+  const l = r.liasse.find((x) => x.form === '2033-D' && x.case === '399');
+  assert.ok(l);
+  assert.equal(l.valeur, Math.max(0, r.valeurs.prelev));
+});
+
+test('I2 : banque au 31/12 non saisie → alerte si un solde existait au 1er janvier', () => {
+  const d = base();
+  d.cloture.dispo = null;
+  d.reprise.bilan.dispo = 2000; d.reprise.capitaux += 2000;
+  const c = calculer(d).controles.find((x) => x.titre === 'Banque au 31 décembre');
+  assert.equal(c.niveau, 'alerte');
+  d.cloture.dispo = 1500;
+  assert.equal(calculer(d).controles.find((x) => x.titre === 'Banque au 31 décembre'), undefined);
+});
+
+test('I5 : les seuils réglementaires ne viennent jamais du fichier', () => {
+  const brut = JSON.parse(JSON.stringify(base()));
+  brut.foyer.seuilLMP = 1e11; brut.foyer.seuilImmo = 1e11;
+  const d = normaliser(brut);
+  assert.equal(d.foyer.seuilLMP, undefined);
+  assert.equal(SEUILS.lmp, 23000);
+  d.journal.push(...Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, date: `2026-${String(i + 1).padStart(2, '0')}-10`, libelle: 'Loyer', categorie: 'loyers', montant: 2000 })));
+  d.foyer.autresRevenus = 1000;
+  assert.equal(calculer(d).controles.find((x) => x.titre === 'Statut de loueur professionnel').niveau, 'alerte');
+});
+
+test('B4 : courte durée au-delà de 23 000 € → alerte bloquante ; type non renseigné → à vérifier', () => {
+  const d = base();
+  d.bien.courteDuree = '';
+  assert.equal(calculer(d).controles.find((x) => x.titre === 'Type de location').niveau, 'verifier');
+  d.bien.courteDuree = 'oui';
+  d.journal.push({ id: 'gros', date: '2026-07-01', libelle: 'Nuitées', categorie: 'loyers', montant: 20000 });
+  assert.equal(calculer(d).controles.find((x) => x.titre === 'Location de courte durée').niveau, 'alerte');
+});
+
+test('I6 : premier exercice ouvert au début d’activité, sans exercice précédent', () => {
+  const d = base();
+  d.bien.debutActivite = '2026-04-01';
+  const L = calculer(d).liasse;
+  assert.equal(L.find((l) => l.label === 'Exercice ouvert le').valeur, '01/04/2026');
+  assert.match(L.find((l) => l.label.startsWith("Durée de l'exercice")).valeur, /^9 \/ —$/);
+});
+
+test('Emprunt : le capital de la banque passe à l’année suivante, sans centimes fantômes', () => {
+  const d = base();
+  d.reprise.emprunt = 40000; // recopié à l'euro ; réalité : 39 999,67
+  d.emprunt.crdBanque = 36399.67;
+  const s = soldesCloture(d);
+  assert.equal(s.reprise.emprunt, 36399.67);
+  const n1 = construireAnneeSuivante(d);
+  assert.equal(calculer(n1).valeurs.ecart_ouv, 0);
+});
+
+test('Emprunt : capital saisi au centime → pas de « écart de 0 € » à l’ouverture', () => {
+  const d = base();
+  d.reprise.emprunt = 39999.67;
+  assert.equal(calculer(d).valeurs.ecart_ouv, 0);
+});
+
+test('Emprunt souscrit dans l’année : capital dû = débloqué − remboursé, bilan juste', () => {
+  const d = dossierVide(2026);
+  d.bien.courteDuree = 'non';
+  d.emprunt.nouveau = 80000;
+  for (let m = 5; m < 12; m++) d.emprunt.mois[m] = { capital: 300, interets: 200, assurance: 10 };
+  d.immos = [{ id: 'c', designation: 'Appartement', poste: 'constructions', miseEnService: '2026-06-01', valeur: 80000, duree: 40, cumulDebut: 0 }];
+  d.journal.push({ id: 'a', date: '2026-06-01', libelle: 'Achat', categorie: 'achat_amortissable', montant: 80000 });
+  d.cloture.dispo = 0;
+  const v = calculer(d).valeurs;
+  assert.equal(v.emp_fin, 77900);
+  assert.equal(v.ecart, 0);
+  assert.equal(calculer(d).controles.find((c) => c.titre === 'Capital restant dû')?.niveau !== 'alerte', true);
+});
+
+test('Mise au rebut d’un bien totalement amorti : diminutions 2033-C, aucun effet sur le résultat, retiré l’an prochain', () => {
+  const d = base();
+  d.immos.push({ id: 'lave', designation: 'Lave-linge', poste: 'autres', miseEnService: '2021-04-01', valeur: 650, duree: 3, cumulDebut: 650, sortie: '2026-05-10' });
+  d.reprise.brut += 650; d.reprise.amort += 650;
+  const r = calculer(d);
+  const v = r.valeurs;
+  assert.equal(r.immos.find((i) => i.id === 'lave').problemes.length, 0);
+  assert.equal(v.dim, 650);
+  assert.equal(v.dimAmo, 650);
+  assert.equal(v.brut_fin, v.brut_deb + v.acq - v.dim);
+  assert.equal(v.amo_fin, v.amo_deb + v.c254 - v.dimAmo);
+  assert.equal(v.ecart, 0);
+  assert.ok(r.liasse.some((l) => l.case === '474' && l.valeur === 650));
+  assert.ok(r.liasse.some((l) => l.case === '564' && l.valeur === 650));
+  const sans = calculer(base()).valeurs;
+  assert.equal(v.r310, sans.r310);
+  const n1 = construireAnneeSuivante(d);
+  assert.equal(n1.immos.some((i) => i.id === 'lave'), false);
+  assert.equal(calculer(n1).valeurs.ecart_ouv, 0);
+});
+
+test('Vente ou sortie d’un bien non amorti : bloqué, avec un message clair', () => {
+  const d = base();
+  d.immos[3].sortie = '2026-05-10';
+  const r = calculer(d);
+  assert.match(r.immos[3].problemes.join(), /pas encore pris en charge/);
+  assert.equal(r.controles.find((c) => c.titre === 'Biens amortis').niveau, 'alerte');
+});
+
+test('Mise à jour des soldes : bien ajouté après coup au dossier N → repris ; jamais de rattachement par position', () => {
+  const d = base();
+  const n1 = construireAnneeSuivante(d);
+  d.immos.push({ id: 'lit', designation: 'Lit', poste: 'autres', miseEnService: '2026-10-01', valeur: 900, duree: 5, cumulDebut: 0 });
+  d.journal.push({ id: 'li', date: '2026-10-01', libelle: 'Lit', categorie: 'achat_amortissable', montant: 900 });
+  const s = soldesCloture(d);
+  assert.ok(changementsOuverture(n1, s).some((c) => c.label === 'Bien ajouté : Lit'));
+  const maj = appliquerSoldes(n1, s);
+  assert.ok(maj.immos.some((i) => i.id === 'lit'));
+  assert.equal(calculer(maj).valeurs.brut_deb, calculer(maj).valeurs.brut_deb);
+  // identifiants différents et ordre inversé : rattachement par désignation, pas par position
+  const autre = { ...n1, immos: n1.immos.map((i) => ({ ...i, id: 'z' + i.id })).reverse() };
+  const m2 = appliquerSoldes(autre, soldesCloture(base()));
+  for (const im of m2.immos) {
+    const src = soldesCloture(base()).immos.find((x) => x.designation === im.designation);
+    assert.equal(im.cumulDebut, src.cumulFin, im.designation);
+  }
+  assert.equal(biensNonRattaches(autre, soldesCloture(base())).length, 0);
+});
+
+test('Revenus du foyer remis à zéro chaque année ; année illisible = fichier refusé', () => {
+  assert.equal(construireAnneeSuivante(base()).foyer.autresRevenus, null);
+  assert.throws(() => normaliser({ format: 'lmnp-pas-a-pas', annee: 1999 }), /année/);
+});

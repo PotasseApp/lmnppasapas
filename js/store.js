@@ -64,13 +64,18 @@ const liste = (x, max) => (Array.isArray(x) ? x.slice(0, max).filter((e) => e &&
 /** Reconstruit un dossier sûr à partir d'un objet lu (fichier, brouillon). Lève une erreur si ce n'est pas un dossier. */
 export function normaliser(brut) {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut) || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
+  if (brut.annee !== undefined && !(Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100)) throw new Error("L'année de ce dossier est illisible : le fichier n'a pas été ouvert.");
   const annee = Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100 ? Number(brut.annee) : undefined;
   const d = dossierVide(annee);
   const o = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
   const B = o(brut.bien), R = o(brut.reprise), F = o(brut.foyer), E = o(brut.emprunt), G = o(brut.gestion), S = o(brut.source);
 
   for (const k of Object.keys(d.bien)) d.bien[k] = txt(B[k], 200) || d.bien[k];
+  d.bien.debutActivite = date(B.debutActivite) || '';
+  d.bien.courteDuree = choixDe(B.courteDuree, ['oui', 'non'], '');
   for (const k of ['brut', 'amort', 'capitaux', 'emprunt', 'ard', 'deficit', 'alur', 'pv']) d.reprise[k] = nb(R[k]) ?? 0;
+  // Stocks qui ne peuvent pas être négatifs
+  for (const k of ['ard', 'alur', 'pv', 'deficit']) d.reprise[k] = Math.max(0, d.reprise[k]);
   // Déficits par année d'origine : années entières, montants positifs, une ligne par année (au plus 30)
   d.reprise.deficits = nettoyerDeficits(Array.isArray(R.deficits) ? R.deficits.slice(0, 30) : [], d.annee);
   const RB = o(R.bilan), C = o(brut.cloture);
@@ -79,12 +84,13 @@ export function normaliser(brut) {
     d.cloture[p.cle] = nb(C[p.cle]);
   }
   for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
-  for (const k of ['seuilLMP', 'seuilAlerte', 'seuilImmo']) d.foyer[k] = nb(F[k]) ?? d.foyer[k];
+  // Les seuils réglementaires ne se lisent jamais dans le fichier (constantes SEUILS du moteur).
   d.optionSuperSimplifiee = brut.optionSuperSimplifiee === true ? true : (brut.optionSuperSimplifiee === false ? false : null);
 
   const mois = Array.isArray(E.mois) ? E.mois : [];
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => { const m = o(mois[i]); return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) }; });
   d.emprunt.crdBanque = nb(E.crdBanque);
+  d.emprunt.nouveau = nb(E.nouveau);
 
   for (const k of Object.keys(d.gestion)) {
     d.gestion[k] = ['loyerHC', 'charges', 'depot', 'jourPaiement'].includes(k) ? nb(G[k]) : (k === 'bailDebut' ? date(G[k]) : txt(G[k], 200));
@@ -100,7 +106,7 @@ export function normaliser(brut) {
   const vusI = new Set();
   d.immos = liste(brut.immos, MAX.immos).map((i) => ({
     id: idSur(i.id, vusI), designation: txt(i.designation, 200), poste: choixDe(i.poste, ['terrains', 'constructions', 'autres'], 'autres'),
-    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0,
+    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0, sortie: date(i.sortie), prixSortie: nb(i.prixSortie),
   }));
   const vusR = new Set();
   d.recurrences = liste(brut.recurrences, MAX.recurrences).map((r) => ({

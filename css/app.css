@@ -459,3 +459,7 @@ h1 { position: relative; }
 @media (max-width: 560px) { .dlg-reprise { padding: 16px; } }
 /* Boîte à outils : contour jaune, comme sur la maquette (prime sur .bouton.fantome) */
 .bouton.fantome.btn-boite { border-color: #F2C21B; }
+/* Assistant : message et Retour / Suivant toujours visibles en bas de la fenêtre, même quand le contenu défile */
+.dlg-reprise .reprise-pied { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--brume); z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+.dlg-reprise .reprise-pied .nl-erreur { margin: 0; font-size: .9375rem; }
+@media (max-width: 560px) { .dlg-reprise .reprise-pied { bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px; } .dlg-reprise .reprise-pied .nl-erreur { font-size: .875rem; } }

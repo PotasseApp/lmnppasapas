@@ -12,7 +12,7 @@ test('utilisable : 10 années suivantes, pas l’année elle-même', () => {
 
 test('nettoyage : années invalides, montants nuls, doublons regroupés, tri', () => {
   const l = nettoyerDeficits([{ annee: 2020, montant: 100 }, { annee: '2018', montant: '50.5' }, { annee: 2020, montant: 10 }, { annee: 2030, montant: 5 }, { annee: 2019, montant: 0 }, { annee: 'x', montant: 3 }, null], 2026);
-  assert.deepEqual(l, [{ annee: 2018, montant: 50.5 }, { annee: 2020, montant: 110 }]);
+  assert.deepEqual(l, [{ annee: 2018, montant: 51 }, { annee: 2020, montant: 110 }]);
 });
 
 test('bénéfice : les plus anciens d’abord, puis report des restes', () => {
@@ -41,8 +41,9 @@ test('déficit de l’année : ajouté à la liste pour 10 ans', () => {
   assert.deepEqual(r.fin, [{ annee: 2024, montant: 100 }, { annee: 2026, montant: 2500.4 }]);
 });
 
-test('centimes : pas d’erreur d’arrondi', () => {
-  const r = imputerDeficits([{ annee: 2020, montant: 0.1 }, { annee: 2021, montant: 0.2 }], 2026, 0.3);
-  assert.equal(r.impute, 0.3);
-  assert.deepEqual(r.fin, []);
+test('déficits en euros entiers (cases de la 2042-C-PRO)', () => {
+  const r = imputerDeficits(nettoyerDeficits([{ annee: 2020, montant: 100.37 }, { annee: 2021, montant: 0.5 }, { annee: 2022, montant: 0.49 }], 2026), 2026, 50);
+  assert.deepEqual(r.utilisables.map((l) => l.montant), [100, 1]);
+  assert.equal(r.impute, 50);
+  assert.deepEqual(r.fin, [{ annee: 2020, montant: 50 }, { annee: 2021, montant: 1 }]);
 });

@@ -1,5 +1,5 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
-import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF, SEUILS } from './engine.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
@@ -82,7 +82,12 @@ function vueBien() {
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="true" ${opt === true ? 'checked' : ''}> Oui</label>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="false" ${opt === false ? 'checked' : ''}> Non</label>
     </fieldset>
-    ${champ('foyer.autresRevenus', "Autres revenus d'activité du foyer (€)", d.foyer.autresRevenus, { nombre: true, aide: 'Salaires, pensions, autres bénéfices, en net imposable. Sert à vérifier que vous restez LMNP.' })}
+    <fieldset class="choix"><legend>Louez-vous à la nuitée ou à la semaine (location de courte durée, type plateforme) ?</legend>
+      <label><input type="radio" name="cd" data-bind="bien.courteDuree" value="non" ${d.bien.courteDuree === 'non' ? 'checked' : ''}> Non, bail d'au moins un mois</label>
+      <label><input type="radio" name="cd" data-bind="bien.courteDuree" value="oui" ${d.bien.courteDuree === 'oui' ? 'checked' : ''}> Oui</label>
+    </fieldset>
+    ${champ('bien.debutActivite', "Date de début de la location meublée", d.bien.debutActivite, { type: 'date', aide: "Seulement si l'activité a commencé pendant l'année déclarée : le premier exercice s'ouvre à cette date." })}
+    ${champ('foyer.autresRevenus', "Autres revenus d'activité du foyer (€)", d.foyer.autresRevenus, { nombre: true, aide: 'Salaires, pensions, autres bénéfices, en net imposable, de cette année. Sert à vérifier que vous restez LMNP.' })}
   </div></section>` + navigation();
 }
 
@@ -110,7 +115,8 @@ function blocAutresPostes({ cloture = true } = {}) {
   return `<div class="defile"><table class="grille postes-bilan"><thead><tr><th scope="col">Poste</th><th scope="col" class="num">Au 31/12/${n}</th>${cloture ? `<th scope="col" class="num">Au 31/12/${d.annee}</th>` : ''}</tr></thead>
     <tbody><tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">À l'actif</th></tr>${POSTES_ACTIF.map((p) => ligne(p)).join('')}
     <tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">Au passif</th></tr>${POSTES_PASSIF.map((p) => ligne(p)).join('')}</tbody></table></div>
-    ${cloture ? `<p class="note">Colonne ${d.annee} : laissez vide si rien n'a changé (le montant du 1er janvier est repris).</p>` : ''}`;
+    ${cloture ? `<p class="note">Colonne ${d.annee} : laissez vide si rien n'a changé (le montant du 1er janvier est repris), sauf la banque : indiquez toujours son solde au 31/12 (0 si vous n'avez pas de compte dédié).</p>
+    <p class="note">Un loyer de décembre payé en janvier va en « loyers à recevoir » : il compte dans les recettes de ${d.annee}. De même, une facture de ${d.annee} payée l'an prochain va en « fournisseurs ».</p>` : ''}`;
 }
 
 function blocDeficits() {
@@ -178,7 +184,7 @@ function vueJournal() {
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
-    <div class="tuile"><p>Seuil LMP (23 000 €)</p><strong>${Math.round((v.recettes / (d.foyer.seuilLMP || 23000)) * 100)} %</strong></div>
+    <div class="tuile"><p>Seuil LMP (23 000 €)</p><strong>${Math.round((v.recettes / SEUILS.lmp) * 100)} %</strong></div>
   </div>
   <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}</div>
     ${toutes ? `<div class="carte-corps"><form class="champs filtres-journal" id="filtres-journal" role="search" aria-label="Filtrer le journal">
@@ -197,13 +203,17 @@ function vueJournal() {
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
   const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-  let crd = Number(d.reprise.emprunt) || 0;
+  let crd = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
   const rows = d.emprunt.mois.map((m, i) => {
     crd -= Number(m.capital) || 0;
     const c = (k, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS[i]}" data-nombre data-bind="emprunt.mois.${i}.${k}" value="${esc(nombrePourSaisie(m[k]))}"></td>`;
     return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${c('assurance', 'Assurance emprunteur')}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join('');
   return entete("L'emprunt", "Recopiez chaque mois la ligne du tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
+  <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
+    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
+    ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
+  </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2></div>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
@@ -229,6 +239,7 @@ function vueImmos() {
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 1er janvier" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td class="num">${euros(im.dotation, 2)}</td><td class="num">${euros(im.valeurNette, 2)}</td>
+      <td><input type="date" aria-label="Sorti le (vendu, jeté, donné)" data-bind="${p}.sortie" value="${esc(im.sortie || '')}"></td>
       <td><button type="button" class="bouton petit danger" data-suppr-immo="${im.id}" aria-label="Supprimer ${esc(im.designation)}">✕</button></td></tr>`;
   }).join('');
   return entete('Biens amortis', "Le logement, les gros travaux et les meubles de plus de 500 € ne sont pas des charges : leur prix se déduit par morceaux, chaque année, sur leur durée d'utilisation. C'est l'amortissement.") + `
@@ -238,8 +249,9 @@ function vueImmos() {
     <div class="tuile"><p>Mis de côté (39 C)</p><strong>${euros(v.r318)}</strong></div>
   </div>
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
-  ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td></td></tr></tfoot></table></div>`
+  ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, vendu)</span></th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="2"></td></tr></tfoot></table></div>
+  <p class="aide">Un bien jeté ou donné ? Indiquez la date de sortie : ne le supprimez pas, la liasse doit montrer sa sortie (2033-C, « diminutions »).</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
 }
@@ -443,7 +455,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
   if (b.id === 'ajout-immo' || b.dataset.ajoutImmo !== undefined) {
     const id = uid();
-    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0 });
+    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0, sortie: '', prixSortie: null });
     changer();
     const zone = $('#dlg-reprise').open ? $('#dlg-reprise') : document;
     zone.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
@@ -551,11 +563,12 @@ function controleReprise(n) {
 }
 function tableBiensReprise() {
   const d = store.dossier, n = d.annee - 1;
-  const immos = calculerImmos(d).filter((i) => i.statut !== 'acquis');
+  const immos = calculerImmos(d);
   const rows = immos.map((im) => {
     const p = `immos#${im.id}`;
+    const note = im.statut === 'acquis' ? `<br><small class="note">Acheté en ${d.annee} : il ne fait pas partie de la liasse ${n} (c'est un achat de cette année).</small>` : '';
     return `<tr>
-      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre"></td>
+      <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre">${note}</td>
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
@@ -595,9 +608,9 @@ function corpsReprise() {
     <div class="nl-progres nl-progres-${total}" aria-hidden="true">${PAS_REPRISE.map((_, k) => `<i class="${k <= i ? 'fait' : ''}"></i>`).join('')}</div>
     <p class="sr-only">Étape ${i + 1} sur ${total}.</p>
     <div class="reprise-contenu">${contenu}</div>
-    ${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ''}
+    <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ''}
     <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">← Retour</button>' : '<span></span>'}
-      ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant →'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div>
+      ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant →'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
 }
 function rendreReprise() {
@@ -729,10 +742,28 @@ const ctx = {
   enregistrer,
 };
 
-abonner(rendre);
+// Clic juste après une saisie : la saisie est enregistrée au « mousedown » (perte du focus) ; si l'écran était redessiné
+// à ce moment, le bouton visé disparaîtrait avant le « click » et le clic serait perdu. Le calcul est donc fait tout
+// de suite (les actions du clic voient les bons chiffres), et le dessin attend la fin du clic.
+let boutonEnfonce = false, dessinEnAttente = false;
+document.addEventListener('pointerdown', () => { boutonEnfonce = true; }, true);
+const finClic = () => {
+  if (!boutonEnfonce) return;
+  boutonEnfonce = false;
+  // après la distribution du « click » (qui suit « pointerup ») : setTimeout
+  if (dessinEnAttente) setTimeout(() => { if (dessinEnAttente) { dessinEnAttente = false; rendre(); planifierReprise(); } }, 0);
+};
+document.addEventListener('pointerup', finClic, true);
+document.addEventListener('pointercancel', finClic, true);
+abonner(() => {
+  if (boutonEnfonce) { resultat = calculer(store.dossier); dessinEnAttente = true; return; }
+  dessinEnAttente = false;
+  rendre();
+  planifierReprise();
+});
 // Après le recalcul (rendre), et une fois le focus posé par Tab : sinon le message d'écart a une saisie de retard.
 let repriseEnAttente = 0;
-abonner(() => { clearTimeout(repriseEnAttente); repriseEnAttente = setTimeout(rendreReprise, 0); });
+function planifierReprise() { clearTimeout(repriseEnAttente); repriseEnAttente = setTimeout(rendreReprise, 0); }
 for (const m of MODULES) if (m.init) m.init(ctx);
 identite = lireInscription();
 if (identite && !store.depuisBrouillon) remplacer(dossierDepart());
