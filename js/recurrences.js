@@ -20,6 +20,13 @@ export const FREQUENCES = [
   ['dates', 'Dates choisies'],
 ];
 const PAS_MOIS = { mensuelle: 1, trimestrielle: 3, semestrielle: 6, annuelle: 12 };
+/**
+ * Garde-fou (S-1) : une récurrence « dates choisies » ne développe jamais plus de dates que de jours dans une année.
+ * Un dossier relu en garde 300 caractères au plus (75 dates) ; ce plafond ne gêne donc aucun dossier existant.
+ */
+export const MAX_DATES_CHOISIES = 366;
+// Contrôle de syntaxe des dates choisies : une seule année, bissextile, donne le même verdict que 101 années.
+const ESSAI_MIN = '2000-01-01', ESSAI_MAX = '2000-12-31';
 
 export const JUSTIFS = [
   ['echeance', 'Un par échéance'],
@@ -71,7 +78,10 @@ export function echeancesDetail(rec, mini, maxi) {
   if (bas > haut) return { cles: res, erreurs };
   if (rec.frequence === 'dates') {
     const aBas = parties(bas)[0], aHaut = parties(haut)[0];
-    String(rec.dates || '').split(/[,;]/).forEach((brut) => {
+    const vues = new Set();   // dédoublonnage en temps constant (S-1) : plus de recherche linéaire dans la liste
+    const morceaux = String(rec.dates || '').split(/[,;]/);
+    if (morceaux.length > MAX_DATES_CHOISIES) erreurs.push(`trop de dates (${MAX_DATES_CHOISIES} au plus)`);
+    morceaux.slice(0, MAX_DATES_CHOISIES).forEach((brut) => {
       const t = brut.trim();
       if (!t) return;
       const m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
@@ -83,7 +93,7 @@ export function echeancesDetail(rec, mini, maxi) {
         if (!m[3] && mo === 1 && j === 29 && joursMois(a, 1) === 28) return; // 29/02 sans année : seulement les années bissextiles
         if (mo < 0 || mo > 11 || j < 1 || j > joursMois(a, mo)) { erreurs.push(`date impossible « ${t} »`); return; }
         const c = cleDe(a, mo, j);
-        if (c >= bas && c <= haut && !res.includes(c)) res.push(c);
+        if (c >= bas && c <= haut && !vues.has(c)) { vues.add(c); res.push(c); }
       });
     });
     res.sort();
@@ -126,7 +136,7 @@ export function probleme(rec) {
   if (!rec.variable && !(typeof rec.montant === 'number' && rec.montant > 0)) return 'montant fixe manquant';
   if (rec.frequence === 'dates') {
     if (!String(rec.dates || '').trim()) return 'dates choisies manquantes';
-    const essai = echeancesDetail({ frequence: rec.frequence, debut: '2000-01-01', dates: rec.dates }, '2000-01-01', '2100-12-31');
+    const essai = echeancesDetail({ frequence: rec.frequence, debut: ESSAI_MIN, dates: rec.dates }, ESSAI_MIN, ESSAI_MAX);
     if (essai.erreurs.length) return 'dates choisies : ' + essai.erreurs[0];
   }
   if (rec.fin && rec.fin < rec.debut) return 'fin avant la première échéance';
@@ -349,7 +359,7 @@ export function ajouterRecurrence(dossier, d) {
     lien: String(d.lien ?? '').trim(), dates: String(d.dates ?? '').trim(), remarque: String(d.remarque ?? '').trim(),
   };
   if (rec.frequence === 'dates' && rec.dates) {
-    const essai = echeancesDetail({ frequence: 'dates', debut: '2000-01-01', dates: rec.dates }, '2000-01-01', '2100-12-31');
+    const essai = echeancesDetail({ frequence: 'dates', debut: ESSAI_MIN, dates: rec.dates }, ESSAI_MIN, ESSAI_MAX);
     if (essai.erreurs.length) return { ok: false, erreur: `Dates choisies : ${[...new Set(essai.erreurs)].join(', ')}.` };
   }
   const pb = probleme(rec) || (estVide(rec) ? 'ligne incomplète' : '');

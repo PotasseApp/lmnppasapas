@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.9.0 — tableau de bord en cartes et page d'accueil
+## État : v0.13.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -40,7 +40,7 @@ Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie 
 
 ### Page d'accueil
 
-`index.html` est la page d'accueil du site : elle présente l'appli et prépare l'inscription. L'appli elle-même est `app.html` (adresse courte `/app` avec le lanceur Windows et GitHub Pages). Tant que le service d'accès n'est pas décidé, le formulaire vérifie la saisie mais n'envoie ni ne garde rien.
+`index.html` est la page d'accueil du site : elle présente l'appli et prépare l'inscription. L'appli elle-même est `app.html` (adresse courte `/app` avec le lanceur Windows). Tant que le service d'accès n'est pas décidé, le formulaire vérifie la saisie mais n'envoie ni ne garde rien.
 
 ### Pas encore fait
 
@@ -57,17 +57,35 @@ Aucune installation ni compilation n'est nécessaire : ce sont des fichiers stat
 **Ailleurs** :
 
 ```bash
-python3 -m http.server 8080
+python3 -m http.server 8080 --bind 127.0.0.1
 # puis ouvrir http://localhost:8080/app.html
 ```
 
-Pour la mettre en ligne, n'importe quel hébergement statique convient (GitHub Pages, Infomaniak…). Un serveur est nécessaire pour le service worker : l'appli ne marche pas hors ligne si on l'ouvre directement en `file://`.
+`--bind 127.0.0.1` est indispensable : sans lui, ce petit serveur écoute tout le réseau local (Wi-Fi partagé compris) et liste le contenu du dossier. Ne rangez jamais vos fichiers `.lmnp` ni vos justificatifs dans le dossier de l'appli : gardez-les dans vos Documents.
+
+Un serveur est nécessaire pour le service worker : l'appli ne marche pas hors ligne si on l'ouvre directement en `file://`.
+
+## Mettre en ligne
+
+GitHub sert à développer ; la production est un hébergement qui permet de poser des en-têtes de sécurité (Hébergement Web Infomaniak, Apache), sur un domaine réservé à l'appli. On ne publie jamais la racine du dépôt :
+
+```bash
+node scripts/publier.mjs --domaine=lmnp-pas-a-pas.fr
+```
+
+Ce script (Node, sans dépendance) construit `dist/` : uniquement les fichiers du site (ceux que cite `sw.js`), le `.htaccess` tiré de `deploiement/htaccess.modele`, `404.html`, `robots.txt` et un fichier `SHA256SUMS`. Ni les tests, ni les outils, ni ce README n'y figurent. Il signale ce qui reste à compléter (mentions légales, `.well-known/security.txt`). Ce n'est pas une étape de compilation : les fichiers sont copiés tels quels.
+
+Après chaque dépôt, contrôler les en-têtes (`curl -I https://<domaine>/app.html`) : voir `SECURITY.md`.
+
+Le numéro de version a une seule source, `package.json` ; `node scripts/version.mjs 0.9.9` le recopie dans `sw.js`, ce README et les pages.
 
 ## Tests
 
 ```bash
 node --test tests/*.test.mjs
 ```
+
+Aucune dépendance n'est nécessaire pour les tests ni pour l'appli. `npm ci --ignore-scripts && npm run lint` installe et lance ESLint (outil de développement, contrôles de sécurité statiques).
 
 ## Organisation
 
@@ -80,9 +98,15 @@ js/engine.js          moteur de calcul pur (aucun accès au navigateur)
 js/categories.js      catégories du journal → lignes de la 2033-B
 js/store.js           état, brouillon local, fichier .lmnp
 js/app.js             écrans pas à pas
+js/securite.js        garde-fous purs (étape de l'adresse, liens externes)
+js/anti-cadrage.js    refus d'affichage dans le cadre d'une autre page
 sw.js                 cache hors ligne
 fonts/                Outfit et Atkinson Hyperlegible (licence SIL OFL)
-tests/                tests du moteur (données fictives)
+tests/                tests du moteur et de la sécurité (données fictives)
+scripts/              publier.mjs (dossier de publication), version.mjs (numéro de version)
+deploiement/          modèle de .htaccess, page 404, robots.txt
+.well-known/          security.txt (à compléter)
+.github/workflows/    tests à chaque poussée ; exemple de déploiement
 ```
 
 ## Cadre

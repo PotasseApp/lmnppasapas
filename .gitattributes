@@ -1,0 +1,4 @@
+# Fins de ligne des scripts Windows : gardées telles quelles (CRLF), quel que soit le poste qui enregistre (H-8).
+# Un .bat en fins de ligne Unix ne s'exécute pas correctement sous Windows.
+*.bat -text
+*.ps1 -text

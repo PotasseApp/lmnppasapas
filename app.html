@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="cadre-inconnu">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,21 +7,23 @@
 <meta name="description" content="Faites vous-même la comptabilité et la liasse fiscale de votre location meublée (LMNP au réel). Vos chiffres ne quittent jamais votre ordinateur.">
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script src="js/anti-cadrage.js?v=0.13.0"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-annee.css?v=0.12.4">
-<link rel="stylesheet" href="css/m-categories.css?v=0.12.4">
-<script type="module" src="js/app.js?v=0.12.4"></script>
+<link rel="stylesheet" href="css/app.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-annee.css?v=0.13.0">
+<link rel="stylesheet" href="css/m-categories.css?v=0.13.0">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.13.0"></noscript>
+<script type="module" src="js/app.js?v=0.13.0"></script>
 </head>
 <body>
 <header class="entete">
@@ -40,6 +42,7 @@
       <button class="menu-item" id="btn-enregistrer-sous" type="button">Enregistrer sous…</button>
       <button class="menu-item" id="btn-nouveau" type="button">Nouveau dossier</button>
       <button class="menu-item" id="btn-effacer" type="button">Effacer de ce navigateur</button>
+      <button class="menu-item" id="btn-menu-confid" type="button" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé : ne rien garder…</button>
     </div>
   </details>
   <button class="bouton btn-disquette" id="btn-enregistrer" type="button" aria-label="Enregistrer sur mon ordinateur"><span class="pastille-modif" aria-hidden="true"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><path d="M7 21v-7h10v7"/></svg></button>
@@ -68,6 +71,18 @@
     </div>
     <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-enreg">Annuler</button><button type="submit" class="bouton citron">Enregistrer</button></div>
   </form>
+</dialog>
+<dialog class="dlg dlg-enreg" id="dlg-confid" aria-labelledby="t-confid">
+  <div class="dlg-tete"><h2 id="t-confid">Ce que ce navigateur garde</h2><button type="button" class="dlg-fermer" data-fermer="dlg-confid" aria-label="Fermer">✕</button></div>
+  <p class="dlg-intro">Rien n'est envoyé sur Internet. Mais, pour que vous retrouviez votre travail en rouvrant l'appli, ce navigateur garde <strong>une copie de travail de votre dossier, non chiffrée</strong> : identité, SIRET, adresses, revenus, emprunt, locataire. Il retient aussi le dossier des justificatifs si vous l'avez choisi.</p>
+  <p><strong>Sur un ordinateur partagé ou prêté</strong>, toute personne qui utilise ce navigateur après vous peut rouvrir cette copie. Une extension du navigateur peut aussi la lire.</p>
+  <p class="confid-etat" id="confid-etat" role="status"></p>
+  <ul class="confid-liste">
+    <li><strong>Ne rien garder</strong> : la copie de travail est effacée et n'est plus écrite. Votre travail n'existe alors que dans cet onglet et dans votre fichier .lmnp : enregistrez avant de fermer ou de recharger la page.</li>
+    <li><strong>Tout effacer maintenant</strong> : efface la copie de travail, vos réglages et l'accès au dossier des justificatifs, puis recharge l'appli. À faire avant de quitter un ordinateur partagé.</li>
+  </ul>
+  <p class="note">Dans les deux cas, les fichiers enregistrés sur l'ordinateur (dossier .lmnp, quittances, justificatifs, téléchargements) ne sont pas supprimés : rangez-les ou supprimez-les vous-même.</p>
+  <div class="dlg-actions"><button type="button" class="bouton" id="btn-confid-effacer">Tout effacer maintenant</button><button type="button" class="bouton citron" id="btn-confid-mode"></button></div>
 </dialog>
 <dialog class="dlg dlg-depart" id="dlg-depart" aria-labelledby="t-depart">
   <div class="dlg-tete"><h2 id="t-depart">Par quoi commence-t-on ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-depart" aria-label="Fermer">✕</button></div>
@@ -136,7 +151,10 @@
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
   <span>Vos chiffres ne quittent jamais votre ordinateur.</span>
   <span id="etat-sauvegarde"></span>
+  <span class="etat-copie" id="etat-copie"></span>
+  <button type="button" class="lien-bandeau" id="btn-confid" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé ?</button>
 </div>
+<div class="avis-zone" id="avis-zone" hidden></div>
 <div class="page">
   <nav class="etapes" aria-label="Navigation">
     <button type="button" class="etape-lien accueil-lien" id="lien-accueil" data-vue="accueil"><span class="pastille" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span><span>Tableau de bord</span></button>
@@ -151,9 +169,9 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>Vos chiffres restent sur votre ordinateur : rien n'est envoyé sur Internet. LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas — tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="mentions-legales.html">Mentions légales</a></p>
+  <p class="droits">© 2026 LMNP pas à pas — tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="mentions-legales.html">Mentions légales</a> · <span class="version-appli">v0.13.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<noscript><p style="padding:24px">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>
+<noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>
 </body>
 </html>

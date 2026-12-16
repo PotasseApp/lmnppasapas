@@ -1,0 +1,74 @@
+# Tests et contrôles de sécurité, à chaque poussée et à chaque demande de fusion.
+# Ce fichier ne publie rien et n'a accès à aucun secret de déploiement.
+#
+# Actions épinglées par l'empreinte complète de leur commit (relevée le 15/12/2026 par
+# « git ls-remote --tags https://github.com/<action> » ; l'étiquette correspondante est en commentaire).
+# Pour mettre une action à jour : relever la nouvelle empreinte de la même façon, jamais recopier une étiquette.
+#
+# NON EXÉCUTÉ au moment de l'écriture (aucun accès à GitHub Actions) : à valider à la première poussée.
+name: Tests et sécurité
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Jeton en lecture seule pour tout le fichier.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests Node (sans dépendance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Tests (moteur, sécurité, hébergement)
+        run: node --test tests/*.test.mjs
+      - name: Version alignée partout
+        run: node scripts/version.mjs
+      - name: La publication se construit (liste blanche)
+        run: node scripts/publier.mjs --sortie="$RUNNER_TEMP/dist"
+
+  eslint:
+    name: ESLint (no-unsanitized, security)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      # Dépendances de DÉVELOPPEMENT seulement (devDependencies), versions et empreintes figées par package-lock.json.
+      # --ignore-scripts : aucun script d'installation de paquet tiers n'est exécuté.
+      - run: npm ci --ignore-scripts
+      - run: npx eslint .
+
+  secrets:
+    name: Analyse de secrets (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Action tierce. Compte personnel : pas de licence à fournir ; une organisation GitHub doit ajouter
+      # le secret GITLEAKS_LICENSE (gratuit, à demander à l'éditeur). Si l'action réclame un droit de lecture
+      # sur les demandes de fusion, l'accorder à CE job seulement (pull-requests: read), jamais en écriture.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'

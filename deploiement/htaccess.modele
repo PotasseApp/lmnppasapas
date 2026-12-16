@@ -1,0 +1,190 @@
+# ======================================================================
+# .htaccess — LMNP pas à pas — Hébergement Web Infomaniak (Apache 2.4)
+#
+# Modèle : scripts/publier.mjs le copie en dist/.htaccess en remplaçant
+# __DOMAINE__ par le domaine nu (sans « www »), par exemple lmnp-pas-a-pas.fr.
+#
+# ÉTAT DES VÉRIFICATIONS
+#   - Syntaxe et comportement vérifiés sur un Apache 2.4 local (voir
+#     correctifs_appliques.md) ; JAMAIS essayé chez Infomaniak.
+#   - Déposer d'abord sur un site de préproduction. Une directive refusée
+#     par l'hébergeur donne une erreur 500 sur tout le site : lire alors
+#     Manager > site > Avancé > Journaux > Erreurs.
+#   - Chaque bloc est dans <IfModule> : un module absent ne casse pas le
+#     site, mais SUPPRIME EN SILENCE ce que le bloc devait poser. Les
+#     contrôles « curl -I » de la procédure de mise en ligne sont donc
+#     obligatoires après chaque dépôt.
+#
+# Apache n'accepte pas de commentaire en fin de ligne de directive :
+# chaque commentaire est sur sa propre ligne.
+# ======================================================================
+
+# --- 1. Base ----------------------------------------------------------
+AddDefaultCharset utf-8
+
+# Pas de liste de dossier. SEULE directive de ce fichier qui demande le
+# droit « AllowOverride Options », NON CONFIRMÉ chez Infomaniak. <IfModule>
+# ne protège pas d'un droit refusé : si le site passe en erreur 500 et que
+# le journal dit « Options not allowed here », retirer les trois lignes
+# ci-dessous. La règle 3.4 empêche déjà, par mod_rewrite, de lister un
+# dossier (vérifié sur un Apache 2.4 local réglé sur AllowOverride FileInfo).
+# Tout le reste de ce fichier ne demande que le droit « FileInfo », celui
+# qu'utilisent les exemples de la documentation Infomaniak (Header, Rewrite).
+# (Pas de « DirectoryIndex » ici : index.html est déjà la page par défaut.)
+<IfModule mod_autoindex.c>
+  Options -Indexes
+</IfModule>
+
+# Page d'erreur de l'appli (sans script). NON CONFIRMÉ chez Infomaniak.
+ErrorDocument 403 /404.html
+ErrorDocument 404 /404.html
+
+# --- 2. Types MIME ----------------------------------------------------
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+  AddType image/svg+xml .svg
+  AddType text/plain .txt
+  AddCharset utf-8 .html .css .js .mjs .json .webmanifest .svg .txt
+  # Empreintes SHA-256 des fichiers publiés (produites par scripts/publier.mjs) : du texte.
+  <Files "SHA256SUMS">
+    ForceType text/plain
+  </Files>
+</IfModule>
+
+# --- 3. Redirections et blocages (mod_rewrite) ------------------------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 3.1 Validation des certificats Let's Encrypt (ACME) : laisser passer,
+  # même en HTTP.
+  RewriteRule ^\.well-known/acme-challenge/ - [L]
+
+  # 3.2 HTTP -> HTTPS, vers le domaine nu, en un seul saut. Deux FAQ
+  # Infomaniak se contredisent sur le caractère automatique de cette
+  # redirection : elle est donc écrite ici. Les deux conditions couvrent le
+  # cas direct et le cas « derrière un frontal » (X-Forwarded-Proto).
+  # Le nom de domaine est fixe : jamais celui fourni par le visiteur.
+  # (REDIRECT_STATUS vide = requête du visiteur, pas la page d'erreur interne.)
+  RewriteCond %{ENV:REDIRECT_STATUS} ^$
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://__DOMAINE__%{REQUEST_URI} [R=301,L]
+
+  # 3.3 www (ou tout autre nom d'hôte) -> domaine nu. Une seule adresse,
+  # donc une seule origine : la copie de travail du navigateur ne se
+  # retrouve pas coupée en deux.
+  RewriteCond %{ENV:REDIRECT_STATUS} ^$
+  RewriteCond %{HTTP_HOST} !=__DOMAINE__ [NC]
+  RewriteRule ^ https://__DOMAINE__%{REQUEST_URI} [R=301,L]
+
+  # 3.4 Jamais de liste de dossier, même si « Options -Indexes » est
+  # refusé : un dossier sans index.html répond 404.
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_FILENAME}/index.html !-f
+  RewriteRule ^ - [R=404,L]
+
+  # 3.5 Fichiers et dossiers cachés (.git, .github, .htaccess, .env…) :
+  # 404, sauf /.well-known/ (security.txt).
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
+
+  # 3.6 Dossiers et fichiers de développement. Ils ne sont PAS publiés
+  # (scripts/publier.mjs ne copie qu'une liste blanche) ; ces règles sont
+  # une seconde barrière si quelqu'un dépose le dépôt entier par erreur.
+  RewriteRule ^(tests|outils|scripts|deploiement|docs|node_modules|ik-logs)(/|$) - [R=404,L,NC]
+  RewriteRule \.(bat|cmd|ps1|sh|py|md|log|pid|lock|map|bak|orig|swp|sql|zip|lmnp|modele|yml|yaml)$ - [R=404,L,NC]
+  RewriteRule ^(package(-lock)?\.json|LICENSE|eslint\.config\.mjs)$ - [R=404,L,NC]
+
+  # 3.7 Site statique : aucun script serveur ne doit s'exécuter (PHP est
+  # actif sur l'hébergement mutualisé).
+  RewriteRule \.(php\d?|phtml|phar|cgi|pl)$ - [R=404,L,NC]
+</IfModule>
+
+# --- 4. En-têtes de sécurité (mod_headers) ----------------------------
+<IfModule mod_headers.c>
+  # 4.1 HSTS — LIRE AVANT DE DÉCOMMENTER.
+  # Infomaniak pose DÉJÀ, d'office, dès qu'un certificat est actif :
+  #   Strict-Transport-Security: max-age=16000000; includeSubDomains
+  # (environ 185 jours). Rien à faire pour avoir HSTS. Conséquence de
+  # « includeSubDomains » : tout sous-domaine (www, recette) doit avoir son
+  # certificat AVANT d'être utilisé.
+  # Pour passer à un an, décommenter les deux lignes ci-dessous, déposer,
+  # puis vérifier qu'il sort UNE SEULE ligne (remplacement, pas doublon —
+  # ce point n'est pas documenté par Infomaniak) :
+  #   curl -sI https://__DOMAINE__/ | grep -ci '^strict-transport-security'
+  # doit afficher 1. S'il affiche 2, recommenter ces lignes.
+  # N'ajouter « ; preload » qu'après décision : très difficile à annuler.
+  # Header onsuccess unset Strict-Transport-Security
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on'"
+
+  # 4.2 Politique de sécurité du contenu, par en-tête.
+  # Chaque page porte AUSSI une politique en balise <meta> : le navigateur
+  # applique les deux, une ressource doit satisfaire l'une ET l'autre.
+  # L'en-tête ajoute ce qu'une balise ne peut pas dire : frame-ancestors
+  # (aucune page ne peut afficher l'appli dans un cadre).
+  # Il est le même pour tout le site, service worker compris : d'où
+  # connect-src 'self' ici (sw.js recharge les fichiers de l'appli), alors
+  # que les pages le resserrent à 'none' par leur balise.
+  # tests/securite-hebergement.test.mjs vérifie que cet en-tête et les
+  # balises restent cohérents : modifier l'un sans l'autre casse les tests.
+  Header onsuccess unset Content-Security-Policy
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+  # 4.3 Pas d'affichage dans un cadre (navigateurs anciens).
+  Header onsuccess unset X-Frame-Options
+  Header always set X-Frame-Options "DENY"
+
+  # 4.4 Le navigateur ne devine jamais le type d'un fichier.
+  Header onsuccess unset X-Content-Type-Options
+  Header always set X-Content-Type-Options "nosniff"
+
+  # 4.5 Aucune adresse de l'appli transmise aux sites visités ensuite.
+  Header always set Referrer-Policy "no-referrer"
+
+  # 4.6 Aucune fonction sensible du navigateur n'est utilisée par l'appli.
+  Header always set Permissions-Policy "accelerometer=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()"
+
+  # 4.7 Isolation vis-à-vis des autres sites : aucune fenêtre tierce ne
+  # garde un lien avec l'appli, aucun autre site ne peut charger ses fichiers.
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+  Header always set X-Permitted-Cross-Domain-Policies "none"
+
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+
+  # --- 5. Cache (PWA) -------------------------------------------------
+  # Par défaut : le navigateur redemande toujours au serveur si le fichier
+  # a changé (réponse 304 sinon). Indispensable pour app.html, index.html,
+  # sw.js, le manifeste, et aussi les .js et .css : leurs noms ne changent
+  # pas d'une version à l'autre, un cache long mélangerait deux versions.
+  Header always set Cache-Control "no-cache"
+
+  # Polices : cache long (leur nom change si la police change).
+  <FilesMatch "\.woff2$">
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  # Icônes (noms fixes) : une semaine.
+  <FilesMatch "\.(png|svg|ico|webp)$">
+    Header always set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+
+  # Service worker, pages et manifeste : jamais de cache long.
+  <FilesMatch "^(sw\.js|app\.html|index\.html|mentions-legales\.html|404\.html|manifest\.webmanifest)$">
+    Header always set Cache-Control "no-cache, max-age=0"
+  </FilesMatch>
+</IfModule>
+
+# --- 6. Compression (silencieuse si les modules sont absents) ----------
+# Ne PAS activer « Compression des fichiers » dans le Manager : il réécrit
+# ce fichier, et le dépôt suivant annulerait son réglage.
+<IfModule mod_filter.c>
+  <IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml text/plain
+  </IfModule>
+  <IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml text/plain
+  </IfModule>
+</IfModule>

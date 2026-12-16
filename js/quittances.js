@@ -90,6 +90,31 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   return { quittance: q, ajoutees, reprises, ecarts };
 }
 
+/** Texte tenu sur une ligne : retours à la ligne et espaces multiples ramenés à une espace (S-8). */
+export const uneLigne = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+/** La phrase signée par le bailleur, telle qu'elle figure sur le PDF : l'aperçu montre exactement ce texte (S-8). */
+export function phraseQuittance(d, q) {
+  const B = d.bien || {}, G = d.gestion || {};
+  const total = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
+  return `Je soussigné(e) ${uneLigne(B.nom)}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(G.locNom)} la somme de ${euros2(total)} au titre du loyer et des charges de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+}
+
+/**
+ * Noms qui ne ressemblent pas à des noms (S-8) : un nom venu d'un fichier, ou recopié tel que le locataire l'a fourni,
+ * peut contenir un morceau de phrase (« … la somme de 9 999 € … ») qui change le sens de la quittance.
+ * Renvoie les avertissements à montrer avant de valider (vide si rien à signaler).
+ */
+export function alertesTexte(d) {
+  const B = d.bien || {}, G = d.gestion || {};
+  const a = [];
+  for (const [nom, valeur] of [['du bailleur', B.nom], ['du locataire', G.locNom]]) {
+    const v = uneLigne(valeur);
+    if (/[0-9€]/.test(v) || v.length > 80 || /quittance|somme de|solde de/i.test(v)) a.push(`Le nom ${nom} contient autre chose qu'un nom (chiffres, montant ou phrase) : relisez la phrase ci-dessous, c'est elle que vous signez.`);
+  }
+  return a;
+}
+
 /** Le PDF de la quittance (Uint8Array), établi avec les informations du dossier. */
 export function pdfQuittance(d, q) {
   const B = d.bien || {}, G = d.gestion || {};
@@ -111,7 +136,7 @@ export function pdfQuittance(d, q) {
   t(60, 225, 'Logement loué', { taille: 9, gras: true });
   couper(B.adresse || '', 10, 470).slice(0, 2).forEach((l, i) => t(60, 240 + i * 13, l, { taille: 10 }));
 
-  const phrase = `Je soussigné(e) ${B.nom || ''}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${G.locNom || ''} la somme de ${euros2(total)} au titre du loyer et des charges de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+  const phrase = phraseQuittance(d, q);
   let y = 290;
   for (const l of couper(phrase, 10.5, 475)) { t(60, y, l, { taille: 10.5 }); y += 15; }
 

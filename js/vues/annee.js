@@ -1,7 +1,7 @@
 // Écran « Année suivante » : créer le dossier N+1 et mettre à jour ses soldes d'ouverture.
 // Reprend les fonctions « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture » du classeur.
 import { entete, esc, euros, dateFr } from '../ui.js';
-import { normaliser } from '../store.js';
+import { lireFichierDossier } from '../store.js';
 import { calculer, etatDossier } from '../engine.js';
 import {
   REPRISE, soldesCloture, avertissementsCreation, construireAnneeSuivante, controleOuverture,
@@ -48,9 +48,8 @@ async function enregistrerNouveau(dossier, nom) {
 }
 
 async function lireDossierPrecedent(file, ctx) {
-  let brut;
-  try { brut = JSON.parse(await file.text()); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }
-  const prec = normaliser(brut);
+  // Même lecteur que « Ouvrir un dossier » : limite de 5 Mo et lecture stricte (S-6, J-14).
+  const { dossier: prec } = await lireFichierDossier(file);
   const attendu = Number(ctx.dossier.annee) - 1;
   if (Number(prec.annee) !== attendu) throw new Error(`Ce dossier est celui de ${prec.annee}. Choisissez le dossier ${attendu}, l'année juste avant celle-ci.`);
   const r = calculer(prec);
@@ -145,6 +144,8 @@ export default {
   titre: "Année suivante",
   sous: "reprise des soldes",
   icone: '→',
+  /** Changement de dossier : rien de l'ancien ne reste à l'écran (S-11). */
+  reinitialiser() { cree = null; maj = null; message = null; },
   rendre(ctx) {
     return `<div class="m-annee">` + entete('Outils', 'Année suivante', "Une comptabilité se continue d'une année sur l'autre. Une fois l'année close, l'appli crée le dossier suivant avec les bons chiffres de départ.")
       + (message ? `<div class="etat ${message.type}" role="status"><span>${esc(message.texte)}</span></div>` : '')
@@ -193,6 +194,8 @@ export default {
     },
     'annee-appliquer': (b, ctx) => {
       if (!maj) return;
+      // Sûreté (S-11) : des soldes lus pour une autre année ne s'appliquent jamais à ce dossier.
+      if (Number(maj.soldes.annee) !== Number(ctx.dossier.annee) - 1) { maj = null; message = { type: 'bloquant', texte: `Ces soldes ne sont pas ceux de ${ctx.dossier.annee - 1} : choisissez de nouveau le dossier ${ctx.dossier.annee - 1}.` }; return ctx.rendre(); }
       const n = maj.changements.length;
       const nouveau = appliquerSoldes(ctx.dossier, maj.soldes, aujourdhui());
       Object.assign(ctx.dossier, nouveau);

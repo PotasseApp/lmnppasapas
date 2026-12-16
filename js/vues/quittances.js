@@ -2,7 +2,7 @@
 // Le bailleur valide chaque quittance ; rien n'est envoyé sans lui, et tout reste sur son ordinateur :
 // le PDF est fabriqué dans le navigateur, l'envoi passe par sa propre messagerie.
 import { entete, esc, euros, nombrePourSaisie, lireNombre, dateFr } from '../ui.js';
-import { manquants, verifier, valider, pdfQuittance, nomFichierQuittance, nomMois, periode, paiementPropose } from '../quittances.js';
+import { manquants, verifier, valider, pdfQuittance, nomFichierQuittance, nomMois, periode, paiementPropose, phraseQuittance, alertesTexte, uneLigne } from '../quittances.js';
 import { lireDossierMemorise, permission, copierDansDossier, cheminJustificatif, appliquerJustificatif, apiDossierDisponible } from '../justificatifs.js';
 
 const etat = { saisie: null, apercu: false, message: null, erreurs: [] };
@@ -39,13 +39,24 @@ function telecharger(fichier) {
 async function envoyer(d, q, ctx) {
   const f = fichierDe(d, q);
   const titre = `Quittance de loyer — ${nomMois(q.mois)}`;
-  const texte = `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${d.bien?.nom || ''}`;
+  // La signature tient sur une ligne : un nom lu dans un fichier ne peut pas ajouter de paragraphe au message (S-8).
+  const texte = `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${uneLigne(d.bien?.nom).slice(0, 200)}`;
   if (navigator.canShare && navigator.canShare({ files: [f] })) {
     try { await navigator.share({ files: [f], title: titre, text: texte }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   telecharger(f);
   const mail = String(d.gestion?.locMail || '').trim();
   if (MAIL.test(mail)) {
+    // Destinataire (D-5) : une adresse que le bailleur n'a pas tapée pendant cette visite vient d'un fichier ou de la
+    // copie de travail. Elle lui est montrée, et il la valide, avant que sa messagerie s'ouvre vers elle.
+    const dest = ctx.store.destinataire || {};
+    if (dest.saisi !== mail && dest.confirme !== mail) {
+      if (!confirm(`Le message va être préparé pour cette adresse :\n\n${mail}\n\nElle vient du dossier ouvert, pas d'une saisie faite pendant cette visite. Est-ce bien l'adresse de votre locataire ?`)) {
+        ctx.toast('PDF téléchargé. Message non préparé : corrigez l’adresse du locataire dans les Réglages.', { duree: 6000 });
+        return;
+      }
+      if (ctx.store.destinataire) ctx.store.destinataire.confirme = mail;
+    }
     location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(titre)}&body=${encodeURIComponent(texte)}`;
     ctx.toast('PDF téléchargé : joignez-le au message qui vient de s’ouvrir.');
   } else {
@@ -81,7 +92,9 @@ function apercuHtml(d, s) {
       <tr class="q-total"><th scope="row">Total reçu</th><td>${euros(total, 2)}</td></tr>
     </tbody></table>
     <p>Paiement reçu le ${esc(dateFr(s.paiement))}.</p>
-  </div>`;
+    <p class="q-phrase"><strong>Le texte que vous signez</strong><br>${esc(phraseQuittance(d, s))}</p>
+  </div>
+  ${alertesTexte(d).map((a) => `<div class="etat a_revoir q-alerte" role="alert"><span>${esc(a)}</span></div>`).join('')}`;
 }
 
 export default {
@@ -89,6 +102,9 @@ export default {
   titre: 'Quittances',
   sous: 'chaque mois, en un clic',
   icone: '✉',
+
+  /** Changement de dossier : la saisie en cours (loyer, charges, aperçu) ne suit pas (S-11). */
+  reinitialiser() { etat.saisie = null; etat.apercu = false; etat.message = null; etat.erreurs = []; },
 
   rendre(ctx) {
     const d = ctx.dossier;

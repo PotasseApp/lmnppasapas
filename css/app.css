@@ -186,7 +186,7 @@ table.grille { border-collapse: collapse; width: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @media print {
-  .entete, .bandeau, .etapes, .aside, .navigation, .onglets, .bouton { display: none !important; }
+  .entete, .bandeau, .avis-zone, .etapes, .aside, .navigation, .onglets, .bouton { display: none !important; }
   body { background: #fff; }
 }
 
@@ -487,3 +487,30 @@ input[aria-invalid="true"] { border-color: #B42318 !important; box-shadow: 0 0 0
 /* Bouton « Copier » à côté des montants de la liasse */
 .btn-copie { margin-left: 8px; min-height: 32px; padding: 0 10px; font-size: .8125rem; }
 @media print { .btn-copie { display: none !important; } }
+/* Bandeaux d'avis : fichier corrigé à l'ouverture, second onglet, confidentialité (durcissement de sécurité) */
+.avis-zone { display: grid; gap: 8px; padding: 10px clamp(16px, 4vw, 40px) 0; }
+.avis-zone[hidden] { display: none; }
+.avis { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--rayon); }
+.avis.a_revoir { background: var(--verif-fond); color: var(--verif); }
+.avis.bloquant { background: var(--alerte-fond); color: var(--alerte); }
+.avis.info { background: var(--brume); color: var(--canard-fonce); }
+.avis p, .avis ul { margin: 4px 0 0; }
+.avis ul { padding-left: 20px; }
+.avis-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Message avec bouton « Annuler » (suppression d'une ligne ou d'un bien) */
+.toast.avec-action.visible { pointer-events: auto; }
+.toast-action { margin-left: 10px; background: none; border: 0; padding: 2px 4px; color: var(--citron); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.toast-action:focus-visible { outline: 2px solid var(--citron); outline-offset: 2px; }
+
+/* Bandeau : état « rien n'est gardé » et lien « Ordinateur partagé ? » ; fenêtre « Ce que ce navigateur garde » */
+.etat-copie { font-weight: 700; }
+.lien-bandeau { margin-left: auto; background: none; border: 0; padding: 4px 2px; min-height: 24px; color: var(--canard); font: inherit; text-decoration: underline; cursor: pointer; }
+.lien-bandeau:focus-visible { outline: 3px solid var(--canard); outline-offset: 2px; }
+.confid-etat { font-weight: 700; color: var(--canard); }
+.confid-liste { padding-left: 20px; display: grid; gap: 8px; }
+
+/* Encadrement (clickjacking) : la page reste masquée tant que js/anti-cadrage.js n'a pas constaté
+   qu'elle n'est pas affichée dans le cadre d'une autre page. */
+html.cadre-inconnu body { display: none !important; }
+.sans-script { padding: 24px; }

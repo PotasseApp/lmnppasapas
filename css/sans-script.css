@@ -1,0 +1,4 @@
+/* Chargée seulement quand JavaScript est coupé (balise <noscript> de app.html) : la page, masquée par défaut
+   contre l'encadrement, redevient visible pour afficher le message « LMNP pas à pas a besoin de JavaScript ».
+   Sans JavaScript l'appli est inerte : il n'y a aucun clic à détourner. */
+html.cadre-inconnu body { display: block !important; }

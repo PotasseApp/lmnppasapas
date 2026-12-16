@@ -192,8 +192,32 @@ async function transaction(mode, fn) {
 
 /** Mémorise la poignée du dossier « Justificatifs » (elle reste sur cet ordinateur, dans ce navigateur). */
 export const memoriserDossier = (h) => transaction('readwrite', (s) => s.put(h, CLE));
-export const lireDossierMemorise = () => transaction('readonly', (s) => s.get(CLE)).catch(() => null);
+export async function lireDossierMemorise() {
+  try {
+    // Ne pas créer la base pour une simple lecture : après « Effacer de ce navigateur », il ne doit rien rester (S-4).
+    if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some((b) => b.name === BASE)) return null;
+    return await transaction('readonly', (s) => s.get(CLE));
+  } catch { return null; }
+}
 export const oublierDossier = () => transaction('readwrite', (s) => s.delete(CLE));
+
+/**
+ * Efface tout ce que l'appli garde dans IndexedDB (S-4) : la poignée du dossier « Justificatifs », puis la base elle-même.
+ * Après cela, la personne suivante ne voit plus le nom du dossier et ne peut plus en redemander l'accès d'un clic.
+ * Ne lève jamais d'erreur. Renvoie true si la base a bien été supprimée.
+ */
+export async function oublierTout() {
+  if (typeof indexedDB === 'undefined') return false;
+  try { await oublierDossier(); } catch { /* base absente ou inaccessible : on tente quand même de la supprimer */ }
+  return new Promise((ok) => {
+    try {
+      const req = indexedDB.deleteDatabase(BASE);
+      req.onsuccess = () => ok(true);
+      req.onerror = () => ok(false);
+      req.onblocked = () => ok(false);   // un autre onglet la tient ouverte : la poignée, elle, est déjà effacée
+    } catch { ok(false); }
+  });
+}
 
 /** État de la permission : 'granted', 'prompt' ou 'denied'. demander = true affiche la question du navigateur. */
 export async function permission(h, demander = false) {

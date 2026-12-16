@@ -43,6 +43,9 @@ export default {
   sous: "bailleur, locataire, bail",
   icone: '⚙',
 
+  /** Changement de dossier : une saisie refusée dans l'ancien dossier ne s'affiche pas dans le nouveau (S-11). */
+  reinitialiser() { messageBail = null; for (const k of Object.keys(refus)) delete refus[k]; },
+
   rendre(ctx) {
     const d = ctx.dossier;
     d.gestion = d.gestion || {};
@@ -114,7 +117,7 @@ export default {
       return true;
     }
     const chemin = el.dataset && el.dataset.reglage;
-    if (!chemin || !TYPES_REGLAGES[chemin]) return false;
+    if (!chemin || !Object.prototype.hasOwnProperty.call(TYPES_REGLAGES, chemin)) return false;
     const v = verifierReglage(TYPES_REGLAGES[chemin], el.value);
     if (!v.ok) {
       refus[chemin] = { saisie: el.value, msg: v.msg[0].toUpperCase() + v.msg.slice(1) };
@@ -125,6 +128,8 @@ export default {
     delete refus[chemin];
     let valeur = v.valeur;
     if (NOMBRES.has(chemin) && valeur === '') valeur = null;
+    // L'adresse du locataire tapée ici pendant cette visite est connue du bailleur : pas de question à l'envoi (D-5).
+    if (chemin === 'gestion.locMail' && ctx.store && ctx.store.destinataire) ctx.store.destinataire.saisi = valeur || null;
     ctx.modifier(chemin, valeur);
     return true;
   },

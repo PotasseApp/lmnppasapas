@@ -8,6 +8,8 @@ import {
   SANS_JUSTIF, verifierFichier, cheminJustificatif, appliquerJustificatif, recurrencesPeriode,
   lignesSansJustificatif, aUnFichier, apiDossierDisponible, memoriserDossier, lireDossierMemorise,
   permission, copierDansDossier, lireDansDossier, typeOuvrableSur } from '../justificatifs.js';
+import { copieNavigateur } from '../store.js';
+import { lienExterne } from '../securite.js';
 
 // État de l'écran (gardé ici : le HTML est recalculé à chaque modification du dossier)
 const etat = {
@@ -26,7 +28,14 @@ let ctxCourant = null;
 const nomCat = (id) => (CAT[id] ? CAT[id].label : 'Sans catégorie');
 const taille = (o) => (o < 1048576 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1048576).toFixed(1).replace('.', ',')} Mo`);
 const montant = (m) => (typeof m === 'number' ? euros(m, 2) : '—');
-const estLien = (s) => /^https:\/\/[^\s<>"']+$/i.test(String(s || '')); // https seulement : ni http, ni javascript:, ni data:
+const estLien = (s) => !!lienExterne(s); // https seulement, sans identifiant dans l'adresse : ni http, ni javascript:, ni data:
+
+/** Ouvre une adresse dans un nouvel onglet, sans lien avec celui-ci : ni window.opener, ni en-tête Referer (S-9, S-19). */
+function ouvrirOnglet(url) {
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  document.body.append(a); a.click(); a.remove();
+}
 
 function lignesTriees(d) {
   return [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -125,7 +134,11 @@ function carteDernier() {
 
 function boutonOuvrir(l) {
   if (!aUnFichier(l)) return '';
-  if (estLien(l.justificatif) || apiDossierDisponible()) {
+  const lien = lienExterne(l.justificatif);
+  if (lien) {
+    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="Lien vers le site ${esc(lien.hote)}" aria-label="Ouvrir le lien vers le site ${esc(lien.hote)}, justificatif de ${esc(l.libelle || 'cette ligne')}">Lien ↗</button>`;
+  }
+  if (apiDossierDisponible()) {
     return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle || 'cette ligne')}">Ouvrir</button>`;
   }
   return '';
@@ -173,8 +186,9 @@ async function choisirDossier(ctx) {
     const h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', mode: 'readwrite', startIn: 'documents' });
     etat.racine = h;
     etat.perm = await permission(h, true);
-    try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ }
-    ctx.toast(`Dossier « ${h.name} » choisi.`);
+    // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre (S-3, S-4).
+    if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
+    ctx.toast(copieNavigateur() ? `Dossier « ${h.name} » choisi.` : `Dossier « ${h.name} » choisi pour cette visite : ce navigateur ne le retiendra pas.`);
     ctx.rendre();
     return h;
   } catch (e) {
@@ -184,7 +198,14 @@ async function choisirDossier(ctx) {
 }
 
 async function ouvrirChemin(chemin, ctx) {
-  if (estLien(chemin)) { window.open(chemin, '_blank', 'noopener'); return; }
+  // Lien Internet (S-9, D-4) : jamais ouvert sans montrer le site réellement visé et demander l'accord.
+  // Un dossier reçu d'un tiers peut présenter une page d'hameçonnage comme un « justificatif ».
+  const lien = lienExterne(chemin);
+  if (lien) {
+    if (!confirm(`Ce justificatif n'est pas un fichier de votre ordinateur : c'est un lien vers un site Internet.\n\nSite : ${lien.hote}\n\nL'ouvrir dans un nouvel onglet ?\nNe saisissez jamais vos identifiants (impôts, banque) sur une page ouverte depuis un dossier.`)) return;
+    ouvrirOnglet(lien.href);
+    return;
+  }
   if (!apiDossierDisponible()) return ctx.toast(`Ouvrez le fichier depuis votre dossier de justificatifs : ${chemin}`);
   if (!etat.racine) return ctx.toast('Choisissez d’abord le dossier des justificatifs.');
   etat.perm = await permission(etat.racine, true);
@@ -196,8 +217,9 @@ async function ouvrirChemin(chemin, ctx) {
     const type = await typeOuvrableSur(f);
     const url = URL.createObjectURL(type ? new Blob([f], { type }) : new Blob([f], { type: 'application/octet-stream' }));
     if (type) {
-      const w = window.open(url, '_blank', 'noopener');
-      if (!w) ctx.toast('Le navigateur a bloqué l’ouverture d’un nouvel onglet. Autorisez les fenêtres pour cette appli.');
+      // Par un lien, sans tester de valeur de retour : avec « noopener », window.open renvoie toujours null,
+      // et l'ancien message « le navigateur a bloqué l'ouverture » s'affichait à chaque ouverture réussie (S-19).
+      ouvrirOnglet(url);
     } else {
       const a = document.createElement('a');
       a.href = url; a.download = f.name; a.rel = 'noopener';
@@ -251,6 +273,11 @@ export default {
   titre: 'Justificatifs',
   sous: 'factures et quittances',
   icone: 'J',
+  /** Changement de dossier : fichier choisi, lignes cochées et dernier chemin ne suivent pas (S-11). Le dossier des justificatifs reste. */
+  reinitialiser() {
+    etat.fichier = null; etat.coches.clear(); etat.recherche = ''; etat.sansSeulement = false;
+    etat.periode = true; etat.enCours = false; etat.dernier = null;
+  },
   rendre(ctx) {
     ctxCourant = ctx;
     const d = ctx.dossier;

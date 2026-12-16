@@ -1,0 +1,5 @@
+# LMNP pas à pas : la page d'accueil et les mentions légales peuvent être indexées.
+# L'appli elle-même ne contient aucune donnée côté serveur : il n'y a rien à cacher ici,
+# et ce fichier n'est pas une mesure de sécurité.
+User-agent: *
+Allow: /

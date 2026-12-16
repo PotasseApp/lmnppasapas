@@ -1,0 +1,160 @@
+# EXEMPLE — mise en ligne de dist/ sur un Hébergement Web Infomaniak (Apache), par rsync sur SSH.
+#
+# Ce fichier ne s'exécute pas tel quel : GitHub ignore l'extension « .exemple ». Pour l'activer, le copier en
+# deploiement-infomaniak.yml APRÈS avoir créé les réglages ci-dessous. NON EXÉCUTÉ, jamais essayé sur un
+# hébergement réel : faire le premier essai sur la préproduction, avec « --dry-run » ajouté à rsync.
+#
+# RÉGLAGES À CRÉER DANS GITHUB (dépôt > Settings)
+#   Environments > « preproduction » et « production ».
+#     Pour « production » : Required reviewers (au moins une personne), Deployment branches and tags limités
+#     aux étiquettes « v*.*.* », « Allow administrators to bypass » décoché.
+#   Dans CHAQUE environnement (jamais au niveau du dépôt) :
+#     secrets   INFOMANIAK_SSH_KEY   clé privée ed25519 DÉDIÉE au déploiement (Infomaniak refuse les clés RSA),
+#                                    sans phrase secrète, jamais utilisée ailleurs
+#               INFOMANIAK_SSH_USER  nom du compte « FTP + SSH » de l'hébergement
+#     variables INFOMANIAK_SSH_HOST  serveur affiché par le Manager (forme xxxx.ftp.infomaniak.com)
+#               INFOMANIAK_KNOWN_HOSTS  ligne known_hosts du serveur, relevée une fois depuis un réseau de confiance
+#                                    (ssh-keyscan -t ed25519 <serveur>) et comparée à l'empreinte affichée à la main
+#               INFOMANIAK_CHEMIN    dossier du site sur le serveur (Manager > site > Informations)
+#               DOMAINE              domaine nu, sans « www » (exemple : lmnp-pas-a-pas.fr)
+#
+# À SAVOIR
+#   - Un compte « FTP + SSH » Infomaniak voit TOUT l'hébergement (tous les sites, les journaux) : réserver un
+#     hébergement à cette application, ne pas y loger d'autres sites.
+#   - Celui qui obtient la clé de déploiement peut remplacer le JavaScript servi aux utilisateurs. La vraie
+#     barrière est l'approbation manuelle de l'environnement « production ».
+#   - Dépôt privé : les relecteurs requis d'un environnement ne sont pas offerts sur toutes les formules GitHub ;
+#     à vérifier avant de compter dessus. À défaut, lancer la même commande rsync depuis un poste de confiance.
+#   - Actions épinglées par l'empreinte de leur commit (relevée le 15/12/2026 par git ls-remote --tags).
+name: Déploiement Infomaniak
+
+on:
+  workflow_dispatch:
+    inputs:
+      cible:
+        description: Où publier
+        type: choice
+        options: [preproduction, production]
+        default: preproduction
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-${{ inputs.cible }}
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    name: Tests et dossier de publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Pas d'environnement ici : ce job exécute le code du dépôt et ne doit approcher aucun secret.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test tests/*.test.mjs
+      - name: Version alignée
+        run: node scripts/version.mjs
+      - name: Dossier de publication (liste blanche, .htaccess, empreintes)
+        env:
+          DOMAINE: ${{ vars.DOMAINE }}
+        # --strict : échoue si security.txt ou les mentions légales ne sont pas complétés.
+        run: node scripts/publier.mjs --domaine="$DOMAINE" --strict --sortie=_site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  deployer:
+    name: Mise en ligne
+    needs: construire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Les secrets de l'environnement ne sont remis au job qu'après approbation.
+    environment: ${{ inputs.cible }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: _site
+      - name: Vérifier les empreintes du dossier reçu
+        run: cd _site && sha256sum --check --quiet SHA256SUMS
+      - name: Préparer SSH (clé dédiée, serveur épinglé)
+        env:
+          CLE: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          HOTES: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOTES"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement_ed25519
+          chmod 600 ~/.ssh/deploiement_ed25519
+          printf '%s\n' "$HOTES" > ~/.ssh/known_hosts
+      - name: Synchroniser (rsync sur SSH)
+        env:
+          UTILISATEUR: ${{ secrets.INFOMANIAK_SSH_USER }}
+          HOTE: ${{ vars.INFOMANIAK_SSH_HOST }}
+          CHEMIN: ${{ vars.INFOMANIAK_CHEMIN }}
+        run: |
+          set -euo pipefail
+          test -n "$CHEMIN" && test -n "$HOTE"
+          # --checksum sans -t : un fichier inchangé n'est pas réécrit (les réponses 304 restent valables).
+          # --delete-after : ce qui n'est plus dans la publication disparaît du serveur, après la copie.
+          # Jamais « StrictHostKeyChecking=no » : le serveur doit correspondre à la ligne known_hosts.
+          rsync -rlz --checksum --delete-after \
+            -e "ssh -i $HOME/.ssh/deploiement_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            _site/ "${UTILISATEUR}@${HOTE}:${CHEMIN}/"
+      - name: Contrôle après mise en ligne (production seulement)
+        if: inputs.cible == 'production'
+        env:
+          DOMAINE: ${{ vars.DOMAINE }}
+        run: |
+          set -euo pipefail
+          entetes="$(curl -fsSI "https://${DOMAINE}/app.html")"
+          for h in content-security-policy x-content-type-options x-frame-options referrer-policy \
+                   permissions-policy cross-origin-opener-policy cross-origin-resource-policy strict-transport-security; do
+            echo "$entetes" | grep -qi "^${h}:" || { echo "En-tête absent : ${h}"; exit 1; }
+          done
+          echo "$entetes" | grep -i '^content-security-policy:' | grep -q "frame-ancestors 'none'" || { echo "frame-ancestors absent"; exit 1; }
+          test "$(echo "$entetes" | grep -ci '^strict-transport-security:')" = "1" || { echo "HSTS en double"; exit 1; }
+          for chemin in .git/config .htaccess README.md package.json tests/ outils/serveur.ps1 css/; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "https://${DOMAINE}/${chemin}")"
+            test "$code" = "404" || { echo "Exposé : ${chemin} (${code})"; exit 1; }
+          done
+          # Les fichiers en ligne sont ceux de la publication.
+          curl -fsS "https://${DOMAINE}/SHA256SUMS" | diff - _site/SHA256SUMS
+      - name: Effacer la clé
+        if: always()
+        run: rm -f ~/.ssh/deploiement_ed25519
+
+# ----------------------------------------------------------------------------------------------------------
+# VARIANTE DÉCONSEILLÉE — hébergement Starter (gratuit avec le nom de domaine)
+# ----------------------------------------------------------------------------------------------------------
+# Le Starter n'offre ni SSH ni SFTP, seulement le FTP ; d'après la documentation Infomaniak lue le 15/12/2026,
+# il s'y fait sur le port 21 SANS chiffrement : l'identifiant, le mot de passe et le code de l'application
+# circulent en clair, et quiconque les intercepte peut remplacer le JavaScript servi aux utilisateurs.
+# Ne pas l'utiliser pour une application vendue. Si un essai doit quand même y être fait, n'envoyer les
+# fichiers que si le serveur accepte le chiffrement (FTPES) — la commande ci-dessous échoue sinon, exprès —
+# et vérifier que le .htaccess y est bien pris en compte (non confirmé sur cette offre).
+#
+#      - name: Synchroniser (FTPES obligatoire, à défaut échec)
+#        env:
+#          FTP_UTILISATEUR: ${{ secrets.INFOMANIAK_FTP_USER }}
+#          FTP_MOT_DE_PASSE: ${{ secrets.INFOMANIAK_FTP_PASSWORD }}
+#          FTP_HOTE: ${{ vars.INFOMANIAK_FTP_HOST }}
+#          FTP_CHEMIN: ${{ vars.INFOMANIAK_FTP_CHEMIN }}
+#        run: |
+#          set -euo pipefail
+#          sudo apt-get install -y --no-install-recommends lftp
+#          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate yes; \
+#                   mirror --reverse --delete --only-newer _site/ \"$FTP_CHEMIN\"; bye" \
+#               -u "$FTP_UTILISATEUR","$FTP_MOT_DE_PASSE" "ftp://$FTP_HOTE"

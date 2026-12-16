@@ -12,6 +12,8 @@ let limite = '';            // date limite choisie pour la génération
 let ajoutOuvert = false;
 let erreurAjout = '';
 let brouillon = {};         // valeurs du formulaire d'ajout, gardées si une erreur s'affiche
+// Seuls champs d'une récurrence que le tableau peut modifier (S-15) : ni « id », ni « jusqua », ni une clé interne.
+const CHAMPS_MODIFIABLES = new Set(['active', 'libelle', 'categorie', 'frequence', 'debut', 'fin', 'variable', 'montant', 'justif', 'lien', 'dates', 'remarque']);
 
 const aujourdhui = () => {
   const n = new Date();
@@ -25,7 +27,7 @@ const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const options = (liste, sel) => liste.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 function ligne(r) {
-  const p = `recurrences#${r.id}`;
+  const p = `recurrences#${esc(r.id)}`;
   const pb = r.probleme || '';
   const actif = estActive(r);
   const nom = r.libelle ? ` ${r.libelle}` : '';
@@ -101,6 +103,9 @@ export default {
   sous: "ce qui revient chaque mois",
   icone: '↻',
 
+  /** Changement de dossier : formulaire d'ajout et date limite ne suivent pas (S-11). */
+  reinitialiser() { limite = ''; ajoutOuvert = false; erreurAjout = ''; brouillon = {}; },
+
   rendre(ctx) {
     const d = ctx.dossier;
     d.recurrences = d.recurrences || [];
@@ -169,6 +174,7 @@ export default {
     const chemin = el.dataset && el.dataset.bind;
     if (!chemin || !chemin.startsWith('recurrences#')) return false;
     const [tete, champ] = chemin.split('.');
+    if (!CHAMPS_MODIFIABLES.has(champ)) return true;
     const r = (ctx.dossier.recurrences || []).find((x) => x.id === tete.slice('recurrences#'.length));
     if (!r) return true;
     let v = el.value;

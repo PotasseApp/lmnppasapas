@@ -3,13 +3,21 @@ import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
-import { store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, effacerBrouillon, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie } from './store.js';
+import { lireInscription, store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie, effacerStockage, noterEffacement, effacementRecent, surveillerOnglets, oublierAutreOnglet } from './store.js';
+import { oublierTout } from './justificatifs.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
+import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
+
+// Encadrement (clickjacking, D-1, S-13) : affichée dans le cadre d'une autre page, l'appli ne démarre pas.
+// Aucun écran n'est rendu, aucun bouton n'est branché ; js/anti-cadrage.js garde la page masquée.
+let encadree = true;
+try { encadree = window.self !== window.top; } catch { encadree = true; }
+if (encadree) throw new Error('LMNP pas à pas ne s\'affiche pas dans le cadre d\'une autre page.');
 
 // ---------------------------------------------------------------- étapes
 const ETAPES = [
@@ -22,7 +30,7 @@ const ETAPES = [
   { n: 7, titre: 'Liasse à recopier', sous: '2031 et 2033, case par case' },
 ];
 
-let etape = Number((location.hash.match(/etape-(\d)/) || [])[1]) || 1;
+let etape = etapeDuHash(location.hash) || 1;   // bornée de 1 à 7 : « #etape-8 » ne vide plus l'écran (D-6, S-7, J-15)
 let vue = (location.hash.match(/vue-([a-z-]+)/) || [])[1] || (location.hash ? null : 'accueil');
 if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
 let ongletLiasse = '2033-B';
@@ -80,7 +88,7 @@ function blocLogements() {
   return `<section class="carte"><div class="carte-tete"><h2>${L.length > 1 ? `Vos ${L.length} logements` : 'Le logement loué'}</h2></div><div class="carte-corps">
     <div class="biens-onglets" role="group" aria-label="Logements">${L.map((x, k) => `<button type="button" class="bien-onglet" data-logement="${esc(x.id)}" aria-pressed="${x.id === logementActif}">${esc(libelleLogement(d, x.id))}</button>`).join('')}
       ${L.length < MAX_LOGEMENTS ? '<button type="button" class="bien-onglet bien-ajout" id="ajout-logement">+ Ajouter un bien</button>' : ''}</div>
-    <div class="champs">${champ(`logements#${l.id}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}</div>
+    <div class="champs">${champ(`logements#${esc(l.id)}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}</div>
     ${L.length > 1 ? `<p class="aide">Tous vos logements meublés forment une seule activité : une seule liasse les additionne. À chaque recette, dépense ou bien amorti, vous indiquez le logement : l'appli vous montre ensuite le détail par logement.</p>
       ${i > 0 ? `<button type="button" class="bouton petit danger" data-suppr-logement="${esc(l.id)}">Retirer ce logement${nb(l.id) ? ` (${nb(l.id)} ligne(s) et bien(s) repassent au logement 1)` : ''}</button>` : ''}` : ''}
   </div></section>`;
@@ -195,7 +203,7 @@ function vueJournal() {
   }).join('');
   const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
-    const p = `journal#${l.id}`;
+    const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier (S-15)
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
       <td><input type="date" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
@@ -204,16 +212,16 @@ function vueJournal() {
       <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif">${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
-        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${l.id}" title="${esc(l.justificatif)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle)}">Ouvrir</button> `
-        : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${l.id}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
-      <td><button type="button" class="bouton petit danger" data-suppr-journal="${l.id}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
+        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien ↗' : 'Ouvrir'}</button> `
+        : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
+      <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
-    <div class="tuile"><p>Seuil LMP (23 000 €)</p><strong>${Math.round((v.recettes / SEUILS.lmp) * 100)} %</strong></div>
+    <div class="tuile"><p>Seuil LMP (${euros(SEUILS.lmp)})</p><strong>${Math.round((v.recettes / SEUILS.lmp) * 100)} %</strong></div>
   </div>
   <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}</div>
     ${toutes ? `<div class="carte-corps"><form class="champs filtres-journal" id="filtres-journal" role="search" aria-label="Filtrer le journal">
@@ -258,7 +266,7 @@ function vueImmos() {
   const immos = calculerImmos(d);
   const v = resultat.valeurs;
   const rows = immos.map((im) => {
-    const p = `immos#${im.id}`;
+    const p = `immos#${esc(im.id)}`;
     const pb = im.problemes.length ? `<br><small class="note">${esc(im.problemes.join(' · '))}</small>` : '';
     return `<tr>
       <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}">${d.logements.length > 1 ? `<select class="sous-champ" aria-label="Logement de ${esc(im.designation || 'ce bien')}" data-bind="${p}.logement">${optsLogement(im.logement)}</select>` : ''}${pb}</td>
@@ -270,7 +278,7 @@ function vueImmos() {
       <td class="num">${euros(im.dotation, 2)}</td><td class="num">${euros(im.valeurNette, 2)}</td>
       <td><input type="date" aria-label="Sorti le (jeté, donné ou vendu)" data-bind="${p}.sortie" value="${esc(im.sortie || '')}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="Prix de vente (vide si jeté ou donné)" data-bind="${p}.prixSortie" value="${esc(nombrePourSaisie(im.prixSortie))}" placeholder="—"></td>
-      <td><button type="button" class="bouton petit danger" data-suppr-immo="${im.id}" aria-label="Supprimer ${esc(im.designation)}">✕</button></td></tr>`;
+      <td><button type="button" class="bouton petit danger" data-suppr-immo="${esc(im.id)}" aria-label="Supprimer ${esc(im.designation)}">✕</button></td></tr>`;
   }).join('');
   return entete('Biens amortis', "Le logement, les gros travaux et les meubles de plus de 500 € ne sont pas des charges : leur prix se déduit par morceaux, chaque année, sur leur durée d'utilisation. C'est l'amortissement.") + `
   <div class="tuiles">
@@ -411,8 +419,113 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.bulle-btn[aria-expanded="true"], .titre-q[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false')); });
 
+// ---------------------------------------------------------------- bandeaux d'avis (au-dessus de la page)
+// Construits par le DOM (textContent), sans innerHTML : leur texte peut citer une valeur lue dans un fichier.
+function bandeauAvis(classe, titre, lignes, boutons) {
+  const boite = document.createElement('div');
+  boite.className = 'avis ' + classe;
+  boite.setAttribute('role', classe === 'bloquant' ? 'alert' : 'status');
+  const texte = document.createElement('div');
+  const t = document.createElement('strong');
+  t.textContent = titre;
+  texte.append(t);
+  if (lignes.length === 1) { const p = document.createElement('p'); p.textContent = lignes[0]; texte.append(p); }
+  else if (lignes.length) { const ul = document.createElement('ul'); for (const l of lignes) { const li = document.createElement('li'); li.textContent = l; ul.append(li); } texte.append(ul); }
+  const actions = document.createElement('div');
+  actions.className = 'avis-actions';
+  for (const [libelle, action, id] of boutons) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'bouton petit'; b.textContent = libelle;
+    if (id) b.id = id;
+    b.addEventListener('click', action);
+    actions.append(b);
+  }
+  boite.append(texte, actions);
+  return boite;
+}
+
+function rendreAvis() {
+  const zone = $('#avis-zone');
+  if (!zone) return;
+  const bandeaux = [];
+  if (store.avis && store.avis.length) {
+    bandeaux.push(bandeauAvis('a_revoir', 'À lire : ce dossier a été corrigé à l\'ouverture', store.avis,
+      [['J\'ai compris', () => { store.avis = []; rendre(); }, 'avis-compris']]));
+  }
+  // Autre onglet de l'appli (S-3, J-5) : une seule copie de travail pour tous les onglets, il faut le savoir.
+  if (store.autreOnglet === 'modifie') {
+    bandeaux.push(bandeauAvis('bloquant', 'Un autre onglet vient de modifier la copie de travail de ce navigateur',
+      ['Les onglets de LMNP pas à pas partagent une seule copie de travail. Si vous rechargez cette page, c\'est le dossier de l\'autre onglet qui s\'affichera. Enregistrez ce dossier dans son fichier pour ne rien perdre, et travaillez dans un seul onglet.'],
+      [['Garder ce dossier-ci', () => { ecrireCopie(); oublierAutreOnglet(); }, 'onglet-garder'],
+        ['Afficher celui de l\'autre onglet', () => { if (!store.modifie || confirm('Ce dossier a des modifications non enregistrées dans votre fichier : elles seront perdues. Afficher quand même le dossier de l\'autre onglet ?')) { store.modifie = false; location.reload(); } }, 'onglet-recharger']]));
+  } else if (store.autreOnglet === 'efface') {
+    bandeaux.push(bandeauAvis('bloquant', 'La copie de travail a été effacée depuis un autre onglet',
+      ['Cet onglet affiche encore le dossier. Sur un ordinateur partagé, fermez-le, ou choisissez Dossier, puis « Effacer de ce navigateur ». Sinon, enregistrez ce dossier dans son fichier.'],
+      [['J\'ai compris', () => oublierAutreOnglet(), 'onglet-compris']]));
+  } else if (store.autreOnglet === 'ouvert') {
+    bandeaux.push(bandeauAvis('a_revoir', 'LMNP pas à pas est ouvert dans un autre onglet de ce navigateur',
+      ['Les deux onglets partagent une seule copie de travail : le dernier qui modifie l\'emporte. Travaillez dans un seul onglet, ou enregistrez chaque dossier dans son fichier.'],
+      [['J\'ai compris', () => oublierAutreOnglet(), 'onglet-compris']]));
+  }
+  zone.replaceChildren(...bandeaux);
+  zone.hidden = bandeaux.length === 0;
+}
+
+// ---------------------------------------------------------------- ce que le navigateur garde (S-3, S-4, D-2)
+/** Le dossier affiché n'a été ni ouvert depuis un fichier ni enregistré pendant cette visite, et il n'est pas vide. */
+function jamaisEnregistreIci() {
+  if (store.nomFichier || store.derniereSauvegarde) return false;
+  return JSON.stringify(store.dossier) !== JSON.stringify(dossierVide(store.dossier.annee));
+}
+
+function majConfidentialite() {
+  const garde = copieNavigateur();
+  $('#etat-copie').textContent = garde ? '' : 'Rien n\'est gardé dans ce navigateur : enregistrez votre fichier avant de fermer.';
+  $('#confid-etat').textContent = garde ? 'Réglage actuel : ce navigateur garde une copie de travail.' : 'Réglage actuel : ce navigateur ne garde rien.';
+  $('#btn-confid-mode').textContent = garde ? 'Ne rien garder dans ce navigateur' : 'Garder de nouveau une copie de travail';
+}
+
+/** Active ou coupe la copie de travail du navigateur. Couper efface aussi l'accès mémorisé au dossier des justificatifs. */
+async function reglerCopie(garder) {
+  choisirCopieNavigateur(garder);
+  if (garder) ecrireCopie();
+  else {
+    // Sans copie, un dossier jamais enregistré dans un fichier n'existe plus que dans cet onglet : le signaler à la fermeture.
+    if (jamaisEnregistreIci()) store.modifie = true;
+    await oublierTout();
+  }
+  rendre();
+}
+
+/** Efface tout ce que l'appli garde dans ce navigateur, puis recharge la page pour vider aussi la mémoire des écrans (S-4). */
+async function effacerNavigateur() {
+  const perdu = (store.modifie && !store.auto) || jamaisEnregistreIci();
+  const msg = (perdu
+    ? 'Ce dossier a des modifications qui ne sont pas enregistrées dans un fichier : elles seront perdues.\n\n'
+    : '')
+    + 'Effacer de ce navigateur le dossier affiché, sa copie de travail, vos réglages et l\'accès mémorisé au dossier des justificatifs ?\n\n'
+    + 'Les fichiers enregistrés sur l\'ordinateur (dossier .lmnp, quittances, justificatifs, téléchargements) ne sont pas supprimés. À faire sur un ordinateur partagé, avant de partir.';
+  if (!confirm(msg)) return false;
+  effacerStockage();
+  await oublierTout();
+  store.modifie = false;          // pas d'avertissement « modifications non enregistrées » au rechargement
+  noterEffacement();
+  history.replaceState(null, '', '#vue-accueil');
+  location.reload();              // seul moyen sûr de vider l'état gardé en mémoire par chaque écran
+  return true;
+}
+
 // ---------------------------------------------------------------- rendu global
+let generationVue = store.generation;
 function rendre() {
+  // Autre dossier : rien de ce qu'un écran avait retenu du précédent ne doit rester (S-11) —
+  // soldes lus dans un fichier N−1, dossier N+1 en attente, quittance en cours, filtres, saisies refusées.
+  if (generationVue !== store.generation) {
+    generationVue = store.generation;
+    filtres = { ...FILTRES_VIDES };
+    ongletLiasse = '2033-B';
+    for (const m of MODULES) if (typeof m.reinitialiser === 'function') m.reinitialiser();
+  }
   resultat = calculer(store.dossier);
   const actif = document.activeElement;
   // On garde aussi ce qui est en cours de frappe dans la case active (pas encore validé) : sinon un redessin le perdrait.
@@ -439,6 +552,8 @@ function rendre() {
     : (store.modifie ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Enregistrez votre dossier une fois : ensuite, tout s\'enregistre automatiquement (Chrome, Edge).')
     : (heure ? `Enregistré à ${heure}.` : '')));
   $('#etat-sauvegarde').classList.toggle('alerte-sauvegarde', !!store.erreurAuto);
+  rendreAvis();
+  majConfidentialite();
   if (focus) {
     const el = focus.bind ? document.querySelector(`[data-bind="${CSS.escape(focus.bind)}"]`) : document.getElementById(focus.id);
     if (el && el !== document.activeElement) {
@@ -452,7 +567,7 @@ function rendre() {
 
 function allerA(n) {
   if (typeof n === 'string' && !/^\d$/.test(n)) { vue = n; history.replaceState(null, '', '#vue-' + n); }
-  else { vue = null; etape = Number(n); history.replaceState(null, '', '#etape-' + etape); }
+  else { vue = null; etape = borneEtape(n); history.replaceState(null, '', '#etape-' + etape); }
   rendre();
   window.scrollTo({ top: 0 });
   $('#principal').focus({ preventScroll: true });
@@ -514,23 +629,46 @@ function surChangement(e) {
   modifier(chemin, v);
 }
 
+/**
+ * Supprime une ligne du journal ou un bien amorti (D-1, J-8) : jamais en un seul clic.
+ * 1. confirmation, sauf pour une ligne encore vide — une page qui encadrerait l'appli ne peut pas y répondre ;
+ * 2. bouton « Annuler » pendant dix secondes, qui remet l'élément à sa place.
+ */
+function supprimerElement(liste, id, message, question) {
+  const dossier = store.dossier;
+  const rang = dossier[liste].findIndex((x) => x.id === id);
+  if (rang < 0) return;
+  const element = dossier[liste][rang];
+  const q = question(element);
+  if (q && !confirm(q)) return;
+  dossier[liste] = dossier[liste].filter((x) => x.id !== id);
+  toast(message, { action: { libelle: 'Annuler', fn: () => {
+    // Seulement si c'est toujours le même dossier, et si l'élément n'y est pas déjà revenu.
+    if (store.dossier !== dossier || dossier[liste].some((x) => x.id === id)) return;
+    dossier[liste].splice(Math.min(rang, dossier[liste].length), 0, element);
+    changer();
+    toast('Suppression annulée.');
+  } } });
+  changer();
+}
+
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.etape) return allerA(Number(b.dataset.etape));
   if (b.dataset.vue) return allerA(b.dataset.vue);
   if (b.dataset.action) {
-    for (const m of MODULES) if (m.actions && m.actions[b.dataset.action]) return m.actions[b.dataset.action](b, ctx, e);
+    // Seulement une action déclarée par le module : « constructor » ou « toString » ne sont pas des actions (S-15).
+    for (const m of MODULES) if (m.actions && Object.prototype.hasOwnProperty.call(m.actions, b.dataset.action)) return m.actions[b.dataset.action](b, ctx, e);
   }
   if (b.dataset.onglet) { ongletLiasse = b.dataset.onglet; return rendre(); }
   if (b.dataset.supprJournal) {
-    store.dossier.journal = store.dossier.journal.filter((l) => l.id !== b.dataset.supprJournal);
-    toast('Ligne supprimée.');
-    return changer();
+    return supprimerElement('journal', b.dataset.supprJournal, 'Ligne supprimée.',
+      (l) => (l.libelle || l.montant || l.date ? `Supprimer la ligne « ${l.libelle || 'sans libellé'} »${l.date ? ' du ' + dateFr(l.date) : ''}${typeof l.montant === 'number' ? ' (' + euros(l.montant, 2) + ')' : ''} ?` : ''));
   }
   if (b.dataset.supprImmo) {
-    store.dossier.immos = store.dossier.immos.filter((l) => l.id !== b.dataset.supprImmo);
-    return changer();
+    return supprimerElement('immos', b.dataset.supprImmo, 'Bien supprimé.',
+      (i) => (i.designation || i.valeur ? `Supprimer le bien « ${i.designation || 'sans nom'} »${typeof i.valeur === 'number' ? ' (' + euros(i.valeur, 2) + ')' : ''} ? Son amortissement et son cumul disparaissent du dossier.` : ''));
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
   if (b.dataset.logement !== undefined && b.classList.contains('bien-onglet')) {
@@ -613,12 +751,19 @@ $('#form-enreg').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
   const lieu = f.elements.lieu.value || 'telechargements';
+  const gardait = copieNavigateur();
   choisirCopieNavigateur(f.elements.copie.checked);
   const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
   $('#dlg-enreg').close();
   if (await enregistrer({ lieu, nom })) {
     if (f.elements.copie.checked) ecrireCopie();
     toast(lieu === 'telechargements' ? `Dossier enregistré dans vos téléchargements : ${store.nomFichier}.` : 'Dossier enregistré sur votre ordinateur.');
+  }
+  // Case décochée : comme « Ne rien garder dans ce navigateur » (l'accès mémorisé aux justificatifs est effacé aussi).
+  if (!f.elements.copie.checked) {
+    if (jamaisEnregistreIci()) store.modifie = true;
+    if (gardait) await oublierTout();
+    rendre();
   }
 });
 
@@ -646,18 +791,16 @@ $('#btn-enregistrer-sous').addEventListener('click', async () => {
   $('#menu-dossier').open = false;
   if (await enregistrer({ sous: true })) toast('Dossier enregistré sur votre ordinateur.');
 });
-$('#btn-effacer').addEventListener('click', () => {
-  $('#menu-dossier').open = false;
-  const msg = store.modifie && !store.auto
-    ? 'Des modifications ne sont pas enregistrées dans votre fichier : elles seront perdues. Effacer quand même ce dossier de ce navigateur ?'
-    : 'Effacer ce dossier de ce navigateur ? Votre fichier .lmnp sur l\'ordinateur n\'est pas touché. À faire sur un ordinateur partagé, avant de partir.';
-  if (!confirm(msg)) return;
-  remplacer(dossierVide());
-  effacerBrouillon();
-  store.modifie = false;
-  allerA('accueil');
-  toast('Ce navigateur ne garde plus aucune donnée de ce dossier.');
+$('#btn-effacer').addEventListener('click', () => { $('#menu-dossier').open = false; effacerNavigateur(); });
+// Fenêtre « Ce que ce navigateur garde » : avertissement « ordinateur partagé », mode « ne rien garder », effacement.
+for (const id of ['btn-confid', 'btn-menu-confid']) $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; majConfidentialite(); $('#dlg-confid').showModal(); });
+$('#btn-confid-mode').addEventListener('click', async () => {
+  const garder = !copieNavigateur();
+  await reglerCopie(garder);
+  $('#dlg-confid').close();
+  toast(garder ? 'Ce navigateur garde de nouveau une copie de travail.' : 'Ce navigateur ne garde plus rien : enregistrez votre fichier avant de fermer.', { duree: 6000 });
 });
+$('#btn-confid-effacer').addEventListener('click', async () => { $('#dlg-confid').close(); await effacerNavigateur(); });
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
@@ -690,7 +833,7 @@ function tableBiensReprise() {
   const d = store.dossier, n = d.annee - 1;
   const immos = calculerImmos(d);
   const rows = immos.map((im) => {
-    const p = `immos#${im.id}`;
+    const p = `immos#${esc(im.id)}`;
     const note = im.statut === 'acquis' ? `<br><small class="note">Acheté en ${d.annee} : il ne fait pas partie de la liasse ${n} (c'est un achat de cette année).</small>` : '';
     return `<tr>
       <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}" placeholder="Ex. gros œuvre">${d.logements.length > 1 ? `<select class="sous-champ" aria-label="Logement de ${esc(im.designation || 'ce bien')}" data-bind="${p}.logement">${optsLogement(im.logement)}</select>` : ''}${note}</td>
@@ -784,19 +927,7 @@ function suiteOuverture() {
   apresOuverture = null;
   if (a === 'annee') { allerA('annee'); toast('Ancien dossier ouvert. Créez maintenant le dossier de l\'année suivante.'); }
 }
-const CLE_INSCRIPTION = 'lmnp-pas-a-pas:inscription';
 let identite = null;          // prénom et nom saisis à l'inscription (jamais envoyés ailleurs que dans le dossier)
-function lireInscription() {
-  try {
-    const brut = sessionStorage.getItem(CLE_INSCRIPTION);
-    sessionStorage.removeItem(CLE_INSCRIPTION);
-    if (!brut || brut.length > 500) return null;
-    const o = JSON.parse(brut);
-    const t = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) : '');
-    const r = { prenom: t(o && o.prenom), nom: t(o && o.nom) };
-    return r.prenom || r.nom ? r : null;
-  } catch { return null; }
-}
 function dossierDepart() {
   const d = dossierVide();
   if (identite) { d.bien.prenom = identite.prenom; d.bien.nom = [identite.nom.toUpperCase(), identite.prenom].filter(Boolean).join(' '); }
@@ -854,7 +985,7 @@ window.addEventListener('beforeunload', (e) => { if (store.modifie) { e.preventD
 window.addEventListener('hashchange', () => {
   const v = (location.hash.match(/vue-([a-z-]+)/) || [])[1];
   if (v && v !== vue && MODULES.some((m) => m.id === v)) return allerA(v);
-  const n = Number((location.hash.match(/etape-(\d)/) || [])[1]); if (n && (vue || n !== etape)) allerA(n);
+  const n = etapeDuHash(location.hash); if (n && (vue || n !== etape)) allerA(n);
 });
 
 // Contexte donné aux modules (js/vues/*.js)
@@ -914,9 +1045,12 @@ if (identite && !store.depuisBrouillon) remplacer(dossierDepart());
 rendre();
 // Fenêtre de départ : après l'inscription, ou à la première visite (aucune copie de travail dans ce navigateur).
 if (identite || !store.depuisBrouillon) ouvrirDepart();
+surveillerOnglets();
+if (effacementRecent()) toast('Ce navigateur ne garde plus aucune donnée de l\'appli. Les fichiers enregistrés sur l\'ordinateur ne sont pas touchés.', { duree: 8000 });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // updateViaCache: 'none' : le navigateur ne se sert jamais de son cache HTTP pour vérifier la mise à jour du service worker.
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 
 // ---- Étape 2 : choix du point de départ, puis assistant « je recopie ma liasse » ou « je commence de zéro ».

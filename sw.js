@@ -1,6 +1,13 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Il ne voit jamais les données du dossier, qui restent dans la page et dans le fichier de l'utilisateur.
-const VERSION = 'lmnp-pas-a-pas-v0.12.4';
+//
+// Règles de sécurité (S-14, H-1) :
+//  - il ne touche qu'à SES caches (préfixe ci-dessous) : le stockage de cache est commun à toute l'origine ;
+//  - il ne met en cache que les fichiers de la liste FICHIERS, sous leur adresse sans « ?… » ;
+//  - hors ligne, seule une navigation retombe sur app.html ; un script ou une image absents échouent franchement.
+const PREFIXE = 'lmnp-pas-a-pas-';
+const VERSION_APPLI = '0.13.0';   // écrit par scripts/version.mjs (source : package.json)
+const VERSION = PREFIXE + 'v' + VERSION_APPLI;
 const FICHIERS = [
   './',
   './index.html',
@@ -24,6 +31,7 @@ const FICHIERS = [
   './css/m-justificatifs.css',
   './css/m-recurrences.css',
   './css/m-reglages.css',
+  './css/sans-script.css',
   './fonts/atkinson-hyperlegible-latin-400-normal.woff2',
   './fonts/atkinson-hyperlegible-latin-700-normal.woff2',
   './fonts/outfit-latin-500-normal.woff2',
@@ -34,12 +42,14 @@ const FICHIERS = [
   './js/annee.js',
   './js/deficits.js',
   './js/logements.js',
+  './js/anti-cadrage.js',
   './js/app.js',
   './js/categories.js',
   './js/engine.js',
   './js/justificatifs.js',
   './js/nouvelle-ligne.js',
   './js/recurrences.js',
+  './js/securite.js',
   './js/store.js',
   './js/ui.js',
   './js/vues/accueil.js',
@@ -51,21 +61,29 @@ const FICHIERS = [
   './js/vues/recurrences.js',
   './js/vues/reglages.js',
 ];
+// Adresses (sans « ?… ») des fichiers de l'appli : les seules que ce service worker met en cache.
+const CONNUS = new Set(FICHIERS.map((f) => new URL(f, self.location).pathname));
+const cleDe = (url) => url.origin + url.pathname;
+
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // Seulement les anciens caches de CETTE appli : jamais ceux d'une autre appli servie à la même adresse.
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIXE) && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const connu = CONNUS.has(url.pathname);
+  const duCache = (cle) => caches.open(VERSION).then((c) => c.match(cle, { ignoreSearch: true }));
   e.respondWith(
     // cache: 'no-cache' : le navigateur redemande toujours au serveur si le fichier a changé (pas de vieille copie servie)
     fetch(e.request, { cache: 'no-cache' }).then((r) => {
-      if (r.ok && r.type === 'basic') { const copie = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copie)); }
+      if (connu && r.ok && r.type === 'basic') { const copie = r.clone(); e.waitUntil(caches.open(VERSION).then((c) => c.put(cleDe(url), copie)).catch(() => {})); }
       return r;
     })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./app.html')))
+      .catch(() => duCache(cleDe(url)).then((r) => r || (e.request.mode === 'navigate' ? duCache(new URL('./app.html', self.location).href) : undefined)).then((r) => r || Response.error()))
   );
 });

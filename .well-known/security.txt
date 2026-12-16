@@ -1,0 +1,17 @@
+# security.txt de LMNP pas à pas — RFC 9116
+# MODÈLE NON PUBLIABLE EN L'ÉTAT : deux champs obligatoires sont À COMPLÉTER.
+# Tant que ce fichier contient « A-COMPLETER », scripts/publier.mjs refuse de le publier.
+#
+# 1. Contact : l'adresse de signalement, une fois créée (la RFC demande « mailto: » ou « https: »).
+#    À COMPLÉTER — ne mettre ici qu'une adresse réellement relevée.
+Contact: mailto:A-COMPLETER
+#
+# 2. Expires : date de fin de validité, à moins d'un an, au format RFC 3339 (AAAA-MM-JJTHH:MM:SSZ).
+#    À COMPLÉTER le jour de la mise en ligne, puis à renouveler avant l'échéance.
+Expires: A-COMPLETER
+#
+Preferred-Languages: fr, en
+#
+# 3. Canonical : l'adresse définitive de ce fichier. À COMPLÉTER quand le domaine est en service,
+#    puis retirer le « # » en début de ligne.
+# Canonical: https://A-COMPLETER/.well-known/security.txt

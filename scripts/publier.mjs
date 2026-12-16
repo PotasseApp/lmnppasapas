@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Construit le dossier de publication dist/ : UNIQUEMENT les fichiers du site, d'après une liste blanche (H-5).
+// Rien n'est copié « par dossier entier » : ni tests/, ni outils/, ni scripts/, ni le lanceur .bat, ni package.json,
+// ni README.md, ni SECURITY.md, ni aucun fichier de configuration ne peut partir en ligne par erreur.
+// Ce n'est pas une étape de compilation : les fichiers sont copiés tels quels, octet pour octet.
+//
+//   node scripts/publier.mjs --domaine=lmnp-pas-a-pas.fr     publication complète (avec .htaccess pour Infomaniak)
+//   node scripts/publier.mjs                                 sans .htaccess (aperçu local, autre hébergeur)
+//   node scripts/publier.mjs --domaine=… --strict            échoue si un élément manque (pour le déploiement)
+//   node scripts/publier.mjs --sortie=/chemin/vers/dossier   autre dossier de sortie (par défaut : dist/)
+//
+// Produit dist/SHA256SUMS (une empreinte par fichier publié, vérifiable par « sha256sum -c SHA256SUMS »).
+// Node 18 ou plus récent, aucune dépendance.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Fichiers publiés en plus de ceux que cite le service worker (qui sont, par construction, tous ceux de l'appli). */
+export const EN_PLUS = [
+  'sw.js',
+  'icons/icone-masquable-512.png',          // cité par manifest.webmanifest
+  'fonts/OFL-Atkinson-Hyperlegible.txt',    // licences des polices : à publier avec elles (SIL OFL)
+  'fonts/OFL-Outfit.txt',
+];
+/** Fichiers propres à l'hébergement : [source dans le dépôt, adresse publiée]. */
+export const HEBERGEMENT = [
+  ['deploiement/404.html', '404.html'],
+  ['deploiement/robots.txt', 'robots.txt'],
+];
+/** Ce qui ne doit JAMAIS se trouver dans la publication, quelle que soit la liste (ceinture et bretelles). */
+const INTERDITS = /(^|\/)(tests|outils|scripts|deploiement|node_modules|\.git|\.github)(\/|$)|\.(bat|cmd|ps1|sh|py|md|lmnp|map|log|pid|lock|bak|orig|yml|yaml|modele)$|(^|\/)(package(-lock)?\.json|LICENSE|eslint\.config\.mjs)$/i;
+const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|svg|txt)$/;
+
+/** Les fichiers cités par sw.js (liste FICHIERS) : la source de vérité de « ce dont l'appli a besoin ». */
+export function fichiersDuServiceWorker(racine = RACINE) {
+  const sw = fs.readFileSync(path.join(racine, 'sw.js'), 'utf8');
+  const bloc = (sw.match(/const FICHIERS = \[([\s\S]*?)\];/) || [])[1];
+  if (!bloc) throw new Error('sw.js : liste FICHIERS introuvable.');
+  return [...bloc.matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]).filter(Boolean);
+}
+
+export function listeBlanche(racine = RACINE) {
+  return [...new Set([...fichiersDuServiceWorker(racine), ...EN_PLUS])].sort();
+}
+
+const sha256 = (octets) => crypto.createHash('sha256').update(octets).digest('hex');
+
+/** Références locales d'une page ou d'un module (href, src, import) : chacune doit être publiée. */
+function references(fichier, texte) {
+  const refs = [];
+  const dossier = path.posix.dirname(fichier);
+  const ajouter = (r) => { const propre = r.split(/[?#]/)[0]; if (propre && !/^([a-z]+:|\/\/|#)/i.test(r)) refs.push(path.posix.normalize(r.startsWith('/') ? propre.slice(1) : path.posix.join(dossier, propre))); };
+  if (fichier.endsWith('.html')) for (const m of texte.matchAll(/\s(?:href|src)="([^"]+)"/g)) ajouter(m[1]);
+  if (fichier.endsWith('.js')) for (const m of texte.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n]*?from\s+['"]([^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g)) ajouter(m[1] || m[2]);
+  if (fichier.endsWith('.css')) for (const m of texte.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) ajouter(m[1]);
+  if (fichier.endsWith('.webmanifest')) { const j = JSON.parse(texte); for (const i of j.icons || []) ajouter(i.src); for (const k of ['start_url', 'scope']) if (j[k]) ajouter(j[k]); }
+  return refs.filter((r) => r !== '.' && r !== './');
+}
+
+/**
+ * Construit la publication. Renvoie { fichiers: [{ chemin, octets, sha256 }], avertissements: [...], sortie }.
+ * Lève une erreur (rien d'utilisable n'est laissé dans le dossier de sortie) si la liste est incohérente.
+ */
+export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), domaine = '', strict = false } = {}) {
+  const avertissements = [];
+  sortie = path.resolve(sortie);
+  if (sortie === racine || racine.startsWith(sortie + path.sep) || sortie === path.parse(sortie).root) throw new Error(`Dossier de sortie refusé : ${sortie}`);
+  if (domaine && !/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(domaine)) throw new Error(`Domaine « ${domaine} » illisible : attendu le domaine nu, en minuscules, sans « https:// » ni « www. » (exemple : lmnp-pas-a-pas.fr).`);
+
+  const aCopier = new Map();   // adresse publiée → octets
+  const prendre = (source, cible = source) => {
+    if (INTERDITS.test(cible) || !EXTENSIONS.test(cible)) throw new Error(`Fichier refusé par la publication : ${cible}`);
+    const abs = path.join(racine, source);
+    const st = fs.lstatSync(abs);
+    if (!st.isFile()) throw new Error(`${source} n'est pas un fichier ordinaire (lien ou dossier refusé).`);
+    aCopier.set(cible, fs.readFileSync(abs));
+  };
+  for (const f of listeBlanche(racine)) prendre(f);
+  for (const [source, cible] of HEBERGEMENT) prendre(source, cible);
+
+  // security.txt : publié seulement une fois complété (RFC 9116 : Contact et Expires obligatoires).
+  const sec = fs.readFileSync(path.join(racine, '.well-known/security.txt'), 'utf8');
+  if (/A-COMPLETER/.test(sec)) avertissements.push('.well-known/security.txt contient encore « A-COMPLETER » : il n\'est PAS publié. Complétez Contact et Expires.');
+  else {
+    const expire = Date.parse((sec.match(/^Expires:\s*(\S+)/m) || [])[1] || '');
+    if (!/^Contact:\s*(mailto:|https:\/\/)\S+/m.test(sec) || !Number.isFinite(expire)) throw new Error('.well-known/security.txt : champ Contact (mailto: ou https:) ou Expires (date RFC 3339) illisible.');
+    if (expire < Date.now()) throw new Error('.well-known/security.txt : la date Expires est dépassée.');
+    aCopier.set('.well-known/security.txt', Buffer.from(sec));
+  }
+
+  // Mentions légales : la publication signale ce qui reste à compléter (elle n'y touche pas).
+  const mentions = aCopier.get('mentions-legales.html').toString('utf8');
+  const trous = (mentions.match(/class="a-completer"/g) || []).length;
+  if (trous) avertissements.push(`mentions-legales.html contient encore ${trous} champ(s) à compléter (éditeur, adresse, contact, directeur de la publication).`);
+  if (/GitHub Pages/.test(mentions)) avertissements.push('mentions-legales.html désigne encore GitHub Pages comme hébergeur : à mettre à jour à la bascule vers Infomaniak.');
+
+  // .htaccess : seulement si le domaine est donné (il fixe la redirection vers https://domaine).
+  if (domaine) {
+    const modele = fs.readFileSync(path.join(racine, 'deploiement/htaccess.modele'), 'utf8');
+    const htaccess = modele.replaceAll('__DOMAINE__', domaine);
+    if (htaccess.includes('__DOMAINE__') || !modele.includes('__DOMAINE__')) throw new Error('deploiement/htaccess.modele : remplacement du domaine incomplet.');
+    aCopier.set('.htaccess', Buffer.from(htaccess));
+  } else avertissements.push('Pas de --domaine : dist/ ne contient PAS de .htaccess (ni redirection HTTPS, ni en-têtes de sécurité). Ne pas déposer tel quel chez Infomaniak.');
+
+  // Cohérence : tout ce qu'une page, un module, une feuille de style ou le manifeste réclame est publié.
+  for (const [chemin, octets] of aCopier) {
+    if (!/\.(html|js|css|webmanifest)$/.test(chemin)) continue;
+    for (const r of references(chemin, octets.toString('utf8'))) {
+      if (r === 'app.html' || aCopier.has(r)) continue;
+      throw new Error(`${chemin} réclame « ${r} », qui n'est pas dans la publication : ajoutez-le à la liste FICHIERS de sw.js.`);
+    }
+  }
+  // Inversement : aucun fichier de l'appli oublié dans les dossiers publiés (un module jamais cité serait absent hors ligne).
+  for (const dossier of ['js', 'js/vues', 'css']) for (const f of fs.readdirSync(path.join(racine, dossier))) {
+    if (/\.(js|css)$/.test(f) && !aCopier.has(`${dossier}/${f}`)) throw new Error(`${dossier}/${f} existe mais n'est pas publié : ajoutez-le à la liste FICHIERS de sw.js (ou supprimez-le).`);
+  }
+  if (strict && avertissements.length) throw new Error('Publication incomplète (--strict) :\n  ' + avertissements.join('\n  '));
+
+  // Écriture : dossier vidé, puis fichiers copiés tels quels.
+  fs.rmSync(sortie, { recursive: true, force: true });
+  const fichiers = [];
+  for (const chemin of [...aCopier.keys()].sort()) {
+    const cible = path.join(sortie, chemin);
+    fs.mkdirSync(path.dirname(cible), { recursive: true });
+    fs.writeFileSync(cible, aCopier.get(chemin));
+    fichiers.push({ chemin, octets: aCopier.get(chemin).length, sha256: sha256(aCopier.get(chemin)) });
+  }
+  fs.writeFileSync(path.join(sortie, 'SHA256SUMS'), fichiers.map((f) => `${f.sha256}  ${f.chemin}\n`).join(''));
+  return { fichiers, avertissements, sortie };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const arg = (nom) => (process.argv.find((a) => a.startsWith(`--${nom}=`)) || '').split('=').slice(1).join('=');
+  try {
+    const r = publier({ domaine: arg('domaine'), strict: process.argv.includes('--strict'), ...(arg('sortie') ? { sortie: arg('sortie') } : {}) });
+    const total = r.fichiers.reduce((n, f) => n + f.octets, 0);
+    const version = JSON.parse(fs.readFileSync(path.join(RACINE, 'package.json'), 'utf8')).version;
+    console.log(`Publication v${version} : ${r.fichiers.length} fichiers, ${(total / 1024).toFixed(0)} Ko, dans ${path.relative(process.cwd(), r.sortie) || '.'}/ (+ SHA256SUMS).`);
+    for (const a of r.avertissements) console.warn('ATTENTION — ' + a);
+  } catch (e) { console.error('Publication refusée : ' + e.message); process.exit(1); }
+}

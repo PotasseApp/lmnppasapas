@@ -1,14 +1,19 @@
 // État du dossier, brouillon local et enregistrement dans un fichier sur l'ordinateur.
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
-import { dossierVide, POSTES_BILAN } from './engine.js';
+import { dossierVide, POSTES_BILAN, SEUILS, lireDate } from './engine.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
 import { lireNombre } from './ui.js';
 import { MAX_LOGEMENTS } from './logements.js';
 
-const CLE_BROUILLON = 'lmnp-pas-a-pas:brouillon';
-const CLE_COPIE = 'lmnp-pas-a-pas:copie-navigateur'; // « non » si le bailleur ne veut pas de copie dans le navigateur
+// Tout ce que l'appli écrit dans le stockage du navigateur porte ce préfixe : l'effacement (S-4) retire toutes ces clés,
+// et elles seules (une autre page servie à la même adresse garde les siennes).
+export const PREFIXE_STOCKAGE = 'lmnp-pas-a-pas:';
+const CLE_BROUILLON = PREFIXE_STOCKAGE + 'brouillon';
+const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « non » si le bailleur ne veut rien garder dans le navigateur
+const CLE_ONGLET = PREFIXE_STOCKAGE + 'onglet';          // signal de présence entre onglets : valeur éphémère, sans donnée du dossier
+const CLE_EFFACE = PREFIXE_STOCKAGE + 'efface';          // sessionStorage : « l'effacement vient d'avoir lieu » (message après rechargement)
 
 /** Le bailleur garde-t-il une copie de travail dans ce navigateur ? (oui par défaut) */
 export function copieNavigateur() {
@@ -28,6 +33,16 @@ export const store = {
   // Enregistrement automatique : actif quand le navigateur a une poignée d'écriture sur le fichier (Chrome, Edge)
   auto: false,
   erreurAuto: '',
+  // Ce que la dernière lecture (fichier ou copie de travail) a écarté ou corrigé : affiché en bandeau jusqu'à lecture.
+  avis: [],
+  // Augmente à chaque changement de dossier (remplacer) : les écrans remettent alors leur état à zéro (S-11).
+  generation: 0,
+  // Autre onglet de l'appli dans ce navigateur (S-3, J-5) : null, 'ouvert', 'modifie' (il a écrit la copie de travail)
+  // ou 'efface' (il a effacé ce que le navigateur gardait).
+  autreOnglet: null,
+  // Adresse du locataire (D-5) : saisi = tapée dans les Réglages pendant cette visite ; confirme = déjà validée
+  // par le bailleur au moment d'un envoi. Toute autre adresse vient d'un fichier ou de la copie de travail.
+  destinataire: { saisi: null, confirme: null },
 };
 
 export function abonner(fn) { ecouteurs.add(fn); }
@@ -43,17 +58,26 @@ export function uid() {
 export const TAILLE_MAX_DOSSIER = 5 * 1024 * 1024;   // 5 Mo : un vrai dossier pèse quelques dizaines de Ko
 const MAX = { journal: 5000, immos: 500, recurrences: 200, liasse: 2000, quittances: 600 };
 const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
-// Caractères de contrôle et marques de direction (qui peuvent maquiller un texte) retirés.
-const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
+/** Version du format de fichier que cette appli sait lire et écrit : celle de dossierVide() (js/engine.js). */
+export const VERSION_FORMAT = dossierVide().version;
+// Caractères retirés de tout texte lu (S-8, S-17) : contrôles C0 et C1, césure invisible, marques de direction
+// (qui peuvent maquiller un texte), séparateurs de ligne Unicode, caractères de largeur nulle, marque d'ordre des
+// octets, ancres d'annotation, et caractères « étiquette » (U+E0000 à U+E007F, écrits ici en paires de substitution).
+// Tous sont écrits en échappements \uXXXX : aucun caractère invisible brut dans ce fichier (un éditeur pourrait le retirer).
+const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]|\udb40[\udc00-\udc7f]/g;
+// Tabulations et retours à la ligne : remplacés par une espace. Tous les champs du dossier tiennent sur une ligne ;
+// un retour à la ligne venu d'un fichier servait à ajouter un paragraphe au courriel ou à la quittance.
+const BLANCS_DE_LIGNE = /[\t\n\r]+/g;
 
-const txt = (x, max = 300) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(INVISIBLES, '').slice(0, max) : '');
+const txt = (x, max = 300) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(INVISIBLES, '').replace(BLANCS_DE_LIGNE, ' ').slice(0, max) : '');
 // Montant lu dans un fichier : même lecture que la saisie (« 1.550 » = 1 550, « 4.298,10 » = 4 298,10) ; illisible = null.
 const nb = (x) => {
   if (x === null || x === undefined || x === '') return null;
   const n = typeof x === 'number' ? x : lireNombre(x);
   return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e12 ? n : null;
 };
-const date = (x) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '');
+// Date réelle seulement : « 2026-02-30 » ou « 2026-13-45 » sont écartées (S-8).
+const date = (x) => (typeof x === 'string' && lireDate(x) ? x : '');
 const choixDe = (x, liste, defaut = '') => (liste.includes(x) ? x : defaut);
 const bool = (x) => x === true || x === 'true';
 function idSur(x, vus) {
@@ -63,11 +87,24 @@ function idSur(x, vus) {
   return id;
 }
 const liste = (x, max) => (Array.isArray(x) ? x.slice(0, max).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) : []);
+const nombreFr = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
+/** Seuils portés par le dossier (foyer) mais fixés par l'appli : leur valeur vient de dossierVide(), donc du code. */
+const SEUILS_LEGAUX = [
+  ['seuilLMP', 'un seuil de recettes de loueur professionnel', SEUILS.lmp],
+  ['seuilAlerte', "un seuil d'alerte de recettes", SEUILS.alerte],
+  ['seuilImmo', 'un seuil de petit équipement', SEUILS.immo],
+];
 
-/** Reconstruit un dossier sûr à partir d'un objet lu (fichier, brouillon). Lève une erreur si ce n'est pas un dossier. */
-export function normaliser(brut) {
+/**
+ * Reconstruit un dossier sûr à partir d'un objet lu (fichier, brouillon). Lève une erreur si ce n'est pas un dossier.
+ * avis (facultatif) : tableau où la lecture ajoute, en clair, ce qu'elle a écarté ou corrigé.
+ */
+export function normaliser(brut, avis = []) {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut) || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
   if (brut.annee !== undefined && !(Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100)) throw new Error("L'année de ce dossier est illisible : le fichier n'a pas été ouvert.");
+  // Version du format (J-9, S-10) : un fichier d'une version plus récente n'est pas relu à moitié puis réécrit en version 1.
+  if (typeof brut.version === 'number' && brut.version > VERSION_FORMAT) throw new Error(`Ce fichier a été créé par une version plus récente de LMNP pas à pas (format ${nombreFr(brut.version)}) : mettez l'appli à jour pour l'ouvrir. Il n'a pas été modifié.`);
+  if (brut.version !== VERSION_FORMAT) avis.push(`Ce fichier n'indique pas la version attendue du format (${VERSION_FORMAT}) : il a été relu comme un dossier de cette version. Vérifiez vos chiffres avant de l'enregistrer.`);
   const annee = Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100 ? Number(brut.annee) : undefined;
   const d = dossierVide(annee);
   const o = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
@@ -88,7 +125,12 @@ export function normaliser(brut) {
     d.cloture[p.cle] = nb(C[p.cle]);
   }
   for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
-  // Les seuils réglementaires ne se lisent jamais dans le fichier (constantes SEUILS du moteur).
+  // Les seuils réglementaires ne se lisent jamais dans le fichier (constantes SEUILS du moteur). Un fichier qui en porte
+  // d'autres (S-2 / D-3) ne peut ni masquer ni déclencher une alerte : la différence est signalée en clair à l'ouverture.
+  for (const [k, nom, legal] of SEUILS_LEGAUX) {
+    const lu = nb(F[k]);
+    if (lu !== null && lu !== legal) avis.push(`Le fichier indiquait ${nom} de ${nombreFr(lu)} € : l'appli applique la valeur légale, ${nombreFr(legal)} €. Si vous n'avez pas modifié ce fichier vous-même, vérifiez d'où il vient.`);
+  }
   d.optionSuperSimplifiee = brut.optionSuperSimplifiee === true ? true : (brut.optionSuperSimplifiee === false ? false : null);
 
   const mois = Array.isArray(E.mois) ? E.mois : [];
@@ -99,6 +141,8 @@ export function normaliser(brut) {
   for (const k of Object.keys(d.gestion)) {
     d.gestion[k] = ['loyerHC', 'charges', 'depot', 'jourPaiement'].includes(k) ? nb(G[k]) : (k === 'bailDebut' ? date(G[k]) : txt(G[k], 200));
   }
+  // Jour de paiement : un entier de 1 à 31, comme à la saisie dans les Réglages (S-8).
+  if (!(Number.isInteger(d.gestion.jourPaiement) && d.gestion.jourPaiement >= 1 && d.gestion.jourPaiement <= 31)) d.gestion.jourPaiement = null;
   d.source = { annee: Number.isInteger(S.annee) ? S.annee : null, date: date(S.date) || null };
 
   // Logements (une seule activité, une seule liasse). Ancien dossier : un logement, à l'adresse du bien.
@@ -136,6 +180,15 @@ export function normaliser(brut) {
     lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
     fichier: txt(q.fichier, 500),
   })).filter((q) => q.mois && !moisVus.has(q.mois) && moisVus.add(q.mois));
+  // Montants d'une quittance : mêmes bornes qu'à la saisie (loyer de 0 à 1 000 000 € exclus/inclus, charges de 0 à 1 000 000 €).
+  // Une quittance « déjà émise » venue d'un fichier ne peut pas porter un montant que l'appli aurait refusé (S-8).
+  const nbQuittances = d.quittances.length;
+  d.quittances = d.quittances.filter((q) => q.loyer > 0 && q.loyer <= 1e6 && q.charges >= 0 && q.charges <= 1e6);
+  if (d.quittances.length < nbQuittances) avis.push(`${nbQuittances - d.quittances.length} quittance(s) au montant impossible (négatif, nul ou démesuré) ont été écartées à la lecture.`);
+  // Listes trop longues : le surplus est écarté, et c'est dit (J-12, S-10).
+  for (const [cle, nom] of [['journal', 'lignes du journal'], ['immos', 'biens amortis'], ['recurrences', 'récurrences'], ['quittances', 'quittances']]) {
+    if (Array.isArray(brut[cle]) && brut[cle].length > MAX[cle]) avis.push(`Ce fichier contenait ${nombreFr(brut[cle].length)} ${nom} : seules les ${nombreFr(MAX[cle])} premières ont été lues.`);
+  }
   d.liasseFaites = {};
   const LF = o(brut.liasseFaites);
   for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;
@@ -146,7 +199,7 @@ function chargerBrouillon() {
   let s = null;
   try { s = localStorage.getItem(CLE_BROUILLON); } catch { return null; } // stockage indisponible
   if (!s) return null;
-  try { return normaliser(JSON.parse(s)); } catch (e) {
+  try { const avis = []; const d = normaliser(JSON.parse(s), avis); store.avis = avis.slice(0, 20); return d; } catch (e) {
     console.warn('Copie de travail illisible, ignorée :', e && e.message);
     return null;
   }
@@ -157,6 +210,73 @@ export function effacerBrouillon() {
   try { localStorage.removeItem(CLE_BROUILLON); } catch { /* rien à effacer */ }
 }
 
+function magasin(nom) { try { return globalThis[nom] || null; } catch { return null; } }
+
+/**
+ * Efface TOUT ce que l'appli a écrit dans le stockage de ce navigateur (S-4) : copie de travail, préférence
+ * « ne rien garder », signaux entre onglets — toutes les clés à son préfixe, dans localStorage et sessionStorage.
+ * La poignée du dossier des justificatifs (IndexedDB) est effacée par oublierTout() de js/justificatifs.js,
+ * et l'état en mémoire des écrans par le rechargement de la page (voir js/app.js).
+ * Renvoie le nombre de clés retirées.
+ */
+export function effacerStockage() {
+  let n = 0;
+  for (const nom of ['localStorage', 'sessionStorage']) {
+    const m = magasin(nom);
+    if (!m) continue;
+    try {
+      const cles = [];
+      for (let i = 0; i < m.length; i++) { const k = m.key(i); if (typeof k === 'string' && k.startsWith(PREFIXE_STOCKAGE)) cles.push(k); }
+      for (const k of cles) { m.removeItem(k); n++; }
+    } catch { /* stockage indisponible */ }
+  }
+  return n;
+}
+
+/** Après « Effacer de ce navigateur » : note, pour le seul rechargement qui suit, qu'un message est à afficher. */
+export function noterEffacement() { try { magasin('sessionStorage')?.setItem(CLE_EFFACE, '1'); } catch { /* pas de message, sans gravité */ } }
+/** Vrai une seule fois, juste après un effacement suivi d'un rechargement. */
+export function effacementRecent() {
+  try { const m = magasin('sessionStorage'); if (m && m.getItem(CLE_EFFACE)) { m.removeItem(CLE_EFFACE); return true; } } catch { /* rien */ }
+  return false;
+}
+
+// ------------------------------------------------------------ autres onglets (S-3, J-5)
+// Deux onglets de l'appli partagent une seule copie de travail : le dernier qui écrit l'emporte. On ne peut pas
+// l'empêcher sans changer le format du stockage ; on le DIT, dès qu'un second onglet s'ouvre et dès qu'il écrit.
+const idOnglet = Math.random().toString(36).slice(2, 10);
+
+function signaler(mot) {
+  // La clé est écrite puis retirée aussitôt : les autres onglets reçoivent l'événement, rien ne reste dans le stockage.
+  try { localStorage.setItem(CLE_ONGLET, `${mot}:${idOnglet}:${Date.now()}`); localStorage.removeItem(CLE_ONGLET); } catch { /* stockage indisponible */ }
+}
+
+/** Traite un événement « storage » (écrit par un AUTRE onglet). Exportée pour les tests. */
+export function surStockage(e) {
+  if (!e) return;
+  if (e.key === CLE_BROUILLON) {
+    store.autreOnglet = e.newValue === null ? 'efface' : 'modifie';
+    notifier();
+  } else if (e.key === CLE_ONGLET && typeof e.newValue === 'string') {
+    if (e.newValue.startsWith('bonjour:')) signaler('present');   // un onglet vient de s'ouvrir : lui répondre
+    if (!store.autreOnglet) { store.autreOnglet = 'ouvert'; notifier(); }
+  } else if (e.key === null) {
+    // localStorage.clear() dans un autre onglet (ou « Effacer les données du site »)
+    store.autreOnglet = 'efface';
+    notifier();
+  }
+}
+
+/** L'utilisateur a lu le bandeau « autre onglet ». */
+export function oublierAutreOnglet() { store.autreOnglet = null; notifier(); }
+
+/** À appeler une fois au démarrage (js/app.js) : écoute les autres onglets et leur signale celui-ci. */
+export function surveillerOnglets() {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  window.addEventListener('storage', (e) => { try { if (e.storageArea === localStorage) surStockage(e); } catch { /* stockage indisponible */ } });
+  signaler('bonjour');
+}
+
 /** Écrit la copie de travail dans ce navigateur (si le bailleur la garde). */
 export function ecrireCopie() { enregistrerBrouillon(); }
 
@@ -165,8 +285,29 @@ function enregistrerBrouillon() {
   try { localStorage.setItem(CLE_BROUILLON, JSON.stringify(store.dossier)); } catch { /* stockage indisponible : le fichier reste la référence */ }
 }
 
+// Chemins que l'interface a le droit de modifier (S-16). Tout le reste est refusé : « journal.length », « format »,
+// « version », une liste entière, ou les seuils légaux du foyer (S-2). Un nouveau champ lié par data-bind dans un
+// groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
+const ID = '[A-Za-z0-9_-]{1,40}';
+const CHEMINS_MODIFIABLES = [
+  /^annee$/, /^optionSuperSimplifiee$/,
+  /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
+  /^foyer\.(autresRevenus|rembN1)$/,
+  /^emprunt\.(crdBanque|nouveau)$/, /^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/,
+  // v0.11 : autres postes du bilan d'ouverture et de clôture (clés de POSTES_BILAN), logements, sorties de biens.
+  /^reprise\.bilan\.[A-Za-z0-9]+$/, /^cloture\.[A-Za-z0-9]+$/,
+  new RegExp(`^logements#${ID}\\.adresse$`),
+  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement)$`),
+  new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie)$`),
+];
+/** Le chemin désigne-t-il un champ que l'interface peut modifier ? Exportée pour les tests. */
+export const cheminModifiable = (chemin) => typeof chemin === 'string' && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));
+
 /** Modifie une valeur du dossier. Chemin : "bien.nom", "emprunt.mois.3.capital", "journal#<id>.montant". */
 export function modifier(chemin, valeur) {
+  if (!cheminModifiable(chemin)) { console.warn('modifier() : chemin refusé (voir CHEMINS_MODIFIABLES dans js/store.js) :', String(chemin).slice(0, 80)); return; }
+  // Une case de formulaire donne un texte, un nombre, un booléen ou rien : jamais un objet ni une liste (S-16).
+  if (valeur !== null && !['string', 'number', 'boolean'].includes(typeof valeur)) return;
   const morceaux = String(chemin).split('.');
   // Un chemin ne peut viser que les données du dossier, jamais les objets internes du navigateur.
   if (morceaux.some((m) => m.split('#').some((x) => CLES_INTERDITES.has(x)))) return;
@@ -186,6 +327,8 @@ export function modifier(chemin, valeur) {
   if (rattachement) {
     if (valeur !== '' && !(store.dossier.logements || []).some((l) => l.id === valeur)) return;
   } else if (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function') return;
+  // Un champ simple ne remplace jamais un objet ni une liste du dossier.
+  if (!rattachement && cible[cle] !== null && typeof cible[cle] === 'object') return;
   cible[cle] = valeur;
   // L'adresse du premier logement reste aussi celle du bien (en-tête de liasse, quittances).
   if (/^logements#/.test(morceaux[0]) && cle === 'adresse' && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur;
@@ -246,8 +389,11 @@ export async function activerAuto(handle) {
   return store.auto;
 }
 
-export function remplacer(dossier, { fichier = null, nomFichier = null } = {}) {
+export function remplacer(dossier, { fichier = null, nomFichier = null, avis = [] } = {}) {
   store.dossier = dossier;
+  store.generation += 1;
+  store.destinataire = { saisi: null, confirme: null };
+  store.avis = Array.isArray(avis) ? avis.slice(0, 20) : [];
   store.fichier = fichier;
   if (!fichier) store.auto = false;
   store.nomFichier = nomFichier;
@@ -318,12 +464,25 @@ function terminer() {
   return true;
 }
 
-export async function ouvrirDepuisFichier(file, handle = null) {
-  if (file.size > TAILLE_MAX_DOSSIER) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
+/**
+ * Lit un fichier .lmnp choisi par l'utilisateur. SEUL point d'entrée des fichiers de dossier (S-6) :
+ * taille plafonnée AVANT toute lecture, JSON, puis lecture stricte (normaliser).
+ * Renvoie { dossier, avis } ; avis = ce que la lecture a écarté ou corrigé, à montrer à l'utilisateur.
+ */
+export async function lireFichierDossier(file) {
+  if (!file || typeof file.text !== 'function' || !(file.size <= TAILLE_MAX_DOSSIER)) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
   const texte = await file.text();
+  // file.size vient du système : le texte réellement lu est recontrôlé (un caractère pèse au moins un octet).
+  if (texte.length > TAILLE_MAX_DOSSIER) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
   let brut;
   try { brut = JSON.parse(texte); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }
-  remplacer(normaliser(brut), { fichier: handle, nomFichier: file.name });
+  const avis = [];
+  return { dossier: normaliser(brut, avis), avis };
+}
+
+export async function ouvrirDepuisFichier(file, handle = null) {
+  const { dossier, avis } = await lireFichierDossier(file);
+  remplacer(dossier, { fichier: handle, nomFichier: file.name, avis });
 }
 
 // Chargement de la copie de travail du navigateur, après la définition de toutes les règles de lecture.
@@ -331,4 +490,18 @@ export async function ouvrirDepuisFichier(file, handle = null) {
   const b = chargerBrouillon();
   store.dossier = b || dossierVide();
   store.depuisBrouillon = !!b;   // une copie de travail existait : on reprend là où on en était
+}
+
+// ---- Inscription : prénom et nom confiés par la page d'accueil (js/site.js), lus une seule fois puis effacés.
+const CLE_INSCRIPTION = PREFIXE_STOCKAGE + 'inscription';
+export function lireInscription() {
+  try {
+    const brut = sessionStorage.getItem(CLE_INSCRIPTION);
+    sessionStorage.removeItem(CLE_INSCRIPTION);
+    if (!brut || brut.length > 500) return null;
+    const o = JSON.parse(brut);
+    const t = (v) => (typeof v === 'string' ? v.replace(INVISIBLES, '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) : '');
+    const r = { prenom: t(o && o.prenom), nom: t(o && o.nom) };
+    return r.prenom || r.nom ? r : null;
+  } catch { return null; }
 }

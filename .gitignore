@@ -4,3 +4,4 @@ node_modules/
 
 # secrets du service d'inscription (jamais sur GitHub)
 serveur/inscription/config.php
+dist/

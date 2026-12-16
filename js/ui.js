@@ -39,13 +39,29 @@ export function lireNombre(s) {
 /** Vrai si le texte saisi a un point de milliers (« 1.550 ») : l'appli dit alors comment elle l'a lu. */
 export const pointDeMilliers = (s) => /^-?\d{1,3}(\.\d{3})+$/.test(String(s ?? '').replace(/[\s  €]/g, ''));
 
-export function toast(msg) {
+/**
+ * Message bref en bas de l'écran. action (facultatif) : { libelle, fn } ajoute un bouton (« Annuler »…) ;
+ * le message reste alors affiché plus longtemps. Tout est posé par textContent : msg peut citer une donnée du dossier.
+ */
+export function toast(msg, { action = null, duree = 2600 } = {}) {
   const t = $('#toast');
   if (!t) return;
   t.textContent = msg;
+  t.classList.toggle('avec-action', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-action';
+    b.textContent = action.libelle;
+    b.addEventListener('click', () => { clearTimeout(toast.h); t.classList.remove('visible', 'avec-action'); t.textContent = ''; action.fn(); });
+    t.append(' ', b);
+  }
   t.classList.add('visible');
   clearTimeout(toast.h);
-  toast.h = setTimeout(() => t.classList.remove('visible'), 2600);
+  toast.h = setTimeout(() => {
+    t.classList.remove('visible', 'avec-action');
+    if (action) t.textContent = msg;   // le bouton ne reste pas atteignable au clavier une fois le message effacé
+  }, action ? Math.max(duree, 10000) : duree);
 }
 
 /**

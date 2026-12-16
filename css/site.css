@@ -369,3 +369,5 @@ a { color: var(--canard); }
 /* champ piège pour les robots : invisible pour les personnes et les lecteurs d'écran */
 .s-piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .s-bouton[aria-busy="true"] { opacity: .7; cursor: progress; }
+/* Encadrement (clickjacking) : js/anti-cadrage.js masque la page si elle est affichée dans le cadre d'une autre page. */
+html.cadre-inconnu body { display: none !important; }
