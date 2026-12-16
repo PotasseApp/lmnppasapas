@@ -3,8 +3,9 @@
 // cases non servies grisées, zéro = case vide). Aucune valeur n'est recalculée ici : tout vient de
 // ctx.resultat (js/engine.js), comme l'onglet Liasse du classeur lit l'onglet Calculs.
 import { entete, esc } from '../ui.js';
-import { etatDossier, SEUILS, exercice, arrondi } from '../engine.js';
-import { CATEGORIES } from '../categories.js';
+import { etatDossier, exercice, arrondi } from '../engine.js';
+import { CATEGORIES, POSTE_2033B } from '../categories.js';
+import { regles } from '../millesimes/index.js';
 
 // ---------------------------------------------------------------- formats
 
@@ -60,6 +61,8 @@ function rendreLigne(l, nbCol) {
 }
 
 // ---------------------------------------------------------------- formulaires
+// Les lignes et les libellés reproduisent les formulaires ; les numéros de cases viennent du millésime de l'année
+// du dossier (js/millesimes). Un formulaire dont les lignes changent se relit ici.
 
 const MENTION = "Document de travail établi à partir de la comptabilité tenue dans LMNP pas à pas. La déclaration est souscrite en ligne dans l'espace professionnel impots.gouv.fr ; ce document en est la copie de contrôle et d'archive.";
 
@@ -70,6 +73,10 @@ function formulaires(ctx) {
   const p = v.poste, pc = v.poste2033C;
   const pos = (x) => Math.max(0, x), neg = (x) => Math.max(0, -x);
   const bic = (x, c1, c2) => [cs(c1), val(pos(x), `2031:${c1}`), cs(c2), val(neg(x), `2031:${c2}`)];
+  const RG = regles(d.annee);
+  const L31 = RG.cases['2031'], KA = RG.cases['2033-A'].actif, KP = RG.cases['2033-A'].passif, KB = RG.cases['2033-B'];
+  const KI = RG.cases['2033-C'].immobilisations, KM = RG.cases['2033-C'].amortissements, KH = RG.cases['2033-C'].horsService;
+  const ligne7 = L31.bicNonProBenefice.replace(/[a-z]$/, '');
 
   // ---- 2031 + cadre I du 2031 bis
   const f2031 = {
@@ -83,27 +90,28 @@ function formulaires(ctx) {
       row([lib('Service des impôts des entreprises'), vide(), txt(d.bien.sie, { span: 3 })]),
       blanc(),
       sec(["C — RÉCAPITULATION DES ÉLÉMENTS D'IMPOSITION", 1], ['Col. 1 — Bénéfice', 2], ['Col. 2 — Déficit', 2]),
-      row([lib('1. Résultat fiscal (report des cases 370 ou 372 du 2033-B)'), ...bic(0, '1', '1')], { total: true }),
-      row([lib('2. Revenus de valeurs et capitaux mobiliers'), gris(), gris(), gris(), gris()]),
-      row([lib('3. Total'), ...bic(0, '3', '3')]),
-      row([lib('4. Bénéfice imposable ou déficit déductible'), ...bic(0, '4', '4')], { total: true }),
-      note('Lignes 1, 3 et 4 à 0 : le résultat de la location meublée non professionnelle figure en ligne 7 (notice 2033-NOT-SD).'),
-      row([lib('5. Plus-values'), gris(), gris(), gris(), gris()]),
-      row([lib("6. Exonérations, abattements et crédits d'impôt"), gris(), gris(), gris(), gris()]),
-      row([lib('7. dont BIC non professionnels (2031 bis)'), ...bic(v.rf, '7a', '7b')], { total: true }),
-      row([lib('9. Comptabilité informatisée'), vide(), txt('Oui'), vide(), txt('LMNP pas à pas')]),
+      row([lib(`${L31.resultatFiscal}. Résultat fiscal (report des cases ${KB.rfApresBenefice} ou ${KB.rfApresDeficit} du 2033-B)`), ...bic(0, L31.resultatFiscal, L31.resultatFiscal)], { total: true }),
+      row([lib(`${L31.revenusCapitaux}. Revenus de valeurs et capitaux mobiliers`), gris(), gris(), gris(), gris()]),
+      row([lib(`${L31.total}. Total`), ...bic(0, L31.total, L31.total)]),
+      row([lib(`${L31.beneficeImposable}. Bénéfice imposable ou déficit déductible`), ...bic(0, L31.beneficeImposable, L31.beneficeImposable)], { total: true }),
+      note(`Lignes ${L31.resultatFiscal}, ${L31.total} et ${L31.beneficeImposable} à 0 : le résultat de la location meublée non professionnelle figure en ligne ${ligne7} (notice 2033-NOT-SD).`),
+      row([lib(`${L31.plusValues}. Plus-values`), gris(), gris(), gris(), gris()]),
+      row([lib(`${L31.exonerations}. Exonérations, abattements et crédits d'impôt`), gris(), gris(), gris(), gris()]),
+      row([lib(`${ligne7}. dont BIC non professionnels (2031 bis)`), ...bic(v.rf, L31.bicNonProBenefice, L31.bicNonProDeficit)], { total: true }),
+      row([lib(`${L31.comptaInformatisee}. Comptabilité informatisée`), vide(), txt('Oui'), vide(), txt('LMNP pas à pas')]),
       blanc(),
       sec(['N° 2031 bis-SD — CADRE I — BIC NON PROFESSIONNELS', 1], ['Bénéfice', 2], ['Déficit', 2]),
       row([lib('Autres locations meublées non professionnelles'), vide(), val(pos(v.rf), '2031 bis:I+'), vide(), val(neg(v.rf), '2031 bis:I-')]),
-      row([lib('Résultat avant imputation des déficits antérieurs (à reporter case 7a / 7b)'), vide(), val(pos(v.rf)), vide(), val(neg(v.rf))], { total: true }),
+      row([lib(`Résultat avant imputation des déficits antérieurs (à reporter case ${L31.bicNonProBenefice} / ${L31.bicNonProDeficit})`), vide(), val(pos(v.rf)), vide(), val(neg(v.rf))], { total: true }),
     ],
   };
 
   // ---- 2033-A bilan simplifié
-  const actifVide = (l, c1, c2) => row([lib(l), cs(c1), vide(), cs(c2), vide(), vide(), vide()]);
+  const actifVide = (l, [c1, c2]) => row([lib(l), cs(c1), vide(), cs(c2), vide(), vide(), vide()]);
   // Actif circulant : même montant en colonnes 1 (brut) et 3 (net), comme le demande la notice.
-  const circ = (l, c1, c2, cle) => row([lib(l), cs(c1), val(v.clo[cle], `2033-A:${c1}`), cs(c2), vide(), vide(), val(v.clo[cle], `net:${c1}`)]);
-  const passif = (l, c, x, cle, total = false) => row([lib(l), gris(), gris(), gris(), gris(), cs(c), val(x, cle)], { total });
+  const circ = (l, cle) => { const [c1, c2] = KA[cle]; return row([lib(l), cs(c1), val(v.clo[cle], `2033-A:${c1}`), cs(c2), vide(), vide(), val(v.clo[cle], `net:${c1}`)]); };
+  // controle : la case est comparée à la liasse (data-case « 2033-A:… ») ; sinon simple montant.
+  const passif = (l, k, x, controle, total = false) => row([lib(l), gris(), gris(), gris(), gris(), cs(KP[k]), val(x, controle ? `2033-A:${KP[k]}` : '')], { total });
   const f2033A = {
     id: '2033-A', onglet: '2033-A', classe: 'f-2033a', cols: 7,
     titre: "N° 2033-A-SD   —   BILAN SIMPLIFIÉ",
@@ -111,145 +119,146 @@ function formulaires(ctx) {
     lignes: [
       sec(['ACTIF', 1], ['Brut', 2], ['Amortissements — provisions', 2], ['Net', 2]),
       sub('Actif immobilisé'),
-      actifVide('Immobilisations incorporelles — fonds commercial', '010', '012'),
-      actifVide('Immobilisations incorporelles — autres', '014', '016'),
-      row([lib('Immobilisations corporelles'), cs('028'), val(v.brut_fin, '2033-A:028'), cs('030'), val(v.amo_fin, '2033-A:030'), vide(), val(v.imm_net, 'net:corporelles')]),
-      actifVide('Immobilisations financières', '040', '042'),
-      row([lib('Total I'), cs('044'), val(v.brut_fin, '2033-A:044'), cs('048'), val(v.amo_fin, '2033-A:048'), vide(), val(v.imm_net, 'net:I')], { total: true }),
+      actifVide('Immobilisations incorporelles — fonds commercial', KA.fondsCommercial),
+      actifVide('Immobilisations incorporelles — autres', KA.incorporellesAutres),
+      row([lib('Immobilisations corporelles'), cs(KA.corporelles[0]), val(v.brut_fin, `2033-A:${KA.corporelles[0]}`), cs(KA.corporelles[1]), val(v.amo_fin, `2033-A:${KA.corporelles[1]}`), vide(), val(v.imm_net, 'net:corporelles')]),
+      actifVide('Immobilisations financières', KA.financieres),
+      row([lib('Total I'), cs(KA.totalI[0]), val(v.brut_fin, `2033-A:${KA.totalI[0]}`), cs(KA.totalI[1]), val(v.amo_fin, `2033-A:${KA.totalI[1]}`), vide(), val(v.imm_net, 'net:I')], { total: true }),
       sub('Actif circulant'),
-      actifVide('Stocks — matières premières, approvisionnements', '050', '052'),
-      actifVide('Stocks — marchandises', '060', '062'),
-      actifVide('Avances et acomptes versés sur commandes', '064', '066'),
-      circ('Créances — clients et comptes rattachés', '068', '070', 'clients'),
-      circ('Créances — autres', '072', '074', 'creances'),
-      actifVide('Valeurs mobilières de placement', '080', '082'),
-      circ('Disponibilités', '084', '086', 'dispo'),
-      circ("Charges constatées d'avance", '092', '094', 'cca'),
-      row([lib('Total II'), cs('096'), val(v.circ_fin, '2033-A:096'), cs('098'), vide(), vide(), val(v.circ_fin, 'net:II')], { total: true }),
-      row([lib('Total général (I + II)'), cs('110'), val(v.brut_fin + v.circ_fin, '2033-A:110'), cs('112'), val(v.amo_fin, '2033-A:112'), vide(), val(v.actif, 'net:actif')], { total: true }),
+      actifVide('Stocks — matières premières, approvisionnements', KA.stocksMatieres),
+      actifVide('Stocks — marchandises', KA.stocksMarchandises),
+      actifVide('Avances et acomptes versés sur commandes', KA.avancesVersees),
+      circ('Créances — clients et comptes rattachés', 'clients'),
+      circ('Créances — autres', 'creances'),
+      actifVide('Valeurs mobilières de placement', KA.valeursMobilieres),
+      circ('Disponibilités', 'dispo'),
+      circ("Charges constatées d'avance", 'cca'),
+      row([lib('Total II'), cs(KA.totalII[0]), val(v.circ_fin, `2033-A:${KA.totalII[0]}`), cs(KA.totalII[1]), vide(), vide(), val(v.circ_fin, 'net:II')], { total: true }),
+      row([lib('Total général (I + II)'), cs(KA.totalGeneral[0]), val(v.brut_fin + v.circ_fin, `2033-A:${KA.totalGeneral[0]}`), cs(KA.totalGeneral[1]), val(v.amo_fin, `2033-A:${KA.totalGeneral[1]}`), vide(), val(v.actif, 'net:actif')], { total: true }),
       blanc(),
       sec(['PASSIF', 1], ['', 2], ['', 2], ['Exercice N', 2]),
       sub('Capitaux propres'),
-      passif('Capital social ou individuel', '120', v.cap120, '2033-A:120'),
-      passif('Écarts de réévaluation', '124', 0),
-      passif('Réserve légale', '126', 0),
-      passif('Réserves réglementées', '130', 0),
-      passif('Autres réserves', '132', 0),
-      passif('Report à nouveau', '134', 0),
-      passif("Résultat de l'exercice", '136', v.r310, '2033-A:136'),
-      passif('Provisions réglementées', '140', 0),
-      passif('Total I', '142', v.cap142, '2033-A:142', true),
-      passif('Provisions pour risques et charges — Total II', '154', 0, '', true),
+      passif('Capital social ou individuel', 'capital', v.cap120, true),
+      passif('Écarts de réévaluation', 'ecartsReevaluation', 0),
+      passif('Réserve légale', 'reserveLegale', 0),
+      passif('Réserves réglementées', 'reservesReglementees', 0),
+      passif('Autres réserves', 'autresReserves', 0),
+      passif('Report à nouveau', 'reportANouveau', 0),
+      passif("Résultat de l'exercice", 'resultat', v.r310, true),
+      passif('Provisions réglementées', 'provisionsReglementees', 0),
+      passif('Total I', 'totalI', v.cap142, true, true),
+      passif('Provisions pour risques et charges — Total II', 'provisionsRisques', 0, false, true),
       sub('Dettes'),
-      passif('Emprunts et dettes assimilées (dont dépôt de garantie reçu)', '156', v.emp_fin + v.clo.depot, '2033-A:156'),
-      passif('Avances et acomptes reçus sur commandes en cours', '164', 0),
-      passif('Fournisseurs et comptes rattachés', '166', v.clo.fournisseurs, '2033-A:166'),
-      passif('Dettes fiscales et sociales', '172', 0),
-      passif("Comptes courants d'associés", '173', 0),
-      passif('Autres dettes', '175', v.clo.autresDettes, '2033-A:175'),
-      passif("Produits constatés d'avance", '174', v.clo.pca, '2033-A:174'),
-      passif('Total III', '176', v.emp_fin + v.dettes_fin, '2033-A:176', true),
-      passif('Total général (I + II + III)', '180', v.passif, '2033-A:180', true),
+      passif('Emprunts et dettes assimilées (dont dépôt de garantie reçu)', 'emprunts', v.emp_fin + v.clo.depot, true),
+      passif('Avances et acomptes reçus sur commandes en cours', 'avancesRecues', 0),
+      passif('Fournisseurs et comptes rattachés', 'fournisseurs', v.clo.fournisseurs, true),
+      passif('Dettes fiscales et sociales', 'dettesFiscales', 0),
+      passif("Comptes courants d'associés", 'comptesCourants', 0),
+      passif('Autres dettes', 'autresDettes', v.clo.autresDettes, true),
+      passif("Produits constatés d'avance", 'pca', v.clo.pca, true),
+      passif('Total III', 'totalIII', v.emp_fin + v.dettes_fin, true, true),
+      passif('Total général (I + II + III)', 'totalGeneral', v.passif, true, true),
       sub('Renvois'),
-      passif("Dont dettes à plus d'un an", '195', v.dette_lt ?? 0, '2033-A:195'),
-      passif('Coût de revient des immobilisations acquises ou créées', '182', v.acq, '2033-A:182'),
-      passif('Prix de vente hors TVA des immobilisations cédées', '184', 0),
+      passif("Dont dettes à plus d'un an", 'dettesPlusUnAn', v.dette_lt ?? 0, true),
+      passif('Coût de revient des immobilisations acquises ou créées', 'acquisitions', v.acq, true),
+      passif('Prix de vente hors TVA des immobilisations cédées', 'cessions', 0),
     ],
   };
 
   // ---- 2033-B compte de résultat simplifié
-  const b = (l, c, x, opts = {}) => row([lib(l, { retrait: opts.retrait }), cs(c), val(x, x === undefined ? '' : `2033-B:${c}`)], opts);
+  const b = (l, k, x, opts = {}) => { const c = KB[k]; return row([lib(l, { retrait: opts.retrait }), cs(c), val(x, x === undefined ? '' : `2033-B:${c}`)], opts); };
   const f2033B = {
     id: '2033-B', onglet: '2033-B', classe: 'f-3col', cols: 3,
     titre: "N° 2033-B-SD   —   COMPTE DE RÉSULTAT SIMPLIFIÉ DE L'EXERCICE (en liste)",
     sous: 'Formulaire obligatoire (article 302 septies A bis du CGI)',
     lignes: [
-      row([lib("Formulaire déposé au titre de l'impôt sur le revenu"), cs('018'), txt('X')]),
+      row([lib("Formulaire déposé au titre de l'impôt sur le revenu"), cs(KB.impotRevenu), txt('X')]),
       sec(['A — RÉSULTAT COMPTABLE', 1], ['Exercice N', 2]),
       sub("Produits d'exploitation"),
-      b('Ventes de marchandises', '210'),
-      b('Production vendue — biens', '214'),
-      b('Production vendue — services', '218', v.p218),
-      b('Production stockée', '222'),
-      b('Production immobilisée', '224'),
-      b("Subventions d'exploitation reçues", '226'),
-      b('Autres produits', '230', v.p230),
-      b("Total des produits d'exploitation hors TVA (I)", '232', v.p232, { total: true }),
+      b('Ventes de marchandises', 'ventesMarchandises'),
+      b('Production vendue — biens', 'productionBiens'),
+      b('Production vendue — services', 'productionServices', v.p218),
+      b('Production stockée', 'productionStockee'),
+      b('Production immobilisée', 'productionImmobilisee'),
+      b("Subventions d'exploitation reçues", 'subventions'),
+      b('Autres produits', 'autresProduits', v.p230),
+      b("Total des produits d'exploitation hors TVA (I)", 'totalProduits', v.p232, { total: true }),
       sub("Charges d'exploitation"),
-      b('Achats de marchandises', '234'),
-      b('Variation de stock (marchandises)', '236'),
-      b('Achats de matières premières et autres approvisionnements', '238'),
-      b('Variation de stock (matières premières et approvisionnements)', '240'),
-      b('Autres charges externes', '242', v.c242),
-      b('Impôts, taxes et versements assimilés', '244', v.c244),
-      b('dont cotisation foncière des entreprises', '243', v.c243, { retrait: true }),
-      b('Rémunérations du personnel', '250'),
-      b('Cotisations sociales', '252'),
-      b('Dotations aux amortissements', '254', v.c254),
-      b('Dotations aux dépréciations', '256'),
-      b('Autres charges', '262'),
-      b("Total des charges d'exploitation (II)", '264', v.c264, { total: true }),
-      b("1 — RÉSULTAT D'EXPLOITATION (I − II)", '270', v.r270, { total: true }),
-      b('Produits financiers (III)', '280'),
-      b('Produits exceptionnels (IV)', '290'),
-      b('Charges financières (V)', '294', v.c294),
-      b('Charges exceptionnelles (VI)', '300'),
-      b('Impôt sur les bénéfices (VII)', '306'),
-      b('2 — BÉNÉFICE OU PERTE : produits (I + III + IV) − charges (II + V + VI + VII)', '310', v.r310, { total: true }),
+      b('Achats de marchandises', 'achatsMarchandises'),
+      b('Variation de stock (marchandises)', 'variationStockMarchandises'),
+      b('Achats de matières premières et autres approvisionnements', 'achatsMatieres'),
+      b('Variation de stock (matières premières et approvisionnements)', 'variationStockMatieres'),
+      b('Autres charges externes', 'chargesExternes', v.c242),
+      b('Impôts, taxes et versements assimilés', 'impots', v.c244),
+      b('dont cotisation foncière des entreprises', 'dontCfe', v.c243, { retrait: true }),
+      b('Rémunérations du personnel', 'remunerations'),
+      b('Cotisations sociales', 'cotisationsSociales'),
+      b('Dotations aux amortissements', 'dotations', v.c254),
+      b('Dotations aux dépréciations', 'dotationsDepreciations'),
+      b('Autres charges', 'autresCharges'),
+      b("Total des charges d'exploitation (II)", 'totalCharges', v.c264, { total: true }),
+      b("1 — RÉSULTAT D'EXPLOITATION (I − II)", 'resultatExploitation', v.r270, { total: true }),
+      b('Produits financiers (III)', 'produitsFinanciers'),
+      b('Produits exceptionnels (IV)', 'produitsExceptionnels'),
+      b('Charges financières (V)', 'chargesFinancieres', v.c294),
+      b('Charges exceptionnelles (VI)', 'chargesExceptionnelles'),
+      b('Impôt sur les bénéfices (VII)', 'impotBenefices'),
+      b('2 — BÉNÉFICE OU PERTE : produits (I + III + IV) − charges (II + V + VI + VII)', 'resultat', v.r310, { total: true }),
       blanc(),
       sec(['B — RÉSULTAT FISCAL', 1], ['Exercice N', 2]),
-      b('Bénéfice comptable (col. 1)', '312', pos(v.r310)),
-      b('Déficit comptable (col. 2)', '314', neg(v.r310)),
+      b('Bénéfice comptable (col. 1)', 'beneficeComptable', pos(v.r310)),
+      b('Déficit comptable (col. 2)', 'deficitComptable', neg(v.r310)),
       sub('Réintégrations'),
-      b('Rémunérations et avantages personnels non déductibles', '316'),
-      b('Amortissements excédentaires et autres amortissements non déductibles', '318', v.r318),
-      b('Provisions non déductibles', '322'),
-      b('Impôts et taxes non déductibles', '324'),
-      b(v.rf < 0 ? 'Divers à réintégrer — fonds ALUR, charges non déductibles, déficit LMNP non soumis aux CS' : 'Divers à réintégrer — fonds de travaux ALUR, charges non déductibles', '330', v.c330),
+      b('Rémunérations et avantages personnels non déductibles', 'remunerationsNonDeductibles'),
+      b('Amortissements excédentaires et autres amortissements non déductibles', 'amortissementsNonDeductibles', v.r318),
+      b('Provisions non déductibles', 'provisionsNonDeductibles'),
+      b('Impôts et taxes non déductibles', 'impotsNonDeductibles'),
+      b(v.rf < 0 ? 'Divers à réintégrer — fonds ALUR, charges non déductibles, déficit LMNP non soumis aux CS' : 'Divers à réintégrer — fonds de travaux ALUR, charges non déductibles', 'diversAReintegrer', v.c330),
       sub('Déductions'),
-      b(v.rf > 0 ? 'Divers à déduire — amortissements reportés, fonds ALUR utilisé, résultat LMNP non soumis aux CS' : 'Divers à déduire — amortissements reportés (art. 39 C) et fonds ALUR utilisé', '350', v.c350),
+      b(v.rf > 0 ? 'Divers à déduire — amortissements reportés, fonds ALUR utilisé, résultat LMNP non soumis aux CS' : 'Divers à déduire — amortissements reportés (art. 39 C) et fonds ALUR utilisé', 'diversADeduire', v.c350),
       sub('Résultat fiscal'),
-      b('Résultat fiscal avant imputation des déficits antérieurs — bénéfice (col. 1)', '352', 0, { total: true }),
-      b('Résultat fiscal avant imputation des déficits antérieurs — déficit (col. 2)', '354', 0, { total: true }),
-      b('Résultat fiscal après imputation des déficits — bénéfice (col. 1)', '370', 0, { total: true }),
-      b('Résultat fiscal après imputation des déficits — déficit (col. 2)', '372', 0, { total: true }),
+      b('Résultat fiscal avant imputation des déficits antérieurs — bénéfice (col. 1)', 'rfAvantBenefice', 0, { total: true }),
+      b('Résultat fiscal avant imputation des déficits antérieurs — déficit (col. 2)', 'rfAvantDeficit', 0, { total: true }),
+      b('Résultat fiscal après imputation des déficits — bénéfice (col. 1)', 'rfApresBenefice', 0, { total: true }),
+      b('Résultat fiscal après imputation des déficits — déficit (col. 2)', 'rfApresDeficit', 0, { total: true }),
     ],
   };
 
   // ---- 2033-C immobilisations et amortissements
   const c4 = (l, codes, xs = [], prefixe = '') => row([lib(l), ...codes.flatMap((c, i) => [cs(c), val(xs[i], xs[i] === undefined ? '' : `2033-C:${c}`)])], { total: prefixe === 'tot' });
-  const imm = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [pc[k].brutDeb, pc[k].aug, p[k].dim || undefined, p[k].brutFin] : []);
-  const amo = (l, c, k) => c4(l, [c, c + 2, c + 4, c + 6].map(String), k ? [pc[k].amoDeb, pc[k].dot, p[k].dimAmo || undefined, p[k].amoFin] : []);
+  // k : ligne du millésime (KI / KM) ; servi : poste calculé par le moteur (terrains, constructions, autres), sinon ligne vide.
+  const imm = (l, k, servi) => c4(l, KI[k], servi ? [pc[k].brutDeb, pc[k].aug, p[k].dim || undefined, p[k].brutFin] : []);
+  const amo = (l, k, servi) => c4(l, KM[k], servi ? [pc[k].amoDeb, pc[k].dot, p[k].dimAmo || undefined, p[k].amoFin] : []);
   const f2033C = {
     id: '2033-C', onglet: '2033-C', classe: 'f-2033c', cols: 9,
     titre: 'N° 2033-C-SD   —   IMMOBILISATIONS — AMORTISSEMENTS — PLUS-VALUES — MOINS-VALUES',
     sous: 'Formulaire obligatoire (article 302 septies A bis du CGI)',
     lignes: [
       sec(['I — IMMOBILISATIONS', 1], ["Valeur brute au début de l'exercice", 2], ['Augmentations', 2], ['Diminutions', 2], ["Valeur brute à la fin de l'exercice", 2]),
-      imm('Immobilisations incorporelles — fonds commercial', 400),
-      imm('Immobilisations incorporelles — autres', 410),
-      imm('Terrains', 420, 'terrains'),
-      imm('Constructions', 430, 'constructions'),
-      imm('Installations techniques, matériel et outillage', 440),
-      imm('Installations générales, agencements, aménagements', 450),
-      imm('Matériel de transport', 460),
-      imm('Autres immobilisations corporelles', 470, 'autres'),
-      imm('Immobilisations financières', 480),
-      c4('TOTAL', ['490', '492', '494', '496'], [v.c2033.brut_deb, v.c2033.acq, v.dim || undefined, v.brut_fin], 'tot'),
+      imm('Immobilisations incorporelles — fonds commercial', 'fondsCommercial'),
+      imm('Immobilisations incorporelles — autres', 'incorporellesAutres'),
+      imm('Terrains', 'terrains', true),
+      imm('Constructions', 'constructions', true),
+      imm('Installations techniques, matériel et outillage', 'installationsTechniques'),
+      imm('Installations générales, agencements, aménagements', 'installationsGenerales'),
+      imm('Matériel de transport', 'transport'),
+      imm('Autres immobilisations corporelles', 'autres', true),
+      imm('Immobilisations financières', 'financieres'),
+      c4('TOTAL', KI.total, [v.c2033.brut_deb, v.c2033.acq, v.dim || undefined, v.brut_fin], 'tot'),
       blanc(),
       sec(['II — AMORTISSEMENTS', 1], ["Amortissements au début de l'exercice", 2], ["Augmentations : dotations de l'exercice", 2], ['Diminutions', 2], ["Amortissements à la fin de l'exercice", 2]),
-      amo('Immobilisations incorporelles — autres', 500),
-      amo('Terrains', 510),
-      amo('Constructions', 520, 'constructions'),
-      amo('Installations techniques, matériel et outillage', 530),
-      amo('Installations générales, agencements, aménagements', 540),
-      amo('Matériel de transport', 550),
-      amo('Autres immobilisations corporelles', 560, 'autres'),
-      c4('TOTAL', ['570', '572', '574', '576'], [v.c2033.amo_deb, v.c2033.dot, v.dimAmo || undefined, v.amo_fin], 'tot'),
+      amo('Immobilisations incorporelles — autres', 'incorporellesAutres'),
+      amo('Terrains', 'terrains'),
+      amo('Constructions', 'constructions', true),
+      amo('Installations techniques, matériel et outillage', 'installationsTechniques'),
+      amo('Installations générales, agencements, aménagements', 'installationsGenerales'),
+      amo('Matériel de transport', 'transport'),
+      amo('Autres immobilisations corporelles', 'autres', true),
+      c4('TOTAL', KM.total, [v.c2033.amo_deb, v.c2033.dot, v.dimAmo || undefined, v.amo_fin], 'tot'),
       blanc(),
       ...(v.dim ? [
         sub('III — IMMOBILISATIONS MISES HORS SERVICE (biens jetés ou donnés, totalement amortis, sans prix)'),
-        row([lib("Total — valeur d'actif / amortissements / valeur résiduelle / prix de cession"), cs('578'), val(v.dim, '2033-C:578'), cs('580'), val(v.dimAmo, '2033-C:580'), cs('582'), val(v.dim - v.dimAmo, '2033-C:582'), cs('584'), val(0, '2033-C:584')]),
+        row([lib("Total — valeur d'actif / amortissements / valeur résiduelle / prix de cession"), cs(KH.valeurActif), val(v.dim, `2033-C:${KH.valeurActif}`), cs(KH.amortissements), val(v.dimAmo, `2033-C:${KH.amortissements}`), cs(KH.valeurResiduelle), val(v.dim - v.dimAmo, `2033-C:${KH.valeurResiduelle}`), cs(KH.prixCession), val(0, `2033-C:${KH.prixCession}`)]),
         note('Plus ou moins-value : néant.'),
       ] : [sub("III — PLUS-VALUES, MOINS-VALUES : néant (aucune cession dans l'exercice)")]),
     ],
@@ -265,10 +274,10 @@ function formulaires(ctx) {
       sec(['N° 2033-D-SD', 1], ['Exercice N', 2]),
       neant('I — Provisions et amortissements dérogatoires', 'Néant'),
       neant("II — Déficits reportables (cadre réservé aux sociétés soumises à l'impôt sur les sociétés)", 'Sans objet'),
-      row([lib("III — Divers : montant des prélèvements personnels de l'exploitant"), cs('399'), val(Math.max(0, v.prelev), '2033-D:399')]),
+      row([lib("III — Divers : montant des prélèvements personnels de l'exploitant"), cs(RG.cases['2033-D'].prelevements), val(Math.max(0, v.prelev), `2033-D:${RG.cases['2033-D'].prelevements}`)]),
       blanc(),
       sec(['N° 2033-E-SD — EFFECTIFS ET VALEUR AJOUTÉE', 1], ['Exercice N', 2]),
-      neant("Tableau dû au-delà de 152 500 € de chiffre d'affaires", 'Néant'),
+      neant(`Tableau dû au-delà de ${RG.seuilsTexte.tableau2033E} de chiffre d'affaires`, 'Néant'),
       blanc(),
       sec(['N° 2033-F-SD et 2033-G-SD', 1], ['Exercice N', 2]),
       neant('Composition du capital social (2033-F) — entreprise individuelle', 'Non concerné'),
@@ -279,34 +288,36 @@ function formulaires(ctx) {
   // ---- Annexe 1 : formation du résultat
   const detail = (ligne) => CATEGORIES.filter((c) => c.ligne === ligne).map((c) => row([lib(c.label), vide(), val(v.totCat[c.id], '', f2)]));
   const a3 = (l, c, x, cle, total = true) => row([lib(l), c ? cs(c) : vide(), val(x, cle)], { total });
+  // Une ligne du compte de résultat : sous-titre, détail par catégorie, total arrondi (= case de la liasse).
+  const kc = (ligne) => KB[POSTE_2033B[ligne]];
   const fA1 = {
     id: 'annexe-1', onglet: 'Annexe 1', classe: 'f-3col', cols: 3,
     titre: 'ANNEXE 1   —   FORMATION DU RÉSULTAT ET SUIVIS',
     sous: 'Détail des montants portés dans la liasse',
     lignes: [
       sec(['A — Produits et charges par nature (au centime ; totaux arrondis = cases de la liasse)', 1], ['Montant', 2]),
-      sub('Production vendue — services — case 218'),
+      sub(`Production vendue — services — case ${kc(218)}`),
       ...detail(218),
-      a3('Total arrondi — case 218', '218', v.p218, '2033-B:218'),
-      sub('Autres produits — case 230'),
+      a3(`Total arrondi — case ${kc(218)}`, kc(218), v.p218, `2033-B:${kc(218)}`),
+      sub(`Autres produits — case ${kc(230)}`),
       ...detail(230),
-      a3('Total arrondi — case 230', '230', v.p230, '2033-B:230'),
-      sub('Autres charges externes — case 242'),
+      a3(`Total arrondi — case ${kc(230)}`, kc(230), v.p230, `2033-B:${kc(230)}`),
+      sub(`Autres charges externes — case ${kc(242)}`),
       ...detail(242),
       row([lib('Assurance emprunteur'), vide(), val(v.assurance, '', f2)]),
-      a3('Total arrondi — case 242', '242', v.c242, '2033-B:242'),
-      sub('Impôts, taxes et versements assimilés — case 244'),
+      a3(`Total arrondi — case ${kc(242)}`, kc(242), v.c242, `2033-B:${kc(242)}`),
+      sub(`Impôts, taxes et versements assimilés — case ${kc(244)}`),
       ...detail(244),
-      a3('Total arrondi — case 244', '244', v.c244, '2033-B:244'),
-      a3('Dotations aux amortissements', '254', v.c254, '2033-B:254'),
-      a3("Intérêts d'emprunt", '294', v.c294, '2033-B:294'),
-      a3('Résultat comptable', '310', v.r310, '2033-B:310'),
+      a3(`Total arrondi — case ${kc(244)}`, kc(244), v.c244, `2033-B:${kc(244)}`),
+      a3('Dotations aux amortissements', KB.dotations, v.c254, `2033-B:${KB.dotations}`),
+      a3("Intérêts d'emprunt", KB.chargesFinancieres, v.c294, `2033-B:${KB.chargesFinancieres}`),
+      a3('Résultat comptable', KB.resultat, v.r310, `2033-B:${KB.resultat}`),
       blanc(),
       sec(['B — Passage du résultat comptable au résultat fiscal', 1], ['Montant', 2]),
-      a3('Résultat comptable', '310', v.r310, '2033-B:310', false),
-      a3('+ Amortissements non déduits (art. 39 C)', '318', v.r318, '2033-B:318', false),
-      a3('+ Fonds de travaux ALUR et charges non déductibles', '330', v.r330, 'suivi:330', false),
-      a3('− Amortissements reportés imputés et fonds ALUR utilisé', '350', v.d350, 'suivi:350', false),
+      a3('Résultat comptable', KB.resultat, v.r310, `2033-B:${KB.resultat}`, false),
+      a3('+ Amortissements non déduits (art. 39 C)', KB.amortissementsNonDeductibles, v.r318, `2033-B:${KB.amortissementsNonDeductibles}`, false),
+      a3('+ Fonds de travaux ALUR et charges non déductibles', KB.diversAReintegrer, v.r330, `suivi:${KB.diversAReintegrer}`, false),
+      a3('− Amortissements reportés imputés et fonds ALUR utilisé', KB.diversADeduire, v.d350, `suivi:${KB.diversADeduire}`, false),
       a3('Résultat fiscal', '', v.rf, 'rf'),
       a3('Déficits LMNP antérieurs restant à reporter après cet exercice', '', v.def_fin, '', false),
     ],
@@ -315,7 +326,7 @@ function formulaires(ctx) {
   // ---- Annexe 2 : suivis
   const R = d.reprise, F = d.foyer;
   const autres = F.autresRevenus === null || F.autresRevenus === '' ? null : Number(F.autresRevenus);
-  const lmp = v.recettes > SEUILS.lmp && autres !== null && v.recettes > autres;
+  const lmp = v.recettes > RG.seuils.lmp && autres !== null && v.recettes > autres;
   const fA2 = {
     id: 'annexe-2', onglet: 'Annexe 2', classe: 'f-3col', cols: 3,
     titre: 'ANNEXE 2   —   SUIVIS : AMORTISSEMENTS REPORTÉS, EMPRUNT, CAPITAUX, STATUT',
@@ -338,12 +349,12 @@ function formulaires(ctx) {
       a3('Capital restant dû au 31 décembre (hors dépôt de garantie)', '', v.emp_fin, 'suivi:crd'),
       a3('Capitaux propres au 1er janvier', '', Number(R.capitaux) || 0, '', false),
       a3("Prélèvements nets de l'exploitant (− si apport)", '', v.prelev, '', false),
-      a3("Résultat de l'exercice", '136', v.r310, '2033-A:136', false),
-      a3('Capitaux propres au 31 décembre', '142', v.cap142, '2033-A:142'),
+      a3("Résultat de l'exercice", KP.resultat, v.r310, `2033-A:${KP.resultat}`, false),
+      a3('Capitaux propres au 31 décembre', KP.totalI, v.cap142, `2033-A:${KP.totalI}`),
       blanc(),
       sec(['C — Statut du loueur (article 155 IV du CGI)', 1], ['Montant', 2]),
       a3("Recettes de location meublée de l'année", '', v.recettes, '', false),
-      a3('Seuil de recettes', '', SEUILS.lmp, '', false),
+      a3('Seuil de recettes', '', RG.seuils.lmp, '', false),
       a3("Autres revenus d'activité du foyer fiscal", '', autres ?? 0, '', false),
       row([lib('Statut'), vide(), txt(lmp ? 'LMP — à vérifier' : 'LMNP')], { total: true }),
       blanc(),
@@ -365,7 +376,7 @@ function formulaires(ctx) {
     lignes: [
       sec(['Désignation', 1], ['Mise en service', 1], ['Valeur brute', 1], ['Durée (ans)', 1], ['Amort. au 1er janvier', 1], ["Dotation de l'exercice", 1], ['Amort. au 31 décembre', 1], ['Valeur nette', 1]),
       ...lignesBiens,
-      row([lib('TOTAL (= cases de la liasse)'), vide(), val(v.brut_fin, 'suivi:496'), vide(), val(v.amo_deb, 'suivi:570'), val(v.c254, 'suivi:572'), val(v.amo_fin, '2033-C:576'), val(v.imm_net, 'suivi:net-immos')], { total: true }),
+      row([lib('TOTAL (= cases de la liasse)'), vide(), val(v.brut_fin, `suivi:${KI.total[3]}`), vide(), val(v.amo_deb, `suivi:${KM.total[0]}`), val(v.c254, `suivi:${KM.total[1]}`), val(v.amo_fin, `2033-C:${KM.total[3]}`), val(v.imm_net, 'suivi:net-immos')], { total: true }),
       blanc(),
       note('Le cumul des amortissements déduits est à conserver : en cas de vente, il est réintégré dans le calcul de la plus-value (loi de finances pour 2025).'),
     ],

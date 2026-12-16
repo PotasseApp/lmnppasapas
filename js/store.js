@@ -1,7 +1,8 @@
 // État du dossier, brouillon local et enregistrement dans un fichier sur l'ordinateur.
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
-import { dossierVide, POSTES_BILAN, SEUILS, lireDate } from './engine.js';
+import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
+import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
 import { lireNombre } from './ui.js';
@@ -89,11 +90,14 @@ function idSur(x, vus) {
 }
 const liste = (x, max) => (Array.isArray(x) ? x.slice(0, max).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) : []);
 const nombreFr = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
-/** Seuils portés par le dossier (foyer) mais fixés par l'appli : leur valeur vient de dossierVide(), donc du code. */
+/**
+ * Seuils que d'anciens fichiers portaient (foyer) mais que l'appli fixe : la valeur légale vient du millésime de l'année
+ * du dossier (js/millesimes, constantes gelées du code), jamais du fichier.
+ */
 const SEUILS_LEGAUX = [
-  ['seuilLMP', 'un seuil de recettes de loueur professionnel', SEUILS.lmp],
-  ['seuilAlerte', "un seuil d'alerte de recettes", SEUILS.alerte],
-  ['seuilImmo', 'un seuil de petit équipement', SEUILS.immo],
+  ['seuilLMP', 'un seuil de recettes de loueur professionnel', 'lmp'],
+  ['seuilAlerte', "un seuil d'alerte de recettes", 'alerte'],
+  ['seuilImmo', 'un seuil de petit équipement', 'immo'],
 ];
 
 /**
@@ -126,9 +130,11 @@ export function normaliser(brut, avis = []) {
     d.cloture[p.cle] = nb(C[p.cle]);
   }
   for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
-  // Les seuils réglementaires ne se lisent jamais dans le fichier (constantes SEUILS du moteur). Un fichier qui en porte
+  // Les seuils réglementaires ne se lisent jamais dans le fichier (millésime du code, js/millesimes). Un fichier qui en porte
   // d'autres (S-2 / D-3) ne peut ni masquer ni déclencher une alerte : la différence est signalée en clair à l'ouverture.
-  for (const [k, nom, legal] of SEUILS_LEGAUX) {
+  const seuilsLegaux = regles(d.annee).seuils;
+  for (const [k, nom, cle] of SEUILS_LEGAUX) {
+    const legal = seuilsLegaux[cle];
     const lu = nb(F[k]);
     if (lu !== null && lu !== legal) avis.push(`Le fichier indiquait ${nom} de ${nombreFr(lu)} € : l'appli applique la valeur légale, ${nombreFr(legal)} €. Si vous n'avez pas modifié ce fichier vous-même, vérifiez d'où il vient.`);
   }

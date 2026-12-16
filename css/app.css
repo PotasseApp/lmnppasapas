@@ -564,3 +564,16 @@ html.cadre-inconnu body { display: none !important; }
 .rel-propose { display: inline-block; font-size: 12px; font-weight: 700; color: var(--canard); background: var(--fond); border-radius: 999px; padding: 2px 8px; }
 .rel-ops tr.rel-deja td, .rel-ops tr.rel-emprunt td { color: var(--gris); }
 #rel-valider:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- Étape 7 : déposer pas à pas */
+.depot .carte-tete .note { font-weight: 700; color: var(--gris); }
+.depot-groupe { border: 1px solid var(--brume); border-radius: 8px; padding: 10px 16px; margin: 12px 0; }
+.depot-groupe summary { font-family: 'Outfit', sans-serif; font-weight: 700; color: var(--canard); font-size: 18px; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.depot-liste { margin: 8px 0 0; padding-left: 26px; }
+.depot-etape { margin: 0 0 14px; }
+.depot-tete { display: flex; align-items: center; gap: 10px; font-weight: 700; min-height: 32px; cursor: pointer; }
+.depot-tete input { width: 24px; height: 24px; flex: none; }
+.depot-etape.fait .depot-tete span { text-decoration: line-through; color: var(--gris); }
+.depot-corps { margin: 4px 0 0 34px; }
+.depot-corps p, .depot-corps ul { margin: 0 0 8px; line-height: 1.55; }
+.capture-a-venir { margin: 8px 0 0; border: 2px dashed var(--brume); border-radius: 8px; padding: 14px; color: var(--gris); font-size: 14px; text-align: center; }

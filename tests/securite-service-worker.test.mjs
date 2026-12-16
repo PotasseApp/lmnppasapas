@@ -80,7 +80,7 @@ test('S-14 : requêtes hors origine ou autres que GET laissées au navigateur ; 
   assert.equal(await sw.demander('app.html', { method: 'POST' }), null);
   const liste = [...source.matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]).filter((f) => f && f !== 'app.html' || f === 'app.html');
   for (const f of liste) if (f) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), `sw.js cite un fichier absent : ${f}`);
-  for (const dir of ['js', 'js/vues', 'css']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) {
+  for (const dir of ['js', 'js/vues', 'js/millesimes', 'css']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) {
     if (/\.(js|css)$/.test(f)) assert.ok(liste.includes(`${dir}/${f}`), `fichier absent du cache hors ligne : ${dir}/${f}`);
   }
   assert.ok(!/caches\.match\(/.test(source), 'plus de recherche dans tous les caches de l\'origine');

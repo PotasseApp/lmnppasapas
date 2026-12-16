@@ -4,31 +4,35 @@
 
 import { CATEGORIES, CAT } from './categories.js';
 import { probleme as problemeRecurrence } from './recurrences.js';
-import { imputerDeficits, nettoyerDeficits, utilisable } from './deficits.js';
+import { imputerDeficits, nettoyerDeficits, utilisable, DUREE_REPORT } from './deficits.js';
 import { nonAttribues } from './logements.js';
+import { regles } from './millesimes/index.js';
+
+// Règles du millésime 2026 : gardées sous les anciens noms (SEUILS, POSTES_*.c) pour le code qui ne dépend pas d'un
+// dossier. Le calcul, lui, lit les règles de l'année du dossier : regles(dossier.annee).
+const R2026 = regles(2026);
+const A2026 = R2026.cases['2033-A'];
 
 // Autres postes du bilan (2033-A), au 1er janvier (reprise.bilan) et au 31 décembre (cloture).
 export const POSTES_ACTIF = [
-  { cle: 'clients', label: 'Loyers à recevoir (clients)', c: '068' },
-  { cle: 'creances', label: 'Autres créances', c: '072' },
-  { cle: 'dispo', label: 'Disponibilités (compte bancaire de la location)', c: '084' },
-  { cle: 'cca', label: 'Charges constatées d\'avance', c: '092' },
+  { cle: 'clients', label: 'Loyers à recevoir (clients)', c: A2026.actif.clients[0] },
+  { cle: 'creances', label: 'Autres créances', c: A2026.actif.creances[0] },
+  { cle: 'dispo', label: 'Disponibilités (compte bancaire de la location)', c: A2026.actif.dispo[0] },
+  { cle: 'cca', label: 'Charges constatées d\'avance', c: A2026.actif.cca[0] },
 ];
 export const POSTES_PASSIF = [
-  { cle: 'depot', label: 'Dépôt de garantie reçu', c: '156' },
-  { cle: 'fournisseurs', label: 'Fournisseurs (factures non payées)', c: '166' },
-  { cle: 'autresDettes', label: 'Autres dettes', c: '175' },
-  { cle: 'pca', label: 'Loyers perçus d\'avance (produits constatés d\'avance)', c: '174' },
+  { cle: 'depot', label: 'Dépôt de garantie reçu', c: A2026.passif.emprunts },
+  { cle: 'fournisseurs', label: 'Fournisseurs (factures non payées)', c: A2026.passif.fournisseurs },
+  { cle: 'autresDettes', label: 'Autres dettes', c: A2026.passif.autresDettes },
+  { cle: 'pca', label: 'Loyers perçus d\'avance (produits constatés d\'avance)', c: A2026.passif.pca },
 ];
 export const POSTES_BILAN = [...POSTES_ACTIF, ...POSTES_PASSIF];
 
-/** Seuils réglementaires : constantes du code, jamais lues d'un fichier .lmnp (un fichier piégé pourrait couper une alerte). */
-export const SEUILS = Object.freeze({
-  lmp: 23000,          // art. 155 IV du CGI : recettes au-delà desquelles on peut devenir LMP
-  alerte: 20000,       // alerte « proche du seuil »
-  immo: 500,           // un objet de plus de 500 € HT s'amortit
-  cotisations: 23000,  // CSS art. L.611-1 6° : courte durée au-delà de 23 000 € → affiliation sociale
-});
+/**
+ * Seuils réglementaires du millésime 2026 (js/millesimes/2026.js), gelés : constantes du code, jamais lues d'un fichier
+ * .lmnp (un fichier piégé pourrait couper une alerte). Le calcul d'un dossier utilise regles(dossier.annee).seuils.
+ */
+export const SEUILS = R2026.seuils;
 const bilanVide = () => Object.fromEntries(POSTES_BILAN.map((p) => [p.cle, 0]));
 const clotureVide = () => Object.fromEntries(POSTES_BILAN.map((p) => [p.cle, null]));
 
@@ -325,35 +329,39 @@ export function calculer(dossier) {
     alur_fin, pv_ex, pv_fin, recettes: p218, moisLoyer,
     crd_reprise: crdReprise, capRemb, interets, assurance, crdCalcule, nouveauPret, emp_ouv, varProduits, varCharges, totCat: Object.fromEntries(CATEGORIES.map((c) => [c.id, totCat(c.id)])),
   };
-  return { valeurs: v, immos, lignes, controles: controler(dossier, v, lignes, immos), liasse: liasse(dossier, v) };
+  const RG = regles(annee);
+  return { valeurs: v, immos, lignes, controles: controler(dossier, v, lignes, immos, RG), liasse: liasse(dossier, v, RG) };
 }
 
 // ---------------------------------------------------------------- contrôles
 
 const fmt = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + ' €';
 
-function controler(dossier, v, lignes, immos) {
+function controler(dossier, v, lignes, immos, RG) {
   const out = [];
   // aller (facultatif) : l'étape où se corrige le point, quand ce n'est pas celle où il est classé (m3).
   const add = (niveau, etape, titre, detail, aller) => out.push({ niveau, etape, titre, detail, ...(aller ? { aller } : {}) });
+  const S = RG.seuils, ST = RG.seuilsTexte, A = RG.cases['2033-A'];
+  // Année sans table de règles (js/millesimes) : les règles de la dernière année connue sont appliquées, à vérifier.
+  if (RG.approximatif) add('verifier', 6, "Règles fiscales de l'année", `Règles de ${RG.millesime} utilisées pour ${Number.isInteger(RG.anneeDemandee) ? RG.anneeDemandee : 'cette année'} : à vérifier. Les formulaires et les seuils de cette année ne sont pas encore intégrés à l'appli : contrôlez chaque case avec les formulaires officiels de l'année (ou mettez l'appli à jour) avant de déclarer.`);
   const F = dossier.foyer;
   const avecMontant = lignes.filter((l) => l.montant !== '' && l.montant !== null && l.montant !== undefined);
 
   // Statut LMNP / LMP (art. 155 IV du CGI)
   const autres = F.autresRevenus;
-  if (v.recettes > SEUILS.lmp && autres !== null && v.recettes > autres) {
-    add('alerte', 6, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : au-dessus de 23 000 € et des autres revenus d'activité du foyer. Le statut LMP change les cotisations sociales et le régime des plus-values : faites-vous accompagner avant de déclarer.`);
-  } else if (v.recettes > SEUILS.lmp && autres === null) {
-    add('verifier', 1, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : au-dessus de 23 000 €. Indiquez les autres revenus d'activité du foyer pour savoir si vous restez LMNP.`);
-  } else if (v.recettes > SEUILS.alerte) {
-    add('verifier', 1, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : proches du seuil de 23 000 €.`);
+  if (v.recettes > S.lmp && autres !== null && v.recettes > autres) {
+    add('alerte', 6, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : au-dessus de ${ST.lmp} et des autres revenus d'activité du foyer. Le statut LMP change les cotisations sociales et le régime des plus-values : faites-vous accompagner avant de déclarer.`);
+  } else if (v.recettes > S.lmp && autres === null) {
+    add('verifier', 1, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : au-dessus de ${ST.lmp}. Indiquez les autres revenus d'activité du foyer pour savoir si vous restez LMNP.`);
+  } else if (v.recettes > S.alerte) {
+    add('verifier', 1, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : proches du seuil de ${ST.lmp}.`);
   } else add('ok', 1, 'Statut de loueur professionnel', `Recettes de ${fmt(v.recettes)} : LMNP.`);
   // Location de courte durée (moins de 30 jours) au-delà de 23 000 € : affiliation à la sécurité sociale des
   // indépendants (CSS art. L.611-1 6°) ; lignes dédiées du 2031 bis et de la 2042-C-PRO, non gérées par l'appli.
   const cd = dossier.bien?.courteDuree;
-  if (cd === 'oui' && v.recettes > SEUILS.cotisations) add('alerte', 1, 'Location de courte durée', `Recettes de ${fmt(v.recettes)} en courte durée : au-delà de 23 000 €, vous relevez des cotisations sociales des indépendants et de lignes spéciales de la déclaration. Ce cas n'est pas encore pris en charge : faites-vous accompagner.`);
-  else if (cd !== 'oui' && cd !== 'non' && v.recettes > SEUILS.cotisations) add('alerte', 1, 'Type de location', `Recettes de ${fmt(v.recettes)} : indiquez à l'étape 1 si vous louez à la nuitée ou à la semaine. Au-delà de 23 000 € en courte durée, la déclaration change.`);
-  else if (cd !== 'oui' && cd !== 'non') add('verifier', 1, 'Type de location', 'Indiquez à l\'étape 1 si vous louez à la nuitée ou à la semaine (courte durée) : cela change la déclaration au-delà de 23 000 €.');
+  if (cd === 'oui' && v.recettes > S.cotisations) add('alerte', 1, 'Location de courte durée', `Recettes de ${fmt(v.recettes)} en courte durée : au-delà de ${ST.cotisations}, vous relevez des cotisations sociales des indépendants et de lignes spéciales de la déclaration. Ce cas n'est pas encore pris en charge : faites-vous accompagner.`);
+  else if (cd !== 'oui' && cd !== 'non' && v.recettes > S.cotisations) add('alerte', 1, 'Type de location', `Recettes de ${fmt(v.recettes)} : indiquez à l'étape 1 si vous louez à la nuitée ou à la semaine. Au-delà de ${ST.cotisations} en courte durée, la déclaration change.`);
+  else if (cd !== 'oui' && cd !== 'non') add('verifier', 1, 'Type de location', `Indiquez à l'étape 1 si vous louez à la nuitée ou à la semaine (courte durée) : cela change la déclaration au-delà de ${ST.cotisations}.`);
 
   const n = (f) => avecMontant.filter(f).length;
   const sansCat = n((l) => !l.categorie || !CAT[l.categorie]);
@@ -388,14 +396,14 @@ function controler(dossier, v, lignes, immos) {
   // Loyers à recevoir (J-6) : quittances de l'année payées l'année suivante, et créance d'ouverture.
   const aRecevoir = arrondi((dossier.quittances || []).filter((q) => q.aRecevoir > 0 && typeof q.mois === 'string' && q.mois.slice(0, 4) === String(dossier.annee)).reduce((t, q) => t + Number(q.aRecevoir), 0));
   const cloClientsSaisi = !(dossier.cloture?.clients === null || dossier.cloture?.clients === undefined || dossier.cloture?.clients === '');
-  if (aRecevoir > 0 && v.clo.clients < aRecevoir) add('verifier', 2, 'Loyers à recevoir', `Des quittances de ${dossier.annee} ont été payées l'année suivante pour ${fmt(aRecevoir)} : ce montant appartient à ${dossier.annee}. La case de clôture « Loyers à recevoir » (068) vaut ${fmt(v.clo.clients)} : ajoutez-les-y à l'étape 2.`);
+  if (aRecevoir > 0 && v.clo.clients < aRecevoir) add('verifier', 2, 'Loyers à recevoir', `Des quittances de ${dossier.annee} ont été payées l'année suivante pour ${fmt(aRecevoir)} : ce montant appartient à ${dossier.annee}. La case de clôture « Loyers à recevoir » (${A.actif.clients[0]}) vaut ${fmt(v.clo.clients)} : ajoutez-les-y à l'étape 2.`);
   if (v.ouv.clients > 0 && !cloClientsSaisi) add('verifier', 2, 'Loyers à recevoir du 1er janvier', `Au 1er janvier, ${fmt(v.ouv.clients)} de loyers restaient à recevoir. S'ils ont été encaissés pendant l'année, indiquez à l'étape 2 le montant à recevoir au 31 décembre (0 s'il ne reste rien) : sinon ils seraient comptés deux fois.`);
   add(v.moisLoyer < 12 ? 'verifier' : 'ok', 3, 'Loyers des 12 mois', `${v.moisLoyer} mois sur 12 ont un loyer. Un mois vacant est normal s'il l'était vraiment.`);
   add(v.totCat.taxe_fonciere ? 'ok' : 'verifier', 3, 'Taxe foncière', v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
   add(v.c243 ? 'ok' : 'verifier', 3, 'CFE', v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
-  const seuil = SEUILS.immo;
+  const seuil = S.immo;
   const gros = lignes.filter((l) => l.dansExercice && l.categorie === 'petit_equipement' && Number(l.montant) > seuil).length;
-  add(gros ? 'verifier' : 'ok', 3, 'Petit équipement de plus de 500 €', gros ? `${gros} ligne(s) : un objet de plus de 500 € s'amortit. Normal si la ligne regroupe plusieurs petits achats.` : 'Rien à signaler.');
+  add(gros ? 'verifier' : 'ok', 3, `Petit équipement de plus de ${ST.immo}`, gros ? `${gros} ligne(s) : un objet de plus de ${ST.immo} s'amortit. Normal si la ligne regroupe plusieurs petits achats.` : 'Rien à signaler.');
 
   const jImmo = arrondi(v.totCat.achat_amortissable);
   // Chaque bien est porté à l'euro sur la liasse : jusqu'à 0,50 € d'écart par bien acheté dans l'année.
@@ -422,9 +430,9 @@ function controler(dossier, v, lignes, immos) {
   if (R.premierReel) add('ok', 2, 'Premier exercice au réel', `Ouverture calculée depuis vos biens et votre emprunt : capital d'ouverture ${fmt(v.ouvCap)}.`);
   else add(v.brut_deb === arrondi(R.brut) ? 'ok' : 'alerte', 2, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.`);
   if (!R.premierReel) add(v.amo_deb === arrondi(R.amort) ? 'ok' : 'alerte', 2, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.`);
-  if (v.ecart_ouv !== 0 && v.ouv_ok) add('verifier', 2, "Reprise : écart d'arrondi de la liasse précédente", `Écart de ${fmt(v.ecart_ouv)} entre l'actif et le passif de la liasse précédente, dû à ses arrondis à l'euro : il est absorbé dans le capital (case 120). Vérifiez seulement que vous avez bien recopié chaque case.`);
+  if (v.ecart_ouv !== 0 && v.ouv_ok) add('verifier', 2, "Reprise : écart d'arrondi de la liasse précédente", `Écart de ${fmt(v.ecart_ouv)} entre l'actif et le passif de la liasse précédente, dû à ses arrondis à l'euro : il est absorbé dans le capital (case ${A.passif.capital}). Vérifiez seulement que vous avez bien recopié chaque case.`);
   else add(v.ouv_ok ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif de la liasse précédente − passif). Un dépôt de garantie, un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
-  if (v.dette_lt === null) add('verifier', 4, "Capital à rembourser l'an prochain", "Non renseigné : la case 195 du bilan (dettes à plus d'un an) reste à compléter. Le chiffre est dans le tableau d'amortissement de la banque.");
+  if (v.dette_lt === null) add('verifier', 4, "Capital à rembourser l'an prochain", `Non renseigné : la case ${A.passif.dettesPlusUnAn} du bilan (dettes à plus d'un an) reste à compléter. Le chiffre est dans le tableau d'amortissement de la banque.`);
   add(v.ecart === 0 ? 'ok' : 'alerte', 6, 'Bilan de clôture équilibré', `Actif ${fmt(v.actif)} · passif ${fmt(v.passif)}.`);
   // Le bilan tombe juste par construction (les prélèvements sont le solde) : ce qui se contrôle, ce sont les soldes saisis.
   const vide = (x) => x === null || x === undefined || x === '';
@@ -439,7 +447,7 @@ function controler(dossier, v, lignes, immos) {
   if (v.r318 + v.ard_use > 0) add('verifier', 6, 'Amortissements limités (art. 39 C)', `Plafond ${fmt(v.plaf)} · non déduits cette année ${fmt(v.r318)} · amortissements reportés utilisés ${fmt(v.ard_use)}${v.alur_use ? ` · fonds ALUR utilisé ${fmt(v.alur_use)}` : ''}. Gardez l'état de suivi.`);
   add(v.rf < 0 ? 'verifier' : 'ok', 6, 'Résultat fiscal', v.rf < 0 ? `Déficit de ${fmt(-v.rf)} : reportable 10 ans sur les seuls bénéfices de location meublée non professionnelle.` : `Bénéfice de ${fmt(v.rf)}.`);
   add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? 'À indiquer une fois (voir la case en tête de votre dernière 2031).' : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
-  add(F.rembN1 === null && aEmprunt ? 'verifier' : 'ok', 4, 'Capital à rembourser l\'an prochain', F.rembN1 === null && aEmprunt ? 'À indiquer avant de déclarer (case 195 du bilan).' : 'Renseigné.');
+  add(F.rembN1 === null && aEmprunt ? 'verifier' : 'ok', 4, 'Capital à rembourser l\'an prochain', F.rembN1 === null && aEmprunt ? `À indiquer avant de déclarer (case ${A.passif.dettesPlusUnAn} du bilan).` : 'Renseigné.');
   // Contrôles repris du classeur (onglet Contrôles) qui manquaient
   const aCompleter = lignes.filter((l) => l.categorie && (l.montant === null || l.montant === '' || l.montant === undefined) && (!l.d || l.dansExercice)).length;
   add(aCompleter ? 'verifier' : 'ok', 3, 'Montants à compléter', `${aCompleter} ligne(s) avec une catégorie mais sans montant (récurrence à montant variable : à compléter à réception de la facture).`);
@@ -490,8 +498,10 @@ export function exercice(dossier) {
 
 // ---------------------------------------------------------------- liasse à recopier
 
-function liasse(dossier, v) {
+function liasse(dossier, v, RG) {
   const L = [];
+  const A = RG.cases['2033-A'], Ba = A.actif, Bp = A.passif, CR = RG.cases['2033-B'], IM = RG.cases['2033-C'];
+  const L31 = RG.cases['2031'], K2042 = RG.codes2042, ST = RG.seuilsTexte;
   const add = (form, c, label, valeur, aide = '') => L.push({ form, case: c, label, valeur, aide });
   const pos = (x) => Math.max(0, x), neg = (x) => Math.max(0, -x);
   const p = v.poste, pc = v.poste2033C;
@@ -505,85 +515,88 @@ function liasse(dossier, v) {
   add('En-tête', '', "Exercice clos le", ex.clos);
   add('En-tête', '', "Durée de l'exercice / de l'exercice précédent (en mois)", `${ex.mois} / ${ex.moisPrec ?? '—'}`,
     ex.moisPrec === null ? "Premier exercice : pas d'exercice précédent." : (ex.moisPrec < 12 ? "L'exercice précédent était le premier : il a duré moins de 12 mois." : ''));
-  add('2033-B', '018', "Formulaire déposé au titre de l'impôt sur le revenu", 'Cocher', 'Case à cocher en haut du 2033-B (nouvelle en 2026).');
-  add('2033-B', '218', 'Production vendue — services', v.p218, (v.varProduits ? `Loyers encaissés, corrigés des loyers à recevoir et perçus d'avance au 31/12 (${v.varProduits > 0 ? '+' : ''}${fmt(v.varProduits)}). ` : '') + 'Vos loyers et les charges refacturées.');
-  add('2033-B', '230', 'Autres produits', v.p230);
-  add('2033-B', '232', "Total des produits d'exploitation", v.p232);
-  add('2033-B', '242', 'Autres charges externes', v.c242, 'Copropriété, assurances, entretien, petit équipement, frais…');
-  add('2033-B', '244', 'Impôts, taxes et versements assimilés', v.c244, 'Taxe foncière et CFE.');
-  add('2033-B', '243', 'dont CFE', v.c243, 'Le détail de la CFE, déjà comptée en 244.');
-  add('2033-B', '254', 'Dotations aux amortissements', v.c254, "La part de l'année du prix du logement et des meubles.");
-  add('2033-B', '264', "Total des charges d'exploitation", v.c264);
-  add('2033-B', '270', "Résultat d'exploitation", v.r270, 'Avec le signe moins si négatif.');
-  add('2033-B', '294', 'Charges financières', v.c294, "Les intérêts de l'emprunt.");
-  add('2033-B', '310', 'Bénéfice ou perte', v.r310, "Avec le signe moins si c'est une perte.");
-  add('2033-B', '312', 'Report du bénéfice comptable', pos(v.r310));
-  add('2033-B', '314', 'Report du déficit comptable', neg(v.r310));
-  add('2033-B', '318', 'Amortissements non déductibles', v.r318, 'Les amortissements ne peuvent pas créer de déficit : la part en trop est mise de côté pour les années suivantes.');
+  add('2033-B', CR.impotRevenu, "Formulaire déposé au titre de l'impôt sur le revenu", 'Cocher', RG.notes.impotRevenu);
+  add('2033-B', CR.productionServices, 'Production vendue — services', v.p218, (v.varProduits ? `Loyers encaissés, corrigés des loyers à recevoir et perçus d'avance au 31/12 (${v.varProduits > 0 ? '+' : ''}${fmt(v.varProduits)}). ` : '') + 'Vos loyers et les charges refacturées.');
+  add('2033-B', CR.autresProduits, 'Autres produits', v.p230);
+  add('2033-B', CR.totalProduits, "Total des produits d'exploitation", v.p232);
+  add('2033-B', CR.chargesExternes, 'Autres charges externes', v.c242, 'Copropriété, assurances, entretien, petit équipement, frais…');
+  add('2033-B', CR.impots, 'Impôts, taxes et versements assimilés', v.c244, 'Taxe foncière et CFE.');
+  add('2033-B', CR.dontCfe, 'dont CFE', v.c243, `Le détail de la CFE, déjà comptée en ${CR.impots}.`);
+  add('2033-B', CR.dotations, 'Dotations aux amortissements', v.c254, "La part de l'année du prix du logement et des meubles.");
+  add('2033-B', CR.totalCharges, "Total des charges d'exploitation", v.c264);
+  add('2033-B', CR.resultatExploitation, "Résultat d'exploitation", v.r270, 'Avec le signe moins si négatif.');
+  add('2033-B', CR.chargesFinancieres, 'Charges financières', v.c294, "Les intérêts de l'emprunt.");
+  add('2033-B', CR.resultat, 'Bénéfice ou perte', v.r310, "Avec le signe moins si c'est une perte.");
+  add('2033-B', CR.beneficeComptable, 'Report du bénéfice comptable', pos(v.r310));
+  add('2033-B', CR.deficitComptable, 'Report du déficit comptable', neg(v.r310));
+  add('2033-B', CR.amortissementsNonDeductibles, 'Amortissements non déductibles', v.r318, 'Les amortissements ne peuvent pas créer de déficit : la part en trop est mise de côté pour les années suivantes.');
   const det330 = [v.r330 ? `fonds travaux ALUR et charges non déductibles ${fmt(v.r330)}` : '', v.rf < 0 ? `« Déficit LMNP non soumis aux CS » ${fmt(-v.rf)}` : ''].filter(Boolean).join(' ; ');
   const det350 = [v.ard_use ? `amortissements mis de côté les années précédentes ${fmt(v.ard_use)}` : '', v.alur_use ? `fonds ALUR utilisé ${fmt(v.alur_use)}` : '', v.rf > 0 ? `« Résultat LMNP non soumis aux CS » ${fmt(v.rf)}` : ''].filter(Boolean).join(' ; ');
-  add('2033-B', '330', 'Divers à réintégrer', v.c330, det330 ? `Détail à saisir ligne par ligne : ${det330}.` : '');
-  add('2033-B', '350', 'Divers à déduire', v.c350, det350 ? `Détail à saisir ligne par ligne : ${det350}. Le résultat de la location passe ensuite par le 2031 bis (cadre I) et votre déclaration de revenus.` : '');
-  add('2033-B', '352', 'Résultat fiscal avant imputation des déficits — bénéfice', 0, 'Reste à 0 : le résultat de la location meublée non professionnelle est sorti en case 350 ou 330 (notice 2033-NOT-SD).');
-  add('2033-B', '354', 'Résultat fiscal avant imputation des déficits — déficit', 0);
-  add('2033-B', '370', 'Résultat fiscal après imputation des déficits — bénéfice', 0, 'Reste à 0 : les déficits LMNP antérieurs se déduisent sur la déclaration de revenus.');
-  add('2033-B', '372', 'Résultat fiscal après imputation des déficits — déficit', 0);
+  add('2033-B', CR.diversAReintegrer, 'Divers à réintégrer', v.c330, det330 ? `Détail à saisir ligne par ligne : ${det330}.` : '');
+  add('2033-B', CR.diversADeduire, 'Divers à déduire', v.c350, det350 ? `Détail à saisir ligne par ligne : ${det350}. Le résultat de la location passe ensuite par le 2031 bis (cadre I) et votre déclaration de revenus.` : '');
+  add('2033-B', CR.rfAvantBenefice, 'Résultat fiscal avant imputation des déficits — bénéfice', 0, `Reste à 0 : le résultat de la location meublée non professionnelle est sorti en case ${CR.diversADeduire} ou ${CR.diversAReintegrer} (notice 2033-NOT-SD).`);
+  add('2033-B', CR.rfAvantDeficit, 'Résultat fiscal avant imputation des déficits — déficit', 0);
+  add('2033-B', CR.rfApresBenefice, 'Résultat fiscal après imputation des déficits — bénéfice', 0, 'Reste à 0 : les déficits LMNP antérieurs se déduisent sur la déclaration de revenus.');
+  add('2033-B', CR.rfApresDeficit, 'Résultat fiscal après imputation des déficits — déficit', 0);
 
-  add('2033-A', '', 'Bilan simplifié', 'À remplir', "Facultatif si vos recettes de l'année précédente ne dépassent pas 61 000 € HT (notice 2033-NOT-SD) : les 2033-B à E restent obligatoires. Si vous ne le remplissez pas, reportez vos prélèvements et apports au cadre H du 2031 bis. Le remplir ne coûte rien et garde le suivi propre.");
-  add('2033-A', '028', 'Immobilisations corporelles — brut (colonne 1)', v.brut_fin);
-  add('2033-A', '030', 'Immobilisations corporelles — amortissements (colonne 2)', v.amo_fin);
+  add('2033-A', '', 'Bilan simplifié', 'À remplir', `Facultatif si vos recettes de l'année précédente ne dépassent pas ${ST.bilanFacultatif} HT (notice 2033-NOT-SD) : les 2033-B à E restent obligatoires. Si vous ne le remplissez pas, reportez vos prélèvements et apports au cadre H du 2031 bis. Le remplir ne coûte rien et garde le suivi propre.`);
+  add('2033-A', Ba.corporelles[0], 'Immobilisations corporelles — brut (colonne 1)', v.brut_fin);
+  add('2033-A', Ba.corporelles[1], 'Immobilisations corporelles — amortissements (colonne 2)', v.amo_fin);
   add('2033-A', '', 'Immobilisations corporelles — net (colonne 3)', v.imm_net, 'Colonne 1 moins colonne 2.');
-  add('2033-A', '044', 'Total I — brut', v.brut_fin);
-  add('2033-A', '048', 'Total I — amortissements', v.amo_fin);
+  add('2033-A', Ba.totalI[0], 'Total I — brut', v.brut_fin);
+  add('2033-A', Ba.totalI[1], 'Total I — amortissements', v.amo_fin);
   add('2033-A', '', 'Total I — net', v.imm_net);
-  for (const pa of POSTES_ACTIF) if (v.clo[pa.cle]) add('2033-A', pa.c, `${pa.label} — brut et net (colonnes 1 et 3)`, v.clo[pa.cle], 'Même montant en colonne 1 et en colonne 3.');
-  if (v.circ_fin) add('2033-A', '096', 'Total II (actif circulant) — brut et net', v.circ_fin);
-  add('2033-A', '110', "Total général de l'actif — brut", v.brut_fin + v.circ_fin);
-  add('2033-A', '112', "Total général de l'actif — amortissements", v.amo_fin);
-  add('2033-A', '', "Total général de l'actif — net", v.actif, 'Doit être égal au total général du passif (case 180).');
-  add('2033-A', '120', 'Capital individuel (compte de l\'exploitant)', v.cap120);
-  add('2033-A', '136', "Résultat de l'exercice", v.r310, "Avec le signe moins si c'est une perte.");
-  add('2033-A', '142', 'Total I du passif (capitaux propres)', v.cap142);
-  add('2033-A', '156', 'Emprunts et dettes assimilées', v.emp_fin + v.clo.depot, v.clo.depot ? `Dont dépôt de garantie reçu : ${fmt(v.clo.depot)} (compte 165 « Dépôts et cautionnements reçus »).` : '');
-  if (v.clo.fournisseurs) add('2033-A', '166', 'Fournisseurs et comptes rattachés', v.clo.fournisseurs);
-  if (v.clo.pca) add('2033-A', '174', 'Produits constatés d\'avance', v.clo.pca);
-  if (v.clo.autresDettes) add('2033-A', '175', 'Autres dettes', v.clo.autresDettes);
-  add('2033-A', '176', 'Total III (dettes)', v.emp_fin + v.dettes_fin);
-  add('2033-A', '180', 'Total général du passif', v.passif, "Doit être égal au total net de l'actif.");
-  add('2033-A', '182', "Coût des immobilisations acquises dans l'exercice", v.acq);
-  add('2033-A', '195', "Dont dettes à plus d'un an", v.dette_lt === null ? 'À compléter' : v.dette_lt, v.dette_lt === null ? "Indiquez à l'étape 4 le capital à rembourser l'an prochain (tableau de la banque) : la case vaut le capital restant dû moins ce montant." : '');
+  for (const pa of POSTES_ACTIF) if (v.clo[pa.cle]) add('2033-A', Ba[pa.cle][0], `${pa.label} — brut et net (colonnes 1 et 3)`, v.clo[pa.cle], 'Même montant en colonne 1 et en colonne 3.');
+  if (v.circ_fin) add('2033-A', Ba.totalII[0], 'Total II (actif circulant) — brut et net', v.circ_fin);
+  add('2033-A', Ba.totalGeneral[0], "Total général de l'actif — brut", v.brut_fin + v.circ_fin);
+  add('2033-A', Ba.totalGeneral[1], "Total général de l'actif — amortissements", v.amo_fin);
+  add('2033-A', '', "Total général de l'actif — net", v.actif, `Doit être égal au total général du passif (case ${Bp.totalGeneral}).`);
+  add('2033-A', Bp.capital, 'Capital individuel (compte de l\'exploitant)', v.cap120);
+  add('2033-A', Bp.resultat, "Résultat de l'exercice", v.r310, "Avec le signe moins si c'est une perte.");
+  add('2033-A', Bp.totalI, 'Total I du passif (capitaux propres)', v.cap142);
+  add('2033-A', Bp.emprunts, 'Emprunts et dettes assimilées', v.emp_fin + v.clo.depot, v.clo.depot ? `Dont dépôt de garantie reçu : ${fmt(v.clo.depot)} (compte 165 « Dépôts et cautionnements reçus »).` : '');
+  if (v.clo.fournisseurs) add('2033-A', Bp.fournisseurs, 'Fournisseurs et comptes rattachés', v.clo.fournisseurs);
+  if (v.clo.pca) add('2033-A', Bp.pca, 'Produits constatés d\'avance', v.clo.pca);
+  if (v.clo.autresDettes) add('2033-A', Bp.autresDettes, 'Autres dettes', v.clo.autresDettes);
+  add('2033-A', Bp.totalIII, 'Total III (dettes)', v.emp_fin + v.dettes_fin);
+  add('2033-A', Bp.totalGeneral, 'Total général du passif', v.passif, "Doit être égal au total net de l'actif.");
+  add('2033-A', Bp.acquisitions, "Coût des immobilisations acquises dans l'exercice", v.acq);
+  add('2033-A', Bp.dettesPlusUnAn, "Dont dettes à plus d'un an", v.dette_lt === null ? 'À compléter' : v.dette_lt, v.dette_lt === null ? "Indiquez à l'étape 4 le capital à rembourser l'an prochain (tableau de la banque) : la case vaut le capital restant dû moins ce montant." : '');
 
-  for (const [lab, k, c] of [['Terrains', 'terrains', 420], ['Constructions', 'constructions', 430], ['Autres immobilisations corporelles', 'autres', 470]]) {
-    add('2033-C', String(c), `${lab} — valeur brute au début`, pc[k].brutDeb);
-    add('2033-C', String(c + 2), `${lab} — augmentations`, pc[k].aug);
-    if (p[k].dim) add('2033-C', String(c + 4), `${lab} — diminutions`, p[k].dim, 'Biens sortis de l\'actif (mis au rebut).');
-    add('2033-C', String(c + 6), `${lab} — valeur brute à la fin`, p[k].brutFin);
+  for (const [lab, k] of [['Terrains', 'terrains'], ['Constructions', 'constructions'], ['Autres immobilisations corporelles', 'autres']]) {
+    const c = IM.immobilisations[k];
+    add('2033-C', c[0], `${lab} — valeur brute au début`, pc[k].brutDeb);
+    add('2033-C', c[1], `${lab} — augmentations`, pc[k].aug);
+    if (p[k].dim) add('2033-C', c[2], `${lab} — diminutions`, p[k].dim, 'Biens sortis de l\'actif (mis au rebut).');
+    add('2033-C', c[3], `${lab} — valeur brute à la fin`, p[k].brutFin);
   }
-  add('2033-C', '490', 'Total — valeur brute au début', v.c2033.brut_deb);
-  add('2033-C', '492', 'Total — augmentations', v.c2033.acq, R0.premierReel ? 'Premier exercice au réel : les biens déjà loués entrent en augmentations.' : '');
-  if (v.dim) add('2033-C', '494', 'Total — diminutions', v.dim);
-  add('2033-C', '496', 'Total — valeur brute à la fin', v.brut_fin);
-  for (const [lab, k, c] of [['Constructions', 'constructions', 520], ['Autres immobilisations corporelles', 'autres', 560]]) {
-    add('2033-C', String(c), `${lab} — amortissements au début`, pc[k].amoDeb);
-    add('2033-C', String(c + 2), `${lab} — dotations`, pc[k].dot);
-    if (p[k].dimAmo) add('2033-C', String(c + 4), `${lab} — diminutions (biens sortis)`, p[k].dimAmo);
-    add('2033-C', String(c + 6), `${lab} — amortissements à la fin`, p[k].amoFin);
+  const Ti = IM.immobilisations.total, Ta = IM.amortissements.total, HS = IM.horsService;
+  add('2033-C', Ti[0], 'Total — valeur brute au début', v.c2033.brut_deb);
+  add('2033-C', Ti[1], 'Total — augmentations', v.c2033.acq, R0.premierReel ? 'Premier exercice au réel : les biens déjà loués entrent en augmentations.' : '');
+  if (v.dim) add('2033-C', Ti[2], 'Total — diminutions', v.dim);
+  add('2033-C', Ti[3], 'Total — valeur brute à la fin', v.brut_fin);
+  for (const [lab, k] of [['Constructions', 'constructions'], ['Autres immobilisations corporelles', 'autres']]) {
+    const c = IM.amortissements[k];
+    add('2033-C', c[0], `${lab} — amortissements au début`, pc[k].amoDeb);
+    add('2033-C', c[1], `${lab} — dotations`, pc[k].dot);
+    if (p[k].dimAmo) add('2033-C', c[2], `${lab} — diminutions (biens sortis)`, p[k].dimAmo);
+    add('2033-C', c[3], `${lab} — amortissements à la fin`, p[k].amoFin);
   }
-  add('2033-C', '570', 'Total — amortissements au début', v.c2033.amo_deb);
-  add('2033-C', '572', 'Total — dotations', v.c2033.dot, R0.premierReel && v.c2033.dot !== v.c254 ? `Dont ${fmt(v.c2033.dot - v.c254)} d'amortissements de la période au micro-BIC : ils ne sont pas déduits (case 254 = ${fmt(v.c254)}).` : '');
-  if (v.dimAmo) add('2033-C', '574', 'Total — diminutions (biens sortis)', v.dimAmo);
+  add('2033-C', Ta[0], 'Total — amortissements au début', v.c2033.amo_deb);
+  add('2033-C', Ta[1], 'Total — dotations', v.c2033.dot, R0.premierReel && v.c2033.dot !== v.c254 ? `Dont ${fmt(v.c2033.dot - v.c254)} d'amortissements de la période au micro-BIC : ils ne sont pas déduits (case ${CR.dotations} = ${fmt(v.c254)}).` : '');
+  if (v.dimAmo) add('2033-C', Ta[2], 'Total — diminutions (biens sortis)', v.dimAmo);
   if (v.dim) {
     // Cadre III : immobilisations mises hors service. Biens totalement amortis, sans prix : ni plus ni moins-value.
-    add('2033-C', '578', 'Cadre III (mise hors service) — valeur d\'actif', v.dim, 'Biens mis au rebut, totalement amortis : détaillez-les sur les lignes du cadre III.');
-    add('2033-C', '580', 'Cadre III — amortissements', v.dimAmo);
-    add('2033-C', '582', 'Cadre III — valeur résiduelle', v.dim - v.dimAmo);
-    add('2033-C', '584', 'Cadre III — prix de cession', 0, 'Aucun prix : bien jeté ou donné. Plus ou moins-value nulle.');
+    add('2033-C', HS.valeurActif, 'Cadre III (mise hors service) — valeur d\'actif', v.dim, 'Biens mis au rebut, totalement amortis : détaillez-les sur les lignes du cadre III.');
+    add('2033-C', HS.amortissements, 'Cadre III — amortissements', v.dimAmo);
+    add('2033-C', HS.valeurResiduelle, 'Cadre III — valeur résiduelle', v.dim - v.dimAmo);
+    add('2033-C', HS.prixCession, 'Cadre III — prix de cession', 0, 'Aucun prix : bien jeté ou donné. Plus ou moins-value nulle.');
   }
-  add('2033-C', '576', 'Total — amortissements à la fin', v.amo_fin);
+  add('2033-C', Ta[3], 'Total — amortissements à la fin', v.amo_fin);
 
   add('2033-D', '', 'Provisions, amortissements dérogatoires, déficits', 'Néant', 'Aucune provision. Le cadre « déficits reportables » est réservé aux sociétés à l\'IS : ne rien y saisir.');
-  add('2033-D', '399', "Montant des prélèvements personnels de l'exploitant", pos(v.prelev), v.prelev < 0 ? `Pas de prélèvement : apport de ${fmt(-v.prelev)} (le capital, case 120, en tient compte).` : "Cadre III « Divers ». L'argent de la location passé sur vos comptes personnels.");
-  add('2033-E', '', 'Effectifs et valeur ajoutée', 'Néant', 'Tableau dû seulement au-delà de 152 500 € de chiffre d\'affaires.');
+  add('2033-D', RG.cases['2033-D'].prelevements, "Montant des prélèvements personnels de l'exploitant", pos(v.prelev), v.prelev < 0 ? `Pas de prélèvement : apport de ${fmt(-v.prelev)} (le capital, case ${Bp.capital}, en tient compte).` : "Cadre III « Divers ». L'argent de la location passé sur vos comptes personnels.");
+  add('2033-E', '', 'Effectifs et valeur ajoutée', 'Néant', `Tableau dû seulement au-delà de ${ST.tableau2033E} de chiffre d'affaires.`);
   add('2033-F', '', 'Composition du capital social', 'Non concerné', 'Entreprise individuelle. Cochez « Néant » seulement si l\'écran l\'impose.');
   add('2033-G', '', 'Filiales et participations', 'Non concerné', 'Entreprise individuelle. Cochez « Néant » seulement si l\'écran l\'impose.');
 
@@ -591,32 +604,35 @@ function liasse(dossier, v) {
   add('2031', '', 'Régime', "Simplifié d'imposition", 'Case à cocher en tête du formulaire.');
   add('2031', '', 'Option pour la comptabilité super-simplifiée', opt === null || opt === undefined ? 'À renseigner' : (opt ? 'Cocher' : 'Ne pas cocher'), 'Selon l\'étape 1 (choix à garder d\'une année sur l\'autre).');
   add('2031', '', 'Activité exercée', B.activite || 'Location meublée non professionnelle');
-  add('2031', 'C1', 'Résultat fiscal (cases 370 / 372)', 0, 'Reste à 0 : le résultat de la location meublée non professionnelle figure en ligne 7.');
-  add('2031', 'C3', 'Total', 0);
-  add('2031', 'C4', 'Bénéfice imposable ou déficit déductible', 0);
-  add('2031', 'C7a', 'dont BIC non professionnels — bénéfice', pos(v.rf));
-  add('2031', 'C7b', 'dont BIC non professionnels — déficit', neg(v.rf));
-  add('2031', 'C9', 'Comptabilité informatisée', 'Oui', 'Logiciel : LMNP pas à pas.');
-  add('2031 bis', 'I', 'Autres locations meublées non professionnelles — bénéfice', pos(v.rf), 'Cadre « BIC non professionnels » (annexe « 2031 TER » dans la saisie en ligne).');
-  add('2031 bis', 'I', 'Autres locations meublées non professionnelles — déficit', neg(v.rf));
+    // Cadre C du 2031 : la liasse écrit « C » suivi du numéro de ligne.
+  const ligne7 = L31.bicNonProBenefice.replace(/[a-z]$/, '');
+  add('2031', `C${L31.resultatFiscal}`, `Résultat fiscal (cases ${CR.rfApresBenefice} / ${CR.rfApresDeficit})`, 0, `Reste à 0 : le résultat de la location meublée non professionnelle figure en ligne ${ligne7}.`);
+  add('2031', `C${L31.total}`, 'Total', 0);
+  add('2031', `C${L31.beneficeImposable}`, 'Bénéfice imposable ou déficit déductible', 0);
+  add('2031', `C${L31.bicNonProBenefice}`, 'dont BIC non professionnels — bénéfice', pos(v.rf));
+  add('2031', `C${L31.bicNonProDeficit}`, 'dont BIC non professionnels — déficit', neg(v.rf));
+  add('2031', `C${L31.comptaInformatisee}`, 'Comptabilité informatisée', 'Oui', 'Logiciel : LMNP pas à pas.');
+  const bis = RG.cases['2031 bis'].bicNonPro;
+  add('2031 bis', bis, 'Autres locations meublées non professionnelles — bénéfice', pos(v.rf), RG.notes.annexe2031bis);
+  add('2031 bis', bis, 'Autres locations meublées non professionnelles — déficit', neg(v.rf));
 
   add('Suivi 39 C', '', 'Amortissements non déduits au titre des exercices antérieurs', Math.max(0, arrondi(R0.ard)), 'Annexe de texte libre, à joindre seulement si un montant est non nul.');
   add('Suivi 39 C', '', "Amortissements non déduits au titre de l'exercice", v.r318);
   add('Suivi 39 C', '', 'Limite : loyers acquis diminués des autres charges', v.plaf);
-  add('Suivi 39 C', '', 'Imputation des amortissements non déduits antérieurement', v.ard_use, 'Hors fonds ALUR (qui figure en case 350 avec ces amortissements).');
+  add('Suivi 39 C', '', 'Imputation des amortissements non déduits antérieurement', v.ard_use, `Hors fonds ALUR (qui figure en case ${CR.diversADeduire} avec ces amortissements).`);
   add('Suivi 39 C', '', 'Amortissements restant à déduire sur les exercices ultérieurs', v.ard_fin);
   const adresses = (dossier.logements || []).map((l) => l.adresse).filter(Boolean);
   if (!adresses.length && B.adresse) adresses.push(B.adresse);
-  if (adresses.length) add('2042-C-PRO', '', adresses.length > 1 ? 'Adresses des locations' : 'Adresse de la location', adresses.join(' ; '), adresses.length > 1 ? 'Une seule activité : la liasse additionne tous les logements. Champ ajouté sur la 2042-C-PRO 2026.' : 'Champ ajouté sur la 2042-C-PRO 2026.');
-  add('2042-C-PRO', '5NA', 'Locations meublées non professionnelles au réel — bénéfice', pos(v.rf), '5NA pour le déclarant 1, 5OA pour le déclarant 2.');
-  add('2042-C-PRO', '5NY', 'Locations meublées non professionnelles au réel — déficit', neg(v.rf), '5NY pour le déclarant 1, 5OY pour le déclarant 2. Imputable sur les seuls revenus LMNP des 10 années suivantes.');
-  // Déficits antérieurs : une case par année d'origine. 5GA = année N−10 … 5GJ = année N−1 (2042-C-PRO).
-  const lettres = 'ABCDEFGHIJ';
+  if (adresses.length) add('2042-C-PRO', '', adresses.length > 1 ? 'Adresses des locations' : 'Adresse de la location', adresses.join(' ; '), adresses.length > 1 ? `Une seule activité : la liasse additionne tous les logements. ${RG.notes.adresse2042}` : RG.notes.adresse2042);
+  add('2042-C-PRO', K2042.benefice, 'Locations meublées non professionnelles au réel — bénéfice', pos(v.rf), `${K2042.benefice} pour le déclarant 1, ${K2042.beneficeDeclarant2} pour le déclarant 2.`);
+  add('2042-C-PRO', K2042.deficit, 'Locations meublées non professionnelles au réel — déficit', neg(v.rf), `${K2042.deficit} pour le déclarant 1, ${K2042.deficitDeclarant2} pour le déclarant 2. Imputable sur les seuls revenus LMNP des ${DUREE_REPORT} années suivantes.`);
+  // Déficits antérieurs : une case par année d'origine, de l'année N−10 (premier code) à N−1 (dernier code).
+  const G = K2042.deficitsAnterieurs;
   const defsAnt = v.defs.utilisables;
-  if (!defsAnt.length) add('2042-C-PRO', '5GA à 5GJ', 'Déficits LMNP des années antérieures non encore déduits', 0, 'Aucun.');
+  if (!defsAnt.length) add('2042-C-PRO', `${G[0]} à ${G[G.length - 1]}`, 'Déficits LMNP des années antérieures non encore déduits', 0, 'Aucun.');
   for (const l of defsAnt) {
-    const k = l.annee - (v.annee - 10);
-    add('2042-C-PRO', `5G${lettres[k]}`, `Déficit LMNP de ${l.annee} non encore déduit`, l.montant, k === 0 ? `Dernière année où ce déficit peut servir.` : '');
+    const k = l.annee - (v.annee - DUREE_REPORT);
+    add('2042-C-PRO', G[k], `Déficit LMNP de ${l.annee} non encore déduit`, l.montant, k === 0 ? `Dernière année où ce déficit peut servir.` : '');
   }
   return L;
 }

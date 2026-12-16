@@ -31,6 +31,12 @@ export const CATEGORIES = [
 
 export const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 
+/**
+ * « ligne » d'une catégorie : identifiant interne du regroupement (numéro de ligne du 2033-B au millésime 2026, stable
+ * d'une année à l'autre). La case à afficher pour l'année du dossier est regles(annee).cases['2033-B'][POSTE_2033B[ligne]].
+ */
+export const POSTE_2033B = Object.freeze({ 218: 'productionServices', 230: 'autresProduits', 242: 'chargesExternes', 244: 'impots' });
+
 export const POSTES = [
   { id: 'terrains', label: 'Terrain', aide: 'Ne s\'amortit pas.' },
   { id: 'constructions', label: 'Logement et travaux', aide: 'Gros œuvre, aménagements, installations : 10 à 75 ans selon le composant.' },

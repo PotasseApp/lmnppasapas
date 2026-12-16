@@ -1,5 +1,6 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
-import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF, SEUILS } from './engine.js';
+import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
@@ -12,6 +13,7 @@ import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
+import { guideDepot } from './depot.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
@@ -198,6 +200,7 @@ function vueReprise() {
 // ---- étape 3
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
+  const SEUILS = regles(d.annee).seuils;   // seuils du millésime de l'année du dossier (js/millesimes)
   const lignes = [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const toutes = lignes.length;
   const visibles = filtrerJournal(lignes, filtres);
@@ -344,6 +347,7 @@ function vueLiasse() {
     <div class="tuile"><p>Cases recopiées</p><strong>${faites} sur ${resultat.liasse.length}</strong></div>
   </div>
   ${blocDetailLogements()}
+  ${guideDepot(d, resultat)}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}

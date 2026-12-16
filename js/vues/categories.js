@@ -1,7 +1,8 @@
 // Module « Catégories » : aide-mémoire du journal, comme l'onglet « Catégories » du classeur.
 // Chaque catégorie est rattachée à une ligne du compte de résultat (2033-B).
 import { entete, esc, euros } from '../ui.js';
-import { CATEGORIES } from '../categories.js';
+import { CATEGORIES, POSTE_2033B } from '../categories.js';
+import { regles } from '../millesimes/index.js';
 
 const TYPES = { produit: 'Recette', charge: 'Dépense', fiscal: 'Fiscal', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' };
 const ouiNon = (b) => (b ? '<span class="c-oui">Oui</span>' : '<span class="c-non">Non</span>');
@@ -14,12 +15,13 @@ export default {
   rendre(ctx) {
     const tot = (ctx.resultat && ctx.resultat.valeurs && ctx.resultat.valeurs.totCat) || {};
     const an = ctx.dossier.annee;
+    const KB = regles(an).cases['2033-B'];
     const lignes = CATEGORIES.map((c) => {
       const t = Number(tot[c.id]) || 0;
       return `<tr>
         <th scope="row">${esc(c.label)}</th>
         <td><span class="c-type c-${esc(c.type)}">${esc(TYPES[c.type] || c.type)}</span></td>
-        <td class="num">${c.ligne ? esc(c.ligne) : '<span class="c-non" aria-label="aucune">—</span>'}</td>
+        <td class="num">${c.ligne ? esc(KB[POSTE_2033B[c.ligne]]) : '<span class="c-non" aria-label="aucune">—</span>'}</td>
         <td>${ouiNon(c.plafond39C)}</td>
         <td>${ouiNon(c.reintegree)}</td>
         <td class="c-aide">${esc(c.aide)}</td>
@@ -37,9 +39,10 @@ export default {
     </section>
     </div>`;
   },
-  aside() {
+  aside(ctx) {
+    const KB = regles(ctx?.dossier?.annee).cases['2033-B'];
     return `<div class="pourquoi"><h3>Comment lire ce tableau</h3>
-      <p><strong>Ligne 2033-B :</strong> la case du compte de résultat où le montant est reporté. 218 : recettes ; 230 : autres produits ; 242 : charges externes ; 244 : impôts et taxes.</p>
+      <p><strong>Ligne 2033-B :</strong> la case du compte de résultat où le montant est reporté. ${esc(KB.productionServices)} : recettes ; ${esc(KB.autresProduits)} : autres produits ; ${esc(KB.chargesExternes)} : charges externes ; ${esc(KB.impots)} : impôts et taxes.</p>
       <p><strong>Plafond 39 C :</strong> en LMNP, l’amortissement ne peut pas créer de déficit. Les charges marquées « Oui » réduisent la part d’amortissement déductible ; le reste est mis de côté pour les années suivantes.</p>
       <p><strong>Réintégrée :</strong> comptée en charge, puis ajoutée au résultat fiscal car non déductible.</p></div>
       <div class="encart"><h3>Un doute sur une dépense ?</h3><p>Un objet de plus de 500 € ou des travaux qui améliorent le logement ne sont pas des charges : choisissez « Achat amortissable » et ajoutez le bien à l’étape 5.</p></div>`;

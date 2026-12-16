@@ -354,7 +354,7 @@ test('H-13 : aucune dépendance d\'exécution ; les outils de développement son
   }
   assert.ok(Object.values(verrou.packages).every((p) => p.dev === true || p === verrou.packages['']), 'tout l\'arbre est en développement seulement');
   // Aucun fichier de l'appli n'importe un paquet : seulement des chemins relatifs.
-  for (const dir of ['js', 'js/vues']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) {
+  for (const dir of ['js', 'js/vues', 'js/millesimes']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) {
     if (!f.endsWith('.js')) continue;
     for (const m of lire(`${dir}/${f}`).matchAll(/(?:^|\n)\s*import\s[^'"\n]*?['"]([^'"]+)['"]/g)) assert.match(m[1], /^\.\.?\//, `${dir}/${f} importe « ${m[1]} »`);
   }
