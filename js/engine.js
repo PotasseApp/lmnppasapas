@@ -374,6 +374,11 @@ function controler(dossier, v, lignes, immos) {
   }
   const doublons = Object.entries(parMois).filter(([, n]) => n > 1).map(([k]) => Number(k.split('|')[1]));
   if (doublons.length) add('verifier', 3, 'Deux loyers le même mois', `Mois concernés : ${[...new Set(doublons)].sort((a, b) => a - b).map((m) => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][m - 1]).join(', ')}. Normal pour une régularisation ou un rattrapage ; sinon, supprimez le doublon.`);
+  // I7 : ces catégories ne peuvent pas avoir un total négatif (réintégration ou fonds ALUR négatifs fausseraient la liasse).
+  for (const id of ['alur', 'alur_utilise', 'non_deductible', 'achat_amortissable']) {
+    const t = Number(v.totCat?.[id]) || 0;
+    if (t < 0) add('alerte', 3, 'Total négatif', `« ${CATEGORIES.find((c) => c.id === id)?.label || id} » : total de ${fmt(t)} sur l'année. Un total négatif fausserait la liasse : corrigez les lignes de cette catégorie (un avoir se saisit dans la catégorie de la dépense qu'il rembourse).`);
+  }
   // Loyers à recevoir (J-6) : quittances de l'année payées l'année suivante, et créance d'ouverture.
   const aRecevoir = arrondi((dossier.quittances || []).filter((q) => q.aRecevoir > 0 && typeof q.mois === 'string' && q.mois.slice(0, 4) === String(dossier.annee)).reduce((t, q) => t + Number(q.aRecevoir), 0));
   const cloClientsSaisi = !(dossier.cloture?.clients === null || dossier.cloture?.clients === undefined || dossier.cloture?.clients === '');

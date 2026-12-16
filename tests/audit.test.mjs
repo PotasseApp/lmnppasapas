@@ -301,3 +301,12 @@ test('J-40 / J-31 / J-32 : quittance refusée pour un paiement partiel ; montant
   assert.equal(verifierReglage('montant', '1.810').valeur, 1810);
   assert.match(verifierReglage('montant', '-100').msg, /négatif/);
 });
+
+test('I7 / R1 : total négatif d\'une catégorie sensible = alerte ; ligne de décembre déjà au journal = avertissement', async () => {
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, journal: [{ id: 'n', date: '2026-03-01', libelle: 'x', categorie: 'non_deductible', montant: -300 }] });
+  assert.ok(calculer(d).controles.some((c) => c.titre === 'Total négatif' && c.niveau === 'alerte'));
+  const { valider } = await import('../js/quittances.js');
+  const d2 = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, journal: [{ id: 'dec', date: '2026-12-05', libelle: 'Loyer', categorie: 'loyers', montant: 650 }] });
+  const r = valider(d2, { mois: '2026-12', loyer: 650, charges: 0, paiement: '2027-01-05' }, { uid: () => 'q' });
+  assert.equal(r.dejaDansLAnnee.length, 1);
+});

@@ -191,6 +191,7 @@ export default {
       try { rangement = await ranger(d, r.quittance); } catch { rangement = { range: false, raison: 'erreur' }; }
       const morceaux = [`Quittance de ${nomMois(r.quittance.mois)} validée.`];
       if (r.ajoutees.length) morceaux.push(`${r.ajoutees.length} ligne(s) ajoutée(s) au journal.`);
+      if (r.dejaDansLAnnee.length) morceaux.push(`Attention : le journal de ${d.annee} compte déjà ce mois (ligne « ${r.dejaDansLAnnee[0].libelle} »), alors que le paiement est arrivé en ${r.quittance.paiement.slice(0, 4)}. Le total de l'année est juste, mais l'an prochain, NE ressaisissez PAS ce paiement au journal : il serait compté deux fois.`);
       if (r.quittance.aRecevoir > 0) morceaux.push(`Payé en ${r.quittance.paiement.slice(0, 4)} : ${euros(r.quittance.aRecevoir, 2)} ne sont pas ajoutés au journal de ${d.annee}, mais appartiennent pourtant à ${d.annee}. Ajoutez-les aux « Loyers à recevoir » de clôture (étape 2, case 068). L'an prochain, vous saisirez ce paiement au journal et mettrez à jour cette case.`);
       if (r.reprises.length) morceaux.push('Le loyer était déjà dans le journal : rien en double.');
       for (const e of r.ecarts) morceaux.push(`Attention : « ${e.libelle} » vaut ${euros(e.journal, 2)} dans le journal et ${euros(e.quittance, 2)} sur la quittance.`);
