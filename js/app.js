@@ -98,7 +98,7 @@ function vueBien() {
   const d = store.dossier;
   const opt = d.optionSuperSimplifiee;
   return entete('Votre bien', "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
-  <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs">
+  <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs champs-2">
     ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.', attrs: 'autocomplete="name"' })}
     ${champ('bien.prenom', 'Votre prénom', d.bien.prenom, { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
     ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
@@ -107,7 +107,7 @@ function vueBien() {
     ${champ('annee', "Année déclarée", d.annee, { type: 'number', attrs: 'min="2020" max="2100"' })}
   </div></section>
   ${blocLogements()}
-  <section class="carte"><div class="carte-tete"><h2>Votre situation</h2></div><div class="carte-corps champs">
+  <section class="carte"><div class="carte-tete"><h2>Votre situation</h2></div><div class="carte-corps champs champs-2">
     <fieldset class="choix"><legend>Avez-vous opté pour la comptabilité super-simplifiée ?</legend>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="true" ${opt === true ? 'checked' : ''}> Oui</label>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="false" ${opt === false ? 'checked' : ''}> Non</label>

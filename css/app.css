@@ -133,6 +133,11 @@ table.journal col.c-mt { width: 120px; } table.journal col.c-sup { width: 52px; 
 
 /* ---- formulaires */
 .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; }
+/* Étape 1 : deux colonnes de même largeur (retouche de la maquette) */
+.champs.champs-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.champs.champs-2 > .champ, .champs.champs-2 > fieldset.choix { min-width: 0; }
+.champs.champs-2 .champ input { width: 100%; box-sizing: border-box; }
+@media (max-width: 720px) { .champs.champs-2 { grid-template-columns: 1fr; } }
 .champ label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
 .champ .aide { display: block; color: var(--gris); font-size: 13px; margin-top: 4px; }
 .champ input, .champ select { width: 100%; min-height: 46px; border: 1px solid #9CC3C1; border-radius: 10px; padding: 8px 12px; background: #fff; }
