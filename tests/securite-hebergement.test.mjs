@@ -382,3 +382,14 @@ test('H-12 : aucun secret ni fichier de dossier dans les fichiers du dépôt', (
   visiter('');
   assert.ok(visites.length > 60);
 });
+
+test('Inscription (v0.10) : le modèle .htaccess laisse passer ses 3 pages, son dossier a sa propre politique, le dépôt ne l\'efface pas', () => {
+  const ht = lire('deploiement/htaccess.modele');
+  const iExc = ht.indexOf('RewriteRule ^inscription/(inscription|confirmer|desinscrire)\\.php$ - [L]');
+  const iPhp = ht.indexOf('RewriteRule \\.(php\\d?|phtml|phar|cgi|pl)$ - [R=404,L,NC]');
+  assert.ok(iExc > 0 && iPhp > iExc, 'exception de l\'inscription placée avant le refus des .php');
+  const ins = lire('serveur/inscription/.htaccess');
+  assert.match(ins, /Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"/);
+  assert.match(ins, /Require all denied/);
+  assert.match(lire('.github/workflows/deploiement-infomaniak.yml.exemple'), /--delete-after --exclude=\/inscription\//);
+});

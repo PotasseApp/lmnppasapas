@@ -87,3 +87,11 @@ test('année suivante : logements et rattachement des biens conservés', () => {
   assert.deepEqual(n1.immos.map((i) => i.logement), ['A', 'B']);
   assert.equal(calculer(n1).valeurs.ecart_ouv, 0);
 });
+
+test('adresse : Réglages (bien.adresse) et étape 1 (logement 1) restent la même', () => {
+  remplacer(deux());
+  modifier('bien.adresse', '12 rue Neuve');
+  assert.equal(store.dossier.logements[0].adresse, '12 rue Neuve');
+  modifier(`logements#${store.dossier.logements[0].id}.adresse`, '3 place Haute');
+  assert.equal(store.dossier.bien.adresse, '3 place Haute');
+});

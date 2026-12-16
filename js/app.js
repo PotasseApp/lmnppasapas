@@ -623,7 +623,11 @@ function surChangement(e) {
   if (!chemin) return;
   let v = el.value;
   if (el.dataset.nombre !== undefined) v = lireNombre(v);
-  else if (chemin === 'annee') v = Number(v) || store.dossier.annee;
+  else if (chemin === 'annee') {
+    v = Number(v);
+    if (!(Number.isInteger(v) && v >= 2000 && v <= 2100)) { el.setAttribute('aria-invalid', 'true'); toast('Année illisible : tapez une année entre 2000 et 2100.'); return; }
+    el.removeAttribute('aria-invalid');
+  }
   else if (chemin === 'optionSuperSimplifiee') v = v === 'true';
   else if (chemin === 'reprise.premierReel') v = v === 'true';
   modifier(chemin, v);
@@ -842,7 +846,7 @@ function tableBiensReprise() {
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 31/12/${n}" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
-      <td><button type="button" class="bouton petit danger" data-suppr-immo="${im.id}" aria-label="Supprimer ${esc(im.designation || 'ce bien')}">✕</button></td></tr>`;
+      <td><button type="button" class="bouton petit danger" data-suppr-immo="${esc(im.id)}" aria-label="Supprimer ${esc(im.designation || 'ce bien')}">✕</button></td></tr>`;
   }).join('');
   const v = resultat.valeurs;
   return `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur d'origine</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 31/12/${n}</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>

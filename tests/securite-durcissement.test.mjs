@@ -363,6 +363,7 @@ test('S-16 : modifier() n\'écrit que dans les champs prévus, et jamais un obje
       ['foyer.seuilLMP', 1e9], ['foyer.seuilAlerte', 1e9], ['foyer.seuilImmo', 1e9], ['emprunt.mois', 'x'], ['emprunt.mois.12.capital', 5],
       ['emprunt.mois.length', 0], ['liasseFaites', 'x'], ['source.annee', 1999], ['quittances', 'x'], ['recurrences.length', 0],
       ['bien', 'x'], ['reprise', 0], ['journal#j1.id', 'autre'], ['journal#j1.ref', 'R1|2026-01-05'], ['immos#i1.id', 'x'],
+      ['reprise.bilan', 'x'], ['reprise.deficits', 'x'], ['cloture', 'x'], ['logements', 'x'], ['annee', 20255], ['annee', 1999],
       ['bien.nom', { a: 1 }], ['bien.nom', ['a']], ['bien.nom', () => 1], ['bien.nom', undefined], [null, 1], [undefined, 1], [42, 1]]) {
       store.modifier(chemin, valeur);
       assert.equal(JSON.stringify(store.store.dossier), avant, `refusé : ${String(chemin)}`);
@@ -372,7 +373,10 @@ test('S-16 : modifier() n\'écrit que dans les champs prévus, et jamais un obje
   const cas = [['annee', 2027], ['optionSuperSimplifiee', true], ['bien.nom', 'Camille'], ['bien.siret', '73282932000074'], ['reprise.brut', 150000], ['reprise.pv', 12],
     ['foyer.autresRevenus', 30000], ['foyer.rembN1', 5000], ['emprunt.crdBanque', 99000], ['emprunt.mois.0.capital', 500], ['emprunt.mois.11.assurance', 12.5],
     ['gestion.loyerHC', 650], ['gestion.locMail', 'a@b.fr'], ['gestion.jourPaiement', null], ['journal#j1.montant', 660], ['journal#j1.libelle', 'Loyer'], ['journal#j1.justificatif', 'a.pdf'],
-    ['immos#i1.valeur', 120], ['immos#i1.designation', 'Canapé'], ['immos#i1.cumulDebut', 0]];
+    ['immos#i1.valeur', 120], ['immos#i1.designation', 'Canapé'], ['immos#i1.cumulDebut', 0],
+    // v0.11 et v0.12 : champs ajoutés depuis l'audit
+    ['emprunt.nouveau', 4000], ['reprise.premierReel', true], ['reprise.bilan.dispo', 1200], ['cloture.dispo', 1500],
+    ['immos#i1.sortie', '2026-09-30'], ['immos#i1.prixSortie', 50]];
   for (const [chemin, valeur] of cas) { assert.equal(store.cheminModifiable(chemin), true, chemin); store.modifier(chemin, valeur); }
   const D = store.store.dossier;
   assert.deepEqual([D.annee, D.optionSuperSimplifiee, D.bien.nom, D.reprise.brut, D.foyer.rembN1, D.emprunt.mois[11].assurance, D.gestion.loyerHC, D.gestion.jourPaiement, D.journal[0].montant, D.journal[0].justificatif, D.immos[0].valeur, D.immos[0].designation],

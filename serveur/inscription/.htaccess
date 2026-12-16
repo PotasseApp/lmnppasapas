@@ -7,4 +7,7 @@ Options -Indexes
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
   Header always set Strict-Transport-Security "max-age=31536000"
+  # Remplace la politique du site (posée par le .htaccess parent) : ces pages envoient des formulaires à elles-mêmes
+  # et portent leur style dans la page. Aucun script, aucune ressource externe, aucun encadrement.
+  Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 </IfModule>

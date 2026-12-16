@@ -21,7 +21,7 @@ const CLE_ACCUEIL = 'lmnp-pas-a-pas:inscription';
 function adresseService() {
   const v = (document.querySelector('meta[name="lmnp-inscription"]')?.content || '').trim();
   // un chemin du même site seulement (« /inscription/inscription.php »), jamais une autre origine
-  return /^\/[A-Za-z0-9/_.-]{1,200}$/.test(v) && !v.includes('..') ? v : '';
+  return /^\/(?!\/)[A-Za-z0-9/_.-]{1,200}$/.test(v) && !v.includes('..') ? v : '';
 }
 
 function erreur(texte, el) {

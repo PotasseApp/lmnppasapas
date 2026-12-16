@@ -110,7 +110,8 @@ jobs:
           # --checksum sans -t : un fichier inchangé n'est pas réécrit (les réponses 304 restent valables).
           # --delete-after : ce qui n'est plus dans la publication disparaît du serveur, après la copie.
           # Jamais « StrictHostKeyChecking=no » : le serveur doit correspondre à la ligne known_hosts.
-          rsync -rlz --checksum --delete-after \
+          # --exclude : le service d'inscription (inscription/, avec son config.php) est déposé à part, jamais effacé ici.
+          rsync -rlz --checksum --delete-after --exclude=/inscription/ \
             -e "ssh -i $HOME/.ssh/deploiement_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
             _site/ "${UTILISATEUR}@${HOTE}:${CHEMIN}/"
       - name: Contrôle après mise en ligne (production seulement)

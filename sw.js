@@ -38,6 +38,7 @@ const FICHIERS = [
   './fonts/outfit-latin-700-normal.woff2',
   './icons/icone-192.png',
   './icons/icone-512.png',
+  './icons/icone-masquable-512.png',
   './icons/icone.svg',
   './js/annee.js',
   './js/deficits.js',

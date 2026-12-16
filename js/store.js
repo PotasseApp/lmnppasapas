@@ -289,6 +289,8 @@ function enregistrerBrouillon() {
 // « version », une liste entière, ou les seuils légaux du foyer (S-2). Un nouveau champ lié par data-bind dans un
 // groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
 const ID = '[A-Za-z0-9_-]{1,40}';
+/** Champs v0.11 qu'un dossier construit en mémoire peut ne pas encore avoir (voir modifier()). */
+const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'nouveau']);
 const CHEMINS_MODIFIABLES = [
   /^annee$/, /^optionSuperSimplifiee$/,
   /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
@@ -321,17 +323,24 @@ export function modifier(chemin, valeur) {
     if (!cible) return;
   }
   const cle = morceaux.at(-1);
-  // Seuls les champs qui existent déjà dans le dossier peuvent être modifiés. Exception : le logement d'une ligne ou
-  // d'un bien (créés par d'autres modules sans ce champ), limité aux identifiants de logements existants.
+  // L'année du dossier reste entre 2000 et 2100 : au-delà, le fichier ne pourrait plus être rouvert.
+  if (chemin === 'annee' && !(Number.isInteger(valeur) && valeur >= 2000 && valeur <= 2100)) { console.warn('modifier() : année refusée'); return; }
+  // Seuls les champs qui existent déjà dans le dossier peuvent être modifiés. Exceptions : le logement d'une ligne ou
+  // d'un bien, limité aux identifiants de logements existants ; et quelques champs ajoutés en v0.11 qu'un dossier
+  // construit en mémoire (année suivante, biens ajoutés par la reprise) n'a pas encore. La liste blanche a déjà
+  // restreint le chemin : seul le nom du champ est contrôlé ici.
   const rattachement = cle === 'logement' && /^(journal|immos)#/.test(morceaux[0]) && morceaux.length === 2;
+  const optionnel = !rattachement && CHAMPS_OPTIONNELS.has(cle) && !Object.prototype.hasOwnProperty.call(cible, cle);
   if (rattachement) {
     if (valeur !== '' && !(store.dossier.logements || []).some((l) => l.id === valeur)) return;
-  } else if (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function') return;
+  } else if (!optionnel && (!Object.prototype.hasOwnProperty.call(cible, cle) || typeof cible[cle] === 'function')) { console.warn('modifier() : champ absent du dossier :', String(chemin).slice(0, 80)); return; }
   // Un champ simple ne remplace jamais un objet ni une liste du dossier.
   if (!rattachement && cible[cle] !== null && typeof cible[cle] === 'object') return;
   cible[cle] = valeur;
-  // L'adresse du premier logement reste aussi celle du bien (en-tête de liasse, quittances).
+  // L'adresse du premier logement et celle du bien sont la même (en-tête de liasse, quittances) : les deux suivent,
+  // quel que soit l'écran qui la modifie (étape 1 ou Réglages).
   if (/^logements#/.test(morceaux[0]) && cle === 'adresse' && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur;
+  if (chemin === 'bien.adresse' && Array.isArray(store.dossier.logements) && store.dossier.logements[0]) store.dossier.logements[0].adresse = valeur;
   changer();
 }
 
