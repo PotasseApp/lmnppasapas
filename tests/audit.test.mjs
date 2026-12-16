@@ -310,3 +310,25 @@ test('I7 / R1 : total négatif d\'une catégorie sensible = alerte ; ligne de d�
   const r = valider(d2, { mois: '2026-12', loyer: 650, charges: 0, paiement: '2027-01-05' }, { uid: () => 'q' });
   assert.equal(r.dejaDansLAnnee.length, 1);
 });
+
+test('I4 / I5 : mois concerné d\'une ligne ; quittances rapprochées dans le logement 1', async () => {
+  const { valider } = await import('../js/quittances.js');
+  // Année N+1 : le loyer de décembre N payé le 05/01 porte « mois : décembre N » ; la quittance de janvier ne le reprend pas.
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2027, journal: [{ id: 'dec', date: '2027-01-05', libelle: 'Loyer décembre', categorie: 'loyers', montant: 650, mois: '2026-12' }] });
+  assert.equal(d.journal[0].mois, '2026-12');
+  const r = valider(d, { mois: '2027-01', loyer: 650, charges: 0, paiement: '2027-01-06' }, { uid: () => 'q' });
+  assert.equal(r.reprises.length, 0);
+  assert.equal(r.ajoutees.length, 1);
+  assert.equal(r.ajoutees[0].mois, '2027-01');
+  const v = calculer(d).valeurs;
+  assert.equal(v.moisLoyer, 1, 'le loyer de décembre N ne couvre aucun mois de N+1');
+  assert.ok(!calculer(d).controles.some((c) => c.titre === 'Deux loyers le même mois'));
+  // Mois hors des deux années : écarté à la lecture.
+  assert.equal(normaliser({ format: 'lmnp-pas-a-pas', annee: 2027, journal: [{ id: 'x', date: '2027-01-05', categorie: 'loyers', montant: 1, mois: '2020-01' }] }).journal[0].mois, undefined);
+  // Deux logements : la quittance ne reprend pas la ligne du logement 2.
+  const d2 = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, logements: [{ id: 'A', adresse: 'a' }, { id: 'B', adresse: 'b' }],
+    journal: [{ id: 'b3', date: '2026-03-05', libelle: 'Loyer B', categorie: 'loyers', montant: 500, logement: 'B' }] });
+  const r2 = valider(d2, { mois: '2026-03', loyer: 650, charges: 0, paiement: '2026-03-05' }, { uid: () => 'q2' });
+  assert.equal(r2.reprises.length, 0);
+  assert.equal(r2.ajoutees[0].logement, 'A');
+});

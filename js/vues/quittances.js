@@ -118,6 +118,7 @@ export default {
     return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis validez. Rien ne part sans votre accord, et tout reste sur votre ordinateur.")
       + `<div class="m-quittances">
       ${manque.length ? `<div class="etat a_revoir" role="status"><span>Il manque ${esc(manque.join(', '))} pour établir la quittance.</span> <button type="button" class="bouton petit" data-vue="reglages">Compléter les réglages</button></div>` : ''}
+      ${(d.logements || []).length > 1 ? `<div class="etat a_revoir" role="note"><span>Les quittances concernent le logement 1 (${esc(d.logements[0].adresse || 'adresse à compléter')}) et le locataire indiqué dans les Réglages. Pour les autres logements, les quittances ne sont pas encore prises en charge.</span></div>` : ''}
       ${etat.message ? `<div class="etat ${etat.message.ok ? 'pret' : 'a_revoir'}" role="status"><span>${esc(etat.message.texte)}</span></div>` : ''}
 
       <section class="carte"><div class="carte-tete"><h2>${etat.apercu ? 'Vérifiez la quittance' : 'Nouvelle quittance'}</h2></div><div class="carte-corps">
@@ -192,7 +193,7 @@ export default {
       const morceaux = [`Quittance de ${nomMois(r.quittance.mois)} validée.`];
       if (r.ajoutees.length) morceaux.push(`${r.ajoutees.length} ligne(s) ajoutée(s) au journal.`);
       if (r.dejaDansLAnnee.length) morceaux.push(`Attention : le journal de ${d.annee} compte déjà ce mois (ligne « ${r.dejaDansLAnnee[0].libelle} »), alors que le paiement est arrivé en ${r.quittance.paiement.slice(0, 4)}. Le total de l'année est juste, mais l'an prochain, NE ressaisissez PAS ce paiement au journal : il serait compté deux fois.`);
-      if (r.quittance.aRecevoir > 0) morceaux.push(`Payé en ${r.quittance.paiement.slice(0, 4)} : ${euros(r.quittance.aRecevoir, 2)} ne sont pas ajoutés au journal de ${d.annee}, mais appartiennent pourtant à ${d.annee}. Ajoutez-les aux « Loyers à recevoir » de clôture (étape 2, case 068). L'an prochain, vous saisirez ce paiement au journal et mettrez à jour cette case.`);
+      if (r.quittance.aRecevoir > 0) morceaux.push(`Payé en ${r.quittance.paiement.slice(0, 4)} : ${euros(r.quittance.aRecevoir, 2)} ne sont pas ajoutés au journal de ${d.annee}, mais appartiennent pourtant à ${d.annee}. Ajoutez-les aux « Loyers à recevoir » de clôture (étape 2, case 068). L'an prochain, saisissez ce paiement au journal avec « Mois concerné : ${nomMois(r.quittance.mois)} », et mettez à jour cette case.`);
       if (r.reprises.length) morceaux.push('Le loyer était déjà dans le journal : rien en double.');
       for (const e of r.ecarts) morceaux.push(`Attention : « ${e.libelle} » vaut ${euros(e.journal, 2)} dans le journal et ${euros(e.quittance, 2)} sur la quittance.`);
       morceaux.push(rangement.range ? 'PDF rangé avec vos justificatifs.' : (rangement.raison === 'dossier' ? 'Pour ranger le PDF automatiquement, choisissez le dossier des justificatifs (écran Justificatifs).' : ''));

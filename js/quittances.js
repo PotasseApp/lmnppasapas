@@ -89,7 +89,12 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   // le bailleur la remplit lui-même à l'étape 2 ; un contrôle compare les deux. Une ligne déjà présente dans le mois
   // (récurrence, saisie) est reprise comme d'habitude : rien en double.
   const apres = Number(String(q.paiement).slice(0, 4)) > Number(d.annee);
-  const dansLeMois = (l) => typeof l.date === 'string' && l.date.slice(0, 7) === q.mois;
+  // Mois concerné d'une ligne : son champ « mois » s'il existe (loyer de décembre payé en janvier…), sinon le mois
+  // de sa date (I4). Avec plusieurs logements, les quittances sont celles du logement 1 (le locataire des Réglages,
+  // I5) : seules ses lignes, ou celles sans logement, sont rapprochées.
+  const L1 = (d.logements || []).length > 1 ? d.logements[0].id : '';
+  const dansLeMois = (l) => (typeof l.mois === 'string' ? l.mois : (typeof l.date === 'string' ? l.date.slice(0, 7) : '')) === q.mois
+    && (!L1 || !l.logement || l.logement === L1);
   for (const [categorie, montant, libelle] of [['loyers', q.loyer, 'Loyer'], ['charges_refact', q.charges, 'Charges']]) {
     if (!(montant > 0)) continue;
     const existante = d.journal.find((l) => l.categorie === categorie && dansLeMois(l));
@@ -101,7 +106,7 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
     } else if (apres) {
       q.aRecevoir = arrondi2((q.aRecevoir || 0) + montant);
     } else {
-      const l = { id: uid(), date: q.paiement, libelle: `${libelle} — ${nomMois(q.mois)}`, categorie, montant, justificatif: '', remarque: 'Quittance émise' };
+      const l = { id: uid(), date: q.paiement, libelle: `${libelle} — ${nomMois(q.mois)}`, categorie, montant, justificatif: '', remarque: 'Quittance émise', mois: q.mois, ...(L1 ? { logement: L1 } : {}) };
       d.journal.push(l); q.lignes.push(l.id); ajoutees.push(l);
     }
   }

@@ -117,6 +117,7 @@ function rendre(ctx) {
       <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date de la facture'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
       <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" autocomplete="off" maxlength="14" required></div>
     </div>
+    ${champMois(ctx)}
     ${champLogement(ctx)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
     <div class="champ"><label for="nl-justif">Justificatif (facultatif)</label><input id="nl-justif" type="file" accept="application/pdf,image/*"><span class="note">Pour ranger la facture dans votre dossier de justificatifs, utilisez ensuite « Joindre » sur la ligne.</span></div>
@@ -140,6 +141,18 @@ function focusPas(dlg) {
   cible?.focus();
 }
 
+/** I4 : pour un loyer ou des charges d'un seul mois, le mois concerné (par défaut celui de la date). */
+const MOIS_NOMS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function champMois(ctx) {
+  if (!['loyers', 'charges_refact'].includes(etat.categorie) || etat.periode === 'annee') return '';
+  const a = ctx.dossier.annee;
+  const options = [`${a - 1}-12`, ...Array.from({ length: 12 }, (_, i) => `${a}-${String(i + 1).padStart(2, '0')}`)];
+  const choisi = etat.mois || (typeof etat.date === 'string' ? etat.date.slice(0, 7) : '');
+  return `<div class="champ"><label for="nl-mois">Mois concerné</label><select id="nl-mois">
+    ${options.map((m) => `<option value="${m}" ${m === choisi ? 'selected' : ''}>${MOIS_NOMS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select>
+    <span class="note">Le mois que paie ce loyer. Décembre ${a - 1} payé en janvier ${a} : choisissez « décembre ${a - 1} » (il solde les loyers à recevoir du 1er janvier).</span></div>`;
+}
+
 function lireFormulaire() {
   const v = (id, cle) => { const el = document.getElementById(id); if (el) etat[cle] = el.value; };
   v('nl-hc', 'hc'); v('nl-ch', 'ch'); v('nl-jour', 'jour'); v('nl-debut', 'debut');
@@ -147,6 +160,7 @@ function lireFormulaire() {
   etat.montant = document.getElementById('nl-montant')?.value ?? etat.montant;
   etat.libelle = document.getElementById('nl-libelle')?.value ?? etat.libelle;
   etat.logement = document.getElementById('nl-logement')?.value ?? etat.logement;
+  etat.mois = document.getElementById('nl-mois')?.value ?? etat.mois;
   const f = document.getElementById('nl-justif')?.files?.[0];
   if (f) etat.justif = f.name;
 }
@@ -176,6 +190,12 @@ export function ouvrirNouvelleLigne(ctx) {
       if (e.target.id === 'nl-autre' && CAT[e.target.value]) { choisirCategorie(e.target.value); rendre(ctx); focusPas(dlg); }
       if (e.target.name === 'nl-periode') { lireFormulaire(); etat.periode = e.target.value === 'annee' ? 'annee' : 'mois'; etat.erreur = ''; rendre(ctx); dlg.querySelector('input[name="nl-periode"]:checked')?.focus(); }
       if (e.target.id === 'nl-debut') { lireFormulaire(); rendre(ctx); dlg.querySelector('#nl-debut')?.focus(); }
+      // Le mois concerné suit la date tant que le bailleur ne l'a pas choisi lui-même.
+      if (e.target.id === 'nl-mois') etat.moisChoisi = true;
+      if (e.target.id === 'nl-date' && !etat.moisChoisi) {
+        const sel = dlg.querySelector('#nl-mois'), m = String(e.target.value || '').slice(0, 7);
+        if (sel && [...sel.options].some((o) => o.value === m)) sel.value = m;
+      }
     });
     dlg.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -202,7 +222,8 @@ export function ouvrirNouvelleLigne(ctx) {
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
-      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx) });
+      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx),
+        ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') ? { mois: etat.mois } : {}) });
       dlg.close();
       ctx.toast('Ligne ajoutée au journal.');
       ctx.changer();
@@ -210,7 +231,7 @@ export function ouvrirNouvelleLigne(ctx) {
   }
   // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.
   const periode = moisACreer(ctx.dossier, 1) === 12 ? 'annee' : 'mois';
-  etat = { logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
+  etat = { mois: '', moisChoisi: false, logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
   rendre(ctx);
   dlg.showModal();
   focusPas(dlg);

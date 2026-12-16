@@ -311,7 +311,10 @@ export function calculer(dossier) {
   const pv_fin = Math.max(0, arrondi(R.pv)) + pv_ex;
   // Un loyer de l'année encaissé l'année suivante (quittance « à recevoir », J-6) compte aussi pour son mois.
   const moisQuitt = (dossier.quittances || []).filter((q) => q.aRecevoir > 0 && typeof q.mois === 'string' && q.mois.slice(0, 4) === String(dossier.annee)).map((q) => Number(q.mois.slice(5, 7)));
-  const moisLoyer = new Set([...lignes.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0).map((l) => l.d.m), ...moisQuitt]).size;
+  // Mois concerné (I4) : le champ « mois » d'une ligne prime sur sa date ; un loyer de l'an dernier payé cette année
+  // (décembre payé en janvier) ne couvre aucun mois de l'exercice.
+  const moisConcerne = (l) => (typeof l.mois === 'string' ? (l.mois.slice(0, 4) === String(annee) ? Number(l.mois.slice(5, 7)) : null) : l.d.m);
+  const moisLoyer = new Set([...lignes.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0).map(moisConcerne).filter((m) => m !== null), ...moisQuitt]).size;
 
   const v = {
     annee, poste, poste2033C: Object.fromEntries(Object.entries(poste).map(([k, x]) => [k, vue2033C(x)])), c2033, brut_deb, acq, brut_fin, dim, amo_deb, c254, amo_fin, dimAmo,
@@ -369,7 +372,9 @@ function controler(dossier, v, lignes, immos) {
   // Deux loyers le même mois pour le même logement : doublon probable (récurrence regénérée, saisie en double).
   const parMois = {};
   for (const l of lignes) if (l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0) {
-    const k = `${(dossier.logements || []).length > 1 ? (l.logement || '') : ''}|${l.d.m}`;
+    const m = typeof l.mois === 'string' ? (l.mois.slice(0, 4) === String(dossier.annee) ? Number(l.mois.slice(5, 7)) : null) : l.d.m;
+    if (m === null) continue;   // loyer de l'an dernier encaissé cette année : pas un doublon
+    const k = `${(dossier.logements || []).length > 1 ? (l.logement || '') : ''}|${m}`;
     parMois[k] = (parMois[k] || 0) + 1;
   }
   const doublons = Object.entries(parMois).filter(([, n]) => n > 1).map(([k]) => Number(k.split('|')[1]));
