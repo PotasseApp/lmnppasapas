@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sécurité et confidentialité — LMNP pas à pas</title>
+<meta name="description" content="Comment LMNP pas à pas protège vos chiffres : tout reste sur votre ordinateur, aucun compte, aucun cookie, aucune mesure d'audience. Ce qui est protégé, et ce qui ne l'est pas.">
+<meta name="theme-color" content="#0F5C63">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css?v=0.14.0">
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header class="s-entete">
+  <a class="s-logo" href="./" aria-label="LMNP pas à pas, lmnp-pas-a-pas.fr — retour à l'accueil">
+    <span class="s-badge">LMNP</span>
+    <span class="s-nom"><span>pas à pas<span class="s-tld">.fr</span><span class="s-marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span><span class="s-slogan">Votre déclaration, sans faux pas.</span></span>
+  </a>
+  <a class="s-lien" href="app.html">J'ai déjà l'appli</a>
+</header>
+
+<!--
+  Page publique « Sécurité ». Chaque phrase doit rester vraie : elle décrit ce que fait le code (voir SECURITY.md).
+  Toute évolution (paiement, licence, chiffrement, compte) se reporte ici AVANT sa mise en ligne.
+  À COMPLÉTER : l'adresse de signalement (la même que dans .well-known/security.txt). scripts/publier.mjs le rappelle.
+-->
+<main id="contenu" class="s-legal">
+  <h1>Sécurité et confidentialité</h1>
+  <p><strong>Vos chiffres ne quittent jamais votre ordinateur.</strong> LMNP pas à pas fait tous ses calculs dans votre navigateur. Aucun serveur ne reçoit votre comptabilité, votre adresse, votre SIRET ni ceux de votre locataire. Cette page dit ce qui vous protège, et aussi ce qui ne vous protège pas.</p>
+
+  <h2>Où sont vos données</h2>
+  <ul>
+    <li><strong>Dans un fichier sur votre ordinateur</strong> (extension <code>.lmnp</code>). C'est votre dossier : vous le gardez, le copiez et le sauvegardez comme n'importe quel document.</li>
+    <li><strong>Dans la mémoire de votre navigateur</strong>, pour reprendre votre travail là où vous l'avez laissé. Sur un ordinateur partagé, choisissez « Ordinateur partagé ? » en haut de l'appli : elle ne garde alors rien dans le navigateur, et « Effacer de ce navigateur » retire tout ce qu'elle y avait mis.</li>
+    <li><strong>Nulle part ailleurs.</strong> Pas de compte, pas de mot de passe, pas de cookie, pas de mesure d'audience, pas de publicité, pas de bibliothèque ni de police chargée depuis un autre site.</li>
+  </ul>
+
+  <h2>Ce qui vous protège</h2>
+  <ul>
+    <li><strong>Aucune connexion vers Internet depuis l'appli.</strong> Une règle de sécurité du navigateur (la « politique de sécurité du contenu ») interdit à l'appli d'envoyer quoi que ce soit, même par erreur. Une fois chargée, elle fonctionne aussi hors connexion.</li>
+    <li><strong>Les fichiers que vous ouvrez sont vérifiés.</strong> Un dossier reçu par courriel ou préparé par quelqu'un d'autre est relu champ par champ : ce qui n'a pas sa place est écarté, et l'appli vous le dit. Les seuils légaux (23 000 €, 500 €…) viennent toujours de l'appli, jamais du fichier.</li>
+    <li><strong>Pas de code caché dans vos textes.</strong> Tout ce que vous saisissez, ou qu'un fichier contient, est affiché comme du texte, jamais exécuté.</li>
+    <li><strong>Justificatifs prudents.</strong> Un justificatif n'est affiché que s'il s'agit vraiment d'un PDF ou d'une image, d'après son contenu et non son nom. Avant d'ouvrir un lien, l'appli vous montre le site visé.</li>
+    <li><strong>Confirmation avant de supprimer</strong>, puis un bouton « Annuler » pendant quelques secondes.</li>
+    <li><strong>Un tableau collé n'est jamais recopié en silence.</strong> Avant de remplir quoi que ce soit, l'appli montre ce qu'elle a lu et les contrôles faits ; un doute vous est signalé, une erreur bloque la validation.</li>
+    <li><strong>Le code est public</strong> et vérifié par des tests automatiques à chaque modification, dont des tests de sécurité.</li>
+  </ul>
+
+  <h2>Ce qui ne vous protège pas</h2>
+  <ul>
+    <li><strong>Votre fichier n'est pas chiffré.</strong> Qui y a accès peut le lire et le modifier. Rangez-le comme vos autres papiers fiscaux.</li>
+    <li><strong>La copie dans le navigateur n'est pas chiffrée non plus.</strong> Une autre personne qui utilise votre session, ou une extension installée dans votre navigateur, peut la lire. Sur un ordinateur partagé, utilisez « Ordinateur partagé ? ».</li>
+    <li><strong>Un ordinateur infecté</strong> par un logiciel malveillant n'est protégé par aucune application. Gardez votre système et votre navigateur à jour.</li>
+    <li><strong>Envoyer une quittance par courriel</strong> passe par votre propre messagerie, à votre demande : le message sort alors de l'appli, comme tout courriel.</li>
+    <li><strong>L'appli fait les calculs ; elle ne remplace pas le conseil d'un professionnel</strong> sur votre situation. Vérifiez vos chiffres avant de les déclarer.</li>
+  </ul>
+
+  <h2>Inscription et, plus tard, paiement</h2>
+  <p>Le formulaire d'inscription de la page d'accueil n'est pas encore ouvert. Il n'enverra que votre prénom, votre nom, votre adresse électronique et votre accord pour la lettre d'information, jamais vos chiffres. Quand le paiement sera ouvert, il se fera sur la page de paiement d'un prestataire agréé : votre numéro de carte ne passera jamais par notre site. Vous recevrez un code d'accès à coller dans l'appli, vérifié sur votre ordinateur. Cette page sera mise à jour avant.</p>
+
+  <h2>Signaler un problème de sécurité</h2>
+  <p>Écrivez à <span class="a-completer">[adresse de signalement, une fois créée]</span>. Merci de ne pas publier le détail d'une faille avant que nous ayons pu la corriger.</p>
+
+  <p><a href="./">← Retour à l'accueil</a> · <a href="mentions-legales.html">Mentions légales</a></p>
+</main>
+
+<footer class="s-pied">
+  <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr</p>
+  <p>© 2026 LMNP pas à pas — tous droits réservés · <a href="securite.html" aria-current="page">Sécurité</a> · <a href="mentions-legales.html">Mentions légales</a></p>
+</footer>
+</body>
+</html>

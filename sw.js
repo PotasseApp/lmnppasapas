@@ -13,6 +13,7 @@ const FICHIERS = [
   './index.html',
   './app.html',
   './mentions-legales.html',
+  './securite.html',
   './css/site.css',
   './js/site.js',
   './js/simulateur.js',

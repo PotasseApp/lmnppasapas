@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const existe = (f) => fs.existsSync(new URL('../' + f, import.meta.url));
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const PAGES = ['app.html', 'index.html', 'mentions-legales.html'];
+const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'securite.html'];
 
 /** « default-src 'self'; img-src 'self' » → Map { 'default-src' → ['\'self\''], … } */
 function directives(csp) {
@@ -52,6 +52,8 @@ test('S-13 / H-4 : chaque page porte une politique stricte, resserrée par rappo
     }
   }
   assert.deepEqual(directives(cspMeta(lire('mentions-legales.html'))).get('script-src'), ["'none'"], 'mentions légales : aucun script');
+  assert.deepEqual(directives(cspMeta(lire('securite.html'))).get('script-src'), ["'none'"], 'page Sécurité : aucun script');
+  assert.deepEqual(directives(cspMeta(lire('securite.html'))).get('connect-src'), ["'none'"], 'page Sécurité : aucune connexion');
   for (const nom of ['worker-src', 'manifest-src', 'script-src']) assert.deepEqual(directives(cspMeta(lire('app.html'))).get(nom), ["'self'"], `app.html : ${nom}`);
 });
 
@@ -210,7 +212,7 @@ test('H-5 : la publication ne contient que les fichiers du site, avec leurs empr
       assert.ok(!/^(package\.json|README\.md|SECURITY\.md|LICENSE|\.gitignore|eslint\.config\.mjs)$/.test(c), `fichier du dépôt publié : ${c}`);
     }
     // Tout ce dont le site a besoin.
-    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
+    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
       'fonts/outfit-latin-700-normal.woff2', 'fonts/OFL-Outfit.txt', 'icons/icone-192.png', 'icons/icone-masquable-512.png']) assert.ok(chemins.includes(c), `absent de la publication : ${c}`);
     // Copie exacte, et empreintes vérifiables.
     const sommes = fs.readFileSync(path.join(sortie, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => l.split('  '));

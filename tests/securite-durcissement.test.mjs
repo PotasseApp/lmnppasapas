@@ -187,7 +187,7 @@ test('S-8 : le PDF d\'une quittance ordinaire est identique, octet pour octet, �
 test('S-17 : aucun caractère invisible ou de direction écrit brut dans le code', () => {
   const INTERDITS = /[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]/;
   const dossiers = ['js', 'js/vues', 'tests', 'scripts'];
-  const fichiers = ['sw.js', 'app.html', 'index.html', 'mentions-legales.html', 'manifest.webmanifest'];
+  const fichiers = ['sw.js', 'app.html', 'index.html', 'mentions-legales.html', 'securite.html', 'manifest.webmanifest'];
   for (const dir of dossiers) {
     if (!fs.existsSync(new URL('../' + dir, import.meta.url))) continue;
     for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) if (/[.](m?js|py)$/.test(f)) fichiers.push(dir + '/' + f);
