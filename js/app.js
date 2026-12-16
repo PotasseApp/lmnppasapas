@@ -361,7 +361,7 @@ function vueLiasse() {
 // FEC : produit seulement si le dossier est prêt ; sinon, la raison est dite. Messages écrits par textContent.
 function telechargerFEC() {
   const zone = $('#fec-message');
-  const f = genererFEC(store.dossier);
+  let f;
   const dire = (titre, liste, classe) => {
     zone.hidden = false;
     zone.className = `carte-corps fec-message ${classe}`;
@@ -375,6 +375,10 @@ function telechargerFEC() {
       zone.append(ul);
     }
   };
+  try { f = genererFEC(store.dossier); } catch (e) {
+    console.error(e);
+    return dire('Le FEC n\'a pas pu être produit : une incohérence a été détectée dans le dossier. Rien n\'a été téléchargé ; signalez-nous ce dossier.', [], 'encart jaune');
+  }
   if (!f.ok) return dire('Le FEC n\'est pas encore prêt :', f.erreurs, 'encart jaune');
   const url = URL.createObjectURL(new Blob([f.texte], { type: 'text/plain;charset=utf-8' }));
   const a = document.createElement('a');

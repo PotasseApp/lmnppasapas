@@ -1509,7 +1509,7 @@
       ["2042-C-PRO","5NY",239],
       ["2042-C-PRO","5GA à 5GJ",0]
     ],
-    "empreintes": {"calcul":"1b89caa18cc24395745039317008e632bea439fba08b2e9e68556842dd8a6ce7","liasse":"38f9acb1e3b33b17883d7fddecad99d666b8f952f8e7d056d05dea70eb85395f","controles":"7585c1f0520660b7251c1002a726b243bc520bd6603cca950e2ad50828362dbc","valeurs":"eba40ad8acf84899058fc288fbc90297b1c9584cfd2b490c5e7a77636f75b3f7","formulaires":"55e52d1a517ccd05bf8e97c22ca0fdbe08b71a6cf7b0689e934310beb3b53578","categories":"11b1f4e3b41556eab5bc0d1a60818062a446e396c3dcba33b9eb15a0b40f748c","avis":"d6defdcf014da0369b97bc2153b975b8cddbce1d763fdeeac2d8b0a5e793af4f"}
+    "empreintes": {"calcul":"2b7ff7edd47aac63c3f3e037b0a74b1ddbcfa8b1c73a9862576d640db59cad13","liasse":"38f9acb1e3b33b17883d7fddecad99d666b8f952f8e7d056d05dea70eb85395f","controles":"eebfe85ff314d8916ad5e46dad29a1c852e19578b8f13cc219a64b5491c28413","valeurs":"eba40ad8acf84899058fc288fbc90297b1c9584cfd2b490c5e7a77636f75b3f7","formulaires":"55e52d1a517ccd05bf8e97c22ca0fdbe08b71a6cf7b0689e934310beb3b53578","categories":"11b1f4e3b41556eab5bc0d1a60818062a446e396c3dcba33b9eb15a0b40f748c","avis":"d6defdcf014da0369b97bc2153b975b8cddbce1d763fdeeac2d8b0a5e793af4f"}
   },
   "ecart-arrondi": {
     "liasse": [

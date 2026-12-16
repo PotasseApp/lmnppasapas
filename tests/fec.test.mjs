@@ -14,7 +14,7 @@ function dossier() {
     brut: 150000, amort: 10000, capitaux: 99500, emprunt: 40000, ard: 300, deficit: 0, alur: 0, pv: 2000, deficits: [],
     bilan: { clients: 0, creances: 0, dispo: 500, cca: 0, depot: 1000, fournisseurs: 0, autresDettes: 0, pca: 0 },
   };
-  d.cloture = { clients: 650, creances: null, dispo: 1200, cca: 120, depot: null, fournisseurs: 180, autresDettes: null, pca: 0 };
+  d.cloture = { clients: 650, creances: null, dispo: 1200, cca: 120, depot: 1700, fournisseurs: 180, autresDettes: null, pca: 0 };
   d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 3700; d.optionSuperSimplifiee = false;
   d.immos = [
     { id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: '2022-03-01', valeur: 30000, duree: 0, cumulDebut: 0 },
@@ -130,4 +130,98 @@ test('les libellés ne cassent jamais une ligne (tabulation, retour à la ligne)
   d.journal.push({ id: 'z', date: '2026-08-08', libelle: 'Ligne\tpiégée\r\navec|barre', categorie: 'entretien', montant: 10 });
   const f = genererFEC(d);
   for (const l of lignesFEC(f.texte)) assert.equal(l.length, 18);
+});
+
+// ---- Revue contradictoire : arrondis, cas limites, données hostiles.
+
+function simple() {
+  const d = dossierVide(2026);
+  d.bien.siret = SIRET; d.bien.courteDuree = 'non';
+  d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 0; d.optionSuperSimplifiee = false;
+  d.reprise = { ...d.reprise, brut: 0, amort: 0, capitaux: 0, emprunt: 0, bilan: { clients: 0, creances: 0, dispo: 0, cca: 0, depot: 0, fournisseurs: 0, autresDettes: 0, pca: 0 } };
+  d.cloture = { ...d.cloture, dispo: 0 };
+  return d;
+}
+
+test('arrondis de la liasse : un dossier juste n\'est jamais refusé pour quelques centimes', () => {
+  const d = simple();
+  d.journal.push(
+    { id: 'a', date: '2026-02-01', libelle: 'Loyer', categorie: 'loyers', montant: 100.5 },
+    { id: 'b', date: '2026-02-02', libelle: 'Divers', categorie: 'autres_produits', montant: 10.5 },
+    { id: 'c', date: '2026-02-03', libelle: 'Entretien', categorie: 'entretien', montant: 10.49 },
+    { id: 'e', date: '2026-02-04', libelle: 'TF', categorie: 'taxe_fonciere', montant: 10.49 },
+  );
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+});
+
+test('emprunt : à-nouveau au centime, capital restant dû de la banque retenu (écart passé en capital)', () => {
+  const d = dossier();
+  d.reprise.emprunt = 40000.49;
+  d.emprunt.crdBanque = 36399.99; // calcul : 40 000,49 − 12 × 300,11 = 36 399,17 ; banque à moins d'1 €
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  assert.equal(-f.soldes['164000'], 3639999);
+  assert.ok(f.ecritures.some((e) => /Ajustement du capital restant du/.test(e.lib)));
+});
+
+test('une vraie erreur reste détectée (charge de 50 € sortie de la banque en trop)', () => {
+  const d = dossier();
+  const f = genererFEC(d);
+  const s = { ...f.soldes, 606100: (f.soldes['606100'] || 0) + 5000, 512000: f.soldes['512000'] - 5000 };
+  const e = controleFEC(s, calculer(d).valeurs);
+  assert.ok(e.some((x) => /242/.test(x)) && e.some((x) => /Banque/.test(x)), e.join(' / '));
+});
+
+test('échéances saisies sans emprunt : alerte, pas d\'emprunt négatif en silence', () => {
+  const d = simple();
+  for (let m = 0; m < 12; m++) d.emprunt.mois[m] = { capital: 300, interets: 50, assurance: 0 };
+  const r = calculer(d);
+  assert.ok(r.controles.some((c) => c.niveau === 'alerte' && c.titre === 'Emprunt sans capital de départ'));
+  assert.equal(genererFEC(d).ok, false);
+});
+
+test('bien totalement amorti jeté : bilan équilibré, sans écart de 1 €', () => {
+  const d = simple();
+  d.reprise.brut = 37588; d.reprise.amort = 19754;
+  d.immos = [
+    { id: 'a', designation: 'Gros œuvre', poste: 'constructions', miseEnService: '2020-01-01', valeur: 20802.27, duree: 43, cumulDebut: 2967.52 },
+    { id: 'b', designation: 'Agencements', poste: 'constructions', miseEnService: '2010-01-01', valeur: 16786.17, duree: 10, cumulDebut: 16786.17, sortie: '2026-05-15', prixSortie: 0 },
+  ];
+  const v = calculer(d).valeurs;
+  assert.equal(v.poste.constructions.dim, v.poste.constructions.dimAmo);
+});
+
+test('bien acheté et jeté la même année : présent en augmentation et en diminution', () => {
+  const d = simple();
+  d.immos = [{ id: 'x', designation: 'Petit meuble', poste: 'autres', miseEnService: '2026-01-01', valeur: 600, duree: 1, cumulDebut: 0, sortie: '2026-12-31', prixSortie: 0 }];
+  const v = calculer(d).valeurs;
+  assert.equal(v.acq, 600); assert.equal(v.dim, 600); assert.equal(v.dimAmo, 600);
+});
+
+test('libellé vide ou piégé : libellé de la catégorie, caractères invisibles retirés', () => {
+  const d = dossier();
+  d.journal.push({ id: 'v', date: '2026-03-03', libelle: ' \u0001 ', categorie: 'entretien', montant: 20 },
+    { id: 'w', date: '2026-03-04', libelle: 'EDF\u0085facture\u202Exy', categorie: 'energie', montant: 21 });
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  assert.ok(!/[\u0080-\u009f\u200b-\u200f\u202a-\u202e]/.test(f.texte));
+  assert.ok(f.ecritures.every((e) => e.lib.length > 0));
+});
+
+test('catégorie « constructor » (fichier piégé) : refusée comme inconnue, sans plantage', () => {
+  const d = dossier();
+  d.journal.push({ id: 'p', date: '2026-03-05', libelle: 'x', categorie: 'constructor', montant: 10 });
+  const f = genererFEC(d);
+  assert.equal(f.ok, false);
+  assert.ok(f.erreurs.some((x) => /sans catégorie/.test(x)));
+});
+
+test('solde bancaire du 31 décembre non saisi : le FEC le demande', () => {
+  const d = simple();
+  d.cloture.dispo = null;
+  d.journal.push({ id: 'a', date: '2026-02-01', libelle: 'Loyer', categorie: 'loyers', montant: 500 });
+  const f = genererFEC(d);
+  assert.equal(f.ok, false);
+  assert.ok(f.erreurs.some((x) => /Solde bancaire au 31 décembre/.test(x)));
 });

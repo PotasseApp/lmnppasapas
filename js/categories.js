@@ -29,7 +29,8 @@ export const CATEGORIES = [
   { id: 'depot_garantie', label: 'Dépôt de garantie (reçu ou rendu)', type: 'hors_resultat', ligne: null, plafond39C: false, reintegree: false, aide: 'Ni recette ni dépense : noté pour mémoire, sans effet sur le résultat.' },
 ];
 
-export const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+// Sans prototype : une catégorie « constructor » ou « __proto__ » venue d'un fichier ou d'un collage n'existe pas.
+export const CAT = Object.freeze(Object.assign(Object.create(null), Object.fromEntries(CATEGORIES.map((c) => [c.id, c]))));
 
 /**
  * « ligne » d'une catégorie : identifiant interne du regroupement (numéro de ligne du 2033-B au millésime 2026, stable

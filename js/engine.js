@@ -185,18 +185,27 @@ export function calculer(dossier) {
     const sorti = (i) => i.statut === 'sorti';
     const sum = (f) => de.reduce((t, i) => t + (Number(f(i)) || 0), 0);
     const ancien = (i) => i.statut === 'ancien' || (sorti(i) && lireDate(i.miseEnService) && cle(lireDate(i.miseEnService)) < cle({ a: dossier.annee, m: 1, j: 1 }));
-    const aSorti = de.some(sorti), aAcquis = de.some((i) => i.statut === 'acquis');
+    // Entré dans l'exercice : acheté cette année, y compris un bien acheté puis sorti la même année.
+    const neuf = (i) => i.statut === 'acquis' || (sorti(i) && !ancien(i));
+    const aSorti = de.some(sorti), aAcquis = de.some(neuf);
     const brutDeb = arrondi(sum((i) => (ancien(i) ? i.valeur : 0)));
     const brutFin = arrondi(sum((i) => (i.statut === 'ancien' || i.statut === 'acquis' ? i.valeur : 0)));
     let aug, dim;
     if (!aSorti) { dim = 0; aug = brutFin - brutDeb; }
     else if (!aAcquis) { aug = 0; dim = brutDeb - brutFin; }
-    else { aug = arrondi(sum((i) => (i.statut === 'acquis' ? i.valeur : 0))); dim = brutDeb + aug - brutFin; }
+    else { aug = arrondi(sum((i) => (neuf(i) ? i.valeur : 0))); dim = brutDeb + aug - brutFin; }
     const amoDeb = arrondi(sum((i) => (i.statut !== 'futur' ? i.cumulDebut : 0)));
-    const amoFin = arrondi(sum((i) => (sorti(i) || i.statut === 'futur' ? 0 : i.cumulFin)));
+    let amoFin = arrondi(sum((i) => (sorti(i) || i.statut === 'futur' ? 0 : i.cumulFin)));
     let dot, dimAmo;
     if (!aSorti) { dimAmo = 0; dot = amoFin - amoDeb; }
-    else { dot = arrondi(sum((i) => (i.statut !== 'futur' ? i.dotation : 0))); dimAmo = amoDeb + dot - amoFin; }
+    else {
+      // Seuls les biens totalement amortis sortent (valeur nette nulle) : les amortissements qui sortent égalent la
+      // valeur brute qui sort, à l'euro. Sinon le bilan perd ±1 € d'arrondi. L'écart d'arrondi va au cumul de fin
+      // (la dotation, déductible, reste la somme exacte des dotations).
+      dot = arrondi(sum((i) => (i.statut !== 'futur' ? i.dotation : 0)));
+      dimAmo = dim;
+      amoFin = amoDeb + dot - dimAmo;
+    }
     poste[p] = { brutDeb, brutFin, dim, aug, amoDeb, amoFin, dimAmo, dot };
     // Premier exercice au régime réel (après le micro-BIC) : pas de bilan précédent. Le 2033-C part de 0 ; les biens
     // déjà en location entrent en « augmentations », avec les amortissements de la période micro (présentation des
@@ -417,8 +426,10 @@ function controler(dossier, v, lignes, immos, RG) {
   if (B.debutActivite && (!da || da.a > v.annee)) add('alerte', 1, "Début d'activité", "Date de début d'activité illisible ou postérieure à l'année du dossier.");
 
   const nEch = dossier.emprunt.mois.filter((m) => m.capital !== null && m.capital !== '').length;
-  const aEmprunt = (Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0;
-  if (aEmprunt) {
+  const aEmprunt = (Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0 || v.capRemb !== 0;
+  const sansDepart = aEmprunt && !((Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0);
+  if (sansDepart) add('alerte', 4, 'Emprunt sans capital de départ', `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`, 2);
+  else if (aEmprunt) {
     add(nEch < 12 ? 'verifier' : 'ok', 4, 'Échéances de l\'emprunt', `${nEch} mois sur 12 renseignés.`);
     const b = dossier.emprunt.crdBanque;
     if (v.crdCalcule < 0) add('alerte', 4, 'Capital restant dû', 'Le capital remboursé dépasse le capital dû au 1er janvier.');
@@ -443,7 +454,7 @@ function controler(dossier, v, lignes, immos, RG) {
   else if (v.prelev > v.p232 + Math.max(0, -v.remb)) add('verifier', 6, 'Prélèvements de l\'exploitant', `Prélèvements de ${fmt(v.prelev)}, plus que les loyers de l'année : vérifiez le solde bancaire et les autres postes au 31 décembre.`);
   const mvtDepot = lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie' && Number(l.montant)).length;
   const depotInchange = (dossier.cloture?.depot === null || dossier.cloture?.depot === undefined || dossier.cloture?.depot === '');
-  if (mvtDepot && depotInchange) add('verifier', 6, 'Dépôt de garantie au 31 décembre', `${mvtDepot} mouvement(s) de dépôt de garantie dans le journal : indiquez le dépôt détenu au 31 décembre (étape 2, « Autres postes du bilan »).`, 2);
+  if (mvtDepot && depotInchange) add('alerte', 6, 'Dépôt de garantie au 31 décembre', `${mvtDepot} mouvement(s) de dépôt de garantie dans le journal : indiquez le dépôt détenu au 31 décembre (étape 2, « Autres postes du bilan »).`, 2);
   if (v.r318 + v.ard_use > 0) add('verifier', 6, 'Amortissements limités (art. 39 C)', `Plafond ${fmt(v.plaf)} · non déduits cette année ${fmt(v.r318)} · amortissements reportés utilisés ${fmt(v.ard_use)}${v.alur_use ? ` · fonds ALUR utilisé ${fmt(v.alur_use)}` : ''}. Gardez l'état de suivi.`);
   add(v.rf < 0 ? 'verifier' : 'ok', 6, 'Résultat fiscal', v.rf < 0 ? `Déficit de ${fmt(-v.rf)} : reportable 10 ans sur les seuls bénéfices de location meublée non professionnelle.` : `Bénéfice de ${fmt(v.rf)}.`);
   add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? 'À indiquer une fois (voir la case en tête de votre dernière 2031).' : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
