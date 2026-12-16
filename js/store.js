@@ -180,7 +180,9 @@ export function normaliser(brut, avis = []) {
     loyer: nb(q.loyer) ?? 0, charges: nb(q.charges) ?? 0, paiement: date(q.paiement), emise: date(q.emise),
     lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
     fichier: txt(q.fichier, 500),
-    ...(nb(q.aRecevoir) > 0 ? { aRecevoir: nb(q.aRecevoir) } : {}),
+    // « À recevoir » (J-6) : seulement pour un paiement daté d'une année postérieure au mois, au plus loyer + charges.
+    ...(nb(q.aRecevoir) > 0 && date(q.paiement) && typeof q.mois === 'string' && date(q.paiement).slice(0, 4) > q.mois.slice(0, 4)
+      ? { aRecevoir: Math.min(nb(q.aRecevoir), (nb(q.loyer) ?? 0) + (nb(q.charges) ?? 0)) } : {}),
   })).filter((q) => q.mois && !moisVus.has(q.mois) && moisVus.add(q.mois));
   // Montants d'une quittance : mêmes bornes qu'à la saisie (loyer de 0 à 1 000 000 € exclus/inclus, charges de 0 à 1 000 000 €).
   // Une quittance « déjà émise » venue d'un fichier ne peut pas porter un montant que l'appli aurait refusé (S-8).

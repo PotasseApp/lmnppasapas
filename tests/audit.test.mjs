@@ -258,31 +258,46 @@ test('G.14 / G.16 : pas de « -0 », fonds ALUR utilisé jamais négatif', () =>
   assert.equal(calculer(d).valeurs.alur_use, 0);
 });
 
-test('J-6 : loyer de décembre payé en janvier = loyer à recevoir au 31/12, pas une ligne de l\'an prochain', async () => {
+test('J-6 : loyer de décembre payé en janvier : rien au journal, rien de modifié d\'office, contrôle de la case 068', async () => {
   const { valider } = await import('../js/quittances.js');
-  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, reprise: { bilan: { clients: 300 } },
+  const base = (extra = {}) => normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, ...extra,
     journal: Array.from({ length: 11 }, (_, i) => ({ id: 'l' + i, date: `2026-${String(i + 1).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 650 })) });
+  // Cas simple : la quittance note 690 € à recevoir, ne touche ni au journal ni à la case de clôture.
+  const d = base();
   const r = valider(d, { mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-05' }, { uid: () => 'q1' });
-  assert.equal(r.ajoutees.length, 0, 'rien au journal');
-  assert.equal(d.cloture.clients, 990, 'ouverture 300 + 690 à recevoir');
-  const v = calculer(d).valeurs;
-  assert.equal(v.moisLoyer, 12);
-  assert.equal(v.recettes, 11 * 650 + 690);
-  // Revalider la même quittance ne compte pas deux fois.
-  valider(d, { mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-06' }, { uid: () => 'q2' });
-  assert.equal(d.cloture.clients, 990);
-  // Rechargement : la créance et la quittance sont relues telles quelles.
-  const d2 = normaliser(JSON.parse(JSON.stringify(d)));
-  assert.equal(d2.quittances[0].aRecevoir, 690);
-  assert.equal(calculer(d2).valeurs.recettes, 11 * 650 + 690);
+  assert.equal(r.ajoutees.length, 0);
+  assert.equal(r.quittance.aRecevoir, 690);
+  assert.equal(d.cloture.clients, null, 'la case 068 reste au bailleur');
+  let res = calculer(d);
+  assert.equal(res.valeurs.moisLoyer, 12);
+  assert.ok(res.controles.some((c) => c.titre === 'Loyers à recevoir' && c.niveau === 'verifier'), 'contrôle tant que la case est vide');
+  d.cloture.clients = 690;
+  res = calculer(d);
+  assert.ok(!res.controles.some((c) => c.titre === 'Loyers à recevoir'));
+  assert.equal(res.valeurs.recettes, 11 * 650 + 690);
+  // B1 : une ligne de décembre déjà au journal est reprise ; rien à recevoir, rien en double.
+  const d2 = base(); d2.journal.push({ id: 'dec', date: '2026-12-05', libelle: 'Loyer', categorie: 'loyers', montant: 650, justificatif: '', remarque: '' });
+  const r2 = valider(d2, { mois: '2026-12', loyer: 650, charges: 0, paiement: '2027-01-05' }, { uid: () => 'q2' });
+  assert.deepEqual(r2.quittance.lignes, ['dec']);
+  assert.equal(r2.quittance.aRecevoir, undefined);
+  assert.equal(calculer(d2).valeurs.recettes, 12 * 650);
+  // B2 : créance d'ouverture et case de clôture vide → contrôle « à vérifier ».
+  const d3 = base({ reprise: { bilan: { clients: 650 } } });
+  assert.ok(calculer(d3).controles.some((c) => c.titre === 'Loyers à recevoir du 1er janvier'));
+  // m1 : « à recevoir » relu seulement pour un paiement de l'année suivante, plafonné.
+  const lu = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, quittances: [{ id: 'a', mois: '2026-11', loyer: 650, charges: 0, paiement: '2026-11-05', aRecevoir: 999999 }, { id: 'b', mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-05', aRecevoir: 999999 }] });
+  assert.equal(lu.quittances[0].aRecevoir, undefined);
+  assert.equal(lu.quittances[1].aRecevoir, 690);
 });
 
 test('J-40 / J-31 / J-32 : quittance refusée pour un paiement partiel ; montants des Réglages lus comme ailleurs', async () => {
-  const { verifier } = await import('../js/quittances.js');
+  const { verifier, avertissementPaiement } = await import('../js/quittances.js');
   const { verifierReglage } = await import('../js/recurrences.js');
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, gestion: { loyerHC: 650, charges: 40 } });
-  assert.match(verifier(d, { mois: '2026-03', loyer: 400, charges: 40, paiement: '2026-03-05' }).join(' '), /Paiement partiel/);
-  assert.deepEqual(verifier(d, { mois: '2026-03', loyer: 650, charges: 40, paiement: '2026-03-05' }), []);
+  // I8 : un loyer plus bas que celui des Réglages n'est plus refusé : avertissement à confirmer (prorata, révision…).
+  assert.deepEqual(verifier(d, { mois: '2026-03', loyer: 400, charges: 40, paiement: '2026-03-05' }), []);
+  assert.match(avertissementPaiement(d, { loyer: 400 }), /paiement partiel/);
+  assert.equal(avertissementPaiement(d, { loyer: 650 }), '');
   assert.equal(verifierReglage('montant', '1.810').valeur, 1810);
   assert.match(verifierReglage('montant', '-100').msg, /négatif/);
 });

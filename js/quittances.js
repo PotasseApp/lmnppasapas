@@ -51,14 +51,19 @@ export function verifier(d, { mois, loyer, charges, paiement }) {
   if (!(Number(loyer) > 0) || Number(loyer) > 1e6) p.push('Indiquez le loyer hors charges encaissé.');
   if (charges !== null && charges !== '' && (Number(charges) < 0 || Number(charges) > 1e6 || !Number.isFinite(Number(charges)))) p.push('Le montant des charges est incorrect.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paiement || '')) p.push('Indiquez la date à laquelle le locataire a payé.');
-  // J-40 : une quittance atteste un paiement COMPLET. Pour un paiement partiel, la loi prévoit un reçu
-  // (loi du 6 juillet 1989, art. 21). Comparaison avec le loyer et les charges indiqués dans les Réglages.
-  // Seul le loyer hors charges est comparé : la façon de payer les charges varie (provision, forfait, à part).
-  const G = d.gestion || {}, duL = Number(G.loyerHC) || 0;
-  if (duL > 0 && Number(loyer) > 0 && Number(loyer) < duL - 0.005) {
-    p.push(`Paiement partiel : ${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(loyer))} € de loyer reçus pour ${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(duL)} € dus (Réglages). Une quittance ne se délivre que pour un paiement complet ; pour un paiement partiel, la loi prévoit un reçu. Si le loyer a changé, mettez à jour les Réglages.`);
-  }
   return p;
+}
+
+/**
+ * J-40 : une quittance atteste un paiement COMPLET ; pour un paiement partiel, la loi prévoit un reçu (loi du
+ * 6 juillet 1989, art. 21). Le loyer reçu est comparé à celui des Réglages. Ce n'est qu'un avertissement : un mois au
+ * prorata (entrée ou sortie), une révision de loyer ou un second logement expliquent un écart légitime.
+ */
+export function avertissementPaiement(d, { loyer }) {
+  const duL = Number(d.gestion?.loyerHC) || 0;
+  if (!(duL > 0) || !(Number(loyer) > 0) || Number(loyer) >= duL - 0.005) return '';
+  const f = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
+  return `Le loyer reçu (${f(Number(loyer))} €) est inférieur au loyer indiqué dans les Réglages (${f(duL)} €).\n\nUne quittance ne se délivre que pour un paiement complet : pour un paiement partiel, la loi prévoit un reçu.\n\nC'est bien le loyer complet de ce mois (mois au prorata, loyer révisé, autre logement) ?`;
 }
 
 /** Nom de fichier sûr : « Quittance 2026-01 Dupont.pdf ». */
@@ -78,26 +83,21 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   const q = { id: uid(), mois: saisie.mois, loyer: arrondi2(saisie.loyer), charges: arrondi2(saisie.charges || 0), paiement: saisie.paiement, emise: aujourdhui, lignes: [] };
   d.journal = d.journal || [];
   const ajoutees = [], reprises = [], ecarts = [];
-  // J-6 : loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Au régime réel, il est
-  // acquis à l'exercice : il ne va pas au journal (rien n'est encore arrivé sur le compte) mais s'ajoute aux loyers
-  // à recevoir au 31/12 (case 068). L'an prochain, son encaissement solde cette créance.
+  // J-6 : loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Il appartient à
+  // l'exercice, mais rien n'est arrivé sur le compte au 31/12 : la quittance n'ajoute pas de ligne au journal et
+  // note le montant « à recevoir ». Elle ne modifie JAMAIS la case de clôture « Loyers à recevoir » (case 068) :
+  // le bailleur la remplit lui-même à l'étape 2 ; un contrôle compare les deux. Une ligne déjà présente dans le mois
+  // (récurrence, saisie) est reprise comme d'habitude : rien en double.
   const apres = Number(String(q.paiement).slice(0, 4)) > Number(d.annee);
-  const ancienne = (d.quittances || []).find((x) => x.mois === q.mois);
-  d.cloture = d.cloture || {};
-  // Case de clôture vide = même montant qu'à l'ouverture (convention de l'étape 2) : on part de ce montant-là.
-  const clientsActuels = () => (d.cloture.clients === null || d.cloture.clients === undefined || d.cloture.clients === '') ? (Number(d.reprise?.bilan?.clients) || 0) : (Number(d.cloture.clients) || 0);
-  if (ancienne && ancienne.aRecevoir > 0) d.cloture.clients = arrondi2(Math.max(0, clientsActuels() - ancienne.aRecevoir));
-  if (apres) {
-    q.aRecevoir = arrondi2(q.loyer + q.charges);
-    d.cloture.clients = arrondi2(clientsActuels() + q.aRecevoir);
-  }
   const dansLeMois = (l) => typeof l.date === 'string' && l.date.slice(0, 7) === q.mois;
   for (const [categorie, montant, libelle] of [['loyers', q.loyer, 'Loyer'], ['charges_refact', q.charges, 'Charges']]) {
-    if (!(montant > 0) || apres) continue;
+    if (!(montant > 0)) continue;
     const existante = d.journal.find((l) => l.categorie === categorie && dansLeMois(l));
     if (existante) {
       q.lignes.push(existante.id); reprises.push(existante);
       if (arrondi2(existante.montant) !== montant) ecarts.push({ libelle: existante.libelle, journal: arrondi2(existante.montant), quittance: montant });
+    } else if (apres) {
+      q.aRecevoir = arrondi2((q.aRecevoir || 0) + montant);
     } else {
       const l = { id: uid(), date: q.paiement, libelle: `${libelle} — ${nomMois(q.mois)}`, categorie, montant, justificatif: '', remarque: 'Quittance émise' };
       d.journal.push(l); q.lignes.push(l.id); ajoutees.push(l);
