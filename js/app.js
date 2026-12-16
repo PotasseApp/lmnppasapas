@@ -434,8 +434,11 @@ function rendre() {
   else rendreAside();
   $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${store.dossier.bien.nom || 'Nouveau dossier'}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
-  $('#btn-enregistrer').title = store.modifie ? 'Des modifications ne sont pas encore enregistrées dans votre fichier' : 'Dossier enregistré';
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  // La disquette dit aussi quand a eu lieu le dernier enregistrement (infobulle et lecteurs d'écran).
+  const etatDisquette = store.modifie ? 'modifications non enregistrées' : (heure ? `dernier enregistrement à ${heure}` : 'rien à enregistrer');
+  $('#btn-enregistrer').title = `Enregistrer sur mon ordinateur (${etatDisquette})`;
+  $('#btn-enregistrer').setAttribute('aria-label', `Enregistrer sur mon ordinateur, ${etatDisquette}`);
   $('#etat-sauvegarde').textContent = store.erreurAuto
     || (store.auto ? (store.modifie ? 'Enregistrement…' : `Enregistré automatiquement dans ${store.nomFichier}${heure ? ' à ' + heure : ''}.`)
     : (store.modifie ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Enregistrez votre dossier une fois : ensuite, tout s\'enregistre automatiquement (Chrome, Edge).')
