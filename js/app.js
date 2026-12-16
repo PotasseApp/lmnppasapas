@@ -12,6 +12,7 @@ import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
+import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
 
@@ -219,7 +220,7 @@ function vueJournal() {
         : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
-  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button>') + `
+  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
@@ -714,6 +715,7 @@ document.addEventListener('click', (e) => {
       (i) => (i.designation || i.valeur ? `Supprimer le bien « ${i.designation || 'sans nom'} »${typeof i.valeur === 'number' ? ' (' + euros(i.valeur, 2) + ')' : ''} ? Son amortissement et son cumul disparaissent du dossier.` : ''));
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
+  if (b.id === 'import-releve') return ouvrirReleve();
   if (b.dataset.logement !== undefined && b.classList.contains('bien-onglet')) {
     logementActif = b.dataset.logement;
     rendre();

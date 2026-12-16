@@ -552,3 +552,15 @@ html.cadre-inconnu body { display: none !important; }
 .emp-lu input { width: 24px; height: 24px; flex: none; }
 #emp-valider:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 600px) { .emp-c { grid-template-columns: 1fr; gap: 4px; } .emp-c .niveau { justify-self: start; } }
+
+/* ---- Étape 3 : import du relevé bancaire */
+.dlg-releve { width: min(1100px, calc(100vw - 32px)); }
+.entete-actions { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+.rel-ou { margin-top: 16px; }
+#rel-fichier { min-height: 36px; font: inherit; }
+#rel-texte { width: 100%; box-sizing: border-box; min-height: 160px; font: 13px/1.45 ui-monospace, Consolas, monospace; padding: 10px 12px; border: 1px solid var(--brume); border-radius: 8px; resize: vertical; white-space: pre; overflow-x: auto; }
+.rel-ops select { min-height: 36px; max-width: 320px; font: inherit; font-size: 14px; }
+.rel-note { display: block; color: var(--gris); margin-top: 4px; }
+.rel-propose { display: inline-block; font-size: 12px; font-weight: 700; color: var(--canard); background: var(--fond); border-radius: 999px; padding: 2px 8px; }
+.rel-ops tr.rel-deja td, .rel-ops tr.rel-emprunt td { color: var(--gris); }
+#rel-valider:disabled { opacity: .45; cursor: not-allowed; }

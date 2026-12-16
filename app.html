@@ -101,6 +101,27 @@
     <button type="button" class="carte-depart" data-choix="zero"><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Non, je commence de zéro</strong><span>Première année au réel (micro-BIC avant, ou première location) : on vous explique quoi préparer et où le saisir.</span></button>
   </div>
 </dialog>
+<dialog class="dlg-boite dlg-emprunt dlg-releve" id="dlg-releve" aria-labelledby="t-releve">
+  <div class="dlg-tete"><h2 id="t-releve">Importer un relevé bancaire</h2><button type="button" class="dlg-fermer" data-fermer="dlg-releve" aria-label="Fermer sans rien changer">✕</button></div>
+  <div id="rel-saisie">
+    <ol class="emp-conseils">
+      <li>Sur le site de votre banque, exportez les opérations du compte de la location au format <strong>CSV</strong> ou <strong>OFX</strong> (parfois appelé « Money » ou « Quicken »). Ou copiez le tableau des opérations.</li>
+      <li>Choisissez le fichier, ou collez le tableau ci-dessous. Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
+      <li>L'appli vous montre ensuite chaque opération : déjà saisie, échéance d'emprunt, ou à ajouter. Vous choisissez ; rien n'est ajouté sans votre accord.</li>
+    </ol>
+    <label class="emp-etiquette" for="rel-fichier">Fichier de la banque (CSV, OFX)</label>
+    <input type="file" id="rel-fichier" accept=".csv,.ofx,.txt,.tsv,text/csv,text/plain">
+    <label class="emp-etiquette rel-ou" for="rel-texte">Ou tableau collé</label>
+    <textarea id="rel-texte" rows="8" spellcheck="false" autocomplete="off" maxlength="2000000" placeholder="Collez ici les opérations copiées depuis le site de la banque"></textarea>
+    <p class="nl-erreur" id="rel-erreur" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-releve">Annuler</button><button type="button" class="bouton plein" id="rel-lire">Lire le relevé</button></div>
+  </div>
+  <div id="rel-recap" hidden>
+    <div id="rel-contenu" aria-live="polite"></div>
+    <p class="nl-erreur" id="rel-erreur-valider" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">← Revenir au relevé</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
+  </div>
+</dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Coller le tableau d'amortissement</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">

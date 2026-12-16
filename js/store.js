@@ -364,6 +364,38 @@ export function modifier(chemin, valeur) {
   if (!enLot) changer();
 }
 
+/**
+ * Ajoute des lignes au journal d'un coup (import du relevé bancaire) : tout ou rien. Chaque ligne est vérifiée et
+ * reconstruite (date de l'année, catégorie connue, montant non nul, textes nettoyés, logement existant).
+ * Renvoie la liste des identifiants créés, ou null si une seule ligne est refusée (rien n'est écrit).
+ */
+export function ajouterLignesJournal(lignes) {
+  const d = store.dossier;
+  if (!Array.isArray(lignes) || !lignes.length || d.journal.length + lignes.length > 5000) return null;
+  const idsL = new Set((d.logements || []).map((l) => l.id));
+  const propres = [];
+  for (const l of lignes) {
+    const m = typeof l.montant === 'number' && Number.isFinite(l.montant) ? Math.round(l.montant * 100) / 100 : NaN;
+    if (!l || typeof l.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || Number(l.date.slice(0, 4)) !== d.annee) return null;
+    if (!CATEGORIES.some((c) => c.id === l.categorie) || !m || Math.abs(m) >= 1e9) return null;
+    if (l.logement && !idsL.has(l.logement)) return null;
+    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: '', remarque: txt(l.remarque, 500), logement: l.logement || '' });
+  }
+  d.journal.push(...propres);
+  changer();
+  return propres.map((l) => l.id);
+}
+
+/** Retire des lignes du journal par identifiant (annulation d'un import). Renvoie le nombre de lignes retirées. */
+export function retirerLignesJournal(ids) {
+  const a = new Set(Array.isArray(ids) ? ids : []);
+  const avant = store.dossier.journal.length;
+  store.dossier.journal = store.dossier.journal.filter((l) => !a.has(l.id));
+  const n = avant - store.dossier.journal.length;
+  if (n) changer();
+  return n;
+}
+
 let enLot = false;
 // Chemins qu'une écriture groupée peut viser : les montants de l'étape 4 (collage du tableau d'amortissement).
 const CHEMINS_LOT = [/^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/, /^emprunt\.crdBanque$/, /^foyer\.rembN1$/];

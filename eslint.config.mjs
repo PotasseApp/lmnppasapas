@@ -35,7 +35,7 @@ export default [
   {
     // Les 13 écritures innerHTML relues une à une par l'audit de décembre 2026 (toute donnée y passe par esc()).
     // Ici la règle avertit sans bloquer ; tests/securite-durcissement.test.mjs échoue si leur nombre augmente.
-    files: ['js/app.js', 'js/nouvelle-ligne.js', 'js/vues/justificatifs.js', 'js/emprunt-fenetre.js'],
+    files: ['js/app.js', 'js/nouvelle-ligne.js', 'js/vues/justificatifs.js', 'js/emprunt-fenetre.js', 'js/releve-fenetre.js'],
     rules: { 'no-unsanitized/property': 'warn' },
   },
   // Les tests contiennent exprès des charges d'attaque (« javascript:… ») et chargent les modules par un chemin calculé.
