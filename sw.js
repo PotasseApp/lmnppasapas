@@ -44,6 +44,7 @@ const FICHIERS = [
   './js/annee.js',
   './js/emprunt-collage.js',
   './js/emprunt-fenetre.js',
+  './js/fec.js',
   './js/deficits.js',
   './js/logements.js',
   './js/anti-cadrage.js',

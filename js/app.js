@@ -11,6 +11,7 @@ import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from '.
 import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
+import { genererFEC } from './fec.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
 
@@ -346,7 +347,36 @@ function vueLiasse() {
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
   </tbody></table></div></section>
+  <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2><button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button></div>
+    <p class="aide carte-corps">L'administration peut le demander en cas de contrôle : votre comptabilité au format officiel, à garder avec votre liasse. Il est fait à partir de ce que vous avez déjà saisi, rien à ajouter. Il ne s'envoie pas avec la déclaration.</p>
+    <div class="carte-corps fec-message" id="fec-message" role="status" hidden></div></section>
   <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">← Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
+}
+
+// FEC : produit seulement si le dossier est prêt ; sinon, la raison est dite. Messages écrits par textContent.
+function telechargerFEC() {
+  const zone = $('#fec-message');
+  const f = genererFEC(store.dossier);
+  const dire = (titre, liste, classe) => {
+    zone.hidden = false;
+    zone.className = `carte-corps fec-message ${classe}`;
+    zone.replaceChildren();
+    const p = document.createElement('p');
+    p.textContent = titre;
+    zone.append(p);
+    if (liste.length) {
+      const ul = document.createElement('ul');
+      for (const x of liste) { const li = document.createElement('li'); li.textContent = x; ul.append(li); }
+      zone.append(ul);
+    }
+  };
+  if (!f.ok) return dire('Le FEC n\'est pas encore prêt :', f.erreurs, 'encart jaune');
+  const url = URL.createObjectURL(new Blob([f.texte], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = f.nomFichier; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  dire(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, 'encart');
 }
 
 const VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueControles, vueLiasse];
@@ -731,6 +761,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'ouvrir-reprise') return $('#dlg-choix-reprise').showModal();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
+  if (b.id === 'telecharger-fec') return telechargerFEC();
   if (b.dataset.copie !== undefined) {
     const t = String(Number(b.dataset.copie));
     if (!navigator.clipboard) return toast(`Copie impossible dans ce navigateur : recopiez ${t}.`);

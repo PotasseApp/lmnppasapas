@@ -1,0 +1,133 @@
+// FEC : format officiel, équilibre, et soldes des comptes qui retombent sur la liasse.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculer, dossierVide } from '../js/engine.js';
+import { genererFEC, controleFEC, COLONNES, COMPTE_CATEGORIE } from '../js/fec.js';
+import { CATEGORIES } from '../js/categories.js';
+
+const SIRET = '12345678900011'; // fictif
+
+function dossier() {
+  const d = dossierVide(2026);
+  d.bien.nom = 'EXEMPLE Camille'; d.bien.siret = SIRET;
+  d.reprise = {
+    brut: 150000, amort: 10000, capitaux: 99500, emprunt: 40000, ard: 300, deficit: 0, alur: 0, pv: 2000, deficits: [],
+    bilan: { clients: 0, creances: 0, dispo: 500, cca: 0, depot: 1000, fournisseurs: 0, autresDettes: 0, pca: 0 },
+  };
+  d.cloture = { clients: 650, creances: null, dispo: 1200, cca: 120, depot: null, fournisseurs: 180, autresDettes: null, pca: 0 };
+  d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 3700; d.optionSuperSimplifiee = false;
+  d.immos = [
+    { id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: '2022-03-01', valeur: 30000, duree: 0, cumulDebut: 0 },
+    { id: 'c', designation: 'Gros œuvre', poste: 'constructions', miseEnService: '2022-03-01', valeur: 110000, duree: 50, cumulDebut: 7000 },
+    { id: 'm', designation: 'Mobilier', poste: 'autres', miseEnService: '2022-03-01', valeur: 10000, duree: 10, cumulDebut: 3000 },
+    { id: 'k', designation: 'Canapé', poste: 'autres', miseEnService: '2026-07-01', valeur: 1234.56, duree: 5, cumulDebut: 0 },
+  ];
+  for (let m = 1; m <= 12; m++) d.journal.push({ id: 'l' + m, date: `2026-${String(m).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 700, justificatif: 'q' });
+  d.journal.push(
+    { id: 'ch', date: '2026-01-05', libelle: 'Charges', categorie: 'charges_refact', montant: 50.25 },
+    { id: 'tf', date: '2026-10-01', libelle: 'TF', categorie: 'taxe_fonciere', montant: 900.4 },
+    { id: 'cfe', date: '2026-11-15', libelle: 'CFE', categorie: 'cfe', montant: 210 },
+    { id: 'ed', date: '2026-02-11', libelle: 'EDF', categorie: 'energie', montant: 45.67 },
+    { id: 'av', date: '2026-03-11', libelle: 'Avoir EDF', categorie: 'energie', montant: -12.3 },
+    { id: 'ca', date: '2026-07-01', libelle: 'Canapé', categorie: 'achat_amortissable', montant: 1234.56 },
+    { id: 'dg', date: '2026-01-02', libelle: 'Dépôt', categorie: 'depot_garantie', montant: 700 },
+    { id: 'pe', date: '2026-04-02', libelle: 'Vaisselle', categorie: 'petit_equipement', montant: 89.9 },
+    { id: 'am', date: '2026-05-02', libelle: 'Amende', categorie: 'non_deductible', montant: 35 },
+    { id: 'ap', date: '2026-06-02', libelle: 'Divers', categorie: 'autres_produits', montant: 60 },
+  );
+  for (let m = 0; m < 12; m++) d.emprunt.mois[m] = { capital: 300.11, interets: 90.07, assurance: 10 };
+  d.emprunt.crdBanque = 36398.68;
+  return d;
+}
+
+const lignesFEC = (texte) => texte.replace(/\r\n$/, '').split('\r\n').map((l) => l.split('\t'));
+
+test('dossier prêt : FEC produit, 18 colonnes, en-tête officiel, nom SIREN + FEC + date de clôture', () => {
+  const f = genererFEC(dossier());
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  assert.equal(f.nomFichier, '123456789FEC20261231.txt');
+  const L = lignesFEC(f.texte);
+  assert.deepEqual(L[0], COLONNES);
+  assert.equal(COLONNES.length, 18);
+  for (const l of L) assert.equal(l.length, 18);
+  for (const l of L.slice(1)) {
+    assert.match(l[3], /^2026\d{4}$/);
+    assert.match(l[11], /^\d+,\d{2}$/);
+    assert.match(l[12], /^\d+,\d{2}$/);
+    assert.ok(l[11] === '0,00' || l[12] === '0,00', 'une ligne est au débit ou au crédit');
+  }
+  // À-nouveaux en tête, numérotation continue.
+  assert.equal(L[1][0], 'AN');
+  const nums = [...new Set(L.slice(1).map((l) => Number(l[2])))];
+  assert.deepEqual(nums, nums.map((_, i) => i + 1));
+});
+
+test('chaque écriture est équilibrée, et le FEC dans son ensemble aussi', () => {
+  const f = genererFEC(dossier());
+  for (const e of f.ecritures) assert.equal(e.lignes.reduce((s, x) => s + x.debit - x.credit, 0), 0, e.lib);
+  assert.equal(Object.values(f.soldes).reduce((s, x) => s + x, 0), 0);
+});
+
+test('les soldes retombent sur la liasse, case par case', () => {
+  const d = dossier();
+  const f = genererFEC(d);
+  const v = calculer(d).valeurs;
+  assert.deepEqual(controleFEC(f.soldes, v), []);
+  assert.equal(f.soldes['512000'] / 100, v.clo.dispo);
+  assert.equal(-f.soldes['164000'] / 100, 36398.68);
+  assert.equal(f.soldes['411000'] / 100, 650);
+});
+
+test('ce qui n\'est pas une écriture de banque est dit : achat (étape 5), dépôt (bilan)', () => {
+  const f = genererFEC(dossier());
+  assert.ok(f.avertissements.some((x) => /achat amortissable/.test(x)));
+  assert.ok(f.avertissements.some((x) => /dépôt de garantie/.test(x)));
+  // Le canapé est passé une seule fois, depuis l'étape 5.
+  assert.equal(f.ecritures.filter((e) => /Canap/.test(e.lib)).length, 1);
+});
+
+test('un avoir (montant négatif) est passé en sens inverse', () => {
+  const f = genererFEC(dossier());
+  const av = f.ecritures.find((e) => e.lib === 'Avoir EDF');
+  assert.deepEqual(av.lignes.map((x) => [x.compte, x.debit, x.credit]), [['606100', 0, 1230], ['512000', 1230, 0]]);
+});
+
+test('dossier pas prêt : rien n\'est produit, et on dit pourquoi', () => {
+  const d = dossier(); d.bien.siret = '';
+  assert.match(genererFEC(d).erreurs.join(' '), /SIRET/);
+  const d2 = dossier(); d2.journal.push({ id: 'x', date: '2026-08-01', libelle: 'Facture', categorie: 'entretien', montant: null });
+  assert.match(genererFEC(d2).erreurs.join(' '), /sans montant/);
+  const d3 = dossier(); d3.reprise.brut = 999999;
+  const f3 = genererFEC(d3);
+  assert.equal(f3.ok, false);
+  assert.match(f3.erreurs.join(' '), /alerte/);
+});
+
+test('chaque catégorie a un compte (ou une raison de ne pas en avoir)', () => {
+  for (const c of CATEGORIES) assert.ok(c.id in COMPTE_CATEGORIE, c.id);
+});
+
+test('premier exercice au réel, emprunt débloqué dans l\'année : juste aussi', () => {
+  const d = dossierVide(2026);
+  d.bien.siret = SIRET;
+  d.reprise.premierReel = true;
+  d.reprise.bilan.dispo = 0;
+  d.immos = [{ id: 'c', designation: 'Appartement', poste: 'constructions', miseEnService: '2026-03-01', valeur: 120000, duree: 40, cumulDebut: 0 }];
+  d.emprunt.nouveau = 100000;
+  for (let m = 2; m < 12; m++) d.emprunt.mois[m] = { capital: 400, interets: 150, assurance: 20 };
+  d.emprunt.crdBanque = 96000;
+  for (let m = 4; m <= 12; m++) d.journal.push({ id: 'l' + m, date: `2026-${String(m).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 800 });
+  d.journal.push({ id: 'achat', date: '2026-03-01', libelle: 'Appartement', categorie: 'achat_amortissable', montant: 120000 });
+  d.cloture.dispo = 1500;
+  d.foyer.rembN1 = 4800; d.optionSuperSimplifiee = true;
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  assert.deepEqual(controleFEC(f.soldes, calculer(d).valeurs), []);
+});
+
+test('les libellés ne cassent jamais une ligne (tabulation, retour à la ligne)', () => {
+  const d = dossier();
+  d.journal.push({ id: 'z', date: '2026-08-08', libelle: 'Ligne\tpiégée\r\navec|barre', categorie: 'entretien', montant: 10 });
+  const f = genererFEC(d);
+  for (const l of lignesFEC(f.texte)) assert.equal(l.length, 18);
+});
