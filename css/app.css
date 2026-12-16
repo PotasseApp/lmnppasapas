@@ -577,3 +577,4 @@ html.cadre-inconnu body { display: none !important; }
 .depot-corps { margin: 4px 0 0 34px; }
 .depot-corps p, .depot-corps ul { margin: 0 0 8px; line-height: 1.55; }
 .capture-a-venir { margin: 8px 0 0; border: 2px dashed var(--brume); border-radius: 8px; padding: 14px; color: var(--gris); font-size: 14px; text-align: center; }
+.rel-ops td.num { white-space: nowrap; }
