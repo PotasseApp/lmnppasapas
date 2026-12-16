@@ -66,7 +66,7 @@ test('S-4 : « Effacer de ce navigateur » retire toutes les clés de l\'appli, 
   localStorage.setItem('autre-appli:reglage', 'à garder');
   sessionStorage.setItem(P + 'efface', '1');
   sessionStorage.setItem('autre-appli:session', 'à garder');
-  assert.equal(store.effacerStockage(), 4);
+  assert.ok(store.effacerStockage() >= 4, 'au moins les 4 clés posées ici (plus l\'état de la copie de travail, J-4)');
   assert.deepEqual(localStorage.cles(), ['autre-appli:reglage']);
   assert.deepEqual(sessionStorage.cles(), ['autre-appli:session']);
   assert.equal(store.copieNavigateur(), true, 'après effacement, retour au réglage par défaut');
@@ -143,5 +143,16 @@ test('S-3 / D-2 : mode « ne rien garder dans ce navigateur »', () => {
   for (const id of ['btn-confid', 'btn-menu-confid', 'dlg-confid', 'btn-confid-mode', 'btn-confid-effacer', 'etat-copie']) assert.ok(html.includes(`id="${id}"`), `app.html : #${id}`);
   assert.match(html, /copie de travail de votre dossier, non chiffrée/);
   assert.match(html, /Sur un ordinateur partagé ou prêté/);
+  store.choisirCopieNavigateur(true);
+});
+
+test('J-4 : après rechargement, « modifié » et le nom du fichier sont retrouvés ; « ne rien garder » les efface', async () => {
+  store.remplacer(store.normaliser({ format: 'lmnp-pas-a-pas', annee: 2026 }), { nomFichier: 'Mon dossier 2026.lmnp' });
+  store.store.dossier.bien.nom = 'Camille Exemple';
+  store.changer();
+  const etat = JSON.parse(localStorage.getItem(P + 'etat'));
+  assert.deepEqual(etat, { modifie: true, nomFichier: 'Mon dossier 2026.lmnp' });
+  store.choisirCopieNavigateur(false);
+  assert.equal(localStorage.getItem(P + 'etat'), null);
   store.choisirCopieNavigateur(true);
 });

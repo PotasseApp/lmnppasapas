@@ -125,6 +125,16 @@ export default {
       ctx.rendre();
       return true;
     }
+    // J-31 : en meublé, le dépôt de garantie ne peut pas dépasser deux mois de loyer hors charges (loi du 6 juillet 1989, art. 25-6).
+    const loyerHC = chemin === 'gestion.loyerHC' ? v.valeur : Number(ctx.dossier.gestion?.loyerHC) || 0;
+    const depot = chemin === 'gestion.depot' ? v.valeur : Number(ctx.dossier.gestion?.depot) || 0;
+    if ((chemin === 'gestion.depot' || chemin === 'gestion.loyerHC') && loyerHC > 0 && depot > 2 * loyerHC + 0.005) {
+      const msg = `le dépôt de garantie d'un meublé est limité à deux mois de loyer hors charges, soit ${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(2 * loyerHC)} €`;
+      refus[chemin] = { saisie: el.value, msg: msg[0].toUpperCase() + msg.slice(1) };
+      ctx.toast(`${LIBELLES[chemin]} : ${msg}`);
+      ctx.rendre();
+      return true;
+    }
     delete refus[chemin];
     let valeur = v.valeur;
     if (NOMBRES.has(chemin) && valeur === '') valeur = null;

@@ -11,6 +11,7 @@ import { MAX_LOGEMENTS } from './logements.js';
 // et elles seules (une autre page servie à la même adresse garde les siennes).
 export const PREFIXE_STOCKAGE = 'lmnp-pas-a-pas:';
 const CLE_BROUILLON = PREFIXE_STOCKAGE + 'brouillon';
+const CLE_ETAT = PREFIXE_STOCKAGE + 'etat'; // J-4 : « modifié ? » et nom du fichier, pour les retrouver au rechargement
 const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « non » si le bailleur ne veut rien garder dans le navigateur
 const CLE_ONGLET = PREFIXE_STOCKAGE + 'onglet';          // signal de présence entre onglets : valeur éphémère, sans donnée du dossier
 const CLE_EFFACE = PREFIXE_STOCKAGE + 'efface';          // sessionStorage : « l'effacement vient d'avoir lieu » (message après rechargement)
@@ -20,7 +21,7 @@ export function copieNavigateur() {
   try { return localStorage.getItem(CLE_COPIE) !== 'non'; } catch { return true; }
 }
 export function choisirCopieNavigateur(oui) {
-  try { if (oui) localStorage.removeItem(CLE_COPIE); else { localStorage.setItem(CLE_COPIE, 'non'); localStorage.removeItem(CLE_BROUILLON); } } catch { /* stockage indisponible */ }
+  try { if (oui) localStorage.removeItem(CLE_COPIE); else { localStorage.setItem(CLE_COPIE, 'non'); localStorage.removeItem(CLE_BROUILLON); localStorage.removeItem(CLE_ETAT); } } catch { /* stockage indisponible */ }
 }
 const ecouteurs = new Set();
 
@@ -179,6 +180,7 @@ export function normaliser(brut, avis = []) {
     loyer: nb(q.loyer) ?? 0, charges: nb(q.charges) ?? 0, paiement: date(q.paiement), emise: date(q.emise),
     lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
     fichier: txt(q.fichier, 500),
+    ...(nb(q.aRecevoir) > 0 ? { aRecevoir: nb(q.aRecevoir) } : {}),
   })).filter((q) => q.mois && !moisVus.has(q.mois) && moisVus.add(q.mois));
   // Montants d'une quittance : mêmes bornes qu'à la saisie (loyer de 0 à 1 000 000 € exclus/inclus, charges de 0 à 1 000 000 €).
   // Une quittance « déjà émise » venue d'un fichier ne peut pas porter un montant que l'appli aurait refusé (S-8).
@@ -283,6 +285,20 @@ export function ecrireCopie() { enregistrerBrouillon(); }
 function enregistrerBrouillon() {
   if (!copieNavigateur()) return;
   try { localStorage.setItem(CLE_BROUILLON, JSON.stringify(store.dossier)); } catch { /* stockage indisponible : le fichier reste la référence */ }
+  noterEtat();
+}
+/** J-4 : garde, à côté de la copie de travail, si elle a des modifications non enregistrées et le nom du fichier. */
+function noterEtat() {
+  if (!copieNavigateur()) return;
+  try { localStorage.setItem(CLE_ETAT, JSON.stringify({ modifie: store.modifie === true, nomFichier: store.nomFichier || null })); } catch { /* sans gravité */ }
+}
+function lireEtat() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CLE_ETAT) || 'null');
+    if (!o || typeof o !== 'object') return null;
+    const nom = typeof o.nomFichier === 'string' ? o.nomFichier.replace(INVISIBLES, '').replace(/[\\/:*?"<>|]/g, '').slice(0, 120) : '';
+    return { modifie: o.modifie === true, nomFichier: /\.lmnp$/i.test(nom) ? nom : null };
+  } catch { return null; }
 }
 
 // Chemins que l'interface a le droit de modifier (S-16). Tout le reste est refusé : « journal.length », « format »,
@@ -469,6 +485,7 @@ function telecharger(texte, nom) {
 function terminer() {
   store.modifie = false;
   store.derniereSauvegarde = new Date();
+  noterEtat();
   notifier();
   return true;
 }
@@ -499,6 +516,9 @@ export async function ouvrirDepuisFichier(file, handle = null) {
   const b = chargerBrouillon();
   store.dossier = b || dossierVide();
   store.depuisBrouillon = !!b;   // une copie de travail existait : on reprend là où on en était
+  // J-4 : après un rechargement, on dit encore vrai : modifications non enregistrées, et nom du fichier d'origine.
+  const e = b ? lireEtat() : null;
+  if (e) { store.modifie = e.modifie; store.nomFichier = e.nomFichier; }
 }
 
 // ---- Inscription : prénom et nom confiés par la page d'accueil (js/site.js), lus une seule fois puis effacés.

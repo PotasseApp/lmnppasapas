@@ -1,7 +1,7 @@
 // Corrections issues des deux audits indépendants (décembre 2026). Lancer : node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculer, dossierVide, SEUILS } from '../js/engine.js';
+import { calculer, dossierVide, SEUILS, arrondi } from '../js/engine.js';
 import { construireAnneeSuivante, soldesCloture, appliquerSoldes, changementsOuverture, biensNonRattaches } from '../js/annee.js';
 import { normaliser } from '../js/store.js';
 
@@ -249,4 +249,40 @@ test('CV : rattachement par désignation sans doublon, bien mis au rebut retiré
   const m2 = appliquerSoldes(m1, soldesCloture(d2));
   assert.equal(m2.immos.some((i) => i.id === 'four'), false);
   assert.equal(calculer(m2).valeurs.ecart_ouv, 0);
+});
+
+test('G.14 / G.16 : pas de « -0 », fonds ALUR utilisé jamais négatif', () => {
+  assert.ok(!Object.is(arrondi(-0.2), -0));
+  assert.equal(arrondi(-0.6), -1);
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, reprise: { alur: 500 }, journal: [{ id: 'a', date: '2026-03-01', libelle: 'ALUR', categorie: 'alur_utilise', montant: -100 }] });
+  assert.equal(calculer(d).valeurs.alur_use, 0);
+});
+
+test('J-6 : loyer de décembre payé en janvier = loyer à recevoir au 31/12, pas une ligne de l\'an prochain', async () => {
+  const { valider } = await import('../js/quittances.js');
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, reprise: { bilan: { clients: 300 } },
+    journal: Array.from({ length: 11 }, (_, i) => ({ id: 'l' + i, date: `2026-${String(i + 1).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 650 })) });
+  const r = valider(d, { mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-05' }, { uid: () => 'q1' });
+  assert.equal(r.ajoutees.length, 0, 'rien au journal');
+  assert.equal(d.cloture.clients, 990, 'ouverture 300 + 690 à recevoir');
+  const v = calculer(d).valeurs;
+  assert.equal(v.moisLoyer, 12);
+  assert.equal(v.recettes, 11 * 650 + 690);
+  // Revalider la même quittance ne compte pas deux fois.
+  valider(d, { mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-06' }, { uid: () => 'q2' });
+  assert.equal(d.cloture.clients, 990);
+  // Rechargement : la créance et la quittance sont relues telles quelles.
+  const d2 = normaliser(JSON.parse(JSON.stringify(d)));
+  assert.equal(d2.quittances[0].aRecevoir, 690);
+  assert.equal(calculer(d2).valeurs.recettes, 11 * 650 + 690);
+});
+
+test('J-40 / J-31 / J-32 : quittance refusée pour un paiement partiel ; montants des Réglages lus comme ailleurs', async () => {
+  const { verifier } = await import('../js/quittances.js');
+  const { verifierReglage } = await import('../js/recurrences.js');
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, gestion: { loyerHC: 650, charges: 40 } });
+  assert.match(verifier(d, { mois: '2026-03', loyer: 400, charges: 40, paiement: '2026-03-05' }).join(' '), /Paiement partiel/);
+  assert.deepEqual(verifier(d, { mois: '2026-03', loyer: 650, charges: 40, paiement: '2026-03-05' }), []);
+  assert.equal(verifierReglage('montant', '1.810').valeur, 1810);
+  assert.match(verifierReglage('montant', '-100').msg, /négatif/);
 });

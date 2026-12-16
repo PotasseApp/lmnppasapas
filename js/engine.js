@@ -37,7 +37,8 @@ const clotureVide = () => Object.fromEntries(POSTES_BILAN.map((p) => [p.cle, nul
 /** Arrondi à l'euro comme Excel : la moitié s'arrondit en s'éloignant de zéro. */
 export function arrondi(x) {
   const n = Number(x) || 0;
-  return Math.sign(n) * Math.round(Math.abs(n) + 1e-9);
+  const r = Math.sign(n) * Math.round(Math.abs(n) + 1e-9);
+  return r === 0 ? 0 : r;   // jamais « -0 » (G.14) : il s'afficherait « -0 » dans une case
 }
 
 /** Montant en centimes entiers, pour additionner sans erreur de virgule flottante. */
@@ -244,7 +245,8 @@ export function calculer(dossier) {
   const r330 = arrondi(somme((c) => c.reintegree));
   const alurCotis = arrondi(totCat('alur'));
   const alurRepris = Math.max(0, arrondi(R.alur));
-  const alur_use = Math.min(arrondi(totCat('alur_utilise')), alurRepris + alurCotis);
+  // Fonds ALUR utilisé : jamais négatif (G.16), et jamais plus que le fonds disponible.
+  const alur_use = Math.max(0, Math.min(arrondi(totCat('alur_utilise')), alurRepris + alurCotis));
   const avant_imp = r310 + r318 + r330 - alur_use;
   const ard = Math.max(0, arrondi(R.ard));
   // Déficits antérieurs : liste par année d'origine ; seuls ceux de moins de 10 ans comptent.
@@ -307,7 +309,9 @@ export function calculer(dossier) {
   const alur_fin = alurRepris + alurCotis - alur_use;
   const pv_ex = arrondi((dot_ded + ard_use) * (c254 === 0 ? 1 : poste.constructions.dot / c254));
   const pv_fin = Math.max(0, arrondi(R.pv)) + pv_ex;
-  const moisLoyer = new Set(lignes.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0).map((l) => l.d.m)).size;
+  // Un loyer de l'année encaissé l'année suivante (quittance « à recevoir », J-6) compte aussi pour son mois.
+  const moisQuitt = (dossier.quittances || []).filter((q) => q.aRecevoir > 0 && typeof q.mois === 'string' && q.mois.slice(0, 4) === String(dossier.annee)).map((q) => Number(q.mois.slice(5, 7)));
+  const moisLoyer = new Set([...lignes.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0).map((l) => l.d.m), ...moisQuitt]).size;
 
   const v = {
     annee, poste, poste2033C: Object.fromEntries(Object.entries(poste).map(([k, x]) => [k, vue2033C(x)])), c2033, brut_deb, acq, brut_fin, dim, amo_deb, c254, amo_fin, dimAmo,
@@ -416,7 +420,7 @@ function controler(dossier, v, lignes, immos) {
   const mvtDepot = lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie' && Number(l.montant)).length;
   const depotInchange = (dossier.cloture?.depot === null || dossier.cloture?.depot === undefined || dossier.cloture?.depot === '');
   if (mvtDepot && depotInchange) add('verifier', 6, 'Dépôt de garantie au 31 décembre', `${mvtDepot} mouvement(s) de dépôt de garantie dans le journal : indiquez le dépôt détenu au 31 décembre (étape 2, « Autres postes du bilan »).`);
-  if (v.r318 + v.d350 > 0) add('verifier', 6, 'Amortissements limités (art. 39 C)', `Plafond ${fmt(v.plaf)} · non déduits cette année ${fmt(v.r318)} · reportés utilisés ${fmt(v.d350)}. Gardez l'état de suivi.`);
+  if (v.r318 + v.d350 > 0) add('verifier', 6, 'Amortissements limités (art. 39 C)', `Plafond ${fmt(v.plaf)} · non déduits cette année ${fmt(v.r318)} · amortissements reportés utilisés ${fmt(v.ard_use)}${v.alur_use ? ` · fonds ALUR utilisé ${fmt(v.alur_use)}` : ''}. Gardez l'état de suivi.`);
   add(v.rf < 0 ? 'verifier' : 'ok', 6, 'Résultat fiscal', v.rf < 0 ? `Déficit de ${fmt(-v.rf)} : reportable 10 ans sur les seuls bénéfices de location meublée non professionnelle.` : `Bénéfice de ${fmt(v.rf)}.`);
   add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? 'À indiquer une fois (voir la case en tête de votre dernière 2031).' : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
   add(F.rembN1 === null && aEmprunt ? 'verifier' : 'ok', 4, 'Capital à rembourser l\'an prochain', F.rembN1 === null && aEmprunt ? 'À indiquer avant de déclarer (case 195 du bilan).' : 'Renseigné.');

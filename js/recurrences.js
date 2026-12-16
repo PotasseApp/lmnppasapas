@@ -8,6 +8,7 @@
 //   type de montant 'Variable'|'Fixe' → variable: true|false ; catégorie : son id (js/categories.js)
 
 import { lireDate } from './engine.js';
+import { lireNombre } from './ui.js';
 import { CAT } from './categories.js';
 
 // ---------------------------------------------------------------- vocabulaire
@@ -309,14 +310,17 @@ export const TYPES_REGLAGES = {
 export function verifierReglage(type, v) {
   const s = String(v === null || v === undefined ? '' : v).trim();
   if (s === '') return { ok: true, valeur: '' };
+  // Montant : même lecture que toutes les autres cases (« 1.810 » = 1 810, J-3) ; un négatif a son propre message (J-32).
+  if (type === 'montant') {
+    const n = lireNombre(s);
+    if (typeof n !== 'number') return { ok: false, msg: 'montant illisible (exemple : 650 ou 650,50)' };
+    if (n < 0) return { ok: false, msg: 'un montant ne peut pas être négatif ici' };
+    return n <= 1e7 ? { ok: true, valeur: Math.round(n * 100) / 100 } : { ok: false, msg: 'montant trop grand' };
+  }
   if (DEBUT_INTERDIT.test(s)) return { ok: false, msg: 'ne doit pas commencer par =, +, - ou @' };
   if (type === 'mail') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? { ok: true, valeur: s } : { ok: false, msg: 'adresse mail invalide' };
   if (type === 'siret') return /^\d{14}$/.test(s.replace(/\s/g, '')) ? { ok: true, valeur: s.replace(/\s/g, '') } : { ok: false, msg: 'le SIRET doit avoir 14 chiffres' };
   if (type === 'date') return cleValide(s) ? { ok: true, valeur: s } : { ok: false, msg: 'date invalide' };
-  if (type === 'montant') {
-    const n = Number(s.replace(/[\s  €]/g, '').replace(',', '.'));
-    return Number.isFinite(n) && n >= 0 ? { ok: true, valeur: Math.round(n * 100) / 100 } : { ok: false, msg: 'montant invalide' };
-  }
   if (type === 'jour') {
     const j = Number(s);
     return j >= 1 && j <= 31 && j === Math.floor(j) ? { ok: true, valeur: j } : { ok: false, msg: 'jour entre 1 et 31' };

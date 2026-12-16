@@ -232,7 +232,7 @@ test('ajouterRecurrence : règles et messages de la fenêtre', () => {
   const d = dossier();
   const base = { libelle: 'Copro', categorie: 'copro', frequence: 'trimestrielle', debut: '2026-01-01', montant: '310,5' };
   assert.equal(ajouterRecurrence(d, { ...base, montant: '' }).erreur, 'Récurrence non enregistrée : montant fixe manquant.');
-  assert.equal(ajouterRecurrence(d, { ...base, montant: 'abc' }).erreur, 'Montant : montant invalide.');
+  assert.equal(ajouterRecurrence(d, { ...base, montant: 'abc' }).erreur, 'Montant : montant illisible (exemple : 650 ou 650,50).');
   assert.equal(ajouterRecurrence(d, { ...base, libelle: '=SOMME(A1)' }).erreur, 'Libellé : ne doit pas commencer par =, +, - ou @.');
   assert.equal(ajouterRecurrence(d, { ...base, remarque: '@x' }).erreur, 'Remarque : ne doit pas commencer par =, +, - ou @.');
   assert.equal(ajouterRecurrence(d, { ...base, fin: '2026-13-01' }).erreur, 'Date de fin invalide.');
@@ -287,8 +287,8 @@ test('verifierReglage : mêmes types et messages', () => {
   assert.equal(verifierReglage('mail', 'a.b@exemple').msg, 'adresse mail invalide');
   assert.equal(verifierReglage('date', '2026-02-30').msg, 'date invalide');
   assert.deepEqual(verifierReglage('montant', '1 234,567 €'), { ok: true, valeur: 1234.57 });
-  assert.equal(verifierReglage('montant', '-5').msg, 'ne doit pas commencer par =, +, - ou @');
-  assert.equal(verifierReglage('montant', 'abc').msg, 'montant invalide');
+  assert.equal(verifierReglage('montant', '-5').msg, 'un montant ne peut pas être négatif ici');   // J-32
+  assert.equal(verifierReglage('montant', 'abc').msg, 'montant illisible (exemple : 650 ou 650,50)');
   assert.deepEqual(verifierReglage('jour', '31'), { ok: true, valeur: 31 });
   assert.equal(verifierReglage('jour', '4.5').msg, 'jour entre 1 et 31');
   assert.equal(verifierReglage('jour', '0').msg, 'jour entre 1 et 31');

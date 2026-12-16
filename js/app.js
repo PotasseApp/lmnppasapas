@@ -111,6 +111,7 @@ function vueBien() {
     <fieldset class="choix"><legend>Avez-vous opté pour la comptabilité super-simplifiée ?</legend>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="true" ${opt === true ? 'checked' : ''}> Oui</label>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="false" ${opt === false ? 'checked' : ''}> Non</label>
+      <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="" ${opt !== true && opt !== false ? 'checked' : ''}> Je ne sais pas encore</label>
     </fieldset>
     <fieldset class="choix"><legend>Louez-vous à la nuitée ou à la semaine (location de courte durée, type plateforme) ?</legend>
       <label><input type="radio" name="cd" data-bind="bien.courteDuree" value="non" ${d.bien.courteDuree === 'non' ? 'checked' : ''}> Non, bail d'au moins un mois</label>
@@ -306,7 +307,7 @@ function vueControles() {
   <div class="etat ${etat}"><span class="gros">${libelle}</span><span>${nb('alerte')} alerte(s) · ${nb('verifier')} point(s) à vérifier · ${nb('ok')} contrôle(s) OK</span></div>
   <section class="carte">${cs.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
-    ${c.niveau !== 'ok' ? `<button type="button" class="bouton petit" data-etape="${c.etape}">Aller à l'étape ${c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
+    ${c.niveau !== 'ok' && c.etape !== 6 ? `<button type="button" class="bouton petit" data-etape="${c.etape}">Aller à l'étape ${c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
 }
 
 // Détail indicatif par logement (la liasse reste unique)
@@ -628,7 +629,13 @@ function surChangement(e) {
     if (!(Number.isInteger(v) && v >= 2000 && v <= 2100)) { el.setAttribute('aria-invalid', 'true'); toast('Année illisible : tapez une année entre 2000 et 2100.'); return; }
     el.removeAttribute('aria-invalid');
   }
-  else if (chemin === 'optionSuperSimplifiee') v = v === 'true';
+  else if (chemin === 'optionSuperSimplifiee') v = v === 'true' ? true : (v === 'false' ? false : null);   // J-39 : retour à « non renseigné »
+  else if (chemin === 'bien.siret') {
+    // J-22 : même contrôle qu'aux Réglages : 14 chiffres (espaces tolérés), ou vide.
+    const s = String(v).replace(/\s/g, '');
+    if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
+    el.removeAttribute('aria-invalid'); v = s;
+  }
   else if (chemin === 'reprise.premierReel') v = v === 'true';
   modifier(chemin, v);
 }

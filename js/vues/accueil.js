@@ -114,7 +114,6 @@ export default {
       if (al) { lu = `${al} alerte${al > 1 ? 's' : ''}`; cls = 'alerte'; }
       else if (faites[n - 1]) { lu = 'Fait'; cls = 'cochee'; }
       else if (enCours) { lu = 'À faire maintenant'; cls = ''; }
-      else if (vf && n === 6) { lu = `${vf} point${vf > 1 ? 's' : ''} à voir`; cls = ''; }
       else { lu = 'À faire'; cls = ''; }
       const coche = cls === 'alerte' ? '<span aria-hidden="true">!</span>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
       const vt = r.controles.filter((c) => c.niveau === 'verifier').length, at = r.controles.filter((c) => c.niveau === 'alerte').length;
@@ -135,7 +134,7 @@ export default {
       <div class="heros-droite">
         ${suite}
         <div class="heros-chiffres">
-          <div class="heros-tuile"><p>Loyers de l'année</p><strong>${entier(v.recettes)} €</strong></div>
+          <div class="heros-tuile"><p>Recettes de l'année <span class="sr-only">(loyers et charges refacturées)</span></p><strong>${entier(v.recettes)} €</strong></div>
           <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
         </div>
       </div>
@@ -144,7 +143,7 @@ export default {
     <div class="grille-cartes">
       ${ETAPES.map(carte).join('')}
       <button type="button" class="carte-etape carte-pdf" data-vue="formulaires">
-        <span class="carte-haut"><span class="num" aria-hidden="true">★</span><span class="puce ${etat === 'bloquant' ? 'alerte' : 'pdf'}">${etat === 'bloquant' ? 'Brouillon' : 'À imprimer'}</span></span>
+        <span class="carte-haut"><span class="num" aria-hidden="true">★</span><span class="puce ${etat === 'bloquant' || !d.journal.length ? 'alerte' : 'pdf'}">${etat === 'bloquant' || !d.journal.length ? 'Brouillon' : 'À imprimer'}</span></span>
         <span class="carte-titre">Formulaires PDF</span>
         <span class="carte-detail">La liasse au format officiel, à garder</span>
         <span class="carte-bas" aria-hidden="true">Ouvrir <span class="fleche">→</span></span></button>

@@ -194,7 +194,9 @@ export function ouvrirNouvelleLigne(ctx) {
       }
       const m = lireNombre(etat.montant);
       if (!etat.categorie) etat.erreur = 'Choisissez ce que c\'est.';
-      else if (typeof m !== 'number' || m <= 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
+      else if (typeof m !== 'number' || m === 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
+      // J-23 : un montant négatif est un avoir ou un remboursement (trop-perçu, régularisation) : permis, après confirmation.
+      else if (m < 0 && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
       else etat.erreur = '';

@@ -108,7 +108,7 @@ table.journal { min-width: 860px; }
 table.journal col.c-date { width: 160px; } table.journal col.c-lib { width: 30%; } table.journal col.c-cat { width: 26%; }
 table.journal col.c-mt { width: 120px; } table.journal col.c-sup { width: 52px; }
 
-.sur-titre { margin: 0; color: var(--canard-clair); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.sur-titre { margin: 0; color: var(--canard); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
 .principal h1 { margin: 4px 0 6px; font-size: clamp(30px, 4vw, 40px); color: var(--canard); line-height: 1.1; }
 .chapo { margin: 0; font-size: 17px; max-width: 760px; }
 

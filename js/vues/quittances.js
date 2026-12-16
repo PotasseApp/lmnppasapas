@@ -57,7 +57,7 @@ async function envoyer(d, q, ctx) {
       }
       if (ctx.store.destinataire) ctx.store.destinataire.confirme = mail;
     }
-    location.href = `mailto:${encodeURIComponent(mail)}?subject=${encodeURIComponent(titre)}&body=${encodeURIComponent(texte)}`;
+    location.href = `mailto:${mail}?subject=${encodeURIComponent(titre)}&body=${encodeURIComponent(texte)}`;
     ctx.toast('PDF téléchargé : joignez-le au message qui vient de s’ouvrir.');
   } else {
     ctx.toast('PDF téléchargé. Ajoutez l’e-mail du locataire dans les Réglages pour préparer le message.');
@@ -188,6 +188,7 @@ export default {
       try { rangement = await ranger(d, r.quittance); } catch { rangement = { range: false, raison: 'erreur' }; }
       const morceaux = [`Quittance de ${nomMois(r.quittance.mois)} validée.`];
       if (r.ajoutees.length) morceaux.push(`${r.ajoutees.length} ligne(s) ajoutée(s) au journal.`);
+      if (r.quittance.aRecevoir > 0) morceaux.push(`Payé en ${r.quittance.paiement.slice(0, 4)} : ${euros(r.quittance.aRecevoir, 2)} comptés en loyers à recevoir au 31/12 (étape 2, bilan de clôture, case 068), pas dans le journal. L'an prochain, saisissez ce paiement normalement : il soldera cette créance.`);
       if (r.reprises.length) morceaux.push('Le loyer était déjà dans le journal : rien en double.');
       for (const e of r.ecarts) morceaux.push(`Attention : « ${e.libelle} » vaut ${euros(e.journal, 2)} dans le journal et ${euros(e.quittance, 2)} sur la quittance.`);
       morceaux.push(rangement.range ? 'PDF rangé avec vos justificatifs.' : (rangement.raison === 'dossier' ? 'Pour ranger le PDF automatiquement, choisissez le dossier des justificatifs (écran Justificatifs).' : ''));

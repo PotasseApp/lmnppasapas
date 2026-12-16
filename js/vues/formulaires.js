@@ -401,7 +401,7 @@ function feuille(f, d, brouillon) {
 
 /** Titre proposé comme nom de fichier par le navigateur pendant l'impression. */
 function titreImpression(ctx) {
-  const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant';
+  const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // J-19 : journal vide = brouillon
   return `Liasse LMNP ${ctx.dossier.annee}${brouillon ? ' - BROUILLON' : ''}`;
 }
 
@@ -433,14 +433,14 @@ export default {
   icone: '▤',
   rendre(ctx) {
     const d = ctx.dossier;
-    const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant';
+    const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // J-19 : journal vide = brouillon
     const forms = formulaires(ctx);
     if (!forms.some((f) => f.id === actif)) actif = forms[0].id;
     const courant = forms.find((f) => f.id === actif);
     return `<div class="m-formulaires">
       <div class="ecran-seul">
         ${entete('Outils', 'Formulaires PDF', "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
-        ${brouillon ? `<div class="etat bloquant" role="alert"><span>Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées.</span>
+        ${brouillon ? `<div class="etat bloquant" role="alert"><span>${(ctx.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 3 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
           <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></div>` : ''}
         <div class="f-barre">
           <button type="button" class="bouton plein" data-action="formulairesToutImprimer">Tout imprimer / enregistrer en PDF</button>

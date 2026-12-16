@@ -3,7 +3,8 @@
 export const $ = (s) => document.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const euros = (n, dec = 0) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + ' €';
-export const nombrePourSaisie = (n) => (n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','));
+// Affichage dans une case : au centime près (J-24 : pas de « 3333,333333333 » venu d'un calcul ou d'un fichier).
+export const nombrePourSaisie = (n) => (n === null || n === undefined || n === '' ? '' : String(typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 100) / 100 : n).replace('.', ','));
 export const dateFr = (iso) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
 
 /** "1 234,56 €" -> 1234.56 ; "" -> null ; texte illisible gardé tel quel (signalé par les contrôles). */
