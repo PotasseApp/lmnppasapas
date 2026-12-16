@@ -174,13 +174,8 @@ function etatOuverture() {
   return `<div class="etat ${v.ouv_ok ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : v.ouv_ok ? `Bilan d’ouverture équilibré, à ${euros(Math.abs(v.ecart_ouv))} près : l’arrondi de la liasse précédente est absorbé dans le capital.` : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
 }
 
-function blocPremierReel() {
-  const pr = store.dossier.reprise.premierReel === true;
-  return `<div class="etat ${pr ? 'a_revoir' : 'pret'}" role="status"><span>Point de départ : ${pr ? 'première année au réel (pas de liasse à recopier)' : "je recopie ma liasse de l'an dernier"}.</span> <button type="button" class="bouton petit" id="changer-depart">Changer</button></div>`;
-}
-
 function vueReprise() {
-  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? L'assistant vous explique quoi faire : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + blocPremierReel() + `
+  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? L'assistant vous explique quoi faire : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + `
   <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
   ${etatOuverture()}
@@ -581,7 +576,7 @@ document.addEventListener('click', (e) => {
     zone.querySelector(`[data-bind="immos#${id}.designation"]`)?.focus();
     return;
   }
-  if (b.id === 'ouvrir-reprise' || b.id === 'changer-depart') return $('#dlg-choix-reprise').showModal();
+  if (b.id === 'ouvrir-reprise') return $('#dlg-choix-reprise').showModal();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
   if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
   if (b.dataset.copie !== undefined) {
