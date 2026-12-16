@@ -1,6 +1,6 @@
 // Module « Réglages » : bailleur, bien, locataire et bail (onglet Paramètres du classeur).
 // Chaque case est contrôlée comme dans le classeur (verifierReglage_) : une valeur refusée n'est pas enregistrée.
-import { entete, esc, nombrePourSaisie } from '../ui.js';
+import { entete, esc, nombrePourSaisie, pointDeMilliers } from '../ui.js';
 import { verifierReglage, recurrencesDuBail, estActive, TYPES_BAIL, MODES_CHARGES, TYPES_REGLAGES } from '../recurrences.js';
 
 let messageBail = null;   // { ok, texte } : résultat de la dernière création des récurrences du bail
@@ -136,6 +136,16 @@ export default {
       ctx.rendre();
       return true;
     }
+    // m12 : le bail mobilité interdit tout dépôt de garantie (loi du 6 juillet 1989, art. 25-13).
+    const typeBail = chemin === 'gestion.bailType' ? v.valeur : ctx.dossier.gestion?.bailType;
+    if (typeBail === 'Bail mobilité' && ((chemin === 'gestion.depot' && Number(v.valeur) > 0) || (chemin === 'gestion.bailType' && Number(ctx.dossier.gestion?.depot) > 0))) {
+      const msg = 'aucun dépôt de garantie ne peut être demandé dans un bail mobilité';
+      refus[chemin] = { saisie: el.value, msg: msg[0].toUpperCase() + msg.slice(1) };
+      ctx.toast(`${LIBELLES[chemin]} : ${msg}${chemin === 'gestion.bailType' ? ' (mettez le dépôt à 0 d\'abord)' : ''}`);
+      ctx.rendre();
+      return true;
+    }
+    if (TYPES_REGLAGES[chemin] === 'montant' && pointDeMilliers(el.value)) ctx.toast(`${LIBELLES[chemin]} : « ${el.value.trim()} » lu comme ${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(v.valeur)} €.`);
     delete refus[chemin];
     let valeur = v.valeur;
     if (NOMBRES.has(chemin) && valeur === '') valeur = null;

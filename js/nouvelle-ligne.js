@@ -120,7 +120,7 @@ function rendre(ctx) {
     ${champMois(ctx)}
     ${champLogement(ctx)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
-    <div class="champ"><label for="nl-justif">Justificatif (facultatif)</label><input id="nl-justif" type="file" accept="application/pdf,image/*"><span class="note">Pour ranger la facture dans votre dossier de justificatifs, utilisez ensuite « Joindre » sur la ligne.</span></div>
+    <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 3 pour ranger la facture dans votre dossier de justificatifs.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
@@ -217,9 +217,9 @@ export function ouvrirNouvelleLigne(ctx) {
       else if (typeof m !== 'number' || m === 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
       // J-23 : un montant négatif est un avoir ou un remboursement (trop-perçu, régularisation) : permis, après confirmation.
       else if (m < 0 && ['alur', 'alur_utilise', 'non_deductible', 'achat_amortissable'].includes(etat.categorie)) etat.erreur = 'Pas de montant négatif pour cette catégorie : un avoir se saisit dans la catégorie de la dépense qu\'il rembourse.';
-      else if (m < 0 && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
+      else if (m < 0 && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
       ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx),

@@ -197,7 +197,8 @@ test('récurrence à corriger : ignorée avec sa raison, mémoire intacte', () =
   assert.equal(g.total, 0);
   assert.deepEqual(g.ignorees, ['Loyer : dates choisies : date impossible « 45/02 »', 'Ligne 2 : ligne incomplète']);
   assert.equal(d.recurrences[0].jusqua, '');
-  assert.match(d.recurrences[0].probleme, /impossible/);
+  assert.match(probleme(d.recurrences[0]), /impossible/);
+  assert.equal(d.recurrences[0].probleme, undefined, 'J-36 : rien de calculé n\'est écrit dans le dossier');
 });
 
 test('fin avant début : signalée, rien n\'est généré', () => {

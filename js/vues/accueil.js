@@ -106,8 +106,8 @@ export default {
     const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}">${n}</button>`).join('');
 
     const carte = ([n, t]) => {
-      const al = r.controles.filter((c) => c.etape === n && c.niveau === 'alerte').length;
-      const vf = r.controles.filter((c) => c.etape === n && c.niveau === 'verifier').length;
+      // Carte 6 (Vérifications) : toutes les alertes du dossier, comme son détail (m6) ; les autres : celles de l'étape.
+      const al = r.controles.filter((c) => (n === 6 || c.etape === n) && c.niveau === 'alerte').length;
       const enCours = prochaine && prochaine[0] === n;
       // Case cochée verte quand l'étape est faite, grise sinon ; rouge avec « ! » s'il reste des alertes.
       let lu, cls;
@@ -134,7 +134,7 @@ export default {
       <div class="heros-droite">
         ${suite}
         <div class="heros-chiffres">
-          <div class="heros-tuile"><p>Recettes de l'année <span class="sr-only">(loyers et charges refacturées)</span></p><strong>${entier(v.recettes)} €</strong></div>
+          <div class="heros-tuile"><p>Recettes de l'année <span class="sr-only">(loyers, charges refacturées et autres recettes de la location)</span></p><strong>${entier(v.recettes)} €</strong></div>
           <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
         </div>
       </div>

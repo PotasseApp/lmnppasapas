@@ -144,9 +144,12 @@ export function probleme(rec) {
   return '';
 }
 
-/** Met à jour le champ « probleme » de chaque récurrence (lu par les vérifications du dossier). */
+/**
+ * J-36 : le problème d'une récurrence se calcule à l'affichage (probleme(r)), il n'est plus écrit dans le dossier
+ * (il finissait dans le fichier .lmnp). Les anciens champs « probleme » lus d'un fichier sont retirés ici.
+ */
 export function controler(dossier) {
-  for (const r of dossier.recurrences || []) r.probleme = probleme(r);
+  for (const r of dossier.recurrences || []) delete r.probleme;
   return dossier;
 }
 
@@ -372,7 +375,6 @@ export function ajouterRecurrence(dossier, d) {
   rec.id = 'R' + (dernierNumero(dossier) + 1);
   rec.active = true;
   rec.jusqua = '';
-  rec.probleme = '';
   dossier.recurrences.push(rec);
   return { ok: true, rec };
 }

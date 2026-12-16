@@ -28,7 +28,7 @@ const options = (liste, sel) => liste.map(([v, l]) => `<option value="${esc(v)}"
 
 function ligne(r) {
   const p = `recurrences#${esc(r.id)}`;
-  const pb = r.probleme || '';
+  const pb = probleme(r) || '';   // calculé, jamais écrit dans le dossier (J-36)
   const actif = estActive(r);
   const nom = r.libelle ? ` ${r.libelle}` : '';
   return `<tr class="${actif ? '' : 'inactive'} ${pb ? 'a-corriger' : ''}">

@@ -307,7 +307,7 @@ function vueControles() {
   <div class="etat ${etat}"><span class="gros">${libelle}</span><span>${nb('alerte')} alerte(s) · ${nb('verifier')} point(s) à vérifier · ${nb('ok')} contrôle(s) OK</span></div>
   <section class="carte">${cs.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
-    ${c.niveau !== 'ok' && c.etape !== 6 ? `<button type="button" class="bouton petit" data-etape="${c.etape}">Aller à l'étape ${c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
+    ${c.niveau !== 'ok' && (c.aller || c.etape) !== 6 ? `<button type="button" class="bouton petit" data-etape="${c.aller || c.etape}">Aller à l'étape ${c.aller || c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
 }
 
 // Détail indicatif par logement (la liasse reste unique)

@@ -15,7 +15,7 @@
 .m-justificatifs .j-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; margin-bottom: 10px; }
 .m-justificatifs .j-filtres .champ { flex: 1 1 260px; }
 .m-justificatifs .j-option { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 0; }
-.m-justificatifs .j-option input[type="checkbox"] { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--canard); }
+.m-justificatifs .j-option input[type="checkbox"] { width: 24px; height: 24px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--canard); }
 .m-justificatifs .j-option label { cursor: pointer; }
 
 .m-justificatifs .j-zone-lignes { max-height: 460px; overflow-y: auto; border: 1px solid var(--brume); border-radius: 10px; }
@@ -23,7 +23,7 @@
 .m-justificatifs .j-lignes li { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--brume); }
 .m-justificatifs .j-lignes li:last-child { border-bottom: 0; }
 .m-justificatifs .j-lignes li.cochee { background: var(--brume); }
-.m-justificatifs .j-lignes input[type="checkbox"] { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--canard); }
+.m-justificatifs .j-lignes input[type="checkbox"] { width: 24px; height: 24px; flex-shrink: 0; accent-color: var(--canard); }
 .m-justificatifs .j-lignes label { flex: 1; display: grid; grid-template-columns: 96px minmax(0, 1fr) 110px minmax(0, 220px); gap: 4px 12px; align-items: center; min-height: 52px; padding: 6px 0; cursor: pointer; }
 .m-justificatifs .j-lib strong { display: block; font-weight: 700; }
 .m-justificatifs .j-lib small { display: block; color: var(--gris); font-size: 13px; }
