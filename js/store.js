@@ -361,7 +361,31 @@ export function modifier(chemin, valeur) {
   // quel que soit l'écran qui la modifie (étape 1 ou Réglages).
   if (/^logements#/.test(morceaux[0]) && cle === 'adresse' && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur;
   if (chemin === 'bien.adresse' && Array.isArray(store.dossier.logements) && store.dossier.logements[0]) store.dossier.logements[0].adresse = valeur;
+  if (!enLot) changer();
+}
+
+let enLot = false;
+// Chemins qu'une écriture groupée peut viser : les montants de l'étape 4 (collage du tableau d'amortissement).
+const CHEMINS_LOT = [/^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/, /^emprunt\.crdBanque$/, /^foyer\.rembN1$/];
+/**
+ * Écrit plusieurs montants d'un coup : tout ou rien. Chaque élément : { chemin, apres } (nombre ou null).
+ * Si un seul élément est refusé (chemin hors liste, champ absent, valeur qui n'est pas un montant), rien n'est écrit.
+ * Renvoie true si tout a été écrit.
+ */
+export function modifierMontants(liste) {
+  if (!Array.isArray(liste) || !liste.length || liste.length > 64) return false;
+  for (const x of liste) {
+    if (!x || !CHEMINS_LOT.some((r) => r.test(x.chemin)) || !cheminModifiable(x.chemin)) return false;
+    if (!(x.apres === null || (typeof x.apres === 'number' && Number.isFinite(x.apres) && Math.abs(x.apres) < 1e10))) return false;
+    let cible = store.dossier;
+    const m = x.chemin.split('.');
+    for (const k of m.slice(0, -1)) cible = cible && Object.prototype.hasOwnProperty.call(cible, k) ? cible[k] : null;
+    if (!cible || !Object.prototype.hasOwnProperty.call(cible, m.at(-1))) return false;
+  }
+  enLot = true;
+  try { for (const x of liste) modifier(x.chemin, x.apres); } finally { enLot = false; }
   changer();
+  return true;
 }
 
 export function changer() {

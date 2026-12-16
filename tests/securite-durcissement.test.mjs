@@ -407,7 +407,9 @@ test('S-15 : aucun nouvel innerHTML sans relecture (liste des 13 écritures relu
   // Chaque écriture innerHTML a été relue une à une : toute donnée du dossier y passe par esc().
   // Ajouter une écriture fait échouer ce test : la relire, puis mettre ce tableau à jour dans le même commit.
   // v0.11 : + #reprise-corps (assistant de reprise), relu : textes de l'appli, montants via esc()/euros().
-  const RELUES = { 'js/app.js': 8, 'js/nouvelle-ligne.js': 4, 'js/vues/justificatifs.js': 2 };
+  // v0.14 : + #emp-contenu (récapitulatif du tableau d'emprunt collé), relu : texte collé (constats, titres de colonnes,
+  // cellules illisibles) toujours via esc() ; dates et numéros de ligne sont des nombres ; libellés de l'appli.
+  const RELUES = { 'js/app.js': 8, 'js/nouvelle-ligne.js': 4, 'js/vues/justificatifs.js': 2, 'js/emprunt-fenetre.js': 1 };
   const fichiers = ['sw.js'];
   for (const dir of ['js', 'js/vues']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) if (f.endsWith('.js')) fichiers.push(`${dir}/${f}`);
   for (const f of fichiers) {

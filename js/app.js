@@ -10,6 +10,7 @@ import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, t
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
+import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
 
@@ -252,7 +253,8 @@ function vueEmprunt() {
     <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
-  <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2></div>
+  <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
+  <p class="aide carte-corps emp-astuce">Votre banque vous donne le tableau en fichier de tableur, sur son site ou en PDF ? Copiez-le et collez-le : l'appli remplit les 12 mois, le capital restant dû au 31/12 et celui de l'an prochain, après vous avoir montré ce qu'elle a lu et vérifié.</p>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
@@ -715,6 +717,7 @@ document.addEventListener('click', (e) => {
     changer();
     return;
   }
+  if (b.id === 'coller-emprunt') return ouvrirCollageEmprunt();
   if (b.id === 'ajout-immo' || b.dataset.ajoutImmo !== undefined) {
     const id = uid();
     const Ls = store.dossier.logements;

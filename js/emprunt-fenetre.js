@@ -1,0 +1,163 @@
+// Étape 4 : fenêtre « Coller le tableau d'amortissement ».
+// 1. On colle. 2. Un récapitulatif montre ce qui a été lu, les contrôles et ce qui sera écrit.
+// 3. Validation : tout est écrit d'un coup (ou rien), avec un bouton Annuler juste après.
+// Tout le texte collé est affiché par esc() : il peut contenir n'importe quoi.
+
+import { store, modifierMontants } from './store.js';
+import { $, esc, euros, toast } from './ui.js';
+import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
+
+const etat = { roles: null, debut: null, analyse: null, texteLu: '' };
+const dlg = () => $('#dlg-emprunt');
+const mode = () => (dlg().querySelector('input[name="emp-mode"]:checked') || {}).value || 'remplacer';
+const crdAttendu = () => {
+  const d = store.dossier;
+  return (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
+};
+
+export function ouvrirCollageEmprunt() {
+  const d = store.dossier;
+  dlg().querySelectorAll('[data-emp-annee]').forEach((x) => { x.textContent = String(d.annee); });
+  dlg().querySelectorAll('[data-emp-annee-suivante]').forEach((x) => { x.textContent = String(d.annee + 1); });
+  $('#emp-mode').hidden = !dejaSaisi(d);
+  $('#emp-erreur').textContent = '';
+  montrer('collage');
+  dlg().showModal();
+  $('#emp-texte').focus();
+}
+
+function montrer(vue) {
+  $('#emp-collage').hidden = vue !== 'collage';
+  $('#emp-recap').hidden = vue !== 'recap';
+}
+
+function lire() {
+  const texte = $('#emp-texte').value;
+  if (texte !== etat.texteLu) { etat.roles = null; etat.debut = null; }
+  etat.texteLu = texte;
+  etat.analyse = analyserCollage(texte, { annee: store.dossier.annee, crdAttendu: crdAttendu(), crdRepris: Number(store.dossier.reprise.emprunt) || 0, roles: etat.roles, debut: etat.debut, mode: mode() });
+  const a = etat.analyse;
+  // Rien de lisible : on reste sur le collage, avec le message.
+  if (!a.colonnes.length) { $('#emp-erreur').textContent = (a.constats.find((c) => c.niveau === 'erreur') || {}).texte || ''; return; }
+  $('#emp-erreur').textContent = '';
+  dessinerRecap();
+  montrer('recap');
+}
+
+const NIVEAUX = [
+  ['erreur', 'alerte', 'À corriger'],
+  ['avertissement', 'verifier', 'À vérifier'],
+  ['ok', 'ok', 'Vérifié'],
+  ['info', 'info', 'Info'],
+];
+const montant = (v) => (typeof v === 'number' ? esc(euros(v, 2)) : v && v.illisible !== undefined ? `<span class="emp-illisible">${esc(v.illisible)}</span>` : '—');
+
+// Valeur lue, ou ce qui arrive à l'ancienne valeur quand le tableau ne permet pas de la lire.
+function nonLu(lu, avant) {
+  if (lu !== null) return esc(euros(lu, 2));
+  if (avant === null || avant === undefined || avant === '') return 'non rempli (voir les points ci-dessus)';
+  if (mode() === 'ajouter') return `inchangé (${esc(euros(Number(avant) || 0, 2))}) : à compléter à la main`;
+  return `vidé (l'ancienne valeur ${esc(euros(Number(avant) || 0, 2))} sera effacée : à saisir à la main)`;
+}
+
+function dessinerRecap() {
+  const a = etat.analyse, d = store.dossier, an = d.annee;
+  const nb = (n) => a.constats.filter((c) => c.niveau === n).length;
+  const constats = NIVEAUX.flatMap(([n, cls, lib]) => a.constats.filter((c) => c.niveau === n)
+    .map((c) => `<li class="emp-c"><span class="niveau ${cls}">${lib}</span><span>${esc(c.texte)}</span></li>`)).join('');
+
+  // Colonnes : une liste au-dessus de chaque colonne de montants, et quelques lignes de l'année pour vérifier.
+  const options = (r) => ['capital', 'interets', 'assurance', 'echeance', 'crd', 'autre', 'mixte', 'horsass', 'ignorer']
+    .map((x) => `<option value="${x}" ${x === (r || 'ignorer') ? 'selected' : ''}>${esc(LIBELLE_ROLE[x])}</option>`).join('');
+  const exemples = a.lignes.filter((l) => !l.total && l.date && l.date.a === an).slice(0, 3);
+  const apercu = (exemples.length ? exemples : a.lignes.slice(0, 3)).map((l) => `<tr><th scope="row">${l.date ? esc(`${l.date.j ? String(l.date.j).padStart(2, '0') + '/' : ''}${String(l.date.m).padStart(2, '0')}/${l.date.a}`) : `ligne ${l.n}`}</th>${
+    l.decalee !== undefined ? `<td colspan="${a.colonnes.length}" class="emp-illisible">Ligne ${l.n} : montants impossibles à aligner sur les colonnes</td>` : l.montants.map((v) => `<td class="num">${montant(v)}</td>`).join('')}</tr>`).join('');
+  const titres = a.colonnes.map((c, k) => `<th scope="col"><label class="sr-only" for="emp-role-${k}">Colonne ${k + 1}${c.libelle ? ` (${esc(c.libelle)})` : ''}</label>${c.libelle ? `<span class="emp-titre-col">${esc(c.libelle)}</span>` : ''}<select id="emp-role-${k}" data-emp-role="${k}">${options(a.roles[k])}</select></th>`).join('');
+
+  const debut = a.besoinDebut ? `<div class="emp-debut"><label for="emp-debut-m">Mois de la première ligne collée</label>
+    <select id="emp-debut-m"><option value="">—</option>${MOIS_NOMS.map((m, i) => `<option value="${i + 1}" ${etat.debut && etat.debut.m === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select>
+    <select id="emp-debut-a" aria-label="Année de la première ligne">${Array.from({ length: 41 }, (_, i) => an - 30 + i).map((y) => `<option value="${y}" ${(etat.debut ? etat.debut.a : an) === y ? 'selected' : ''}>${y}</option>`).join('')}</select></div>` : '';
+
+  let ecrit = '';
+  if (a.ok && a.mois) {
+    const props = propositions(a, d, mode());
+    const tot = (k) => a.mois.reduce((s, m) => s + m[k], 0);
+    const remplaces = mode() === 'remplacer' ? props.filter((p) => p.chemin.startsWith('emprunt.mois') && Number(p.avant)).length : 0;
+    ecrit = `<h3>Ce qui sera écrit à l'étape 4${mode() === 'ajouter' ? ' (ajouté aux montants déjà saisis)' : ''}</h3>
+    <div class="defile"><table class="grille emp-mois"><thead><tr><th scope="col">Mois ${an}</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance</th></tr></thead>
+    <tbody>${a.mois.map((m, i) => `<tr${m.nb ? '' : ' class="emp-vide"'}><th scope="row">${MOIS_NOMS[i]}${m.nb > 1 ? ` <small>(${m.nb} échéances)</small>` : ''}</th><td class="num">${esc(euros(m.capital, 2))}</td><td class="num">${esc(euros(m.interets, 2))}</td><td class="num">${esc(euros(m.assurance, 2))}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${esc(euros(tot('capital'), 2))}</td><td class="num">${esc(euros(tot('interets'), 2))}</td><td class="num">${esc(euros(tot('assurance'), 2))}</td></tr></tfoot></table></div>
+    <ul class="emp-autres">
+      <li>Capital restant dû au 31/12/${an} selon la banque : <strong>${nonLu(a.crdFin, d.emprunt.crdBanque)}</strong></li>
+      <li>Capital à rembourser en ${an + 1} (case 195) : <strong>${nonLu(a.rembN1, d.foyer.rembN1)}</strong></li>
+    </ul>
+    ${remplaces ? `<p class="encart jaune">${remplaces} montant${remplaces > 1 ? 's' : ''} déjà saisi${remplaces > 1 ? 's' : ''} à l'étape 4 ser${remplaces > 1 ? 'ont' : 'a'} remplacé${remplaces > 1 ? 's' : ''}. Vous pourrez annuler juste après.</p>` : ''}
+    ${props.length ? '' : '<p class="encart">L\'étape 4 contient déjà exactement ces montants : rien ne changera.</p>'}`;
+  }
+  const lu = a.ok && nb('avertissement') ? `<label class="emp-lu"><input type="checkbox" id="emp-lu"> J'ai lu les points « À vérifier » et contrôlé sur le tableau de la banque.</label>` : '';
+  const pourquoi = !a.ok ? `<p class="nl-erreur">Corrigez les points « À corriger » (texte collé ou colonnes) : rien ne sera écrit tant qu'il en reste.</p>` : '';
+
+  $('#emp-contenu').innerHTML = `
+    <p class="emp-resume">${a.ok ? (nb('avertissement') ? `Tableau lu, avec ${nb('avertissement')} point${nb('avertissement') > 1 ? 's' : ''} à vérifier.` : 'Tableau lu, tous les contrôles sont bons.') : `Tableau lu, mais ${nb('erreur')} point${nb('erreur') > 1 ? 's' : ''} à corriger avant de pouvoir valider.`}</p>
+    <ul class="emp-constats">${constats}</ul>
+    <h3>Colonnes reconnues</h3>
+    <p class="aide">Vérifiez sur ces lignes que chaque colonne porte le bon nom ; corrigez-le dans la liste si besoin, la lecture se refait aussitôt.</p>
+    ${debut}
+    <div class="defile"><table class="grille emp-colonnes"><thead><tr><th scope="col">Date</th>${titres}</tr></thead><tbody>${apercu}</tbody></table></div>
+    ${ecrit}${lu}${pourquoi}`;
+  majValider();
+}
+
+function majValider() {
+  const a = etat.analyse;
+  const lu = $('#emp-lu');
+  $('#emp-valider').disabled = !(a && a.ok && a.mois && (!lu || lu.checked));
+}
+
+function valider() {
+  const a = etat.analyse;
+  if (!a || !a.ok) return;
+  if ($('#emp-lu') && !$('#emp-lu').checked) return;
+  const m = mode();
+  const props = propositions(a, store.dossier, m);
+  if (!props.length) { dlg().close(); toast("L'étape 4 contenait déjà ces montants : rien n'a changé."); return; }
+  if (!modifierMontants(props.map((p) => ({ chemin: p.chemin, apres: p.apres })))) {
+    const p = document.createElement('p');
+    p.className = 'nl-erreur';
+    p.setAttribute('role', 'alert');
+    p.textContent = "L'écriture a été refusée : rien n'a été changé. Saisissez les montants à la main et signalez-nous le problème.";
+    $('#emp-contenu').append(p);
+    return;
+  }
+  dlg().close();
+  const retour = props.map((p) => ({ chemin: p.chemin, apres: p.avant }));
+  toast(`Étape 4 remplie depuis le tableau collé (${a.mois.filter((x) => x.nb).length} mois${m === 'ajouter' ? ', ajoutés' : ''}).`, {
+    duree: 12000,
+    action: { libelle: 'Annuler', fn: () => { if (modifierMontants(retour)) toast('Étape 4 remise comme avant.'); else toast("Impossible d'annuler : vérifiez l'étape 4."); } },
+  });
+}
+
+// ---- événements
+dlg().addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'emp-lire') lire();
+  if (b.id === 'emp-retour') { montrer('collage'); $('#emp-texte').focus(); }
+  if (b.id === 'emp-valider') valider();
+});
+dlg().addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'emp-lu') return majValider();
+  if (t.name === 'emp-mode') { if (!$('#emp-recap').hidden) lire(); return; }
+  if (t.dataset.empRole !== undefined) {
+    etat.roles = [...dlg().querySelectorAll('[data-emp-role]')].map((s) => (s.value === 'ignorer' ? null : s.value));
+    return lire();
+  }
+  if (t.id === 'emp-debut-m' || t.id === 'emp-debut-a') {
+    const m = Number($('#emp-debut-m').value), a = Number($('#emp-debut-a').value);
+    etat.debut = m ? { m, a } : null;
+    return lire();
+  }
+});
+// Coller dans la zone lance la lecture aussitôt.
+$('#emp-texte').addEventListener('paste', () => setTimeout(lire, 0));
