@@ -112,7 +112,7 @@ export default {
     numeroter(d);
     controler(d);
     const recs = d.recurrences;
-    const nbKO = recs.filter((r) => r.probleme).length;
+    const nbKO = recs.filter((r) => probleme(r)).length;
     return entete('Outils', 'Récurrences', "Notez une fois ce qui revient à date fixe : loyer, charges, assurance, abonnements. L'appli crée ensuite les lignes du journal pour vous.")
       + `<div class="m-recurrences">
       ${nbKO ? `<div class="etat a_revoir"><span>${nbKO} récurrence(s) à corriger : elles ne seront pas générées tant que la colonne Contrôle n'indique pas OK.</span></div>` : ''}
@@ -190,7 +190,6 @@ export default {
       ctx.toast("Première échéance avancée : videz « Générée jusqu'au » pour créer les échéances plus anciennes.");
     }
     r[champ] = v;
-    r.probleme = probleme(r);
     ctx.changer();
     return true;
   },

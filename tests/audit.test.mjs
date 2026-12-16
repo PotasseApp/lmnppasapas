@@ -319,7 +319,7 @@ test('I4 / I5 : mois concerné d\'une ligne ; quittances rapprochées dans le lo
   const r = valider(d, { mois: '2027-01', loyer: 650, charges: 0, paiement: '2027-01-06' }, { uid: () => 'q' });
   assert.equal(r.reprises.length, 0);
   assert.equal(r.ajoutees.length, 1);
-  assert.equal(r.ajoutees[0].mois, '2027-01');
+  assert.equal(r.ajoutees[0].mois, undefined, 'mois égal à celui de la date : pas écrit (une date corrigée suffit)');
   const v = calculer(d).valeurs;
   assert.equal(v.moisLoyer, 1, 'le loyer de décembre N ne couvre aucun mois de N+1');
   assert.ok(!calculer(d).controles.some((c) => c.titre === 'Deux loyers le même mois'));
@@ -331,4 +331,12 @@ test('I4 / I5 : mois concerné d\'une ligne ; quittances rapprochées dans le lo
   const r2 = valider(d2, { mois: '2026-03', loyer: 650, charges: 0, paiement: '2026-03-05' }, { uid: () => 'q2' });
   assert.equal(r2.reprises.length, 0);
   assert.equal(r2.ajoutees[0].logement, 'A');
+});
+
+test('I4 : ligne de janvier sans mois reprise alors qu\'il restait des loyers à recevoir → avertissement', async () => {
+  const { valider } = await import('../js/quittances.js');
+  const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2027, reprise: { bilan: { clients: 650 } },
+    journal: [{ id: 'reg', date: '2027-01-05', libelle: 'Virement locataire', categorie: 'loyers', montant: 650 }] });
+  const r = valider(d, { mois: '2027-01', loyer: 650, charges: 0, paiement: '2027-01-06' }, { uid: () => 'q' });
+  assert.equal(r.peutEtreDecembre.length, 1);
 });

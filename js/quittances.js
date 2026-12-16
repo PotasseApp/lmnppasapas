@@ -82,7 +82,7 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   if (pb.length) throw new Error(pb.join(' '));
   const q = { id: uid(), mois: saisie.mois, loyer: arrondi2(saisie.loyer), charges: arrondi2(saisie.charges || 0), paiement: saisie.paiement, emise: aujourdhui, lignes: [] };
   d.journal = d.journal || [];
-  const ajoutees = [], reprises = [], ecarts = [], dejaDansLAnnee = [];
+  const ajoutees = [], reprises = [], ecarts = [], dejaDansLAnnee = [], peutEtreDecembre = [];
   // J-6 : loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Il appartient à
   // l'exercice, mais rien n'est arrivé sur le compte au 31/12 : la quittance n'ajoute pas de ligne au journal et
   // note le montant « à recevoir ». Elle ne modifie JAMAIS la case de clôture « Loyers à recevoir » (case 068) :
@@ -102,11 +102,13 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
       q.lignes.push(existante.id); reprises.push(existante);
       // R1 : ligne du mois déjà au journal (récurrence, « tous les mois ») alors que le paiement arrive l'an prochain.
       if (apres) dejaDansLAnnee.push(existante);
+      // I4 : en janvier, une ligne sans mois concerné peut être le règlement du loyer de décembre de l'an dernier.
+      if (q.mois.endsWith('-01') && typeof existante.mois !== 'string' && (Number(d.reprise?.bilan?.clients) || 0) > 0) peutEtreDecembre.push(existante);
       if (arrondi2(existante.montant) !== montant) ecarts.push({ libelle: existante.libelle, journal: arrondi2(existante.montant), quittance: montant });
     } else if (apres) {
       q.aRecevoir = arrondi2((q.aRecevoir || 0) + montant);
     } else {
-      const l = { id: uid(), date: q.paiement, libelle: `${libelle} — ${nomMois(q.mois)}`, categorie, montant, justificatif: '', remarque: 'Quittance émise', mois: q.mois, ...(L1 ? { logement: L1 } : {}) };
+      const l = { id: uid(), date: q.paiement, libelle: `${libelle} — ${nomMois(q.mois)}`, categorie, montant, justificatif: '', remarque: 'Quittance émise', ...(q.paiement.slice(0, 7) !== q.mois ? { mois: q.mois } : {}), ...(L1 ? { logement: L1 } : {}) };
       d.journal.push(l); q.lignes.push(l.id); ajoutees.push(l);
     }
   }
@@ -114,7 +116,7 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   d.quittances.push(q);
   d.quittances.sort((a, b) => a.mois.localeCompare(b.mois));
   if (d.quittances.length > MAX_QUITTANCES) d.quittances = d.quittances.slice(-MAX_QUITTANCES);
-  return { quittance: q, ajoutees, reprises, ecarts, dejaDansLAnnee };
+  return { quittance: q, ajoutees, reprises, ecarts, dejaDansLAnnee, peutEtreDecembre };
 }
 
 /** Texte tenu sur une ligne : retours à la ligne et espaces multiples ramenés à une espace (S-8). */

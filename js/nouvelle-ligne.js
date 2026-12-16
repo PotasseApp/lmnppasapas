@@ -150,7 +150,7 @@ function champMois(ctx) {
   const choisi = etat.mois || (typeof etat.date === 'string' ? etat.date.slice(0, 7) : '');
   return `<div class="champ"><label for="nl-mois">Mois concerné</label><select id="nl-mois">
     ${options.map((m) => `<option value="${m}" ${m === choisi ? 'selected' : ''}>${MOIS_NOMS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select>
-    <span class="note">Le mois que paie ce loyer. Décembre ${a - 1} payé en janvier ${a} : choisissez « décembre ${a - 1} » (il solde les loyers à recevoir du 1er janvier).</span></div>`;
+    <span class="note">Le mois que paie ce loyer. Décembre ${a - 1} payé en janvier ${a} : choisissez « décembre ${a - 1} », puis indiquez à l'étape 2 ce qui reste à recevoir au 31 décembre.</span></div>`;
 }
 
 function lireFormulaire() {
@@ -223,7 +223,8 @@ export function ouvrirNouvelleLigne(ctx) {
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
       ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx),
-        ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') ? { mois: etat.mois } : {}) });
+        // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 3 suffit.
+        ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') && etat.mois !== String(etat.date).slice(0, 7) ? { mois: etat.mois } : {}) });
       dlg.close();
       ctx.toast('Ligne ajoutée au journal.');
       ctx.changer();
