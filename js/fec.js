@@ -210,13 +210,15 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
 
   // ---- Numérotation (continue, dans l'ordre des dates, à-nouveaux en tête) et texte.
   ecritures.sort((a, b) => (a.journal === 'AN' ? 0 : 1) - (b.journal === 'AN' ? 0 : 1) || a.date.localeCompare(b.date));
-  const valid = dateValidation || cloture;
+  // Sans brouillard (pas de saisie provisoire dans l'appli), la date de validation est celle de l'écriture
+  // (BOI-CF-IOR-60-40-20 § 250).
+  const valid = (e) => dateValidation || e.date;
   const lignesTexte = [COLONNES.join('\t')];
   ecritures.forEach((e, i) => {
     e.num = String(i + 1);
     for (const x of e.lignes) {
       lignesTexte.push([e.journal, JOURNAUX[e.journal], e.num, e.date, x.compte, propre(x.lib), '', '', e.piece, e.date, e.lib,
-        montantFEC(x.debit), montantFEC(x.credit), '', '', valid, '', ''].join('\t'));
+        montantFEC(x.debit), montantFEC(x.credit), '', '', valid(e), '', ''].join('\t'));
     }
   });
 

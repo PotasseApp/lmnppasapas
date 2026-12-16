@@ -395,3 +395,34 @@ test('Inscription (v0.10) : le modèle .htaccess laisse passer ses 3 pages, son 
   assert.match(ins, /Require all denied/);
   assert.match(lire('.github/workflows/deploiement-infomaniak.yml.exemple'), /--delete-after --exclude=\/inscription\//);
 });
+
+test('référencement : avec le domaine, adresse canonique, plan du site, robots.txt et données structurées sûres', async () => {
+  const { publier } = await import('../scripts/publier.mjs');
+  const os = await import('node:os');
+  const { join } = await import('node:path');
+  const sortie = fs.mkdtempSync(join(os.tmpdir(), 'lmnp-seo-'));
+  const r = publier({ sortie, domaine: 'exemple.fr' });
+  const chemins = r.fichiers.map((f) => f.chemin);
+  assert.ok(chemins.includes('sitemap.xml') && chemins.includes('icons/partage-1200x630.png'));
+  const index = fs.readFileSync(join(sortie, 'index.html'), 'utf8');
+  assert.ok(index.includes('<link rel="canonical" href="https://exemple.fr/">'));
+  assert.ok(index.includes('<meta property="og:image" content="https://exemple.fr/icons/partage-1200x630.png">'));
+  // Un seul script en ligne : le bloc de données JSON-LD, jamais exécuté, sans « < » qui fermerait la balise.
+  const enLigne = [...index.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)];
+  assert.equal(enLigne.length, 1);
+  assert.match(enLigne[0][1], /type="application\/ld\+json"/);
+  assert.ok(!enLigne[0][2].includes('<'));
+  const ld = JSON.parse(enLigne[0][2]);
+  assert.ok(ld['@graph'].some((x) => x['@type'] === 'WebApplication' && x.offers.price === '39.00'));
+  assert.ok(!JSON.stringify(ld).includes('__DOMAINE__'));
+  const robots = fs.readFileSync(join(sortie, 'robots.txt'), 'utf8');
+  assert.match(robots, /^Sitemap: https:\/\/exemple\.fr\/sitemap\.xml$/m);
+  assert.match(robots, /^Allow: \/$/m);
+  assert.ok(!/^Disallow:/m.test(robots));
+  const plan = fs.readFileSync(join(sortie, 'sitemap.xml'), 'utf8');
+  assert.ok(plan.includes('<loc>https://exemple.fr/</loc>') && !/<loc>[^<]*app\.html/.test(plan));
+  // L'appli n'apparaît pas dans les résultats ; la vitrine, oui.
+  assert.match(lire('app.html'), /<meta name="robots" content="noindex">/);
+  assert.ok(!/name="robots"/.test(lire('index.html')));
+  fs.rmSync(sortie, { recursive: true, force: true });
+});

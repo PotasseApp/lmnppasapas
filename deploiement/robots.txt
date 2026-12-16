@@ -1,5 +1,53 @@
-# LMNP pas à pas : la page d'accueil et les mentions légales peuvent être indexées.
-# L'appli elle-même ne contient aucune donnée côté serveur : il n'y a rien à cacher ici,
-# et ce fichier n'est pas une mesure de sécurité.
+# robots.txt — LMNP pas à pas (publié à la racine du domaine par scripts/publier.mjs, qui remplace __DOMAINE__)
+#
+# Politique : TOUT est ouvert, moteurs de recherche ET assistants IA (recherche, citation, entraînement).
+# Le site est une vitrine commerciale qui veut être trouvée et citée ; il ne contient aucune donnée
+# d'utilisateur (tout reste dans le navigateur). Ce fichier n'est PAS une mesure de sécurité.
+#
+# Pourquoi nommer les robots alors que « User-agent: * » suffit ? Pour documenter le choix.
+# Règle RFC 9309 : un robot suit le groupe qui le nomme ; sinon le groupe « * ». Ici tout est dans
+# UN SEUL groupe avec « Allow: / » : le résultat est le même pour tous.
+# Si un jour on veut bloquer UN robot, lui créer son propre groupe (sinon il resterait autorisé).
+#
+# Recherche / citation (à ne jamais bloquer si l'on veut être cité) :
+#   Googlebot (Search, AI Overviews, AI Mode), bingbot (Bing, Copilot ; ChatGPT utilise aussi Bing),
+#   OAI-SearchBot (ChatGPT search), Claude-SearchBot (Claude), PerplexityBot (Perplexity),
+#   Applebot (Spotlight, Siri, Safari), MistralAI-Index (Mistral), meta-webindexer (Meta AI),
+#   DuckDuckBot / DuckAssistBot (DuckDuckGo)
+# Lecture à la demande d'un utilisateur (robots.txt parfois ignoré par ces agents, d'après leurs éditeurs) :
+#   ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, meta-externalfetcher
+# Entraînement / contrôle d'usage (ouverts par choix : la marque « connue » des modèles) :
+#   GPTBot, ClaudeBot, Google-Extended (aussi l'ancrage de Gemini hors Search), Applebot-Extended,
+#   MistralAI-Training, meta-externalagent, CCBot (Common Crawl)
+# Vérifié sur les pages officielles des éditeurs le 16/12/2026 (voir recommandations.md).
+
 User-agent: *
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: MistralAI-Index
+User-agent: MistralAI-User
+User-agent: MistralAI-Training
+User-agent: meta-webindexer
+User-agent: meta-externalagent
+User-agent: meta-externalfetcher
+User-agent: DuckDuckBot
+User-agent: DuckAssistBot
+User-agent: CCBot
 Allow: /
+
+# Pas de « Disallow » pour app.html : l'appli est exclue des résultats par
+# <meta name="robots" content="noindex"> dans app.html. Un Disallow empêcherait
+# les robots de lire ce noindex (Google l'explique dans sa documentation).
+
+Sitemap: https://__DOMAINE__/sitemap.xml

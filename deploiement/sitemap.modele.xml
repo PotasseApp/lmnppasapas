@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plan du site, produit par scripts/publier.mjs --domaine=… (qui remplace __DOMAINE__).
+     Seulement les pages à faire apparaître dans les résultats : ni app.html (noindex), ni 404.html.
+     Pas de lastmod (Google ne s'en sert que s'il est toujours exact), ni changefreq ni priority (ignorés). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://__DOMAINE__/</loc></url>
+  <url><loc>https://__DOMAINE__/securite.html</loc></url>
+  <url><loc>https://__DOMAINE__/mentions-legales.html</loc></url>
+</urlset>

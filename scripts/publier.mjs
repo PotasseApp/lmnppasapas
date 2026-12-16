@@ -24,6 +24,7 @@ export const EN_PLUS = [
   'icons/icone-masquable-512.png',          // cité par manifest.webmanifest
   'fonts/OFL-Atkinson-Hyperlegible.txt',    // licences des polices : à publier avec elles (SIL OFL)
   'fonts/OFL-Outfit.txt',
+  'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
 ];
 /** Fichiers propres à l'hébergement : [source dans le dépôt, adresse publiée]. */
 export const HEBERGEMENT = [
@@ -32,7 +33,7 @@ export const HEBERGEMENT = [
 ];
 /** Ce qui ne doit JAMAIS se trouver dans la publication, quelle que soit la liste (ceinture et bretelles). */
 const INTERDITS = /(^|\/)(tests|outils|scripts|deploiement|node_modules|\.git|\.github)(\/|$)|\.(bat|cmd|ps1|sh|py|md|lmnp|map|log|pid|lock|bak|orig|yml|yaml|modele)$|(^|\/)(package(-lock)?\.json|LICENSE|eslint\.config\.mjs)$/i;
-const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|svg|txt)$/;
+const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|svg|txt|xml)$/;
 
 /** Les fichiers cités par sw.js (liste FICHIERS) : la source de vérité de « ce dont l'appli a besoin ». */
 export function fichiersDuServiceWorker(racine = RACINE) {
@@ -44,6 +45,26 @@ export function fichiersDuServiceWorker(racine = RACINE) {
 
 export function listeBlanche(racine = RACINE) {
   return [...new Set([...fichiersDuServiceWorker(racine), ...EN_PLUS])].sort();
+}
+
+/**
+ * Accueil publié sur son domaine : remplace le marqueur « lmnp:domaine » par l'adresse canonique, og:url, og:image et
+ * les données structurées (JSON-LD). Le JSON-LD est un bloc de données, jamais exécuté : la CSP script-src 'self'
+ * ne le bloque pas, et « < » y est échappé pour qu'aucun texte ne puisse fermer la balise.
+ */
+export function avecReferencement(html, domaine, racine = RACINE) {
+  const marqueur = /<!-- lmnp:domaine[^>]*-->/;
+  if (!marqueur.test(html)) throw new Error('index.html : marqueur « lmnp:domaine » introuvable.');
+  const base = `https://${domaine}/`;
+  const ld = JSON.parse(fs.readFileSync(path.join(racine, 'deploiement/jsonld.modele.json'), 'utf8').replaceAll('__DOMAINE__', domaine));
+  const json = JSON.stringify(ld).replace(/</g, '\\u003c');
+  const bloc = [
+    `<link rel="canonical" href="${base}">`,
+    `<meta property="og:url" content="${base}">`,
+    `<meta property="og:image" content="${base}icons/partage-1200x630.png">`,
+    `<script type="application/ld+json">${json}</script>`,
+  ].join('\n');
+  return html.replace(marqueur, bloc);
 }
 
 const sha256 = (octets) => crypto.createHash('sha256').update(octets).digest('hex');
@@ -105,7 +126,14 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
     const htaccess = modele.replaceAll('__DOMAINE__', domaine);
     if (htaccess.includes('__DOMAINE__') || !modele.includes('__DOMAINE__')) throw new Error('deploiement/htaccess.modele : remplacement du domaine incomplet.');
     aCopier.set('.htaccess', Buffer.from(htaccess));
-  } else avertissements.push('Pas de --domaine : dist/ ne contient PAS de .htaccess (ni redirection HTTPS, ni en-têtes de sécurité). Ne pas déposer tel quel chez Infomaniak.');
+    // Référencement : robots.txt (ligne Sitemap), plan du site, adresse canonique, aperçus de partage et données
+    // structurées de l'accueil. Les adresses absolues ont besoin du domaine : sans lui, rien n'est ajouté.
+    const robots = aCopier.get('robots.txt').toString('utf8').replaceAll('__DOMAINE__', domaine);
+    aCopier.set('robots.txt', Buffer.from(robots));
+    aCopier.set('sitemap.xml', Buffer.from(fs.readFileSync(path.join(racine, 'deploiement/sitemap.modele.xml'), 'utf8').replaceAll('__DOMAINE__', domaine)));
+    aCopier.set('index.html', Buffer.from(avecReferencement(aCopier.get('index.html').toString('utf8'), domaine, racine)));
+    for (const [c, o] of aCopier) if (/\.(html|xml|txt)$/.test(c) && o.toString('utf8').includes('__DOMAINE__')) throw new Error(`${c} : __DOMAINE__ non remplacé.`);
+  } else avertissements.push('Pas de --domaine : dist/ ne contient PAS de .htaccess (ni redirection HTTPS, ni en-têtes de sécurité), ni plan du site, ni adresse canonique. Ne pas déposer tel quel chez Infomaniak.');
 
   // Cohérence : tout ce qu'une page, un module, une feuille de style ou le manifeste réclame est publié.
   for (const [chemin, octets] of aCopier) {

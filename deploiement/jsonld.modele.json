@@ -1,0 +1,60 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://__DOMAINE__/#editeur",
+      "name": "LMNP pas à pas",
+      "alternateName": "lmnp-pas-a-pas.fr",
+      "url": "https://__DOMAINE__/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://__DOMAINE__/icons/icone-512.png",
+        "width": 512,
+        "height": 512
+      },
+      "description": "Logiciel en ligne pour faire soi-même la comptabilité et la déclaration d'une location meublée non professionnelle (LMNP) au régime réel : liasse 2031 et 2033-A à G, report sur la 2042-C-PRO."
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://__DOMAINE__/#site",
+      "name": "LMNP pas à pas",
+      "alternateName": "lmnp-pas-a-pas.fr",
+      "url": "https://__DOMAINE__/",
+      "inLanguage": "fr-FR",
+      "publisher": {
+        "@id": "https://__DOMAINE__/#editeur"
+      }
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://__DOMAINE__/#appli",
+      "name": "LMNP pas à pas",
+      "url": "https://__DOMAINE__/",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Navigateur web récent (Windows, macOS, Linux, Android, iOS)",
+      "browserRequirements": "JavaScript activé",
+      "inLanguage": "fr-FR",
+      "description": "Faites vous-même la comptabilité et la déclaration de votre location meublée au réel (LMNP), en sept étapes. Tous les calculs se font dans votre navigateur : vos chiffres ne quittent jamais votre ordinateur. Essai gratuit ; 39 € par déclaration pour accéder à la liasse.",
+      "featureList": [
+        "Saisie des recettes et des dépenses, rangées par catégorie, et import du relevé bancaire (CSV, OFX)",
+        "Intérêts et assurance d'emprunt d'après le tableau d'amortissement de la banque",
+        "Amortissement du logement par composants, des meubles et des travaux",
+        "Vérifications avant déclaration",
+        "Liasse 2031 et 2033-A à 2033-G, case par case, et montants de la 2042-C-PRO",
+        "Fichier des écritures comptables (FEC)",
+        "Simulateur micro-BIC ou régime réel"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "39.00",
+        "priceCurrency": "EUR",
+        "description": "Prix par déclaration annuelle",
+        "url": "https://__DOMAINE__/"
+      },
+      "publisher": {
+        "@id": "https://__DOMAINE__/#editeur"
+      }
+    }
+  ]
+}
