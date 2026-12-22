@@ -32,7 +32,7 @@ $autre = isset($_POST['autre']);   // l'acheteur a été prévenu qu'un autre pa
 if ($envoi) {
     if (!origine_ok()) { http_response_code(403); page('Demande refusée', '<p>Repartez de l\'appli, étape 7.</p>'); }
     // Le total débité est celui qui était affiché : si le prix ou la liste a changé entre-temps, on le montre d'abord.
-    if (parametre($_POST, 't', 9) !== (string)total($produits) || $hors_vente !== '') $erreur = 'Le total a changé depuis l\'ouverture de cette page. Le voici à jour : relisez-le avant de payer.';
+    if (parametre($_POST, 't', 9) !== (string)total($produits) || $hors_vente !== '') $erreur = ($hors_vente !== '' ? $hors_vente . ' ' : '') . 'Le total a changé depuis l\'ouverture de cette page. Le voici à jour : relisez-le avant de payer.';
     elseif (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que le code est envoyé.';
     elseif (!isset($_POST['cgv'], $_POST['accord'])) $erreur = 'Cochez les deux cases pour continuer.';
     elseif (!limite_ok('payer', 10)) { http_response_code(429); $erreur = 'Trop de demandes depuis cette connexion. Réessayez dans une heure.'; }

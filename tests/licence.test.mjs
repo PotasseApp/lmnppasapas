@@ -97,6 +97,10 @@ test('clé remplacée : l’ancienne n’est plus acceptée, deux clés peuvent 
   assert.equal((await verif(ancien, { vente: { ...vente, cles: [AUTRE.publique] } })).ok, false);
   assert.equal((await verif(ancien, { vente: { ...vente, cles: [AUTRE.publique, K.publique] } })).ok, true);
   assert.equal((await verif(ancien, { vente: { ...vente, cles: ['', 'xx', '!!'] } })).ok, false);
+  // Signé par nous mais inutilisable ici (autre année, produit retiré de la vente) : reconnu, donc gardé dans le dossier.
+  assert.equal((await verif(ancien, { vente: { ...vente, produits: { autre: { nom: 'x', prix: 1 } } } })).authentique, true);
+  assert.equal((await verif(ancien, { annee: 2025 })).authentique, true);
+  assert.notEqual((await verif(ancien, { vente: { ...vente, cles: [AUTRE.publique] } })).authentique, true);
 });
 
 test('réglage incomplet : la vente reste fermée et personne n’est bloqué', () => {

@@ -294,7 +294,8 @@ test('le total débité est celui affiché ; deux paniers, option retirée et mo
   assert.equal((await post('/payer.php', { ...deux, autre: 1 })).status, 303);
   // Produit absent du catalogue : dit à l'écran, jamais remplacé en silence.
   assert.match(await (await get(`/payer.php?r=${r}&a=2018&p=disparu`)).text(), /pas en vente pour le moment/);
-  assert.equal((await post('/payer.php', { ...base, p: 'disparu', t: 3900, mail: 'disparu@exemple.fr' })).status, 200);
+  const disparu = await post('/payer.php', { ...base, p: 'disparu', t: 3900, mail: 'disparu@exemple.fr' });
+  assert.equal(disparu.status, 200); assert.match(await disparu.text(), /pas en vente pour le moment/);
   assert.equal(de('disparu@exemple.fr').length, 0);
   // Montant reçu inexact : aucune invitation à repayer.
   sansLimites();
@@ -306,6 +307,8 @@ test('le total débité est celui affiché ; deux paniers, option retirée et mo
   assert.match(await encore.text(), /Ne payez pas de nouveau/);
   assert.equal(de('verif@exemple.fr').length, 1);
   assert.equal((await post('/payer.php', { ...base, p: 'quittances', t: 1200, mail: 'verif@exemple.fr' })).status, 303, 'un autre produit reste achetable');
+  assert.equal(cli('offrir.php', [r, '2018', 'verif@exemple.fr', 'montant vérifié', 'declaration']).status, 0);
+  assert.match(await (await get(lien)).text(), /Votre code est prêt/, 'réglé par le vendeur : la page de retour le dit');
 });
 
 test('payé sans code : jamais en silence', o, async () => {
@@ -400,7 +403,7 @@ test('code offert, et changement de clé après une fuite', o, async () => {
   assert.notEqual(nouvelle, cle);
   assert.equal(cli('reemettre.php').status, 1);
   assert.equal(cli('reemettre.php', ['--envoyer']).status, 0);
-  const c = Object.values(commandes()).find((x) => x.offert);
+  const c = Object.values(commandes()).find((x) => x.offert && x.mail === 'testeur@exemple.fr');
   assert.equal((await verifierCode(c.code, { siret: S1, annee: 2026, vente: { ...vente(), cles: [nouvelle] } })).ok, true);
   assert.equal((await verifierCode(r.stdout.trim(), { siret: S1, annee: 2026, vente: { ...vente(), cles: [nouvelle] } })).ok, false);
 });

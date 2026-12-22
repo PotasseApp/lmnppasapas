@@ -75,3 +75,11 @@ la politique de confidentialité.
 
 ## Pas encore fait
 Le vrai prestataire (à voir avec Let's Co-Up), les factures, les conditions de vente.
+
+## Paiement reçu avec un montant inattendu
+
+La commande passe à l'état `a_verifier`, un mail part à l'adresse `alerte`, et l'acheteur lit « Ne payez pas de nouveau ».
+Regardez le paiement chez le prestataire, puis choisissez :
+
+- rembourser depuis le compte du prestataire : l'acheteur peut alors recommencer ;
+- ou donner le code : `php offrir.php REFERENCE ANNEE adresse@mail "montant vérifié" declaration`, avec la même adresse mail.

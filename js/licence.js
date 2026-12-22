@@ -82,7 +82,7 @@ async function signatureValable(cle, message, signature) {
 
 /**
  * Vérifie un code pour un dossier. Renvoie { ok: true, contenu } ou { ok: false, raison } ; la raison est une phrase
- * à montrer telle quelle, qui dit quoi faire. « authentique » : code signé par nous, mais pour un autre dossier. La signature est vérifiée avant de croire quoi que ce soit du contenu.
+ * à montrer telle quelle, qui dit quoi faire. « authentique » : code signé par nous, mais pour un autre dossier ou une autre version. La signature est vérifiée avant de croire quoi que ce soit du contenu.
  */
 export async function verifierCode(code, { siret, annee, vente }) {
   const non = (raison) => ({ ok: false, raison });
@@ -100,14 +100,14 @@ export async function verifierCode(code, { siret, annee, vente }) {
   const ailleurs = (raison) => ({ ...non(raison), authentique: true });
   let contenu;
   try { contenu = JSON.parse(new TextDecoder().decode(deBase64url(m[1]))); } catch { contenu = null; }
-  if (!contenu || typeof contenu !== 'object' || contenu.v !== 1) return non('Ce code vient d\'une version plus récente : mettez l\'appli à jour en rechargeant la page.');
+  if (!contenu || typeof contenu !== 'object' || contenu.v !== 1) return ailleurs('Ce code vient d\'une version plus récente : mettez l\'appli à jour en rechargeant la page.');
   if (contenu.m !== vente.mode) return non(contenu.m === 'e' ? "C'est un code d'essai : il ne fonctionne pas ici." : "Ce code n'est pas prévu pour ce site d'essai.");
   if (contenu.a !== Number(annee)) return ailleurs(`Ce code est pour la déclaration ${Number(contenu.a) || 'd\'une autre année'}. Le dossier ouvert est celui de ${Number(annee)}.`);
   const attendue = await reference(siret, annee);
   if (!attendue) return ailleurs("Indiquez d'abord votre SIRET à l'étape 1 : le code est lié à ce numéro.");
   if (contenu.e !== attendue) return ailleurs("Ce code correspond à un autre SIRET. Vérifiez le SIRET à l'étape 1. Si vous l'avez corrigé après l'achat, écrivez-nous : le nouveau code est gratuit.");
   const produits = Array.isArray(contenu.p) ? contenu.p.filter((x) => typeof x === 'string' && Object.prototype.hasOwnProperty.call(vente.produits, x)) : [];
-  if (!produits.length) return non("Ce code n'ouvre rien dans cette version : mettez l'appli à jour en rechargeant la page.");
+  if (!produits.length) return ailleurs("Ce code n'ouvre rien dans cette version : mettez l'appli à jour en rechargeant la page.");
   return { ok: true, contenu, produits };
 }
 

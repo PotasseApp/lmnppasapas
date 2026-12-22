@@ -16,7 +16,12 @@ if (!empty($c['code']) && $c['etat'] !== 'rembourse') {
       . '<p class="petit">' . e(noms_produits(produits_de($c))) . ', année ' . e($c['annee']) . ', référence ' . e(afficher_reference($c['reference'])) . '.</p>');
 }
 if ($c['etat'] === 'rembourse') page('Commande remboursée', '<p>Cette commande a été remboursée.</p>');
-if ($c['etat'] === 'a_verifier') page_a_verifier($c['mail']);
+if ($c['etat'] === 'a_verifier') {
+    // Le vendeur a pu régler la question entre-temps en offrant le code (offrir.php).
+    foreach (codes_de($c['mail']) as $x) if ($x['reference'] === $c['reference'] && $x['annee'] === $c['annee'] && !array_diff(produits_de($c), produits_de($x)))
+        page('Votre code est prêt', '<p>Votre paiement a été vérifié et votre code envoyé à <strong>' . e($c['mail']) . '</strong>.</p><p><a href="perdu.php">Je ne l\'ai pas reçu</a></p>');
+    page_a_verifier($c['mail']);
+}
 if ($c['etat'] === 'refuse') page('Le paiement n\'a pas abouti', '<p>Rien n\'a été débité.</p><p><a class="b" href="payer.php?r=' . e($c['reference']) . '&amp;a=' . e($c['annee']) . '&amp;p=' . e(implode(',', produits_de($c))) . '">Réessayer</a></p>');
 $n = min(20, max(0, (int)parametre($_GET, 'n', 2)));
 $suite = 'retour.php?c=' . $id . '&s=' . signer_lien($id) . '&n=' . ($n + 1);
