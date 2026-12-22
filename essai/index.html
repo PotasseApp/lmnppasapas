@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Essai du paiement — LMNP pas à pas</title>
+<link rel="stylesheet" href="style.css">
+<meta name="description" content="Faites vous-même la comptabilité et la liasse fiscale de votre location meublée (LMNP au réel). Vos chiffres ne quittent jamais votre ordinateur.">
+<meta name="theme-color" content="#0F5C63">
+<meta name="referrer" content="no-referrer">
+
+</head>
+<body>
+<header class="entete">
+  <a class="logo" href="#vue-accueil" aria-label="LMNP pas à pas, lmnp-pas-a-pas.fr — votre déclaration, sans faux pas : tableau de bord">
+    <span class="badge">LMNP</span>
+    <span class="nom"><span>pas à pas<span class="tld">.fr</span><span class="marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span><span class="slogan">Votre déclaration, sans faux pas.</span></span>
+  </a>
+  <span class="espace"></span>
+  <span class="dossier-nom" id="dossier-nom"></span>
+  <button class="bouton fantome btn-boite" id="btn-boite" type="button" aria-haspopup="dialog" aria-controls="dlg-boite"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/><path d="M10 13v2h4v-2"/></svg><span class="libelle-long">Ma boîte à outils</span><span class="libelle-court">Outils</span></button>
+  <details class="menu-dossier" id="menu-dossier">
+    <summary class="bouton fantome">Dossier</summary>
+    <div class="menu-liste">
+      <button class="menu-item" id="btn-depart" type="button">Choisir mon point de départ…</button>
+      <button class="menu-item" id="btn-ouvrir" type="button">Ouvrir un dossier…</button>
+      <button class="menu-item" id="btn-enregistrer-sous" type="button">Enregistrer sous…</button>
+      <button class="menu-item" id="btn-nouveau" type="button">Nouveau dossier</button>
+      <button class="menu-item" id="btn-effacer" type="button">Effacer de ce navigateur</button>
+      <button class="menu-item" id="btn-menu-confid" type="button" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé : ne rien garder…</button>
+    </div>
+  </details>
+  <button class="bouton btn-disquette" id="btn-enregistrer" type="button" aria-label="Enregistrer sur mon ordinateur"><span class="pastille-modif" aria-hidden="true"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><path d="M7 21v-7h10v7"/></svg></button>
+  <input type="file" id="fichier" accept=".lmnp,.json,application/json" hidden>
+</header>
+
+<dialog class="dlg dlg-boite" id="dlg-boite" aria-labelledby="t-boite">
+  <div class="dlg-tete"><h2 id="t-boite">Ma boîte à outils</h2><button type="button" class="dlg-fermer" data-fermer="dlg-boite" aria-label="Fermer">✕</button></div>
+  <p class="dlg-intro">Tout ce qui vous aide pendant l'année, en dehors des 7 étapes.</p>
+  <div class="grille-outils" id="grille-boite"></div>
+</dialog>
+
+<dialog class="dlg dlg-enreg" id="dlg-enreg" aria-labelledby="t-enreg">
+  <form id="form-enreg" method="dialog" novalidate>
+    <div class="dlg-tete"><h2 id="t-enreg">Enregistrer mon dossier</h2><button type="button" class="dlg-fermer" data-fermer="dlg-enreg" aria-label="Fermer">✕</button></div>
+    <p class="dlg-intro">Le fichier reste sur votre ordinateur. Rien n'est envoyé sur Internet.</p>
+    <div class="enreg-champs">
+      <div class="champ"><label for="enreg-nom">Nom du fichier</label><input id="enreg-nom" name="nom" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>
+      <fieldset class="choix"><legend>Où l'enregistrer ?</legend>
+        <label id="lieu-meme-label" hidden><input type="radio" name="lieu" value="meme"> <span>Dans le même fichier (<span id="enreg-fichier"></span>)</span></label>
+        <label><input type="radio" name="lieu" value="telechargements"> Dans mes téléchargements</label>
+        <label id="lieu-choisir-label"><input type="radio" name="lieu" value="choisir"> Choisir un dossier… <small>(ensuite, tout s'enregistre tout seul)</small></label>
+      </fieldset>
+      <label class="enreg-case"><input type="checkbox" name="copie"> Garder aussi une copie dans ce navigateur</label>
+      <label class="enreg-case"><input type="checkbox" name="date"> Ajouter la date au nom du fichier</label>
+    </div>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-enreg">Annuler</button><button type="submit" class="bouton citron">Enregistrer</button></div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-enreg" id="dlg-confid" aria-labelledby="t-confid">
+  <div class="dlg-tete"><h2 id="t-confid">Ce que ce navigateur garde</h2><button type="button" class="dlg-fermer" data-fermer="dlg-confid" aria-label="Fermer">✕</button></div>
+  <p class="dlg-intro">Rien n'est envoyé sur Internet. Mais, pour que vous retrouviez votre travail en rouvrant l'appli, ce navigateur garde <strong>une copie de travail de votre dossier, non chiffrée</strong> : identité, SIRET, adresses, revenus, emprunt, locataire. Il retient aussi le dossier des justificatifs si vous l'avez choisi.</p>
+  <p><strong>Sur un ordinateur partagé ou prêté</strong>, toute personne qui utilise ce navigateur après vous peut rouvrir cette copie. Une extension du navigateur peut aussi la lire.</p>
+  <p class="confid-etat" id="confid-etat" role="status"></p>
+  <ul class="confid-liste">
+    <li><strong>Ne rien garder</strong> : la copie de travail est effacée et n'est plus écrite. Votre travail n'existe alors que dans cet onglet et dans votre fichier .lmnp : enregistrez avant de fermer ou de recharger la page.</li>
+    <li><strong>Tout effacer maintenant</strong> : efface la copie de travail, vos réglages et l'accès au dossier des justificatifs, puis recharge l'appli. À faire avant de quitter un ordinateur partagé.</li>
+  </ul>
+  <p class="note">Dans les deux cas, les fichiers enregistrés sur l'ordinateur (dossier .lmnp, quittances, justificatifs, téléchargements) ne sont pas supprimés : rangez-les ou supprimez-les vous-même.</p>
+  <div class="dlg-actions"><button type="button" class="bouton" id="btn-confid-effacer">Tout effacer maintenant</button><button type="button" class="bouton citron" id="btn-confid-mode"></button></div>
+</dialog>
+<dialog class="dlg dlg-depart" id="dlg-depart" aria-labelledby="t-depart">
+  <div class="dlg-tete"><h2 id="t-depart">Par quoi commence-t-on ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-depart" aria-label="Fermer">✕</button></div>
+  <div class="grille-depart">
+    <button type="button" class="carte-depart" data-depart="nouveau" autofocus><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Commencer un nouveau dossier</strong><span>Votre première déclaration avec l'appli. On vous demande ensuite où l'enregistrer.</span></button>
+    <button type="button" class="carte-depart" data-depart="ouvrir"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><strong>Ouvrir mon dossier en cours</strong><span>Votre fichier .lmnp de cette année, pour reprendre où vous en étiez.</span></button>
+    <button type="button" class="carte-depart" data-depart="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Recopier ma liasse de l'an dernier</strong><span>L'an dernier, vous avez déclaré sans l'appli. On vous montre quels chiffres recopier, et où.</span></button>
+    <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>L'an dernier, vous aviez déjà l'appli. Elle reprend vos soldes et prépare la nouvelle année.</span></button>
+  </div>
+  <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-depart">Plus tard, je regarde d'abord</button></div>
+</dialog>
+<dialog class="dlg dlg-depart" id="dlg-choix-reprise" aria-labelledby="t-choix-reprise">
+  <div class="dlg-tete"><h2 id="t-choix-reprise">L'an dernier, aviez-vous déjà une liasse au régime réel ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-choix-reprise" aria-label="Fermer">✕</button></div>
+  <div class="grille-depart">
+    <button type="button" class="carte-depart" data-choix="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Oui, je recopie ma liasse</strong><span>On vous montre, case par case, quel chiffre de votre liasse de l'an dernier va où.</span></button>
+    <button type="button" class="carte-depart" data-choix="zero"><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Non, je commence de zéro</strong><span>Première année au réel (micro-BIC avant, ou première location) : on vous explique quoi préparer et où le saisir.</span></button>
+  </div>
+</dialog>
+<dialog class="dlg-boite dlg-emprunt dlg-releve" id="dlg-releve" aria-labelledby="t-releve">
+  <div class="dlg-tete"><h2 id="t-releve">Importer un relevé bancaire</h2><button type="button" class="dlg-fermer" data-fermer="dlg-releve" aria-label="Fermer sans rien changer">✕</button></div>
+  <div id="rel-saisie">
+    <ol class="emp-conseils">
+      <li>Sur le site de votre banque, exportez les opérations du compte de la location au format <strong>CSV</strong> ou <strong>OFX</strong> (parfois appelé « Money » ou « Quicken »). Ou copiez le tableau des opérations.</li>
+      <li>Choisissez le fichier, ou collez le tableau ci-dessous. Rien n'est envoyé sur Internet.</li>
+      <li>L'appli vous montre la liste des opérations. Vous choisissez celles à ajouter.</li>
+    </ol>
+    <label class="emp-etiquette" for="rel-fichier">Fichier de la banque (CSV, OFX)</label>
+    <input type="file" id="rel-fichier" accept=".csv,.ofx,.txt,.tsv,text/csv,text/plain">
+    <label class="emp-etiquette rel-ou" for="rel-texte">Ou tableau collé</label>
+    <textarea id="rel-texte" rows="8" spellcheck="false" autocomplete="off" maxlength="2000000" placeholder="Collez ici les opérations copiées depuis le site de la banque"></textarea>
+    <p class="nl-erreur" id="rel-erreur" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-releve">Annuler</button><button type="button" class="bouton plein" id="rel-lire">Lire le relevé</button></div>
+  </div>
+  <div id="rel-recap" hidden>
+    <div id="rel-contenu" aria-live="polite"></div>
+    <p class="nl-erreur" id="rel-erreur-valider" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">Revenir au relevé</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
+  </div>
+</dialog>
+<dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
+  <div class="dlg-tete"><h2 id="t-emprunt">Coller le tableau d'amortissement</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
+  <div id="emp-collage">
+    <ol class="emp-conseils">
+      <li>Ouvrez le tableau d'amortissement de votre banque (Excel, espace client ou PDF).</li>
+      <li>Sélectionnez le tableau, <strong>titres des colonnes compris</strong>, au moins de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span>. Prendre tout le tableau convient aussi.</li>
+      <li>Copiez (Ctrl+C), puis collez ici (Ctrl+V). Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
+    </ol>
+    <label class="emp-etiquette" for="emp-texte">Tableau collé</label>
+    <textarea id="emp-texte" rows="12" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Collez ici votre tableau d'amortissement"></textarea>
+    <fieldset class="emp-mode" id="emp-mode" hidden>
+      <legend>Des montants sont déjà saisis à l'étape 4</legend>
+      <label><input type="radio" name="emp-mode" value="remplacer" checked> Remplacer les 12 mois par ce tableau</label>
+      <label><input type="radio" name="emp-mode" value="ajouter"> Ajouter à ce qui est saisi (deuxième prêt)</label>
+    </fieldset>
+    <p class="nl-erreur" id="emp-erreur" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-emprunt">Annuler</button><button type="button" class="bouton plein" id="emp-lire">Lire le tableau</button></div>
+  </div>
+  <div id="emp-recap" hidden>
+    <div id="emp-contenu" aria-live="polite"></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Revenir au texte collé</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
+  </div>
+</dialog>
+<dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">
+  <div class="nl">
+    <div class="nl-tete"><div><p class="nl-pas" id="zero-num" aria-hidden="true">Étape 1 sur 3</p><h2 id="t-zero">Ce qu'il vous faut</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-zero" aria-label="Fermer">✕</button></div>
+    <div class="nl-progres nl-progres-3" aria-hidden="true"><i class="fait"></i><i></i><i></i></div>
+    <div class="reprise-contenu">
+      <div data-zero-pas data-titre="Ce qu'il vous faut">
+        <p>C'est votre première année au réel, vous n'avez donc pas de liasse à recopier. Voici ce qu'il faut préparer. Vous saisirez les chiffres ensuite, étape par étape.</p>
+        <h3>Rassemblez ces papiers</h3>
+        <ul>
+          <li><strong>L'acte notarié</strong> : le prix d'achat et les frais (notaire, agence). Vous le saisirez à l'étape 5, « Biens amortis ».</li>
+          <li><strong>Les factures des meubles et des travaux</strong> : chaque achat de plus de 500 € devient un bien amorti, à l'étape 5 aussi.</li>
+          <li><strong>Le tableau d'amortissement de votre prêt</strong>, s'il y en a un : le capital restant dû au 1er janvier, puis les échéances, à l'étape 4.</li>
+          <li><strong>Le relevé du compte de la location</strong> au 1er janvier, s'il existe : il servira au bilan, à l'étape 2.</li>
+        </ul>
+        <div class="encart jaune"><h3>Ce qui est important</h3><ul>
+          <li>Le terrain ne s'amortit pas : il faut séparer sa part du prix du logement. Gardez une justification de la part retenue (estimation, avis de valeur).</li>
+          <li>L'amortissement commence à la date où vous passez au réel, ou à la mise en location si elle est plus tard.</li>
+          <li>Gardez toutes ces pièces : elles justifient vos chiffres en cas de contrôle.</li>
+        </ul></div>
+      </div>
+      <div data-zero-pas data-titre="Dans quel ordre" hidden>
+        <p>Remplissez ces trois étapes, dans cet ordre.</p>
+        <ol>
+          <li><strong>Étape 5 · Biens amortis</strong> : créez le logement (prix d'achat, part du terrain, date de début), puis vos meubles et vos travaux de plus de 500 €. Notez les frais de notaire et d'agence à part : l'étape 5 vous dit comment les compter.</li>
+          <li><strong>Étape 4 · L'emprunt</strong> : le capital restant dû au 1er janvier, puis les 12 échéances de l'année (capital, intérêts, assurance). Pas de prêt ? Passez cette étape.</li>
+          <li><strong>Étape 2 · Le bilan</strong> : l'appli calcule l'ouverture à partir de vos biens et de votre prêt. Vous indiquez seulement le solde du compte de la location au 1er janvier, et un dépôt de garantie reçu s'il y en a un.</li>
+        </ol>
+        <div class="encart"><h3>Ensuite</h3><p>Vous saisirez les loyers et les dépenses de l'année à l'étape 3.</p></div>
+      </div>
+      <div data-zero-pas data-titre="C'est parti" hidden>
+        <p>Vous avez tout ce qu'il faut. On commence par vos biens, à l'étape 5.</p>
+        <ul>
+          <li>Gardez l'acte notarié et vos factures à côté de vous.</li>
+          <li>Les bulles « ? » vous disent où trouver les chiffres.</li>
+          <li>Vous pouvez rouvrir cet assistant à tout moment depuis l'étape 2, avec le bouton « Commencer pas à pas ».</li>
+        </ul>
+      </div>
+    </div>
+    <div class="reprise-pied"><div class="nl-actions"><button type="button" class="bouton" id="zero-retour" hidden>Retour</button>
+      <button type="button" class="bouton citron" id="zero-suivant">Suivant</button>
+      <button type="button" class="bouton citron" id="zero-fin" hidden>Ouvrir l'étape 5</button></div></div>
+  </div>
+</dialog>
+<dialog class="dlg dlg-reprise" id="dlg-reprise" aria-labelledby="t-reprise">
+  <div id="reprise-corps"></div>
+</dialog>
+<div class="bandeau" role="note">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+  <span>Vos chiffres ne quittent jamais votre ordinateur.</span>
+  <span id="etat-sauvegarde"></span>
+  <span class="etat-copie" id="etat-copie"></span>
+  <button type="button" class="lien-bandeau" id="btn-confid" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé ?</button>
+</div>
+<div class="avis-zone" id="avis-zone" hidden></div>
+<div class="page">
+  <nav class="etapes" aria-label="Navigation">
+    <button type="button" class="etape-lien accueil-lien" id="lien-accueil" data-vue="accueil"><span class="pastille" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span><span>Tableau de bord</span></button>
+    <p class="sur-titre">Votre déclaration</p>
+    <div id="liste-etapes"></div>
+    <p class="sur-titre sur-titre-outils">Outils</p>
+    <div id="liste-outils"></div>
+  </nav>
+  <main class="principal" id="principal" tabindex="-1"></main>
+  <aside class="aside" id="aside" aria-label="Explications"></aside>
+</div>
+<footer class="pied">
+  <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
+  <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../securite.html">Sécurité</a> · <a href="../mentions-legales.html">Mentions légales</a> · <span class="version-appli">v0.16.1</span></p>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="appli.js"></script>
+</body>
+</html>
