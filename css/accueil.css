@@ -1,0 +1,134 @@
+/* Page d'accueil : le chemin des sept étapes (index.html). Les positions sont en parts du dessin img/accueil/chemin.webp. */
+.a-accueil { display: block; overflow-x: clip; }
+.a-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 1px solid rgba(255, 255, 255, .55); color: #fff; font: 700 16px 'Outfit', system-ui, sans-serif; text-decoration: none; }
+.a-btn:hover { background: rgba(255, 255, 255, .1); }
+.a-fort { background: var(--citron); border-color: var(--citron); color: var(--canard-fonce); box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
+.a-fort:hover { background: #FFE07A; }
+.a-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- en-tête : les deux boutons au trait, sans pastille */
+.a-accueil .s-entete { display: flex; flex-wrap: wrap; gap: 12px 16px; max-width: 1366px; margin: 0 auto; padding: 16px 28px; }
+.a-accueil .s-entete .s-logo { zoom: 1.1; flex: 0 0 auto; }
+.a-accueil .s-slogan, .a-accueil .s-btn-simu-icone, .a-accueil .s-btn-videos-icone { display: none; }
+.a-accueil .s-badge { border-radius: 0; }
+.a-accueil .s-entete .s-entete-actions { margin-right: 0; flex-wrap: wrap; }
+.a-accueil .s-btn-simu, .a-accueil .s-btn-videos { border: 1px solid rgba(255, 255, 255, .55); border-radius: 0; min-height: 44px; padding: 0 16px; font-size: 15px; }
+
+/* ---- le chemin */
+.a-route { position: relative; overflow-x: clip; }
+.a-carte { position: relative; width: min(860px, calc(100vw - 500px)); margin: 0 auto 24px; }
+.a-dessin { display: block; width: 100%; height: auto; }
+.a-palier { position: absolute; width: 44.211%; aspect-ratio: 551 / 632; }
+.a-pion { position: absolute; left: 0; top: 0; width: 5.7%; height: auto; z-index: 3; pointer-events: none; transform: translate(560%, 480%); }
+.a-ombre { position: absolute; left: 0; top: 0; width: 4.4%; aspect-ratio: 2; border-radius: 50%; background: rgba(6, 40, 44, .36); filter: blur(3px); z-index: 2; }
+html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
+.a-intro { position: absolute; z-index: 4; left: calc(50% - min(430px, 50vw - 250px) + min(860px, 100vw - 500px) * .49); top: 18px; width: calc(min(860px, 100vw - 500px) * .51 + 230px); display: grid; gap: 16px; }
+.a-intro #t-heros { margin: 0; color: #fff; font-size: clamp(31px, 3.5vw, 48px); line-height: 1.08; text-wrap: balance; top: 0; }
+.a-intro p { margin: 0; color: var(--brume); font-size: 18px; max-width: 31em; }
+.a-etapes { list-style: none; margin: 0; padding: 0; }
+.a-etapes > li { display: contents; }
+.a-halte, .a-mot { position: absolute; z-index: 4; margin: 0; pointer-events: none; color: #fff; }
+.a-halte { width: 228px; transform: translateY(-58%); }
+.a-halte.g { right: calc(100% + 6px); text-align: right; }
+.a-halte.d { left: calc(100% + 6px); }
+.a-halte small { display: block; font: 500 16px/1 'Outfit', system-ui, sans-serif; color: var(--brume); }
+.a-halte h2 { margin: 5px 0 7px; font-size: 25px; line-height: 1.12; text-wrap: balance; }
+.a-halte p { margin: 0; color: var(--brume); font-size: 16.5px; }
+.a-halte .a-clin { margin-top: 9px; color: #fff; font-weight: 700; }
+.a-mot { width: 270px; margin-top: 6px; font: 500 20px/1.25 'Outfit', system-ui, sans-serif; }
+.a-mot.g { text-align: right; }
+.a-anime .a-halte > *, .a-anime .a-mot { opacity: 0; transform: translateY(14px); transition: opacity .45s, transform .45s; }
+.a-anime .a-halte.la > *, .a-anime .a-mot.la { opacity: 1; transform: none; }
+.a-anime .a-halte.la > p { transition-delay: .25s; }
+.a-anime .a-halte.la > .a-clin { transition-delay: 1.5s; }
+.a-e1 { top: 10.88%; --c: 8.2%; }
+.a-p1 { left: 0.433%; top: 0%; }
+.a-m11 { top: 14.52%; right: 64.86%; --c: 22.147%; --k: 0; margin-top: 32px; }
+.a-m12 { top: 17.85%; right: 57.5%; --c: 22.147%; --k: 1; }
+.a-m13 { top: 21.18%; right: 50.14%; --c: 22.147%; --k: 2; }
+.a-e2 { top: 24.83%; --c: 22.147%; }
+.a-p2 { left: 55.356%; top: 13.947%; }
+.a-m21 { top: 28.47%; left: 64.86%; --c: 36.093%; --k: 0; margin-top: 32px; }
+.a-m22 { top: 31.8%; left: 57.5%; --c: 36.093%; --k: 1; }
+.a-m23 { top: 35.13%; left: 50.14%; --c: 36.093%; --k: 2; }
+.a-e3 { top: 38.77%; --c: 36.093%; }
+.a-p3 { left: 0.433%; top: 27.893%; }
+.a-m31 { top: 42.42%; right: 64.86%; --c: 50.04%; --k: 0; margin-top: 32px; }
+.a-m32 { top: 45.75%; right: 57.5%; --c: 50.04%; --k: 1; }
+.a-m33 { top: 49.08%; right: 50.14%; --c: 50.04%; --k: 2; }
+.a-e4 { top: 52.72%; --c: 50.04%; }
+.a-p4 { left: 55.356%; top: 41.84%; }
+.a-m41 { top: 56.36%; left: 64.86%; --c: 63.987%; --k: 0; margin-top: 32px; }
+.a-m42 { top: 59.69%; left: 57.5%; --c: 63.987%; --k: 1; }
+.a-m43 { top: 63.02%; left: 50.14%; --c: 63.987%; --k: 2; }
+.a-e5 { top: 66.67%; --c: 63.987%; }
+.a-p5 { left: 0.433%; top: 55.787%; }
+.a-m51 { top: 70.31%; right: 64.86%; --c: 77.934%; --k: 0; margin-top: 32px; }
+.a-m52 { top: 73.64%; right: 57.5%; --c: 77.934%; --k: 1; }
+.a-m53 { top: 76.97%; right: 50.14%; --c: 77.934%; --k: 2; }
+.a-e6 { top: 80.61%; --c: 77.934%; }
+.a-p6 { left: 55.356%; top: 69.734%; }
+.a-m61 { top: 84.26%; left: 64.86%; --c: 91.88%; --k: 0; margin-top: 32px; }
+.a-m62 { top: 87.59%; left: 57.5%; --c: 91.88%; --k: 1; }
+.a-m63 { top: 90.92%; left: 50.14%; --c: 91.88%; --k: 2; }
+.a-e7 { top: 94.56%; --c: 91.88%; }
+.a-p7 { left: 0.433%; top: 83.68%; }
+
+/* ---- fin du chemin : ce que fait l'appli, et le formulaire */
+.a-fin { background: var(--brume); color: var(--encre); }
+.a-fin-dedans { max-width: 1100px; margin: 0 auto; padding: clamp(44px, 8vh, 88px) 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.a-fin-texte h2 { margin: 0 0 14px; color: var(--canard); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.1; text-wrap: balance; }
+.a-fin-texte p { margin: 0 0 22px; font-size: 18px; }
+.a-fin-texte ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 18px; }
+.a-fin-texte li strong { display: block; font-size: 19px; line-height: 1.3; color: var(--canard); }
+.a-place { min-height: 200px; scroll-margin-top: 16px; }
+.a-accueil .s-carte { padding: 28px; gap: 15px; }
+.a-accueil .s-carte .s-champ label { font-size: 16px; }
+.a-accueil .s-carte input:not([type="checkbox"]) { width: 100%; min-height: 48px; border-color: #6E9A9E; border-radius: 0; }
+.a-accueil .s-carte .s-bouton { border-radius: 0; }
+.a-accueil .s-prix strong { white-space: nowrap; }
+.a-accueil .s-carte :focus-visible, .a-fin a:focus-visible, .a-dlg :focus-visible { outline-color: var(--canard); }
+.a-accueil .s-pied { max-width: none; top: 0; padding: 26px 24px 90px; background: var(--canard-fonce); }
+.a-accueil .s-pied p, .a-accueil .s-pied p:first-child { top: 0; }
+
+/* ---- bouton qui suit la lecture, et fenêtre du formulaire */
+.a-flottant { position: fixed; right: 24px; bottom: 24px; z-index: 20; min-height: 56px; padding: 0 26px; font-size: 18px; box-shadow: 0 10px 28px rgba(4, 30, 33, .5); opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity .25s, transform .25s, visibility .25s; }
+.a-flottant.visible { opacity: 1; visibility: visible; transform: none; }
+.a-dlg { border: 0; padding: 0; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: none; }
+.a-dlg::backdrop { background: rgba(6, 40, 44, .72); }
+.a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
+.a-dlg .s-carte-tete { padding-right: 48px; }
+
+@media (max-width: 1179px) {
+  .a-intro { position: static; width: auto; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; }
+  .a-route { padding-bottom: 20px; }
+  .a-carte { width: min(760px, 100%); }
+  .a-halte { top: var(--c); width: 41%; transform: translateY(-50%); }
+  .a-halte.g { left: auto; right: 2.5%; text-align: right; }
+  .a-halte.d { right: auto; left: 2.5%; text-align: left; }
+  .a-halte small { font-size: 14px; }
+  .a-halte h2 { margin: 4px 0; font-size: clamp(17px, 3.7vw, 25px); }
+  .a-halte p { font-size: clamp(14px, 2.8vw, 16.5px); line-height: 1.3; }
+  .a-halte .a-clin { margin-top: 6px; }
+  .a-anime .a-halte.la > * { transition-delay: .25s; }
+  .a-anime .a-halte.la > p { transition-delay: .45s; }
+  .a-anime .a-halte.la > .a-clin { transition-delay: 1.5s; }
+  .a-mot { top: calc(var(--c) + var(--k) * 46px - 68px); margin: 0; width: 41%; font-size: clamp(16px, 3.2vw, 20px); line-height: 1.2; }
+  .a-mot.g { left: 2.5%; right: auto; text-align: left; }
+  .a-mot.d { left: auto; right: 2.5%; text-align: right; }
+  .a-anime .a-mot.la.passe { opacity: 0; transition-duration: .2s; }
+  html:not(.a-anime) .a-mot { display: none; }   /* sans script, les phrases se poseraient sur le texte des étapes */
+  .a-flottant { right: 16px; bottom: 16px; min-height: 52px; padding: 0 20px; font-size: 17px; }
+}
+@media (max-width: 860px) {
+  .a-fin-dedans { grid-template-columns: minmax(0, 1fr); padding: 40px 16px; }
+  .a-accueil .s-carte { padding: 22px 18px; }
+}
+@media (max-width: 760px) {
+  .a-accueil .s-entete { padding: 12px 16px; }
+  .a-accueil .s-entete .s-entete-actions { width: 100%; flex-wrap: nowrap; gap: 8px; }
+  .a-accueil .s-btn-simu, .a-accueil .s-btn-videos { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 14px; }
+  .a-intro { padding: 8px 16px 14px; }
+}
+@media (max-width: 499px) { .a-halte .a-clin { display: none; } }
+@media (prefers-reduced-motion: reduce) { .a-accueil *, .a-accueil *::before { transition: none !important; } }

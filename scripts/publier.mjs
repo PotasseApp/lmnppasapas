@@ -27,6 +27,8 @@ export const EN_PLUS = [
   'fonts/OFL-Atkinson-Hyperlegible.txt',    // licences des polices : à publier avec elles (SIL OFL)
   'fonts/OFL-Outfit.txt',
   'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
+  // Scènes de l'accueil (js/chemin.js) : publiées, mais jamais mises en cache hors ligne (3,4 Mo que l'appli n'utilise pas).
+  ...[1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`img/accueil/scene-${n}.bin`, `img/accueil/fixe-${n}.webp`]),
 ];
 /** Fichiers propres à l'hébergement : [source dans le dépôt, adresse publiée]. */
 export const HEBERGEMENT = [
@@ -35,7 +37,7 @@ export const HEBERGEMENT = [
 ];
 /** Ce qui ne doit JAMAIS se trouver dans la publication, quelle que soit la liste (ceinture et bretelles). */
 const INTERDITS = /(^|\/)(tests|outils|scripts|deploiement|node_modules|\.git|\.github)(\/|$)|\.(bat|cmd|ps1|sh|py|md|lmnp|map|log|pid|lock|bak|orig|yml|yaml|modele)$|(^|\/)(package(-lock)?\.json|LICENSE|eslint\.config\.mjs)$/i;
-const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|svg|txt|xml)$/;
+const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|webp|bin|svg|txt|xml)$/;
 
 /** Les fichiers cités par sw.js (liste FICHIERS) : la source de vérité de « ce dont l'appli a besoin ». */
 export function fichiersDuServiceWorker(racine = RACINE) {

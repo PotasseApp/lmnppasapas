@@ -24,10 +24,12 @@
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css?v=0.17.1">
+<link rel="stylesheet" href="css/accueil.css?v=0.17.1">
 <script type="module" src="js/site.js?v=0.17.1"></script>
 <script type="module" src="js/simulateur.js?v=0.17.1"></script>
+<script type="module" src="js/chemin.js?v=0.17.1"></script>
 </head>
-<body class="s-page-bleue">
+<body class="s-page-bleue a-accueil">
 <a class="evitement" href="#contenu">Aller au contenu</a>
 <header class="s-entete">
   <a class="s-logo" href="./" aria-label="LMNP pas à pas, lmnp-pas-a-pas.fr — votre déclaration, sans faux pas">
@@ -45,30 +47,83 @@
 </header>
 
 <main id="contenu">
-  <nav class="s-chemin" aria-label="Les sept étapes de l'appli">
-    <ol>
-      <li tabindex="0" aria-describedby="bulle-e1">Votre bien<span class="s-bulle" role="tooltip" id="bulle-e1">L'adresse, le SIRET et la date de début de la location.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e2">Reprise de l'an dernier<span class="s-bulle" role="tooltip" id="bulle-e2">Les chiffres de votre dernière déclaration, pour repartir sur de bonnes bases.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e3">Recettes et dépenses<span class="s-bulle" role="tooltip" id="bulle-e3">Chaque loyer et chaque facture, rangés dans la bonne catégorie.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e4">L'emprunt<span class="s-bulle" role="tooltip" id="bulle-e4">Les intérêts et l'assurance, d'après votre tableau d'amortissement.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e5">Biens amortis<span class="s-bulle" role="tooltip" id="bulle-e5">Le logement, les meubles et les travaux, déduits sur plusieurs années.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e6">Vérifications<span class="s-bulle" role="tooltip" id="bulle-e6">L'appli repère ce qui manque ou ce qui cloche avant de déclarer.</span></li>
-      <li tabindex="0" aria-describedby="bulle-e7">Liasse à recopier<span class="s-bulle" role="tooltip" id="bulle-e7">Chaque case du formulaire, prête à reporter sur impots.gouv.fr.</span></li>
-    </ol>
-  </nav>
-
-  <section class="s-heros" aria-labelledby="t-heros">
-    <div class="s-heros-texte">
+  <section class="a-route" aria-labelledby="t-heros">
+    <div class="a-intro">
       <h1 id="t-heros">Votre déclaration LMNP, sans vous perdre en chemin.</h1>
-      <p class="s-chapo">Faites vous-même la déclaration de votre location meublée au réel, sans expert-comptable, en comprenant ce que vous déclarez.</p>
-      <ul class="s-arguments">
-        <li><strong>Vos chiffres restent chez vous</strong><span>Tout se calcule dans votre navigateur. Vos chiffres ne partent pas sur Internet.</span></li>
-        <li><strong>Une vidéo d'une minute par étape</strong><span>Bientôt en ligne.</span></li>
-        <li><strong>La liasse prête à recopier</strong><span>2031, 2033-A à G, case par case, plus le PDF de contrôle.</span></li>
-      </ul>
-      <a class="s-bouton s-bouton-clair" href="app.html">Essayer l'appli maintenant</a>
+      <p>Sept étapes, une à la fois. À la dernière, votre liasse est prête à recopier.</p>
+      <div class="a-actions">
+        <a class="a-btn a-fort" id="acces-haut" href="#form-acces" data-acces>Créer mon accès</a>
+        <a class="a-btn" id="descendre" href="#fin">Descendre le chemin</a>
+      </div>
     </div>
+    <div class="a-carte">
+      <img class="a-dessin" src="img/accueil/chemin.webp" width="1287" height="4102" alt="">
+      <canvas class="a-palier a-p1" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p2" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p3" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p4" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p5" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p6" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p7" width="551" height="632" aria-hidden="true"></canvas>
+      <span class="a-ombre" aria-hidden="true"></span>
+      <img class="a-pion" src="img/accueil/pion.webp" alt="">
+      <ol class="a-etapes" role="list" aria-label="Les sept étapes de l'appli">
+        <li>
+          <div class="a-halte g a-e1"><small>Étape 1</small><h2>Votre bien</h2><p>L'adresse, le SIRET et la date de début de la location.</p><p class="a-clin">Il y a de la lumière : le locataire est bien là.</p></div>
+          <p class="a-mot g a-m11">On ouvre le placard.</p>
+          <p class="a-mot g a-m12">On ressort la liasse de l'an dernier.</p>
+          <p class="a-mot g a-m13">On souffle la poussière.</p>
+        </li>
+        <li>
+          <div class="a-halte d a-e2"><small>Étape 2</small><h2>Reprise de l'an dernier</h2><p>Les chiffres de votre dernière déclaration, pour repartir sur de bonnes bases.</p><p class="a-clin">Même le classeur qui dort debout finit par se ranger.</p></div>
+          <p class="a-mot d a-m21">Un loyer arrive.</p>
+          <p class="a-mot d a-m22">Puis une facture.</p>
+          <p class="a-mot d a-m23">Puis encore une facture.</p>
+        </li>
+        <li>
+          <div class="a-halte g a-e3"><small>Étape 3</small><h2>Recettes et dépenses</h2><p>Chaque loyer et chaque facture, rangés dans la bonne catégorie.</p><p class="a-clin">Même la facture froissée au fond d'une poche a sa place.</p></div>
+          <p class="a-mot g a-m31">Maintenant, la banque.</p>
+          <p class="a-mot g a-m32">Les intérêts d'un côté,</p>
+          <p class="a-mot g a-m33">l'assurance de l'autre.</p>
+        </li>
+        <li>
+          <div class="a-halte d a-e4"><small>Étape 4</small><h2>L'emprunt</h2><p>Les intérêts et l'assurance, d'après votre tableau d'amortissement.</p><p class="a-clin">Chaque année, la marche est un peu moins haute.</p></div>
+          <p class="a-mot d a-m41">Un canapé.</p>
+          <p class="a-mot d a-m42">Une table basse.</p>
+          <p class="a-mot d a-m43">Un chat. Non, le chat ne s'amortit pas.</p>
+        </li>
+        <li>
+          <div class="a-halte g a-e5"><small>Étape 5</small><h2>Biens amortis</h2><p>Le logement, les meubles et les travaux, déduits sur plusieurs années.</p><p class="a-clin">Un canapé s'use. Celui-ci vient de le prouver.</p></div>
+          <p class="a-mot g a-m51">On relit.</p>
+          <p class="a-mot g a-m52">On recompte.</p>
+          <p class="a-mot g a-m53">On regarde sous le canapé.</p>
+        </li>
+        <li>
+          <div class="a-halte d a-e6"><small>Étape 6</small><h2>Vérifications</h2><p>L'appli repère ce qui manque ou ce qui cloche avant de déclarer.</p><p class="a-clin">Mieux vaut que ce soit elle qui le voie.</p></div>
+          <p class="a-mot d a-m61">Plus que trois marches.</p>
+          <p class="a-mot d a-m62">Deux.</p>
+          <p class="a-mot d a-m63">Une.</p>
+        </li>
+        <li>
+          <div class="a-halte g a-e7"><small>Étape 7</small><h2>Liasse à recopier</h2><p>Chaque case du formulaire, prête à reporter sur impots.gouv.fr.</p><p class="a-clin">Le chat a déjà validé.</p></div>
+        </li>
+      </ol>
+    </div>
+  </section>
 
+  <section class="a-fin" id="fin" aria-labelledby="t-fin">
+    <div class="a-fin-dedans">
+      <div class="a-fin-texte">
+        <h2 id="t-fin">Vous y êtes. Le chat vous attend.</h2>
+        <p>Faites vous-même la déclaration de votre location meublée au réel, sans expert-comptable, en comprenant ce que vous déclarez.</p>
+        <ul>
+          <li><strong>Vos chiffres restent chez vous</strong><span>Tout se calcule dans votre navigateur. Vos chiffres ne partent pas sur Internet.</span></li>
+          <li><strong>Une vidéo d'une minute par étape</strong><span>Bientôt en ligne.</span></li>
+          <li><strong>La liasse prête à recopier</strong><span>2031, 2033-A à G, case par case, plus le PDF de contrôle.</span></li>
+        </ul>
+        <p><a href="app.html">Essayer l'appli maintenant</a></p>
+      </div>
+      <div class="a-place" id="place-acces">
     <form class="s-carte" id="form-acces" novalidate aria-labelledby="t-acces">
       <div class="s-carte-tete"><h2 id="t-acces">Créer mon accès</h2></div>
       <p class="s-note">Essayez gratuitement. Vous payez seulement pour accéder à votre liasse. Option Quittances : 12 € par an.</p>
@@ -93,8 +148,16 @@
       <p class="s-message" id="s-message" role="status" aria-live="polite"></p>
       <p class="s-prix"><strong>39 €</strong> <span>par déclaration</span><a class="s-lien-acces s-lien-acces-bas" href="app.html">J'ai déjà l'appli</a></p>
     </form>
+      </div>
+    </div>
   </section>
 </main>
+
+<a class="a-btn a-fort a-flottant" href="#form-acces" data-acces>Créer mon accès</a>
+
+<dialog class="a-dlg" id="dlg-acces" aria-labelledby="t-acces">
+  <button type="button" class="s-dlg-fermer" id="fermer-acces" aria-label="Fermer">✕</button>
+</dialog>
 
 <dialog class="s-dlg s-dlg-videos" id="dlg-videos" aria-label="Comprendre en une minute">
   <div class="s-dlg-tete">

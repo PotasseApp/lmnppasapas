@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { decouper } from '../js/chemin.js';
+
+const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url));
+const tampon = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+
+test('Accueil : chaque scène se découpe en images WebP, et a son image fixe', async () => {
+  const js = lire('js/chemin.js').toString();
+  const scenes = JSON.parse((js.match(/const SCENES = (\[.*\]);/) || [])[1].replaceAll('Infinity', '0'));
+  assert.equal(scenes.length, 7);
+  for (let n = 1; n <= 7; n++) {
+    const images = decouper(tampon(lire(`img/accueil/scene-${n}.bin`)));
+    assert.ok(images.length > scenes[n - 1][0], `scène ${n} : image d'arrivée présente`);
+    assert.ok(images.length >= scenes[n - 1][0] + scenes[n - 1][1], `scène ${n} : images du clin d'œil présentes`);
+    for (const im of images) assert.match(Buffer.from(await im.slice(0, 12).arrayBuffer()).toString('latin1'), /^RIFF[^]{4}WEBP$/);
+    const fixe = lire(`img/accueil/fixe-${n}.webp`);
+    assert.ok(fixe.equals(Buffer.from(await images[scenes[n - 1][0]].arrayBuffer())), `scène ${n} : l'image fixe est l'image d'arrivée`);
+  }
+});
+
+test('Accueil : un fichier de scène abîmé est refusé, jamais lu de travers', () => {
+  const bon = lire('img/accueil/scene-1.bin');
+  assert.throws(() => decouper(tampon(bon.subarray(0, bon.length - 1))));
+  assert.throws(() => decouper(tampon(Buffer.concat([bon, Buffer.from([0])]))));
+  assert.throws(() => decouper(tampon(Buffer.from('<!doctype html><title>404</title>'))));
+  assert.throws(() => decouper(new ArrayBuffer(0)));
+  assert.throws(() => decouper(new ArrayBuffer(3 * 1024 * 1024)));
+});
+
+test('Accueil : sept étapes, un seul formulaire, les liens utiles sans script', () => {
+  const html = lire('index.html').toString();
+  assert.equal([...html.matchAll(/class="a-halte /g)].length, 7);
+  assert.equal([...html.matchAll(/class="a-palier /g)].length, 7);
+  assert.equal([...html.matchAll(/<form [^>]*id="form-acces"/g)].length, 1);
+  assert.equal([...html.matchAll(/<h1/g)].length, 1);
+  for (const m of html.matchAll(/<a [^>]*data-acces[^>]*>/g)) assert.match(m[0], /href="#form-acces"/);
+  const css = lire('css/accueil.css').toString();
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  for (const m of html.matchAll(/\b(a-(?:e|p)\d|a-m\d\d)\b/g)) assert.ok(css.includes(`.${m[1]} {`), `position de ${m[1]}`);
+});
