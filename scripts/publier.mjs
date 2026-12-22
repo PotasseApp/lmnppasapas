@@ -130,6 +130,10 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
   const mentions = aCopier.get('mentions-legales.html').toString('utf8');
   const trous = (mentions.match(/class="a-completer"/g) || []).length;
   if (trous) avertissements.push(`mentions-legales.html contient encore ${trous} champ(s) à compléter (éditeur, adresse, contact, directeur de la publication).`);
+  for (const p of ['conditions.html', 'confidentialite.html']) {
+    const n = (aCopier.get(p).toString('utf8').match(/class="a-completer"/g) || []).length;
+    if (n) avertissements.push(`${p} contient encore ${n} champ(s) à compléter : à finir et à faire relire avant d'ouvrir la vente.`);
+  }
   const pageSecurite = aCopier.get('securite.html');
   if (pageSecurite && /class="a-completer"/.test(pageSecurite.toString('utf8'))) avertissements.push('securite.html : adresse de signalement à compléter (la même que dans .well-known/security.txt).');
   if (/GitHub Pages/.test(mentions)) avertissements.push('mentions-legales.html désigne encore GitHub Pages comme hébergeur : à mettre à jour à la bascule vers Infomaniak.');

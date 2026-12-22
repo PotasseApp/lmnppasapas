@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const existe = (f) => fs.existsSync(new URL('../' + f, import.meta.url));
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html'];
+const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html'];
 
 /** « default-src 'self'; img-src 'self' » → Map { 'default-src' → ['\'self\''], … } */
 function directives(csp) {
@@ -52,7 +52,7 @@ test('Chaque page porte une politique stricte, resserrée par rapport à la v0.9
     }
   }
   assert.deepEqual(directives(cspMeta(lire('mentions-legales.html'))).get('script-src'), ["'none'"], 'mentions légales : aucun script');
-  for (const p of ['securite.html', 'en-savoir-plus.html']) {
+  for (const p of ['conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html']) {
     assert.deepEqual(directives(cspMeta(lire(p))).get('script-src'), ["'none'"], `${p} : aucun script`);
     assert.deepEqual(directives(cspMeta(lire(p))).get('connect-src'), ["'none'"], `${p} : aucune connexion`);
   }
@@ -214,7 +214,7 @@ test('La publication ne contient que les fichiers du site, avec leurs empreintes
       assert.ok(!/^(package\.json|README\.md|SECURITY\.md|LICENSE|\.gitignore|eslint\.config\.mjs)$/.test(c), `fichier du dépôt publié : ${c}`);
     }
     // Tout ce dont le site a besoin.
-    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
+    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
       'fonts/outfit-latin-700-normal.woff2', 'fonts/OFL-Outfit.txt', 'icons/icone-192.png', 'icons/icone-masquable-512.png']) assert.ok(chemins.includes(c), `absent de la publication : ${c}`);
     // Copie exacte, et empreintes vérifiables.
     const sommes = fs.readFileSync(path.join(sortie, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => l.split('  '));

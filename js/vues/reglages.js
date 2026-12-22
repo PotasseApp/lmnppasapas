@@ -71,6 +71,7 @@ export default {
       <section class="carte"><div class="carte-tete"><h2>Le locataire</h2></div><div class="carte-corps champs">
         ${c('gestion.locNom')}
         ${c('gestion.locMail', { type: 'email' })}
+        <p class="aide">Vous êtes responsable de ces informations. Dites à votre locataire que vous les utilisez pour ses quittances. Nous ne les recevons pas.</p>
       </div></section>
 
       <section class="carte"><div class="carte-tete"><h2>Le bail</h2></div><div class="carte-corps">

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html'];
+const PAGES = ['index.html', 'app.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html'];
 const lire = (f, racine) => fs.readFileSync(path.join(racine, f), 'utf8');
 
 /** Endroits où la version est recopiée : [fichier, expression (groupe 1 = la version), description]. */

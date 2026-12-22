@@ -78,7 +78,7 @@ test('achat complet : page, paiement accepté, code affiché, envoyé par mail e
   const m = mails().filter((x) => x.includes('acheteur@exemple.fr'));
   assert.equal(m.length, 1);
   assert.ok(m[0].includes(code));
-  assert.match(m[0], /renoncé à votre droit de rétractation/);
+  assert.match(m[0], /reconnu perdre votre droit de rétractation dès sa fourniture/);
   await get(retour);
   assert.equal(commandes()[id].code, code, 'recharger la page ne refait pas de code');
   assert.equal(mails().filter((x) => x.includes('acheteur@exemple.fr')).length, 1);
