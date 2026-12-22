@@ -9,13 +9,13 @@
 /* ---- en-tête : les deux boutons au trait, sans pastille */
 .a-accueil .s-entete { display: flex; flex-wrap: wrap; gap: 12px 16px; max-width: 1366px; margin: 0 auto; padding: 16px 28px; }
 .a-accueil .s-entete .s-logo { zoom: 1.1; flex: 0 0 auto; }
-.a-accueil .s-slogan, .a-accueil .s-btn-simu-icone, .a-accueil .s-btn-videos-icone { display: none; }
+.a-accueil .s-btn-simu-icone, .a-accueil .s-btn-videos-icone { display: none; }
 .a-accueil .s-badge { border-radius: 0; }
 .a-accueil .s-entete .s-entete-actions { margin-right: 0; flex-wrap: wrap; }
 .a-accueil .s-btn-simu, .a-accueil .s-btn-videos { border: 1px solid rgba(255, 255, 255, .55); border-radius: 0; min-height: 44px; padding: 0 16px; font-size: 15px; }
 
 /* ---- le chemin */
-.a-route { position: relative; overflow-x: clip; }
+.a-route { position: relative; overflow-x: clip; padding-top: 96px; }
 .a-carte { position: relative; width: min(860px, calc(100vw - 500px)); margin: 0 auto 24px; }
 .a-dessin { display: block; width: 100%; height: auto; }
 .a-palier { position: absolute; width: 44.211%; aspect-ratio: 551 / 632; }
@@ -25,6 +25,12 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-intro { position: absolute; z-index: 4; left: calc(50% - min(430px, 50vw - 250px) + min(860px, 100vw - 500px) * .49); top: 18px; width: calc(min(860px, 100vw - 500px) * .51 + 230px); display: grid; gap: 16px; }
 .a-intro #t-heros { margin: 0; color: #fff; font-size: clamp(31px, 3.5vw, 48px); line-height: 1.08; text-wrap: balance; top: 0; }
 .a-intro p { margin: 0; color: var(--brume); font-size: 18px; max-width: 31em; }
+.a-intro .s-arguments { gap: 10px; }
+.a-intro .s-arguments strong { color: #fff; }
+.a-intro .s-arguments li::before { width: 28px; height: 28px; border-radius: 0; font-size: 15px; }
+.a-intro .s-arguments li { grid-template-columns: 28px 1fr; line-height: 1.35; }
+.a-intro .a-actions { align-items: center; margin-top: 4px; }
+.a-suite { color: #fff; min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
 .a-etapes { list-style: none; margin: 0; padding: 0; }
 .a-etapes > li { display: contents; }
 .a-halte, .a-mot { position: absolute; z-index: 4; margin: 0; pointer-events: none; color: #fff; }
@@ -79,8 +85,6 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-fin-dedans { max-width: 1100px; margin: 0 auto; padding: clamp(44px, 8vh, 88px) 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
 .a-fin-texte h2 { margin: 0 0 14px; color: var(--canard); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.1; text-wrap: balance; }
 .a-fin-texte p { margin: 0 0 22px; font-size: 18px; }
-.a-fin-texte ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 18px; }
-.a-fin-texte li strong { display: block; font-size: 19px; line-height: 1.3; color: var(--canard); }
 .a-place { min-height: 200px; scroll-margin-top: 16px; }
 .a-accueil .s-carte { padding: 28px; gap: 15px; }
 .a-accueil .s-carte .s-champ label { font-size: 16px; }
@@ -99,9 +103,10 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
 .a-dlg .s-carte-tete { padding-right: 48px; }
 
+@media (min-width: 1180px) and (max-width: 1339px) { .a-route { padding-top: 190px; } }
 @media (max-width: 1179px) {
   .a-intro { position: static; width: auto; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; }
-  .a-route { padding-bottom: 20px; }
+  .a-route { padding: 0 0 20px; }
   .a-carte { width: min(760px, 100%); }
   .a-halte { top: var(--c); width: 41%; transform: translateY(-50%); }
   .a-halte.g { left: auto; right: 2.5%; text-align: right; }
