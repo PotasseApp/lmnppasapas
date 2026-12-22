@@ -45,6 +45,8 @@ ErrorDocument 404 /404.html
   AddType application/manifest+json .webmanifest
   AddType font/woff2 .woff2
   AddType image/svg+xml .svg
+  AddType image/webp .webp
+  AddType application/octet-stream .bin
   AddType text/plain .txt
   AddCharset utf-8 .html .css .js .mjs .json .webmanifest .svg .txt
   # Empreintes SHA-256 des fichiers publiés (produites par scripts/publier.mjs) : du texte.

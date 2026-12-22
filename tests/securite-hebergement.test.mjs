@@ -36,7 +36,7 @@ test('Chaque page porte une politique stricte, resserrée par rapport à la v0.9
     assert.deepEqual(d.get('object-src'), ["'none'"], `${f} : object-src`);
     assert.deepEqual(d.get('base-uri'), ["'none'"], `${f} : base-uri 'none' (aucune balise <base> n'est utilisée)`);
     assert.deepEqual(d.get('form-action'), ["'none'"], `${f} : form-action`);
-    // Seule la page d'accueil fait une requête : l'inscription, envoyée à notre propre domaine (js/site.js, v0.10).
+    // Seule la page d'accueil fait des requêtes, toutes vers notre propre domaine : l'inscription (js/site.js) et les scènes du chemin (js/chemin.js, img/accueil/).
     assert.deepEqual(d.get('connect-src'), f === 'index.html' ? ["'self'"] : ["'none'"], `${f} : connect-src (seule l'inscription de la page d'accueil écrit vers notre domaine)`);
     assert.deepEqual(d.get('img-src'), ["'self'"], `${f} : img-src sans « data: » (aucune image data: n'est utilisée)`);
     for (const [nom, sources] of d) for (const s of sources) {

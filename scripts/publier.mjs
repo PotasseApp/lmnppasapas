@@ -27,8 +27,8 @@ export const EN_PLUS = [
   'fonts/OFL-Atkinson-Hyperlegible.txt',    // licences des polices : à publier avec elles (SIL OFL)
   'fonts/OFL-Outfit.txt',
   'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
-  // Scènes de l'accueil (js/chemin.js) : publiées, mais jamais mises en cache hors ligne (3,4 Mo que l'appli n'utilise pas).
-  ...[1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`img/accueil/scene-${n}.bin`, `img/accueil/fixe-${n}.webp`]),
+  // Scènes animées de l'accueil (js/chemin.js) : publiées, jamais mises en cache hors ligne (3,4 Mo) ; leurs images fixes, elles, sont dans sw.js.
+  ...[1, 2, 3, 4, 5, 6, 7].map((n) => `img/accueil/scene-${n}.bin`),
 ];
 /** Fichiers propres à l'hébergement : [source dans le dépôt, adresse publiée]. */
 export const HEBERGEMENT = [

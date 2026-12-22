@@ -25,6 +25,7 @@ test('Accueil : un fichier de scène abîmé est refusé, jamais lu de travers',
   assert.throws(() => decouper(tampon(bon.subarray(0, bon.length - 1))));
   assert.throws(() => decouper(tampon(Buffer.concat([bon, Buffer.from([0])]))));
   assert.throws(() => decouper(tampon(Buffer.from('<!doctype html><title>404</title>'))));
+  const faux = Buffer.from(bon); faux.write('XXXX', 4 + 4 * faux.readUInt32LE(0)); assert.throws(() => decouper(tampon(faux)), /illisible/);
   assert.throws(() => decouper(new ArrayBuffer(0)));
   assert.throws(() => decouper(new ArrayBuffer(3 * 1024 * 1024)));
 });
@@ -39,4 +40,33 @@ test('Accueil : sept étapes, un seul formulaire, les liens utiles sans script',
   const css = lire('css/accueil.css').toString();
   assert.match(css, /prefers-reduced-motion: reduce/);
   for (const m of html.matchAll(/\b(a-(?:e|p)\d|a-m\d\d)\b/g)) assert.ok(css.includes(`.${m[1]} {`), `position de ${m[1]}`);
+});
+
+test('Accueil : un seul seuil (1180 px) dans le CSS, le dessin et le script, sans trou entre les deux', () => {
+  const css = lire('css/accueil.css').toString(), html = lire('index.html').toString(), js = lire('js/chemin.js').toString();
+  assert.match(css, /@media \(min-width: 1180px\) \{/);
+  assert.match(css, /@media \(max-width: 1179\.98px\) \{/);
+  assert.ok(!/max-width: 1179px/.test(css));
+  assert.match(html, /<source media="\(min-width: 1180px\)" srcset="img\/accueil\/chemin-large\.webp"/);
+  assert.match(js, /matchMedia\('\(min-width: 1180px\)'\)/);
+});
+
+test('Accueil : chaque texte d\'étape est à la hauteur de son palier, dans les deux dessins', () => {
+  const js = lire('js/chemin.js').toString(), css = lire('css/accueil.css').toString();
+  const tab = (nom) => JSON.parse(js.match(new RegExp(`const ${nom} = (\\[[\\s\\S]*?\\n\\]);`))[1].replace(/,\s*\]$/, ']').replace(/\],\s*\n\s*\]/g, ']]'));
+  for (const nom of ['MARCHES', 'MARCHES_LARGES']) {
+    const m = tab(nom);
+    assert.equal(m.length, 25);
+    const paliers = m.filter((x) => x.length === 3);
+    assert.deepEqual(paliers.map((x) => x[2]), [1, 2, 3, 4, 5, 6, 7]);
+    paliers.forEach((x, i) => assert.match(css, new RegExp(`\\.a-e${i + 1} \\{ top: ${(x[1] * 100).toFixed(2).replace(/\.?0+$/, '')}`), `${nom} : étape ${i + 1}`));
+  }
+});
+
+test('Accueil : les scènes animées ne vont jamais dans le cache hors ligne, leurs images fixes si', () => {
+  const sw = lire('sw.js').toString();
+  assert.ok(!/\.bin'/.test(sw), 'aucun .bin dans sw.js');
+  for (let n = 1; n <= 7; n++) assert.ok(sw.includes(`'./img/accueil/fixe-${n}.webp'`), `fixe-${n}.webp en cache`);
+  const js = lire('js/chemin.js').toString();
+  for (const m of js.matchAll(/(?:fetch\(|\.src = )`([^`]+)`/g)) assert.match(m[1], /^img\/accueil\//, 'le script ne demande que des fichiers du site');
 });

@@ -20,6 +20,14 @@
 .a-pion { position: absolute; left: 0; top: 0; width: 5.7%; height: auto; z-index: 3; pointer-events: none; transform: translate(560%, 480%); }
 .a-ombre { position: absolute; left: 0; top: 0; width: 4.4%; aspect-ratio: 2; border-radius: 50%; background: rgba(6, 40, 44, .36); filter: blur(3px); z-index: 2; }
 html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
+/* sans script, chaque palier montre son image fixe */
+html:not(.a-anime) .a-p1 { background: url('../img/accueil/fixe-1.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p2 { background: url('../img/accueil/fixe-2.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p3 { background: url('../img/accueil/fixe-3.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p4 { background: url('../img/accueil/fixe-4.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p5 { background: url('../img/accueil/fixe-5.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p6 { background: url('../img/accueil/fixe-6.webp') center / 100% no-repeat; }
+html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center / 100% no-repeat; }
 .a-intro { position: relative; z-index: 4; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; display: grid; gap: 16px; }
 .a-intro #t-heros { margin: 0; color: #fff; font-size: clamp(31px, 3.5vw, 48px); line-height: 1.08; text-wrap: balance; top: 0; }
 .a-intro p { margin: 0; color: var(--brume); font-size: 18px; max-width: 31em; }
@@ -144,7 +152,7 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
   .a-m63 { left: 44.089%; right: auto; }
 }
 
-@media (max-width: 1179px) {
+@media (max-width: 1179.98px) {
   .a-route { padding: 0 0 20px; }
   .a-carte { width: min(760px, 100%); }
   .a-halte { transform: translateY(-62%); }

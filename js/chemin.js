@@ -47,6 +47,8 @@ export function decouper(octets) {
   for (let i = 0; i < n; i++) {
     const taille = vue.getUint32(4 + 4 * i, true);
     if (taille < 12 || debut + taille > octets.byteLength) throw new Error('scène : image tronquée');
+    const t = new Uint8Array(octets, debut, 12);   // chaque image doit être un WebP : « RIFF » … « WEBP »
+    if (String.fromCharCode(t[0], t[1], t[2], t[3], t[8], t[9], t[10], t[11]) !== 'RIFFWEBP') throw new Error('scène : image illisible');
     images.push(new Blob([new Uint8Array(octets, debut, taille)], { type: 'image/webp' }));
     debut += taille;
   }
@@ -75,11 +77,12 @@ function demarrer(carte) {
     createImageBitmap(s.images[n]).then((b) => {
       if (s.voulue === n) { s.dessin.clearRect(0, 0, LARGEUR, HAUTEUR); s.dessin.drawImage(b, 0, 0); s.affichee = n; }
       b.close();
-    }).catch(() => {});
+    }).catch(() => { console.warn(`Accueil : image ${n} de la scène ${s.i + 1} illisible.`); });
   }
   function imageFixe(s) {
     const im = new Image();
     im.onload = () => { s.dessin.clearRect(0, 0, LARGEUR, HAUTEUR); s.dessin.drawImage(im, 0, 0); };
+    im.onerror = () => console.warn(`Accueil : image fixe de la scène ${s.i + 1} introuvable.`);
     im.src = `img/accueil/fixe-${s.i + 1}.webp`;
   }
   async function charger(s) {
@@ -89,9 +92,12 @@ function demarrer(carte) {
     try {
       const rep = await fetch(`img/accueil/scene-${s.i + 1}.bin`, { credentials: 'omit', redirect: 'error' });
       if (!rep.ok) throw new Error('scène : réponse ' + rep.status);
-      s.images = decouper(await rep.arrayBuffer());
+      if (Number(rep.headers.get('content-length')) > POIDS_MAX || /text\/html/i.test(rep.headers.get('content-type') || '')) throw new Error('scène : fichier inattendu');
+      const images = decouper(await rep.arrayBuffer());
+      if (images.length < s.arrivee + s.clin + 1) throw new Error('scène : images manquantes');
+      s.images = images;
       dessiner(s, 0);
-    } catch { s.images = null; imageFixe(s); }
+    } catch (e) { console.warn(`Accueil : scène ${s.i + 1} remplacée par son image fixe (${e.message}).`); s.images = null; imageFixe(s); }
   }
   function jouer(s, t, atteint) {
     if (!s.images) return;
@@ -156,7 +162,7 @@ function demarrer(carte) {
 function fenetreAcces() {
   const dlg = document.getElementById('dlg-acces'), place = document.getElementById('place-acces');
   const form = document.getElementById('form-acces'), flottant = document.querySelector('.a-flottant'), haut = document.getElementById('acces-haut');
-  if (typeof dlg.showModal !== 'function' || typeof IntersectionObserver !== 'function') return;   // les boutons restent des liens vers le formulaire
+  if (typeof dlg.showModal !== 'function') return;   // les boutons restent des liens vers le formulaire
   let origine = null;
   document.querySelectorAll('[data-acces]').forEach((b) => b.addEventListener('click', (e) => {
     e.preventDefault();
@@ -171,6 +177,7 @@ function fenetreAcces() {
   let appui = null;
   dlg.addEventListener('pointerdown', (e) => { appui = e.target; });
   dlg.addEventListener('click', (e) => { if (e.target === dlg && appui === dlg) dlg.close(); });   // clic sur le fond, pas un texte sélectionné jusqu'au bord
+  if (typeof IntersectionObserver !== 'function') { flottant.classList.add('visible'); return; }   // sans observateur : bouton toujours là
   const vus = new Map();
   const fin = document.getElementById('fin');
   const oeil = new IntersectionObserver((l) => {
