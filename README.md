@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.15.1
+## État : v0.16.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -36,7 +36,11 @@ L'aide se trouve à côté de chaque case : survolez ou touchez le **?**. La fen
 
 ### Quittances (module)
 
-Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie et la valide. Le loyer et les charges sont rangés dans le journal sans doublon, le PDF (fabriqué dans le navigateur, `js/pdf.js`) est rangé avec les justificatifs si leur dossier est choisi. « Envoyer » passe par la messagerie ou le partage du bailleur : rien ne transite par un serveur.
+Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie et la valide. Le loyer et les charges sont rangés dans le journal sans doublon, le PDF (fabriqué dans le navigateur, `js/pdf.js`) est rangé avec les justificatifs si leur dossier est choisi. La carte « Envoyer » montre le message, joint le PDF par le partage du téléphone ou de l'ordinateur, ou ouvre la messagerie du bailleur : rien ne transite par un serveur. L'appli liste les loyers notés au journal qui attendent sa confirmation, et signale tout écart avec les Réglages avant la signature.
+
+### Déblocage d'une déclaration (vente fermée pour l'instant)
+
+`js/licence.js` vérifie hors ligne un code signé, lié à un SIRET et à une année. `serveur/licence/` reçoit le paiement et délivre le code ; il ne voit ni le SIRET ni les chiffres. Tant que `ouverte` vaut `false` dans `js/licence-cles.js`, rien n'est verrouillé. Essai complet : `python3 tests/navigateur_licence.py`.
 
 ### Page d'accueil
 

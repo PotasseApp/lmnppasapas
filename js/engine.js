@@ -91,6 +91,8 @@ export function dossierVide(annee = anneeParDefaut()) {
     emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null },
     immos: [],
     liasseFaites: {},
+    // Code de déblocage de CETTE déclaration (js/licence.js), gardé avec le dossier
+    licence: '',
     // Gestion locative (réglages du bail) — onglet Paramètres du classeur
     gestion: { mailGestion: '', locNom: '', locMail: '', bailDebut: '', bailType: '', loyerHC: null, charges: null, chargesMode: '', jourPaiement: null, depot: null, irl: '' },
     // Récurrences : { id:'R1', active:true, libelle, categorie, frequence:'mensuelle'|'trimestrielle'|'semestrielle'|'annuelle'|'dates', debut:'AAAA-MM-JJ', fin:'', variable:false, montant, justif:'echeance'|'periode'|'aucun', dates:'15/01, 15/04', lien:'', remarque:'', jusqua:'' }

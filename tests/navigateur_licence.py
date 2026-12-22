@@ -1,0 +1,55 @@
+"""Achat complet dans un vrai navigateur : appli d'essai + serveur de licence simulé. Demande PHP et Playwright.
+   python3 tests/navigateur_licence.py [dossier des captures]"""
+import json, os, pathlib, re, secrets, shutil, signal, subprocess, sys, tempfile, time
+from playwright.sync_api import sync_playwright
+R = pathlib.Path(__file__).resolve().parent.parent
+T = pathlib.Path(tempfile.mkdtemp(prefix='nav-licence-')); PL, PA = 18471, 18472
+cap = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], prix_centimes=3900, site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
+(T/'c.json').write_text(json.dumps(conf)); (T/'c.php').write_text(f"<?php return json_decode(file_get_contents('{T}/c.json'), true);")
+env = {**os.environ, 'LMNP_LICENCE_CONFIG': str(T/'c.php')}
+cle = subprocess.run(['php', 'cles.php'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True, check=True).stdout.strip()
+subprocess.run(['node', 'scripts/publier.mjs', f'--essai={cle}', f"--licence={conf['site']}", f'--sortie={T}/site'], cwd=R, check=True, capture_output=True)
+procs = [subprocess.Popen(['php', '-S', f'127.0.0.1:{PL}', '-t', str(R/'serveur/licence')], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
+         subprocess.Popen([sys.executable, '-m', 'http.server', str(PA), '--bind', '127.0.0.1', '-d', str(T/'site')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
+time.sleep(1.5)
+d = json.loads(subprocess.run(['node', '-e', "import('./js/engine.js').then(({dossierVide})=>{const d=dossierVide(2026);Object.assign(d.bien,{nom:'EXEMPLE Camille',prenom:'Camille',siret:'12345678900011',adresse:'1 rue de l Exemple',courteDuree:'non'});d.foyer.autresRevenus=30000;d.foyer.rembN1=0;d.optionSuperSimplifiee=false;d.cloture.dispo=0;d.reprise.premierReel=true;for(let m=1;m<=12;m++)d.journal.push({id:'l'+m,date:`2026-${String(m).padStart(2,'0')}-05`,libelle:'Loyer '+m,categorie:'loyers',montant:650,justificatif:'x',remarque:''});console.log(JSON.stringify(d))})"], cwd=R, capture_output=True, text=True, check=True).stdout)
+errs, csp = [], []
+def photo(pg, nom, **k):
+    if cap: cap.mkdir(parents=True, exist_ok=True); pg.screenshot(path=str(cap/f'{nom}.png'), **k)
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(); c = b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page()
+        for q in [pg]: q.on('pageerror', lambda e: errs.append(str(e))); q.on('console', lambda m: csp.append(m.text) if 'Content Security' in m.text else None)
+        U = f'http://127.0.0.1:{PA}/app.html'
+        pg.goto(U); pg.evaluate("d=>localStorage.setItem('lmnp-pas-a-pas:brouillon',d)", json.dumps(d)); pg.goto(U+'#etape-7'); pg.reload(); pg.wait_for_timeout(500)
+        pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
+        assert pg.locator('.deblocage').count() == 1 and '•••' in pg.locator('table.grille').first.inner_text(), 'liasse masquée'
+        assert pg.locator('[data-copie]').count() == 0 and pg.locator('#telecharger-fec').count() == 0 and pg.locator('#imprimer, #imprimer-haut').count() == 0
+        photo(pg, '1-verrouille', full_page=True)
+        pg.fill('#licence-code', 'LMNP1.faux'); pg.click('#form-licence button'); pg.wait_for_timeout(200)
+        assert 'incomplet' in pg.locator('#licence-message').inner_text()
+        with c.expect_page() as pop: pg.click('.deblocage a.plein')
+        pay = pop.value; pay.on('console', lambda m: csp.append(m.text) if 'Content Security' in m.text else None); pay.wait_for_load_state()
+        assert pg.locator('.ref-licence').inner_text() in pay.inner_text('main'), 'même référence des deux côtés'
+        photo(pay, '2-payer')
+        pay.fill('input[name=mail]', 'camille@exemple.fr'); pay.check('input[name=cgv]'); pay.check('input[name=accord]'); pay.click('button')
+        pay.click('button[value=payer]'); pay.wait_for_selector('textarea'); photo(pay, '3-code')
+        code = pay.input_value('textarea'); assert re.match(r'^LMNP1\.', code), code[:20]
+        pg.fill('#licence-code', '  ' + code[:70] + ' ' + code[70:] + ' '); pg.click('#form-licence button'); pg.wait_for_timeout(500)
+        assert pg.locator('.deblocage').count() == 0 and pg.locator('[data-copie]').count() > 0, 'liasse ouverte'
+        photo(pg, '4-debloque')
+        pg.reload(); pg.wait_for_timeout(600); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
+        assert pg.locator('.deblocage').count() == 0, 'toujours ouverte après rechargement'
+        pg.goto(U+'#vue-formulaires'); pg.wait_for_timeout(300); assert pg.locator('.filigrane.apercu').count() == 0
+        pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900029'))"); pg.wait_for_timeout(500)
+        assert 'autre SIRET' in pg.locator('.deblocage').inner_text() and pg.locator('.filigrane.apercu').count() > 0, 'autre SIRET : refermée'
+        photo(pg, '5-autre-siret')
+        pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900011'))"); pg.wait_for_timeout(500)
+        assert pg.locator('.deblocage').count() == 0, 'SIRET corrigé : rouverte sans rien ressaisir'
+        b.close()
+    assert not errs and not csp, (errs, csp)
+    print('OK : achat, code, déblocage, rechargement et changement de SIRET.')
+finally:
+    for q in procs: q.send_signal(signal.SIGTERM)
+    shutil.rmtree(T, ignore_errors=True)

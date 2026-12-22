@@ -38,25 +38,29 @@ const row = (cells, { total = false, retrait = false } = {}) => ({ type: 'row', 
 const blanc = () => ({ type: 'blanc' });
 const note = (texte) => ({ type: 'note', texte });
 
-function rendreCellule(c, premiere) {
+// Aperçu avant paiement : les montants sont remplacés par des points, sauf dans le formulaire montré en exemple.
+export const FORMULAIRE_EXEMPLE = '2033-C';
+const CACHE = '•••';
+
+function rendreCellule(c, premiere, masque) {
   const span = c.span && c.span > 1 ? ` colspan="${c.span}"` : '';
   switch (c.t) {
     case 'lib': return premiere ? `<th scope="row" class="lib${c.retrait ? ' retrait' : ''}"${span}>${esc(c.txt)}</th>` : `<td class="lib"${span}>${esc(c.txt)}</td>`;
     case 'case': return `<td class="cs">${esc(c.txt)}</td>`;
-    case 'val': return `<td class="mt"${c.cle ? ` data-case="${esc(c.cle)}"` : ''}>${esc(c.fmt(c.v))}</td>`;
+    case 'val': return `<td class="mt"${c.cle ? ` data-case="${esc(c.cle)}"` : ''}>${masque ? CACHE : esc(c.fmt(c.v))}</td>`;
     case 'txt': return `<td class="tx${c.centre ? ' centre' : ''}"${span}>${esc(c.s)}</td>`;
     case 'gris': return `<td class="gr"${span}><span class="sr-only">case non servie</span></td>`;
     default: return `<td class="vd"${span}></td>`;
   }
 }
 
-function rendreLigne(l, nbCol) {
+function rendreLigne(l, nbCol, masque) {
   switch (l.type) {
     case 'sec': return `<tr class="sec">${l.cols.map(([t, span], i) => `<th scope="col"${span > 1 ? ` colspan="${span}"` : ''}${i === 0 ? ' class="lib"' : ''}>${esc(t)}</th>`).join('')}</tr>`;
     case 'sub': return `<tr class="sub"><th scope="colgroup" colspan="${nbCol}">${esc(l.texte)}</th></tr>`;
     case 'blanc': return `<tr class="blanc" aria-hidden="true"><td colspan="${nbCol}"></td></tr>`;
     case 'note': return `<tr class="note-l"><td colspan="${nbCol}">${esc(l.texte)}</td></tr>`;
-    default: return `<tr class="${l.total ? 'tot' : ''}${l.retrait ? ' retrait' : ''}">${l.cells.map((c, i) => rendreCellule(c, i === 0)).join('')}</tr>`;
+    default: return `<tr class="${l.total ? 'tot' : ''}${l.retrait ? ' retrait' : ''}">${l.cells.map((c, i) => rendreCellule(c, i === 0, masque)).join('')}</tr>`;
   }
 }
 
@@ -389,7 +393,8 @@ function formulaires(ctx) {
 
 let actif = '2031';
 
-function feuille(f, d, brouillon) {
+function feuille(f, d, brouillon, verrouille) {
+  const masque = verrouille && f.id !== FORMULAIRE_EXEMPLE;
   const ident = [
     ["Désignation de l'entreprise", d.bien.nom],
     ["Adresse de l'entreprise", d.bien.adresse],
@@ -397,14 +402,14 @@ function feuille(f, d, brouillon) {
     ['Exercice', (() => { const ex = exercice(d); return `du ${ex.ouvert} au ${ex.clos}  (durée : ${ex.mois} mois${ex.moisPrec === null ? ', premier exercice' : `, exercice précédent : ${ex.moisPrec} mois`})`; })()],
   ];
   return `<section class="feuille ${f.classe}${f.id === actif ? ' active' : ''}" id="feuille-${esc(f.id)}" aria-labelledby="titre-${esc(f.id)}"${f.id === actif ? '' : ' hidden'}>
-    ${brouillon ? '<p class="filigrane" aria-hidden="true">BROUILLON</p>' : ''}
+    ${verrouille ? '<p class="filigrane apercu" aria-hidden="true">APERÇU</p>' : brouillon ? '<p class="filigrane" aria-hidden="true">BROUILLON</p>' : ''}
     <h2 class="f-titre" id="titre-${esc(f.id)}">${esc(f.titre)}${brouillon ? ' <span class="f-brouillon">— BROUILLON</span>' : ''}</h2>
     <p class="f-sous">${esc(f.sous)}</p>
     <dl class="f-ident">${ident.map(([k, x]) => `<div><dt>${esc(k)} :</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>
     <table class="f-table">
       <caption class="sr-only">${esc(f.onglet)} — exercice ${esc(d.annee)}</caption>
       <colgroup>${Array.from({ length: f.cols }, (_, i) => `<col class="k${i + 1}">`).join('')}</colgroup>
-      <tbody>${f.lignes.map((l) => rendreLigne(l, f.cols)).join('')}</tbody>
+      <tbody>${f.lignes.map((l) => rendreLigne(l, f.cols, masque)).join('')}</tbody>
     </table>
     <p class="f-mention">${esc(MENTION)}</p>
   </section>`;
@@ -428,6 +433,7 @@ function apresImpression() {
 }
 
 function imprimer(ctx, seul) {
+  if (ctx.acces && !ctx.acces.ouvert) return;
   const racine = document.querySelector('.m-formulaires');
   if (!racine) return;
   racine.classList.toggle('imprimer-seul', !!seul);
@@ -448,19 +454,20 @@ export default {
     const forms = formulaires(ctx);
     if (!forms.some((f) => f.id === actif)) actif = forms[0].id;
     const courant = forms.find((f) => f.id === actif);
+    const verrouille = ctx.acces ? !ctx.acces.ouvert : false;
     return `<div class="m-formulaires">
       <div class="ecran-seul">
         ${entete('Outils', 'Formulaires PDF', "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
         ${brouillon ? `<div class="etat bloquant" role="alert"><span>${(ctx.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 3 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
           ${(ctx.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : '<button type="button" class="bouton petit" data-etape="3">Aller à l\'étape 3</button>'}</div>` : ''}
-        <div class="f-barre">
+        ${verrouille ? ctx.blocDeblocage() : `<div class="f-barre">
           <button type="button" class="bouton plein" data-action="formulairesToutImprimer">Tout imprimer / enregistrer en PDF</button>
           <button type="button" class="bouton" data-action="formulairesImprimerUn">Imprimer seulement le ${esc(courant.onglet)}</button>
         </div>
-        <p class="note">Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF », format A4 portrait. Un formulaire par page.</p>
+        <p class="note">Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF », format A4 portrait. Un formulaire par page.</p>`}
         <div class="f-onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" id="onglet-${esc(f.id)}" aria-controls="feuille-${esc(f.id)}" aria-selected="${f.id === actif}" tabindex="${f.id === actif ? 0 : -1}" data-action="formulairesOnglet" data-form="${esc(f.id)}">${esc(f.onglet)}</button>`).join('')}</div>
       </div>
-      <div class="feuilles${brouillon ? ' brouillon' : ''}">${forms.map((f) => feuille(f, d, brouillon)).join('')}</div>
+      <div class="feuilles${brouillon ? ' brouillon' : ''}">${forms.map((f) => feuille(f, d, brouillon, verrouille)).join('')}</div>
     </div>`;
   },
   aside() {

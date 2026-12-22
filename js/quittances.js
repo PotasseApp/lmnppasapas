@@ -55,15 +55,79 @@ export function verifier(d, { mois, loyer, charges, paiement }) {
 }
 
 /**
- * Une quittance atteste un paiement COMPLET ; pour un paiement partiel, la loi prévoit un reçu (loi du
- * 6 juillet 1989, art. 21). Le loyer reçu est comparé à celui des Réglages. Ce n'est qu'un avertissement : un mois au
- * prorata (entrée ou sortie), une révision de loyer ou un second logement expliquent un écart légitime.
+ * Ce qui mérite d'être relu avant de signer. Une quittance atteste un paiement COMPLET ; pour un paiement partiel, la
+ * loi prévoit un reçu (loi du 6 juillet 1989, art. 21). Les montants sont comparés à ceux des Réglages.
+ * alertes : la quittance est peut-être fausse, le bailleur confirme avant de valider.
+ * notes : à savoir, sans question. Un avertissement qui revient chaque mois pour rien finit par ne plus être lu.
  */
-export function avertissementPaiement(d, { loyer }) {
-  const duL = Number(d.gestion?.loyerHC) || 0;
-  if (!(duL > 0) || !(Number(loyer) > 0) || Number(loyer) >= duL - 0.005) return '';
-  const f = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
-  return `Le loyer reçu (${f(Number(loyer))} €) est inférieur au loyer indiqué dans les Réglages (${f(duL)} €).\n\nUne quittance ne se délivre que pour un paiement complet : pour un paiement partiel, la loi prévoit un reçu.\n\nC'est bien le loyer complet de ce mois (mois au prorata, loyer révisé, autre logement) ?`;
+export function relecture(d, { mois, loyer, charges, paiement }) {
+  const G = d.gestion || {}, f = euros2, L = Number(loyer) || 0, C = Number(charges) || 0;
+  const duL = Number(G.loyerHC) || 0, duC = Number(G.charges) || 0, alertes = [], notes = [];
+  const partiel = 'Une quittance ne se délivre que pour un paiement complet : pour un paiement partiel, la loi prévoit un reçu.';
+  // Charges reçues mais absentes des Réglages : seul le loyer est comparé.
+  const comparees = duC > 0 || C === 0;
+  const trop = comparees ? L + C - duL - duC : L - duL;
+  if (!(duL > 0)) notes.push('Indiquez le loyer dans les Réglages : l\'appli pourra vérifier ce montant.');
+  else {
+    if (L < duL - 0.005) alertes.push(`Le loyer reçu (${f(L)}) est inférieur au loyer indiqué dans les Réglages (${f(duL)}). ${partiel}`);
+    if (duC > 0 && C < duC - 0.005) alertes.push(L + C > duL + duC - 0.005
+      ? `Le loyer reçu (${f(L)}) contient sans doute les charges (${f(duC)} prévues) : séparez les deux montants avec « Modifier ».`
+      : `Les charges reçues (${f(C)}) sont inférieures aux charges indiquées dans les Réglages (${f(duC)}). ${partiel}`);
+    if (!comparees) notes.push(`Les charges (${f(C)}) ne sont pas dans les Réglages : ajoutez-les pour que l'appli les vérifie.`);
+    if (trop > duL * 0.1) alertes.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui des Réglages (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
+    else if (trop > 0.005) notes.push(`Le montant reçu dépasse de ${f(trop)} celui des Réglages. Si le loyer ou les charges ont été révisés, mettez les Réglages à jour.`);
+  }
+  if (avantLeBail(d, mois)) alertes.push(`Le bail indiqué dans les Réglages commence le ${dateFr(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(paiement || '') && paiement > aujourdhuiLocal()) alertes.push('La date de paiement est dans le futur : une quittance se délivre une fois l\'argent reçu.');
+  const lignes = lignesDuMois(d, mois);
+  if (['loyers', 'charges_refact'].some((c) => lignes.filter((l) => l.categorie === c).length > 1)) notes.push(`Lignes du journal pour ce mois : ${lignes.slice(0, 8).map((l) => `${uneLigne(l.libelle).slice(0, 60) || 'sans libellé'} (${f(l.montant)}, ${dateFr(l.date)})`).join(' ; ')}${lignes.length > 8 ? ' ; …' : ''}.`);
+  return { alertes, notes };
+}
+const aujourdhuiLocal = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+/** Le mois est entièrement avant le début du bail en cours. */
+function avantLeBail(d, mois) { const b = d.gestion?.bailDebut; return moisValide(mois) && /^\d{4}-\d{2}-\d{2}$/.test(b || '') && mois < b.slice(0, 7); }
+/** Lignes de loyer et de charges du journal pour un mois (logement 1 quand il y en a plusieurs). */
+function lignesDuMois(d, mois) {
+  const L1 = (d.logements || []).length > 1 ? d.logements[0].id : '';
+  return (d.journal || []).filter((l) => ['loyers', 'charges_refact'].includes(l.categorie) && (!L1 || !l.logement || l.logement === L1)
+    && (typeof l.mois === 'string' ? l.mois : String(l.date || '').slice(0, 7)) === mois);
+}
+
+/** Mois d'avant le bail en cours qui ont un loyer au journal et pas de quittance (l'écran dit qu'ils ne sont pas proposés). */
+export function moisAvantLeBail(d) {
+  const faits = new Set((d.quittances || []).map((q) => q.mois));
+  const m = (d.journal || []).filter((l) => l.categorie === 'loyers').map((l) => (typeof l.mois === 'string' ? l.mois : String(l.date || '').slice(0, 7)));
+  return new Set(m.filter((x) => String(d.annee) === x.slice(0, 4) && avantLeBail(d, x) && !faits.has(x))).size;
+}
+
+/**
+ * Loyers déjà au journal, dont la date de paiement est passée, et qui n'ont pas encore de quittance : un élément par
+ * mois. Les mois d'avant le bail en cours ne sont pas proposés : ils concernent un autre locataire. Le journal peut avoir été rempli d'avance (« tous les mois ») : c'est le bailleur qui confirme avoir été payé.
+ */
+export function loyersSansQuittance(d, aujourdhui = new Date().toISOString().slice(0, 10)) {
+  const L1 = (d.logements || []).length > 1 ? d.logements[0].id : '';
+  const faits = new Set((d.quittances || []).map((q) => q.mois));
+  const parMois = new Map();
+  for (const l of d.journal || []) {
+    if (l.categorie !== 'loyers' && l.categorie !== 'charges_refact') continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date || '') || l.date > aujourdhui || !Number.isFinite(Number(l.montant)) || (L1 && l.logement && l.logement !== L1)) continue;
+    const mois = typeof l.mois === 'string' ? l.mois : l.date.slice(0, 7);
+    if (!moisValide(mois) || Number(mois.slice(0, 4)) !== Number(d.annee) || faits.has(mois) || avantLeBail(d, mois)) continue;
+    const x = parMois.get(mois) || { mois, loyer: 0, charges: 0, paiement: '' };
+    x[l.categorie === 'loyers' ? 'loyer' : 'charges'] += Number(l.montant);
+    if (l.date > x.paiement) x.paiement = l.date;
+    parMois.set(mois, x);
+  }
+  return [...parMois.values()].map((x) => ({ ...x, loyer: arrondi2(x.loyer), charges: arrondi2(x.charges) }))
+    .filter((x) => x.loyer > 0).sort((a, b) => a.mois.localeCompare(b.mois));
+}
+
+/** Message qui accompagne la quittance. La signature tient sur une ligne : un nom lu dans un fichier ne peut pas ajouter de paragraphe. */
+export function messageQuittance(d, q) {
+  return {
+    sujet: `Quittance de loyer — ${nomMois(q.mois)}`,
+    texte: `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${uneLigne(d.bien?.nom).slice(0, 200)}`,
+  };
 }
 
 /** Nom de fichier sûr : « Quittance 2026-01 Dupont.pdf ». */
@@ -80,7 +144,9 @@ export function nomFichierQuittance(q, locataire) {
 export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice(0, 10), uid = () => Math.random().toString(36).slice(2, 10) } = {}) {
   const pb = verifier(d, saisie);
   if (pb.length) throw new Error(pb.join(' '));
-  const q = { id: uid(), mois: saisie.mois, loyer: arrondi2(saisie.loyer), charges: arrondi2(saisie.charges || 0), paiement: saisie.paiement, emise: aujourdhui, lignes: [] };
+  const q = { id: uid(), mois: saisie.mois, loyer: arrondi2(saisie.loyer), charges: arrondi2(saisie.charges || 0), paiement: saisie.paiement, emise: aujourdhui, lignes: [],
+    // À qui et pour quoi elle a été validée : un changement de locataire ne réécrit pas les quittances passées.
+    pour: { nom: uneLigne(d.gestion?.locNom), mail: String(d.gestion?.locMail || '').trim(), adresse: uneLigne(d.bien?.adresse) } };
   d.journal = d.journal || [];
   const ajoutees = [], reprises = [], ecarts = [], dejaDansLAnnee = [], peutEtreDecembre = [];
   // Loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Il appartient à
@@ -97,14 +163,17 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
     && (!L1 || !l.logement || l.logement === L1);
   for (const [categorie, montant, libelle] of [['loyers', q.loyer, 'Loyer'], ['charges_refact', q.charges, 'Charges']]) {
     if (!(montant > 0)) continue;
-    const existante = d.journal.find((l) => l.categorie === categorie && dansLeMois(l));
+    // Un loyer payé en deux fois donne deux lignes : la quittance les reprend toutes et compare leur total.
+    const lignes = d.journal.filter((l) => l.categorie === categorie && dansLeMois(l));
+    const existante = lignes[0];
     if (existante) {
-      q.lignes.push(existante.id); reprises.push(existante);
+      const total = arrondi2(lignes.reduce((s, l) => s + (Number(l.montant) || 0), 0));
+      q.lignes.push(...lignes.map((l) => l.id)); reprises.push(existante);
       // R1 : ligne du mois déjà au journal (récurrence, « tous les mois ») alors que le paiement arrive l'an prochain.
       if (apres) dejaDansLAnnee.push(existante);
       // En janvier, une ligne sans mois concerné peut être le règlement du loyer de décembre de l'an dernier.
       if (q.mois.endsWith('-01') && typeof existante.mois !== 'string' && (Number(d.reprise?.bilan?.clients) || 0) > 0) peutEtreDecembre.push(existante);
-      if (arrondi2(existante.montant) !== montant) ecarts.push({ libelle: existante.libelle, journal: arrondi2(existante.montant), quittance: montant });
+      if (total !== montant) ecarts.push({ libelle: existante.libelle, journal: total, quittance: montant });
     } else if (apres) {
       q.aRecevoir = arrondi2((q.aRecevoir || 0) + montant);
     } else {
@@ -119,14 +188,24 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   return { quittance: q, ajoutees, reprises, ecarts, dejaDansLAnnee, peutEtreDecembre };
 }
 
+/** Locataire et logement d'une quittance : ceux notés à la validation, sinon ceux du dossier (quittances plus anciennes). */
+export function destinataire(d, q) {
+  const G = d.gestion || {}, p = q.pour;
+  // Ancienne quittance, d'avant le bail en cours : on ne sait plus à qui elle était destinée, et surtout pas au nouveau.
+  if (!p && avantLeBail(d, q.mois) && q.emise) return { nom: '', mail: '', adresse: d.bien?.adresse || '', perdu: true };
+  if (!p) return { nom: G.locNom || '', mail: String(G.locMail || '').trim(), adresse: d.bien?.adresse || '' };
+  // Adresse mail ajoutée ou corrigée après coup : reprise seulement si c'est toujours le même locataire.
+  return { nom: p.nom, mail: uneLigne(G.locNom) === p.nom ? String(G.locMail || '').trim() : p.mail, adresse: p.adresse };
+}
+
 /** Texte tenu sur une ligne : retours à la ligne et espaces multiples ramenés à une espace. */
 export const uneLigne = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 /** La phrase signée par le bailleur, telle qu'elle figure sur le PDF : l'aperçu montre exactement ce texte. */
 export function phraseQuittance(d, q) {
-  const B = d.bien || {}, G = d.gestion || {};
+  const B = d.bien || {}, qui = destinataire(d, q);
   const total = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
-  return `Je soussigné(e) ${uneLigne(B.nom)}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(G.locNom)} la somme de ${euros2(total)} au titre du loyer et des charges de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+  return `Je soussigné(e) ${uneLigne(B.nom)}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total)} au titre du loyer${Number(q.charges) > 0 ? ' et des charges' : ''} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
 }
 
 /**
@@ -146,7 +225,7 @@ export function alertesTexte(d) {
 
 /** Le PDF de la quittance (Uint8Array), établi avec les informations du dossier. */
 export function pdfQuittance(d, q) {
-  const B = d.bien || {}, G = d.gestion || {};
+  const B = d.bien || {}, G = d.gestion || {}, qui = destinataire(d, q);
   const total = arrondi2(q.loyer + q.charges);
   const libCharges = G.chargesMode === 'Forfait' ? 'Charges (forfait)' : (G.chargesMode === 'Provision' ? 'Provision pour charges' : 'Charges');
   const E = [];
@@ -161,9 +240,9 @@ export function pdfQuittance(d, q) {
   t(60, 160, B.nom || '', { taille: 11 });
   couper(B.domicile || '', 10, 220).slice(0, 3).forEach((l, i) => t(60, 175 + i * 13, l, { taille: 10 }));
   t(320, 145, 'Locataire', { taille: 9, gras: true });
-  t(320, 160, G.locNom || '', { taille: 11 });
+  t(320, 160, qui.nom || '', { taille: 11 });
   t(60, 225, 'Logement loué', { taille: 9, gras: true });
-  couper(B.adresse || '', 10, 470).slice(0, 2).forEach((l, i) => t(60, 240 + i * 13, l, { taille: 10 }));
+  couper(qui.adresse || '', 10, 470).slice(0, 2).forEach((l, i) => t(60, 240 + i * 13, l, { taille: 10 }));
 
   const phrase = phraseQuittance(d, q);
   let y = 290;

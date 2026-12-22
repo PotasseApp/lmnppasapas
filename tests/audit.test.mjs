@@ -291,13 +291,13 @@ test('Loyer de décembre payé en janvier : rien au journal, rien de modifié d\
 });
 
 test('Quittance refusée pour un paiement partiel ; montants des Réglages lus comme ailleurs', async () => {
-  const { verifier, avertissementPaiement } = await import('../js/quittances.js');
+  const { verifier, relecture } = await import('../js/quittances.js');
   const { verifierReglage } = await import('../js/recurrences.js');
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, gestion: { loyerHC: 650, charges: 40 } });
   // Un loyer plus bas que celui des Réglages n'est plus refusé : avertissement à confirmer (prorata, révision…).
   assert.deepEqual(verifier(d, { mois: '2026-03', loyer: 400, charges: 40, paiement: '2026-03-05' }), []);
-  assert.match(avertissementPaiement(d, { loyer: 400 }), /paiement partiel/);
-  assert.equal(avertissementPaiement(d, { loyer: 650 }), '');
+  assert.match(relecture(d, { mois: '2026-01', loyer: 400 }).alertes.join(), /paiement partiel/);
+  assert.deepEqual(relecture(d, { mois: '2026-01', loyer: 650, charges: 40 }), { alertes: [], notes: [] });
   assert.equal(verifierReglage('montant', '1.810').valeur, 1810);
   assert.match(verifierReglage('montant', '-100').msg, /négatif/);
 });

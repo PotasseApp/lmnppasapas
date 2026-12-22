@@ -30,3 +30,14 @@
 /* Aperçu : la phrase signée, et l'avertissement quand un nom contient autre chose qu'un nom */
 .m-quittances .q-phrase { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--brume); font-size: 14px; }
 .m-quittances .q-alerte { margin-top: 12px; font-weight: 400; }
+
+/* Envoi : le message tel qu'il partira, puis les boutons */
+.q-message { margin: 0 0 16px; border: 1px solid var(--brume); }
+.q-message > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--brume); }
+.q-message > div:last-child { border-bottom: 0; }
+.q-message dt { color: var(--gris); }
+.q-message dd { margin: 0; overflow-wrap: anywhere; }
+.q-message .q-texte { white-space: pre-line; }
+.q-etapes { margin: 0 0 18px; padding-left: 22px; display: grid; gap: 10px; }
+.m-quittances #t-envoi:focus { outline: none; }
+@media (max-width: 520px) { .q-message > div { grid-template-columns: 1fr; gap: 2px; } }

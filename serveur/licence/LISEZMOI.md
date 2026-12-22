@@ -1,0 +1,67 @@
+# Service de licence (paiement et code de déblocage)
+
+Quatre pages PHP, sans base de données ni dépendance. Le service connaît une adresse mail, un paiement, une référence
+de déclaration et une année. Il ne reçoit **jamais** le SIRET, le nom, les montants ni le fichier `.lmnp`.
+
+## Le parcours
+1. À l'étape 7, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre `payer.php`.
+2. L'acheteur donne son adresse mail et paie sur la page du prestataire.
+3. Le prestataire prévient `notification.php`. Le service **relit le paiement chez le prestataire**, puis signe un code.
+4. Le code s'affiche sur `retour.php` et part par mail. L'acheteur le colle dans l'appli, qui le vérifie hors ligne.
+5. `perdu.php` renvoie le code à l'adresse du paiement, et à elle seule.
+
+Un code vaut pour un SIRET et une année, corrections comprises.
+
+## Fichiers
+| Fichier | Rôle |
+|---|---|
+| `payer.php`, `retour.php`, `notification.php`, `perdu.php` | les pages publiques |
+| `simulateur.php`, `prestataires/simule.php` | faux paiement, pour les essais ; refusé en production |
+| `prestataires/<nom>.php` | **le seul fichier à écrire** pour brancher un vrai prestataire (interface `Prestataire` de `lib.php`) |
+| `cles.php` | crée la clé, affiche la clé publique à copier dans `js/licence-cles.js` |
+| `rattrapage.php` | tâche planifiée : sert les paiements dont la notification s'est perdue |
+| `offrir.php` | code offert, ou refait après une correction de SIRET |
+| `reemettre.php` | refait tous les codes après un changement de clé |
+
+## Installer une version d'essai
+1. Créer un site séparé (`licence-essai.…`), protégé par un mot de passe, et y copier ce dossier.
+2. Copier `config.exemple.php` en `config.php` et le remplir (`mode` : `essai`). Données et clé **en dehors** du dossier web.
+3. En SSH : `php cles.php`. Garder la clé publique affichée.
+4. `node scripts/publier.mjs --essai=CLE_PUBLIQUE --licence=https://licence-essai.…` construit l'appli d'essai.
+5. Planifier `php rattrapage.php` toutes les 10 minutes.
+
+## Ouvrir la vente
+1. Écrire `prestataires/<nom>.php`, indiquer `page_paiement` dans `prestataire_reglages` (sinon le navigateur bloque la
+   redirection vers la banque), puis refaire les essais avec le mode test du prestataire.
+2. Nouveau site, nouveau `secret`, **nouvelle clé** : rien n'est commun avec la version d'essai.
+3. `config.php` : `mode` `production`, `cgv`, `vendeur`, `alerte`. Le service refuse de démarrer s'il en manque un.
+4. Dans `js/licence-cles.js` : la clé publique, l'adresse, `ouverte: true`. Monter la version et publier.
+5. Payer une fois avec sa propre carte, vérifier le mail, puis se rembourser.
+
+## Sécurité
+- Un code n'est délivré qu'après relecture du paiement : état payé, montant exact, euros, bonne commande.
+- Un paiement donne un seul code et un seul mail, même si la notification arrive dix fois.
+- Double clic, retour en arrière ou notification en retard : l'acheteur retombe sur le même paiement
+  pendant 30 minutes. Au-delà, un nouveau paiement est créé après relecture du premier. Une déclaration payée
+  deux fois avec deux adresses différentes est signalée au vendeur, pour remboursement.
+- Rien n'est vendu si la clé manque. Une notification sans commande connue, un montant inattendu ou un mail qui ne part
+  pas déclenchent une alerte.
+- Clé privée hors du site et hors de GitHub (`*.pem` est ignoré). En garder une copie hors ligne : sans elle, plus de vente.
+- Clé volée : la remplacer (`cles.php` après avoir déplacé l'ancienne), publier l'appli avec la nouvelle clé seulement,
+  puis `reemettre.php --envoyer`. Les anciens codes ne marchent plus pour débloquer.
+- Limites connues : un code remboursé continue de fonctionner (il est vérifié hors ligne) ; quelqu'un qui modifie le
+  code de l'appli peut contourner le verrou. Un SIRET est un numéro public : la référence ne le montre pas, mais on peut
+  la recalculer à partir de lui. Elle se traite donc comme une donnée personnelle.
+
+- `payer.php` dit « déjà payée » à qui connaît à la fois l'adresse mail et le SIRET de l'acheteur. C'est voulu : éviter de
+  faire payer deux fois passe avant. Dix essais par heure et par connexion.
+
+## Données gardées
+`commandes.json` : adresse mail, référence, année, montant, dates, code. Une copie est gardée chaque jour dans
+`copies/` (effacée après 14 jours). Si le fichier est vide, abîmé ou absent, le service s'arrête au lieu de repartir de zéro : remettre
+la dernière copie. Prévoir aussi une sauvegarde hors de l'hébergement. Les commandes jamais payées sont effacées au
+bout de 30 jours ; celles dont le montant ne correspond pas restent, à l'état `a_verifier`. Durée de conservation des ventes : à fixer avec la coopérative (pièces comptables), puis à écrire dans
+la politique de confidentialité.
+
+## Pas encore fait
+Le vrai prestataire (à voir avec Let's Co-Up), les factures, les conditions de vente.

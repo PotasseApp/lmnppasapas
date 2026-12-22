@@ -2,6 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
 import { pl } from './mots.js';
+import { LONGUEUR_MAX_CODE } from './licence.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -187,8 +188,10 @@ export function normaliser(brut, avis = []) {
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ), mois: typeof q.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois) ? q.mois : '',
     loyer: nb(q.loyer) ?? 0, charges: nb(q.charges) ?? 0, paiement: date(q.paiement), emise: date(q.emise),
-    lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
+    lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 12) : [],
     fichier: txt(q.fichier, 500),
+    ...(date(q.envoyee) ? { envoyee: date(q.envoyee) } : {}),
+    ...(q.pour && typeof q.pour === 'object' && !Array.isArray(q.pour) ? { pour: { nom: txt(q.pour.nom, 200), mail: txt(q.pour.mail, 254), adresse: txt(q.pour.adresse, 200) } } : {}),
     // « À recevoir » : seulement pour un paiement daté d'une année postérieure au mois, au plus loyer + charges.
     ...(nb(q.aRecevoir) > 0 && date(q.paiement) && typeof q.mois === 'string' && date(q.paiement).slice(0, 4) > q.mois.slice(0, 4)
       ? { aRecevoir: Math.min(nb(q.aRecevoir), (nb(q.loyer) ?? 0) + (nb(q.charges) ?? 0)) } : {}),
@@ -205,6 +208,7 @@ export function normaliser(brut, avis = []) {
   d.liasseFaites = {};
   const LF = o(brut.liasseFaites);
   for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;
+  d.licence = typeof brut.licence === 'string' && brut.licence.length <= LONGUEUR_MAX_CODE && /^LMNP1\.[A-Za-z0-9._-]+$/.test(brut.licence) ? brut.licence : '';
   return d;
 }
 

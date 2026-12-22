@@ -603,3 +603,11 @@ table.journal td.justif .bouton { border-color: var(--brume); }
 .depot-tete { align-items: baseline; }
 .depot-tete input { margin: 0; position: relative; top: 5px; }
 .dlg-reprise .nl { padding: 0; }
+
+/* Déblocage de la déclaration (étape 7 et formulaires PDF) */
+.deblocage .ref-licence { letter-spacing: .04em; white-space: nowrap; }
+.deblocage .form-licence label { display: block; font-weight: 700; margin-bottom: 6px; }
+.deblocage .ligne-licence { display: flex; gap: 10px; flex-wrap: wrap; }
+.deblocage .ligne-licence input { flex: 1 1 260px; min-width: 0; width: auto; }
+.deblocage a.bouton { text-decoration: none; }
+.deblocage .licence-message { color: var(--alerte); font-weight: 700; min-height: 1.5em; margin: 8px 0 0; }

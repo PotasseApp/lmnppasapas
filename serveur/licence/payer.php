@@ -1,0 +1,86 @@
+<?php
+// Page « Payer » : la référence et l'année viennent de l'appli, l'acheteur donne son adresse mail, puis il paie
+// sur la page du prestataire. Aucun numéro de carte ne passe ici.
+declare(strict_types=1);
+require __DIR__ . '/lib.php';
+
+$c = config();
+$envoi = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$source = $envoi ? $_POST : $_GET;
+$reference = lire_reference(parametre($source, 'r', 40));
+$annee = (int)parametre($source, 'a', 4);
+if ($reference === '' || !annee_ok($annee)) {
+    http_response_code(400);
+    page('Référence incomplète', '<p>Cette page s\'ouvre depuis l\'appli : étape 7, bouton « Payer ». Si vous avez copié l\'adresse, elle a été coupée.</p><p><a class="b" href="' . e($c['appli']) . '">Ouvrir l\'appli</a></p>');
+}
+$prix = number_format($c['prix_centimes'] / 100, $c['prix_centimes'] % 100 ? 2 : 0, ',', ' ') . ' €';
+$mail = trim(parametre($source, 'mail', 254));
+$erreur = '';
+
+if ($envoi) {
+    if (!origine_ok()) { http_response_code(403); page('Demande refusée', '<p>Repartez de l\'appli, étape 7.</p>'); }
+    if (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que le code est envoyé.';
+    elseif (!isset($_POST['cgv'], $_POST['accord'])) $erreur = 'Cochez les deux cases pour continuer.';
+    elseif (!limite_ok('payer', 10)) { http_response_code(429); $erreur = 'Trop de demandes depuis cette connexion. Réessayez dans une heure.'; }
+    if ($erreur === '') {
+        try { cle_de_signature(); } catch (Throwable $x) { alerter('cle-' . date('Y-m-d'), 'Vente arrêtée : ' . $x->getMessage()); indisponible($x->getMessage()); }
+        $meme = fn(array $x) => $x['reference'] === $reference && $x['annee'] === $annee && strcasecmp($x['mail'], $mail) === 0;
+        // Paiement déjà commencé, même refusé une première fois : il est relu, car la notification a pu ne pas arriver encore.
+        foreach (commandes() as $k => $x) if ($meme($x) && empty($x['code']) && in_array($x['etat'], ['attente', 'refuse'], true) && !empty($x['paiement'])) {
+            try { traiter_commande((string)$k); } catch (Throwable $t) {
+                error_log('licence : relecture avant paiement : ' . $t->getMessage());
+                http_response_code(503);
+                page('Un paiement est peut-être déjà en cours', '<p>Vous avez commencé un paiement pour cette déclaration, et la banque ne répond pas pour le moment. <strong>Ne payez pas de nouveau.</strong> Si le premier paiement est passé, votre code arrivera par mail. Sinon, réessayez dans une heure.</p>');
+            }
+        }
+        // Déjà payée avec cette adresse : on renvoie le code au lieu de faire payer deux fois.
+        $deja = array_values(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && $meme($x)));
+        if ($deja) {
+            $suite = ['envoye' => 'Le code vient de vous être renvoyé par mail.', 'deja' => 'Le code vous a déjà été envoyé il y a moins d\'une heure : regardez aussi dans les indésirables.',
+                'echec' => 'Le mail n\'a pas pu partir : réessayez dans quelques minutes avec « J\'ai perdu mon code ».'][!empty($deja[0]['mail_le']) && strtotime($deja[0]['mail_le']) > time() - 300 ? 'deja' : renvoyer_codes($deja)];
+            page('Déjà payée', '<p>Cette déclaration a déjà été payée avec cette adresse. ' . e($suite) . ' Rien de plus n\'a été débité.</p><p><a href="perdu.php">J\'ai perdu mon code</a></p>');
+        }
+        // La place est réservée sous verrou avant d'appeler le prestataire : un double clic retombe sur le même paiement.
+        $id = bin2hex(random_bytes(16));
+        $existante = null;
+        avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $c, $meme, &$existante) {
+            foreach ($l as $k => $x) if ($meme($x) && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
+                if (empty($x['url']) && strtotime($x['cree_le']) < time() - 60) { unset($l[$k]); continue; }   // création interrompue : on reprend
+                $existante = (string)$k;
+                return $l;
+            }
+            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'mail' => $mail, 'centimes' => $c['prix_centimes'], 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
+            return $l;
+        });
+        if ($existante !== null) {
+            for ($i = 0; $i < 20 && empty(commande($existante)['url']); $i++) usleep(250000);
+            $url = commande($existante)['url'] ?? null;
+            if (!$url) indisponible('paiement déjà en préparation');
+        } else {
+            try {
+                $p = prestataire()->creer($id, $c['prix_centimes'], $mail, lien_retour($id));
+                if (!is_string($p['id'] ?? null) || !preg_match('#^https://|^http://127\.0\.0\.1:#', (string)($p['url'] ?? ''))) throw new RuntimeException('réponse du prestataire illisible');
+            } catch (Throwable $x) {
+                avec_fichier('commandes.json', function (array $l) use ($id) { unset($l[$id]); return $l; });
+                indisponible('création du paiement : ' . $x->getMessage());
+            }
+            avec_fichier('commandes.json', function (array $l) use ($id, $p) { $l[$id]['paiement'] = $p['id']; $l[$id]['url'] = $p['url']; return $l; });
+            $url = $p['url'];
+        }
+        header('Location: ' . $url, true, 303);
+        exit;
+    }
+}
+
+$cgv = trim((string)$c['cgv']) !== '' ? '<a href="' . e($c['cgv']) . '" target="_blank" rel="noopener">conditions de vente</a>' : 'conditions de vente';
+page('Votre déclaration LMNP ' . $annee,
+    ($erreur !== '' ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
+  . '<p class="prix">' . e($prix) . '</p>'
+  . '<p>Toutes les cases, les formulaires PDF et le FEC de l\'année ' . e($annee) . ' pour un SIRET. Les corrections sont comprises.</p>'
+  . '<p>Référence : <strong>' . e(afficher_reference($reference)) . '</strong><br><span class="petit">Elle doit être identique à celle affichée dans l\'appli.</span></p>'
+  . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '">'
+  . '<label>Votre adresse mail, pour recevoir le code<input type="email" name="mail" required maxlength="254" autocomplete="email" value="' . e($mail) . '"></label>'
+  . '<label><input type="checkbox" name="cgv" required>J\'accepte les ' . $cgv . '.</label>'
+  . '<label><input type="checkbox" name="accord" required>Je veux recevoir mon code tout de suite et je renonce à mon droit de rétractation de 14 jours.</label>'
+  . '<p><button>Payer ' . e($prix) . '</button></p></form>'
+  . '<p class="petit">Vos chiffres et votre SIRET ne sont pas transmis.' . (trim((string)$c['vendeur']) !== '' ? '<br>Vendeur : ' . e($c['vendeur']) : '') . '</p>');

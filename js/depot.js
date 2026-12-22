@@ -9,7 +9,7 @@
 import { esc } from './ui.js';
 import { regles } from './millesimes/index.js';
 
-const fmt = (x) => (typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) + ' €' : esc(x));
+const montant = (x) => (typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) + ' €' : esc(x));
 
 /** Dates de dépôt connues. Une année absente donne la règle générale, sans date. */
 const DATES = {
@@ -25,8 +25,10 @@ function valeur(liasse, form, kase) {
 
 /**
  * HTML du guide. faites : objet des cases cochées (dossier.liasseFaites), clés « depot:… ».
+ * masque : montants cachés tant que la déclaration n'est pas débloquée.
  */
-export function guideDepot(dossier, resultat) {
+export function guideDepot(dossier, resultat, { masque = false } = {}) {
+  const fmt = masque ? () => '•••' : montant;
   const an = dossier.annee;
   const L = resultat.liasse;
   const f = dossier.liasseFaites || {};

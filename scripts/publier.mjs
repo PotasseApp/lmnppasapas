@@ -7,6 +7,7 @@
 //   node scripts/publier.mjs --domaine=lmnp-pas-a-pas.fr     publication complète (avec .htaccess pour Infomaniak)
 //   node scripts/publier.mjs                                 sans .htaccess (aperçu local, autre hébergeur)
 //   node scripts/publier.mjs --domaine=… --strict            échoue si un élément manque (pour le déploiement)
+//   node scripts/publier.mjs --essai=CLE_PUBLIQUE --licence=https://…   version d'essai du paiement (codes d'essai seulement)
 //   node scripts/publier.mjs --sortie=/chemin/vers/dossier   autre dossier de sortie (par défaut : dist/)
 //
 // Produit dist/SHA256SUMS (une empreinte par fichier publié, vérifiable par « sha256sum -c SHA256SUMS »).
@@ -85,8 +86,13 @@ function references(fichier, texte) {
  * Construit la publication. Renvoie { fichiers: [{ chemin, octets, sha256 }], avertissements: [...], sortie }.
  * Lève une erreur (rien d'utilisable n'est laissé dans le dossier de sortie) si la liste est incohérente.
  */
-export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), domaine = '', strict = false } = {}) {
+export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), domaine = '', strict = false, essai = '', licence = '' } = {}) {
   const avertissements = [];
+  if (essai || licence) {
+    if (/(^|\.)lmnp-?pas-?a-?pas\.fr$/.test(domaine) && !/(^|[.-])essai[.-]/.test(domaine)) throw new Error('--essai : version d\'essai refusée sur le domaine public. Utilisez un site d\'essai (par exemple essai.lmnp-pas-a-pas.fr).');
+    if (!/^[A-Za-z0-9_-]{87}$/.test(essai)) throw new Error('--essai : clé publique illisible (87 caractères, affichés par « php cles.php » sur le serveur d\'essai).');
+    if (!/^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(licence)) throw new Error('--licence : adresse du serveur d\'essai illisible (https://…, sans « / » final).');
+  }
   sortie = path.resolve(sortie);
   if (sortie === racine || racine.startsWith(sortie + path.sep) || sortie === path.parse(sortie).root) throw new Error(`Dossier de sortie refusé : ${sortie}`);
   if (domaine && !/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(domaine)) throw new Error(`Domaine « ${domaine} » illisible : attendu le domaine nu, en minuscules, sans « https:// » ni « www. » (exemple : lmnp-pas-a-pas.fr).`);
@@ -101,6 +107,13 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
   };
   for (const f of listeBlanche(racine)) prendre(f);
   for (const [source, cible] of HEBERGEMENT) prendre(source, cible);
+
+  // Version d'essai : la vente est ouverte avec la clé d'essai. Elle refuse les codes vendus, et la version publique
+  // refuse les siens : les deux lettres « m » d'un code ne se mélangent pas.
+  if (essai) {
+    aCopier.set('js/licence-cles.js', Buffer.from(`export const VENTE = Object.freeze(${JSON.stringify({ ouverte: true, mode: 'e', prix: 39, adresse: licence, cles: [essai] })});\n`));
+    avertissements.push("VERSION D'ESSAI du paiement : à déposer sur un site d'essai protégé par un mot de passe, jamais sur le site public.");
+  }
 
   // security.txt : publié seulement une fois complété (RFC 9116 : Contact et Expires obligatoires).
   const sec = fs.readFileSync(path.join(racine, '.well-known/security.txt'), 'utf8');
@@ -167,7 +180,7 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = (nom) => (process.argv.find((a) => a.startsWith(`--${nom}=`)) || '').split('=').slice(1).join('=');
   try {
-    const r = publier({ domaine: arg('domaine'), strict: process.argv.includes('--strict'), ...(arg('sortie') ? { sortie: arg('sortie') } : {}) });
+    const r = publier({ domaine: arg('domaine'), strict: process.argv.includes('--strict'), essai: arg('essai'), licence: arg('licence'), ...(arg('sortie') ? { sortie: arg('sortie') } : {}) });
     const total = r.fichiers.reduce((n, f) => n + f.octets, 0);
     const version = JSON.parse(fs.readFileSync(path.join(RACINE, 'package.json'), 'utf8')).version;
     console.log(`Publication v${version} : ${r.fichiers.length} fichiers, ${(total / 1024).toFixed(0)} Ko, dans ${path.relative(process.cwd(), r.sortie) || '.'}/ (+ SHA256SUMS).`);

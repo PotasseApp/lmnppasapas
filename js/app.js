@@ -11,10 +11,13 @@ import { oublierTout } from './justificatifs.js';
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
+import { FORMULAIRE_EXEMPLE } from './vues/formulaires.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
+import { reference, afficherReference, verifierCode, nettoyerCode, adressePaiement, adresseCodePerdu, venteActive } from './licence.js';
+import { VENTE } from './licence-cles.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
@@ -329,6 +332,68 @@ function blocDetailLogements() {
     <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
 
+// ---- déblocage de la déclaration (js/licence.js)
+// Vente fermée (js/licence-cles.js) : tout est ouvert. Sinon la liasse, les PDF et le FEC s'ouvrent avec un code lié au
+// SIRET et à l'année. Le dossier, ses résultats et son enregistrement restent toujours accessibles sans payer.
+const venteOuverte = venteActive(VENTE);
+let acces = { ouvert: !venteOuverte, reference: '', raison: '' };
+let cleAcces = null;
+function majAcces() {
+  if (!venteOuverte) return;
+  const { bien, annee, licence = '' } = store.dossier;
+  const cle = JSON.stringify([bien.siret, annee, licence]);
+  if (cle === cleAcces) return;
+  cleAcces = cle;
+  acces = { ouvert: false, reference: '', raison: '' };
+  Promise.all([reference(bien.siret, annee), licence ? verifierCode(licence, { siret: bien.siret, annee, vente: VENTE }) : null]).then(([ref, v]) => {
+    if (cle !== cleAcces) return;   // autre dossier, ou SIRET corrigé entre-temps
+    acces = { ouvert: !!v && v.ok, reference: ref, raison: v && !v.ok ? v.raison : '' };
+    rendre();
+  }, () => {
+    if (cle !== cleAcces) return;
+    acces = { ouvert: false, reference: '', raison: "Ce navigateur ne permet pas de vérifier un code. Ouvrez l'appli dans une version récente de Chrome, Edge, Firefox ou Safari." };
+    rendre();
+  });
+}
+
+function blocDeblocage() {
+  const d = store.dossier;
+  const pret = etatDossier(resultat.controles) !== 'bloquant' && d.journal.length > 0;
+  const suite = !acces.reference
+    ? (acces.raison ? '' : '<p>Le code est lié à votre SIRET : indiquez-le d\'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l\'étape 1</button></p>')
+    : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>'
+      : `<p>Référence de cette déclaration : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
+      <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee))}" target="_blank" rel="noopener noreferrer">Payer ${esc(VENTE.prix)} €</a></p>
+      <p class="aide">La page de paiement reçoit cette référence et l'année, jamais votre SIRET ni vos chiffres.</p>`;
+  return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">Débloquer la déclaration ${esc(d.annee)}</h2></div>
+    <div class="carte-corps"><p>Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${esc(VENTE.prix)} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.</p>
+    ${suite}
+    <form id="form-licence" class="form-licence"><label for="licence-code">Votre code</label>
+      <div class="ligne-licence champ"><input type="text" id="licence-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="LMNP1.…" ${acces.raison ? 'aria-invalid="true" aria-describedby="licence-message"' : ''}><button type="submit" class="bouton">Débloquer</button></div>
+      <p class="licence-message" id="licence-message" role="status">${esc(acces.raison)}</p></form>
+    <p><a href="${esc(adresseCodePerdu(VENTE))}" target="_blank" rel="noopener noreferrer">J'ai perdu mon code</a></p></div></section>`;
+}
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'form-licence') return;
+  e.preventDefault();
+  const code = nettoyerCode($('#licence-code').value);
+  const { bien, annee } = store.dossier;
+  const generation = store.generation;
+  const v = await verifierCode(code, { siret: bien.siret, annee, vente: VENTE });
+  if (generation !== store.generation || bien.siret !== store.dossier.bien.siret || annee !== store.dossier.annee) return;
+  if (!v.ok) {
+    // Un code refusé n'est pas gardé dans le dossier, et ne remplace pas un code déjà enregistré.
+    const m = $('#licence-message');
+    if (m) m.textContent = v.raison;
+    $('#licence-code')?.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  store.dossier.licence = code;
+  changer();
+  toast(`Déclaration ${annee} débloquée. Le code est gardé dans votre dossier : enregistrez-le.`, { duree: 6000 });
+});
+
 // ---- étape 7
 const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
 function vueLiasse() {
@@ -339,7 +404,8 @@ function vueLiasse() {
   const faites = resultat.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length;
   const etat = etatDossier(resultat.controles);
   const v = resultat.valeurs;
-  const val = (x) => (typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
+  const masque = !acces.ouvert && ongletLiasse !== FORMULAIRE_EXEMPLE;
+  const val = (x) => (masque ? '•••' : typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
   return entete('Liasse à recopier', "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
   ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>' : ''}
   <div class="tuiles">
@@ -347,20 +413,22 @@ function vueLiasse() {
     <div class="tuile"><p>Résultat fiscal</p><strong>${v.rf < 0 ? 'Déficit ' + euros(-v.rf) : euros(v.rf)}</strong></div>
     <div class="tuile"><p>Cases recopiées</p><strong>${faites} sur ${resultat.liasse.length}</strong></div>
   </div>
+  ${acces.ouvert ? '' : blocDeblocage()}
   ${blocDetailLogements()}
-  ${guideDepot(d, resultat)}
+  ${guideDepot(d, resultat, { masque: !acces.ouvert })}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
-  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
+  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) && !masque ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(masque ? String(l.aide).replace(/[-−]?\d[\d\s]*(,\d+)?\s?€/g, '••• €') : l.aide)}</td></tr>`; }).join('')}
   </tbody></table></div></section>
-  <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2><button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button></div>
+  <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2>${acces.ouvert ? '<button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button>' : '<span class="note">Après le paiement</span>'}</div>
     <p class="aide carte-corps">C'est votre comptabilité au format officiel. Gardez-le avec votre liasse : l'administration peut le demander en cas de contrôle. Il ne s'envoie pas avec la déclaration.</p>
     <div class="carte-corps fec-message" id="fec-message" role="status" hidden></div></section>
-  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
+  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">Vérifications</button>${acces.ouvert ? '<button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button>' : ''}</div>`;
 }
 
 // FEC : produit seulement si le dossier est prêt ; sinon, la raison est dite. Messages écrits par textContent.
 function telechargerFEC() {
+  if (!acces.ouvert) return;
   const zone = $('#fec-message');
   let f;
   const dire = (titre, liste, classe) => {
@@ -417,7 +485,7 @@ function filEtapes(mod) {
   // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
   const suite = mod ? '' : etape < 7
     ? `<button type="button" class="bouton citron fil-suivant" data-etape="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
-    : '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>';
+    : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>' : '';
   return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
     <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou${mod ? '' : ' fil-ou-tel'}">${ou}</span>${suite}</nav></div>`;
 }
@@ -570,6 +638,7 @@ function rendre() {
     for (const m of MODULES) if (typeof m.reinitialiser === 'function') m.reinitialiser();
   }
   resultat = calculer(store.dossier);
+  majAcces();
   const actif = document.activeElement;
   // On garde aussi ce qui est en cours de frappe dans la case active (pas encore validé) : sinon un redessin le perdrait.
   const enFrappe = actif && actif.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(actif.type);
@@ -771,7 +840,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'ouvrir-reprise') return $('#dlg-choix-reprise').showModal();
   if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
-  if (b.id === 'imprimer' || b.id === 'imprimer-haut') return window.print();
+  if ((b.id === 'imprimer' || b.id === 'imprimer-haut') && acces.ouvert) return window.print();
   if (b.id === 'telecharger-fec') return telechargerFEC();
   if (b.dataset.copie !== undefined) {
     const t = String(Number(b.dataset.copie));
@@ -1049,6 +1118,8 @@ const ctx = {
   store, changer, modifier, remplacer, toast, uid, calculer,
   get resultat() { return resultat; },
   get dossier() { return store.dossier; },
+  get acces() { return acces; },
+  blocDeblocage,
   aller: (cible) => allerA(cible),
   rendre: () => rendre(),
   enregistrer,

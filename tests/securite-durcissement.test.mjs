@@ -173,7 +173,8 @@ test('La phrase de la quittance et la signature du courriel tiennent sur une lig
   const vue = lire('js/vues/quittances.js');
   assert.match(vue, /phraseQuittance\(d, s\)/);
   assert.match(vue, /alertesTexte\(d\)/);
-  assert.match(vue, /uneLigne\(d\.bien\?\.nom\)/);
+  assert.match(vue, /const m = messageQuittance\(d, q\);/);
+  assert.match(lire('js/quittances.js'), /cordialement,\\n\$\{uneLigne\(d\.bien\?\.nom\)/);
 });
 
 test('Le PDF d\'une quittance ordinaire est identique, octet pour octet, à celui de la v0.9.8', async () => {
@@ -333,7 +334,7 @@ test('L\'adresse du locataire venue d\'un fichier est montrée et validée avant
   store.remplacer(normaliser({ format: FORMAT, version: 1, annee: 2026, gestion: { locMail: 'attaquant@evil.example' } }));
   assert.deepEqual(store.store.destinataire, { saisi: null, confirme: null }, 'un autre dossier remet la validation à zéro');
   const vue = lire('js/vues/quittances.js');
-  const debut = vue.indexOf('async function envoyer(');
+  const debut = vue.indexOf('function ouvrirMessage(');
   const corps = vue.slice(debut, vue.indexOf('\n}\n', debut));
   const iConfirm = corps.indexOf('confirm(');
   const iMailto = corps.indexOf('location.href = `mailto:');

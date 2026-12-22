@@ -87,8 +87,8 @@
 @media (max-width: 520px) { .m-accueil .heros-suite { flex-wrap: wrap; row-gap: 4px; padding: 8px 14px 10px; } .m-accueil .heros-suite-lib { flex-basis: 100%; font-size: 14px; } }
 
 /* ---- Titres, aides et bandeau d'étapes */
-/* Cases cochées des étapes : bleu pétrole au lieu de vert. */
-.case-etape.cochee { background: #1F6F99; border-color: #1F6F99; color: #fff; }
+/* Cases cochées des étapes : le bleu canard de la charte. */
+.case-etape.cochee { background: var(--canard); border-color: var(--canard); color: #fff; }
 
 /* Marches : jaune = page en cours (ou prochaine étape au tableau de bord), bleu à contour jaune sinon ;
    chiffre jaune quand l'étape est faite, blanc quand elle reste à faire. */
