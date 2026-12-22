@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculer, dossierVide } from '../js/engine.js';
+import { construireAnneeSuivante } from '../js/annee.js';
 import { genererFEC, controleFEC, COLONNES, COMPTE_CATEGORIE } from '../js/fec.js';
 import { CATEGORIES } from '../js/categories.js';
 
@@ -224,4 +225,37 @@ test('solde bancaire du 31 décembre non saisi : le FEC le demande', () => {
   const f = genererFEC(d);
   assert.equal(f.ok, false);
   assert.ok(f.erreurs.some((x) => /Solde bancaire au 31 décembre/.test(x)));
+});
+
+// ---- Seconde revue (22/12).
+test('bien jeté : l\'année suivante reprend exactement les amortissements, sans alerte', () => {
+  const d = simple();
+  d.reprise.brut = 1701; d.reprise.amort = 1200; d.reprise.capitaux = 501;
+  d.immos = [
+    { id: 'a', designation: 'Table', poste: 'autres', miseEnService: '2021-01-01', valeur: 1000.4, duree: 10, cumulDebut: 500 },
+    { id: 'b', designation: 'Lit', poste: 'autres', miseEnService: '2016-01-01', valeur: 700.1, duree: 5, cumulDebut: 700.1, sortie: '2026-05-15', prixSortie: 0 },
+  ];
+  const v = calculer(d).valeurs;
+  assert.equal(v.ecart, 0);
+  const n1 = construireAnneeSuivante(d);
+  assert.deepEqual(calculer(n1).controles.filter((c) => c.niveau === 'alerte' && /Reprise|Bilan/.test(c.titre)).map((c) => c.titre), []);
+});
+
+test('clôture du FEC de N = ouverture du FEC de N+1, au centime', () => {
+  const d = dossier();
+  d.cloture.dispo = 1234.44; d.cloture.clients = 650.3;
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  const n1 = construireAnneeSuivante(d);
+  assert.equal(n1.reprise.bilan.dispo, 1234.44);
+  n1.cloture = { ...n1.cloture, dispo: 1000 };
+  const an = genererFEC(n1).ecritures.find((e) => e.journal === 'AN');
+  const solde = (c) => an.lignes.filter((x) => x.compte === c).reduce((t, x) => t + x.debit - x.credit, 0);
+  assert.equal(solde('512000'), f.soldes['512000']);
+  assert.equal(solde('411000'), f.soldes['411000']);
+});
+
+test('capital restant dû saisi sans aucun emprunt : aucune dette créée', () => {
+  const d = simple(); d.emprunt.crdBanque = 0.8;
+  assert.equal(calculer(d).valeurs.emp_fin, 0);
 });

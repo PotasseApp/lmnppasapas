@@ -175,15 +175,22 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
     else ecrire('BQ', date, piece, lib, [D(compte, montant), C(COMPTES.dispo, montant)]);
   }
 
+  // Contrôle au centime, avant les écritures de clôture : chaque compte porte exactement le total de sa catégorie.
+  const attendu = {}, passe = {};
+  for (const [id, compte] of Object.entries(COMPTE_CATEGORIE)) if (compte) attendu[compte[0]] = (attendu[compte[0]] || 0) + cts(v.totCat[id]) * (CAT[id].type === 'produit' ? -1 : 1);
+  for (const e of ecritures) if (e.journal === 'BQ') for (const x of e.lignes) if (x.compte in attendu) passe[x.compte] = (passe[x.compte] || 0) + x.debit - x.credit;
+  const faux = Object.keys(attendu).filter((c) => (passe[c] || 0) !== attendu[c]);
+  if (faux.length) { erreurs.push(`Le FEC ne reprend pas exactement le journal (compte${faux.length > 1 ? 's' : ''} ${faux.join(', ')}) : signalez-nous ce dossier.`); return res; }
+
   // Emprunt : déblocage, puis échéances mois par mois (capital, intérêts, assurance), datées du dernier jour du mois.
   // L'appli ne demande pas la date du déblocage : l'écriture est datée du 1er du mois de la première échéance (ou du
   // 1er janvier), et c'est dit.
   const nouveau = cts(v.nouveauPret);
   if (nouveau) {
-    // Au plus tard : le 1er du mois de la première échéance, ou l'achat du bien de l'année s'il est plus tôt.
+    // Au plus tard : le 1er du mois de la première échéance, ou l'achat du logement s'il est plus tôt (pas celui d'un meuble).
     const m1 = dossier.emprunt.mois.findIndex((m) => cts(m.capital) || cts(m.interets) || cts(m.assurance));
     const dates = [m1 < 0 ? dateFEC(annee, 1, 1) : dateFEC(annee, m1 + 1, 1),
-      ...r.immos.filter(neuf).map((i) => lireDate(i.miseEnService)).map((d) => dateFEC(d.a, d.m, d.j))];
+      ...r.immos.filter((i) => neuf(i) && i.poste !== 'autres').map((i) => lireDate(i.miseEnService)).map((d) => dateFEC(d.a, d.m, d.j))];
     const dEmp = dates.sort()[0];
     ecrire('BQ', dEmp, 'EMP', `Emprunt debloque en ${annee}`, [D(COMPTES.dispo, nouveau), C(COMPTES.emprunt, nouveau)]);
     avertissements.push(`Emprunt débloqué en ${annee} : l'écriture est datée du ${dEmp.slice(6)}/${dEmp.slice(4, 6)}/${annee} (la date exacte du déblocage n'est pas demandée). Corrigez-la dans votre logiciel si elle compte pour vous.`);
@@ -198,7 +205,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   // (arrondis du tableau) est passé en capital remboursé, comme dans la liasse.
   const emp164 = ecritures.flatMap((e) => e.lignes).filter((x) => x.compte === COMPTES.emprunt[0]).reduce((t, x) => t + x.credit - x.debit, 0);
   const ajustCRD = emp164 - cts(v.crd_reprise);
-  if (ajustCRD) ecrire('BQ', cloture, 'EMP', 'Ajustement du capital restant du (tableau de la banque)', [D(COMPTES.emprunt, ajustCRD), C(COMPTES.dispo, ajustCRD)]);
+  if (ajustCRD) ecrire('OD', cloture, 'EMP', 'Ajustement du capital restant du (tableau de la banque)', [D(COMPTES.emprunt, ajustCRD), C(COMPTES.dispo, ajustCRD)]);
 
   // Biens acquis dans l'année (étape 5), à leur date de mise en service.
   for (const im of r.immos.filter(neuf)) {
@@ -280,16 +287,14 @@ export function controleFEC(soldes, v, { nImmos = 3 } = {}) {
   const verif = (nom, fec, liasse, k = 1) => { if (Math.abs(fec - liasse) > tol(k)) ecarts.push(`${nom} : FEC ${fec.toFixed(2)} €, liasse ${liasse} €`); };
   const charges242 = (c) => /^6/.test(c) && !/^635/.test(c) && !/^661/.test(c) && !/^681/.test(c);
   const nz = (...xs) => xs.filter((x) => Number(x)).length;
-  // Nombre de comptes non soldés : la liasse peut arrondir chaque catégorie séparément.
-  const nc = (pred) => Object.entries(soldes).filter(([c, x]) => pred(c) && x).length;
   const postes = ['clients', 'creances', 'dispo', 'cca', 'depot', 'fournisseurs', 'autresDettes', 'pca'];
-  verif('Chiffre d\'affaires (case 218)', -s((c) => /^70/.test(c)), v.p218, nc((c) => /^70/.test(c)) + 4);
+  verif('Chiffre d\'affaires (case 218)', -s((c) => /^70/.test(c)), v.p218, 5);
   verif('Autres produits (case 230)', -s((c) => /^75/.test(c)), v.p230);
-  verif('Autres charges externes (case 242)', s(charges242), v.c242, nc(charges242) + 4);
-  verif('Impôts et taxes (case 244)', s((c) => /^635/.test(c)), v.c244, nc((c) => /^635/.test(c)));
-  verif('Dotations aux amortissements (case 254)', s((c) => /^681/.test(c)), v.c254, 4);
+  verif('Autres charges externes (case 242)', s(charges242), v.c242, 5);
+  verif('Impôts et taxes (case 244)', s((c) => /^635/.test(c)), v.c244);
+  verif('Dotations aux amortissements (case 254)', s((c) => /^681/.test(c)), v.c254, 8);
   verif('Charges financières (case 294)', s((c) => /^661/.test(c)), v.c294);
-  verif('Résultat comptable (case 310)', -s((c) => /^[67]/.test(c)), v.r310, nc((c) => /^[67]/.test(c)) + 8);
+  verif('Résultat comptable (case 310)', -s((c) => /^[67]/.test(c)), v.r310, 14);
   verif('Immobilisations brutes', s((c) => /^21/.test(c)), v.brut_fin, Math.min(3, nImmos));
   verif('Amortissements cumulés', -s((c) => /^28/.test(c)), v.amo_fin, Math.min(6, 2 * nImmos));
   verif('Emprunt (case 156)', -s((c) => /^164/.test(c)), v.emp_fin);

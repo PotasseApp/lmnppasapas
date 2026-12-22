@@ -53,7 +53,8 @@ function lireOFX(texte) {
   blocs.forEach((b, i) => {
     const champ = (nom) => { const x = new RegExp(`<${nom}>([^<\\r\\n]*)`, 'i').exec(b); return x ? entites(x[1]).trim() : ''; };
     const dt = champ('DTPOSTED');
-    const m = /^(\d{4})(\d{2})(\d{2})/.exec(dt);
+    let m = /^(\d{4})(\d{2})(\d{2})/.exec(dt);
+    if (m && !(m[2] >= 1 && m[2] <= 12 && m[3] >= 1 && m[3] <= finDeMois(Number(m[1]), Number(m[2])))) m = null; // date impossible : illisible
     const montant = montantOFX(champ('TRNAMT'));
     const libelle = [champ('NAME'), champ('MEMO')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
     ops.push({ n: i + 1, date: m ? `${m[1]}-${m[2]}-${m[3]}` : null, libelle, montant: typeof montant === 'number' ? c2(montant) : null, brut: `${dt} ${champ('TRNAMT')} ${libelle}` });
@@ -82,8 +83,8 @@ const ROLES_TITRES = [
   ['valeur', /date.*valeur|valeur/],
   ['date', /date|^jour$/],
   ['sens', /^sens$|^type$|^d[ée]bit ?\/ ?cr[ée]dit$|^cr[ée]dit ?\/ ?d[ée]bit$|^d ?\/ ?c$/],
-  ['debit', /d[ée]bit|sortie|retrait|debit/],
-  ['credit', /cr[ée]dit|entr[ée]e|credit/],
+  ['debit', /d[ée]bit|sortie|retrait|d[ée]pense|d[ée]caissement/],
+  ['credit', /cr[ée]dit|entr[ée]e|recette|encaissement|versement/],
   ['montant', /montant|amount|somme/],
   ['libelle', /libell|description|op[ée]ration|d[ée]tail|intitul|nature|label|motif|r[ée]f[ée]rence|tiers|b[ée]n[ée]ficiaire/],
 ];
@@ -100,6 +101,7 @@ const estDate = (s) => {
 };
 // Colonne « sens » : D / C, débit / crédit.
 const SENS = (s) => { const x = norm(s).trim().replace(/\.$/, ''); return /^(D|DB|DEBIT|-)$/.test(x) ? -1 : /^(C|CR|CREDIT|\+)$/.test(x) ? 1 : 0; };
+const SENS_LETTRE = (s) => (/[A-Z]/.test(norm(s)) ? SENS(s) : 0);
 // Ligne de solde, de total ou de report : le libellé commence par ces mots.
 export const RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
 const estNombre = (s) => { const t = String(s || '').replace(/€|eur\b/gi, '').trim(); if (!t) return null; const n = lireNombre(t.replace(/^\((.*)\)$/, '-$1').replace(/^\+/, '')); return typeof n === 'number' ? n : null; };
@@ -120,11 +122,10 @@ export function lireReleve(texte, { roles = null } = {}) {
   if (!sep) return lireEspaces(lignes);
   const cel = lignes.map((l) => ({ ...l, c: decouperCSV(l.brut, sep) }));
   const nbCol = Math.max(...cel.map((l) => l.c.length));
-  // Lignes de solde, de total ou de report (en tête ou en pied de relevé) : pas des opérations.
   // Lignes de solde ou de total sans date (en tête ou en pied de relevé) : pas des opérations. Une ligne datée n'est
   // jamais sautée ici : « VIR REPORT LOYER » ou « PRLV TOTAL ENERGIES » sont de vraies opérations ; une ligne datée qui
   // commence par « Solde » est signalée dans le récapitulatif.
-  const resume = (l) => !l.c.some(estDate) && /\b(solde|total|report|cumul)\b/i.test(l.c.filter((x) => !estDate(x) && estNombre(x) === null).join(' ')) && l.c.filter((x) => x && !estDate(x) && estNombre(x) === null).length <= 1;
+  const resume = (l) => !l.c.some(estDate) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && estNombre(x) === null).join(' ')) && l.c.filter((x) => x && !estDate(x) && estNombre(x) === null).length <= 1;
   const donnees = cel.filter((l) => !resume(l) && l.c.some(estDate) && l.c.some((x) => estNombre(x) !== null && !estDate(x)));
   if (!donnees.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.', ops: [] };
   // Titres : dernière ligne sans date avant la première opération. Les opérations commencent à la première ligne datée
@@ -140,13 +141,31 @@ export function lireReleve(texte, { roles = null } = {}) {
     if (!vs.length) return 'vide';
     if (vs.filter(estDate).length >= vs.length * 0.6) return 'date';
     if (vs.filter((x) => estNombre(x) !== null).length >= vs.length * 0.6) return 'nombre';
-    if (vs.every((x) => SENS(x))) return 'sens';
     return 'texte';
   });
   let devine = false;
   if (Array.isArray(roles) && roles.length === nbCol) r = roles.map((x) => (['date', 'libelle', 'montant', 'debit', 'credit', 'sens'].includes(x) ? x : null));
   else {
-    if (!r.includes('sens')) { const k = type.indexOf('sens'); if (k >= 0 && !r[k]) r[k] = 'sens'; }
+    const valeurs = (k) => donnees.map((l) => l.c[k]).filter((x) => x);
+    // Un titre ne suffit pas : une colonne « Type » (virement, prélèvement…) n'est pas un sens D / C, et une colonne de
+    // texte (« Nature de la dépense ») n'est pas un montant.
+    r = r.map((x, k) => (x === 'sens' && !(valeurs(k).length && valeurs(k).every((y) => SENS(y))) ? null : x));
+    r = r.map((x, k) => (['debit', 'credit', 'montant'].includes(x) && type[k] === 'texte' ? null : x));
+    // Deux colonnes de montant : celle en euros, pas celle en devise d'origine.
+    const mt = r.map((x, k) => (x === 'montant' ? k : -1)).filter((k) => k >= 0);
+    if (mt.length > 1) {
+      const t = (k) => norm(titres.c[k] || '');
+      const garde = mt.find((k) => /\bEUR|€/.test(t(k))) ?? mt.find((k) => !/DEVISE|ORIGINE/.test(t(k))) ?? mt[0];
+      r = r.map((x, k) => (x === 'montant' && k !== garde ? null : x));
+    }
+    // Des montants déjà signés font foi : la colonne de sens est alors ignorée (« Statut » = C pour comptabilisé…).
+    const signes = type.some((x, k) => x === 'nombre' && r[k] !== 'solde' && valeurs(k).some((y) => estNombre(y) < 0));
+    if (signes) r = r.map((x) => (x === 'sens' ? null : x));
+    // Sans titre, une colonne de sens doit contenir des D et des C.
+    else if (!r.includes('sens')) {
+      const k = type.findIndex((x, i) => x === 'texte' && !r[i] && valeurs(i).every((y) => SENS_LETTRE(y)) && valeurs(i).some((y) => SENS(y) > 0) && valeurs(i).some((y) => SENS(y) < 0));
+      if (k >= 0) r[k] = 'sens';
+    }
     // Sans titres (ou titres incomplets) : déduits des contenus.
     if (!r.includes('date')) { const k = type.indexOf('date'); if (k >= 0) r[k] = 'date'; }
     if (!r.includes('libelle')) {
@@ -161,12 +180,12 @@ export function lireReleve(texte, { roles = null } = {}) {
         // Débit et crédit : jamais remplis sur la même ligne.
         const [a, b] = nombres;
         const exclusifs = donnees.every((l) => !(l.c[a] && l.c[b] && estNombre(l.c[a]) && estNombre(l.c[b])));
-        if (exclusifs) { r[a] = 'debit'; r[b] = 'credit'; }
+        if (exclusifs) { r[a] = 'debit'; r[b] = 'credit'; devine = 'montants'; }
       }
     }
   }
   // Sans ligne de titres et sans choix de l'utilisateur, les colonnes sont devinées : c'est dit.
-  devine = !titres && !(Array.isArray(roles) && roles.length === nbCol);
+  if (!titres && !(Array.isArray(roles) && roles.length === nbCol)) devine = 'titres';
   // Plusieurs colonnes de dates : la date d'opération (pas la date de valeur ni la date comptable).
   if (r.filter((x) => x === 'date').length > 1) {
     const op = r.findIndex((x, k) => x === 'date' && titres && /op[ée]ration/i.test(titres.c[k] || ''));
@@ -202,13 +221,18 @@ export function lireReleve(texte, { roles = null } = {}) {
       // Suite du libellé de l'opération précédente (libellé sur plusieurs lignes) : rattachée, pas perdue.
       const pleines = l.c.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
       const prec = ops.at(-1);
-      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm(l.c[pleines[0]]))) prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200);
+      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm(l.c[pleines[0]]))) { prec.base ??= prec.libelle; prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200); }
+      // Une ligne bien remplie, mais sans date ni montant lisibles (« 05/02 ; EDF ; 12,00- ») : signalée, pas sautée.
+      if (pleines.length >= 3) ops.push({ n: l.n, date: null, libelle: String(lib || '').slice(0, 200), montant: null, brut: l.brut.slice(0, 300) });
       continue; // ligne de texte (titre, total) : pas une opération
     }
     const libelle = String(lib || '').slice(0, 200);
     ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant === null ? null : c2(montant), brut: l.brut.slice(0, 300), ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
   }
-  return { format: 'CSV', ops, colonnes, ...(devine ? { devine: true } : {}) };
+  // Seule la dernière opération peut être suivie d'un pied de page (« Votre agence vous remercie ») : sa catégorie se
+  // propose sur son libellé d'origine.
+  ops.slice(0, -1).forEach((o) => { delete o.base; });
+  return { format: 'CSV', ops, colonnes, ...(devine ? { devine } : {}) };
 }
 
 /** Copie d'une page web sans tabulation : « date libellé montant », montant signé en fin de ligne. */
@@ -224,7 +248,7 @@ function lireEspaces(lignes) {
     const m = montants[0];
     const n = lireNombre(m[0].replace('−', '-').replace(/\s/g, '').replace(/^\+/, ''));
     const libelle = (reste.slice(0, m.index) + ' ' + reste.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().slice(0, 200);
-    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === 'number' ? c2(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
+    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === 'number' ? c2(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...(!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}), ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
   }
   if (!ops.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque.', ops: [] };
   return { format: 'texte', ops, colonnes: null };
@@ -278,7 +302,7 @@ export function analyserReleve(lecture, dossier) {
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === 'string' && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === '' || l.montant === undefined));
   const proposition = (o) => {
     // Libellé « dépôt de garantie » d'abord : un dépôt égal au loyer n'est pas un loyer.
-    const L = norm(o.libelle);
+    const L = norm(o.base ?? o.libelle);
     const dg = REGLES.find((x) => x.cat === 'depot_garantie' && (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (dg) return { categorie: dg.cat, note: '' };
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
@@ -321,6 +345,13 @@ export function analyserReleve(lecture, dossier) {
       o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${CAT[o.prop.categorie]?.label || 'loyer + charges'} ». Vérifiez que c'est la même opération.`;
       o.douteux = true;
     }
+  }
+
+  // Doublon ou ligne de solde déjà importés sur choix : reconnus aussi (une seconde lecture ne les ajoute pas deux fois).
+  for (const o of lignes) {
+    if (o.statut !== 'doublon' && o.statut !== 'resume') continue;
+    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts(x.montant) * signe(x) === cts(o.montant) && norm(x.libelle) === norm(o.libelle));
+    if (l) { prises.add(l.id); o.statut = 'deja'; o.rapprochee = [l.id]; o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split('-').reverse().join('/')}.`; }
   }
 
   // 3. Le reste : loyer + charges déjà saisis, échéance d'emprunt, ou nouvelle opération.
@@ -370,7 +401,7 @@ export function analyserReleve(lecture, dossier) {
   if (douteux) dire('avertissement', `${douteux} opération${douteux > 1 ? 's' : ''} rapprochée${douteux > 1 ? 's' : ''} d'une ligne du journal d'une autre catégorie : vérifiez que c'est la même opération.`);
   const vides = lignes.filter((o) => o.ligneVide).length;
   if (vides) dire('avertissement', `${vides} opération${vides > 1 ? 's' : ''} près d'une ligne du journal sans montant : complétez plutôt ces lignes, sinon elles feront double emploi.`);
-  if (lecture.devine) dire('avertissement', 'Le relevé n\'a pas de ligne de titres : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d\'une opération connue : un loyer doit être un crédit (+).');
+  if (lecture.devine) dire('avertissement', (lecture.devine === 'montants' ? 'Les titres des deux colonnes de montants n\'ont pas été reconnus' : 'Le relevé n\'a pas de ligne de titres') + ' : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d\'une opération connue : un loyer doit être un crédit (+).');
   if (lecture.plusieursComptes) dire('avertissement', `Le fichier contient ${lecture.plusieursComptes} comptes bancaires : seules les opérations du compte de la location doivent être importées (« Ne pas importer » pour les autres).`);
   const dansAnnee = lignes.filter((o) => o.date && o.date.startsWith(String(annee)) && o.montant !== null && o.montant !== 0);
   if (lecture.format === 'CSV' && dansAnnee.length >= 3 && dansAnnee.every((o) => o.montant > 0)) dire('avertissement', 'Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.');
@@ -380,6 +411,9 @@ export function analyserReleve(lecture, dossier) {
     const dansAnnee = lignes.filter((o) => o.statut === 'illisible' && (!o.date || o.date.startsWith(String(annee))));
     dire(dansAnnee.length ? 'erreur' : 'info', `${n('illisible')} ligne${n('illisible') > 1 ? 's' : ''} illisible${n('illisible') > 1 ? 's' : ''} (date ou montant) : ${lignes.filter((o) => o.statut === 'illisible').slice(0, 4).map((o) => `ligne ${o.n}`).join(', ')}.${dansAnnee.length ? ' Corrigez le relevé ou ajoutez ces opérations à la main.' : ''}`);
   }
+  for (const o of lignes) if (o.milliers && o.statut !== 'hors') o.note = `Montant à vérifier : lu ${eurosTxt(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
+  const milliers = lignes.filter((o) => o.milliers && o.statut !== 'hors').length;
+  if (milliers) dire('avertissement', `${milliers} montant${milliers > 1 ? 's' : ''} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
   if (lecture.format === 'texte' && lignes.some((o) => o.sansSigne)) dire('avertissement', 'Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en CSV ou OFX depuis le site de la banque.');
   return { lignes, constats, annee };
 }
@@ -400,7 +434,7 @@ export function lignesAEcrire(analyse, choix, dossier, logement) {
   const lg = logements.includes(logement) ? logement : (logements[0] || '');
   for (const o of analyse.lignes) {
     // Doublon, ligne de solde ou échéance d'emprunt : importés seulement si l'utilisateur leur choisit une catégorie.
-    if (o.statut !== 'nouvelle' && !(['doublon', 'resume', 'emprunt'].includes(o.statut) && choix[o.n] && choix[o.n] !== 'ignorer')) continue;
+    if (o.statut !== 'nouvelle' && !((o.douteux || ['doublon', 'resume', 'emprunt'].includes(o.statut)) && choix[o.n] && choix[o.n] !== 'ignorer')) continue;
     const c = choix[o.n] ?? o.categorie;
     if (!c) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} (${o.libelle || 'sans libellé'}, ${eurosTxt(o.montant)}) : choisissez une catégorie, ou « Ne pas importer ».`); continue; }
     if (c === 'ignorer') continue;

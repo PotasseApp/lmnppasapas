@@ -27,7 +27,13 @@ export function soldesCloture(dossier, resultat = calculer(dossier)) {
   // Déficits restant à reporter, par année d'origine (le déficit de l'année y est ajouté, les périmés retirés)
   reprise.deficits = v.defs.fin.map((l) => ({ ...l }));
   // Autres postes du bilan : la clôture devient l'ouverture
-  reprise.bilan = { ...v.clo };
+  // Au centime, comme saisis (la liasse arrondit elle-même) : les à-nouveaux du FEC de N+1 reprennent ainsi exactement
+  // les soldes de clôture du FEC de N. Poste non saisi au 31 décembre : inchangé depuis l'ouverture.
+  const saisi = (x) => x !== null && x !== undefined && x !== '';
+  reprise.bilan = Object.fromEntries(Object.keys(v.clo).map((k) => {
+    const x = saisi(dossier.cloture?.[k]) ? dossier.cloture[k] : dossier.reprise.bilan?.[k];
+    return [k, Number.isFinite(Number(x)) ? Math.round(Number(x) * 100) / 100 : v.clo[k]];
+  }));
   const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin,
     bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, sortie: i.statut === 'sorti' ? i.sortie : '', logement: i.logement || '' } }));
   return { annee: dossier.annee, reprise, immos, etat: etatDossier(resultat.controles), ecart: v.ecart };

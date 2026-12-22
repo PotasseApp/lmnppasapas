@@ -195,16 +195,15 @@ export function calculer(dossier) {
     else if (!aAcquis) { aug = 0; dim = brutDeb - brutFin; }
     else { aug = arrondi(sum((i) => (neuf(i) ? i.valeur : 0))); dim = brutDeb + aug - brutFin; }
     const amoDeb = arrondi(sum((i) => (i.statut !== 'futur' ? i.cumulDebut : 0)));
-    let amoFin = arrondi(sum((i) => (sorti(i) || i.statut === 'futur' ? 0 : i.cumulFin)));
+    const amoFin = arrondi(sum((i) => (sorti(i) || i.statut === 'futur' ? 0 : i.cumulFin)));
     let dot, dimAmo;
     if (!aSorti) { dimAmo = 0; dot = amoFin - amoDeb; }
     else {
       // Seuls les biens totalement amortis sortent (valeur nette nulle) : les amortissements qui sortent égalent la
-      // valeur brute qui sort, à l'euro. Sinon le bilan perd ±1 € d'arrondi. L'écart d'arrondi va au cumul de fin
-      // (la dotation, déductible, reste la somme exacte des dotations).
-      dot = arrondi(sum((i) => (i.statut !== 'futur' ? i.dotation : 0)));
+      // valeur brute qui sort, à l'euro. Le cumul de fin reste celui des biens restants : c'est lui que l'année suivante
+      // recalcule. L'écart d'arrondi (1 ou 2 €) va dans la dotation, comme dans la branche sans sortie.
       dimAmo = dim;
-      amoFin = amoDeb + dot - dimAmo;
+      dot = amoFin - amoDeb + dimAmo;
     }
     poste[p] = { brutDeb, brutFin, dim, aug, amoDeb, amoFin, dimAmo, dot };
     // Premier exercice au régime réel (après le micro-BIC) : pas de bilan précédent. Le 2033-C part de 0 ; les biens
@@ -288,7 +287,8 @@ export function calculer(dossier) {
   // Il sert au bilan (case 156) ET à l'ouverture de l'an prochain : un capital recopié à l'euro de la liasse
   // ne laisse ainsi pas de centimes fantômes, et clôture N = ouverture N+1 à l'euro près.
   const bq = dossier.emprunt.crdBanque;
-  const crdReprise = bq !== null && bq !== '' && bq !== undefined && Math.abs(Number(bq) - crdCalcule) <= 1 ? Number(bq) : crdCalcule;
+  const avecPret = (Number(R.emprunt) || 0) > 0 || nouveauPret > 0 || capRemb !== 0; // sans emprunt, un solde saisi seul ne crée pas de dette
+  const crdReprise = avecPret && Number(bq) >= 0 && bq !== null && bq !== '' && bq !== undefined && Math.abs(Number(bq) - crdCalcule) <= 1 ? Number(bq) : crdCalcule;
   const emp_fin = arrondi(crdReprise);
   const emp_ouv = arrondi(R.emprunt);
   // Remboursé net des déblocages de l'année (négatif si l'emprunt a été souscrit dans l'année)

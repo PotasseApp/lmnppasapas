@@ -43,9 +43,10 @@ const ORDRE = { nouvelle: 0, doublon: 1, resume: 2, illisible: 3, emprunt: 4, de
 const LIBELLE_STATUT = { deja: 'Déjà dans le journal', emprunt: 'Échéance d\'emprunt (étape 4)', hors: 'Autre année', illisible: 'Illisible', doublon: 'Doublon probable', resume: 'Solde ou total ?' };
 // Statuts non importés par défaut, mais qu'on peut importer en choisissant une catégorie.
 const AU_CHOIX = ['doublon', 'resume', 'emprunt'];
+const auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
 
 function optionsCategorie(o) {
-  const choisi = etat.choix[o.n] ?? (AU_CHOIX.includes(o.statut) ? 'ignorer' : o.categorie);
+  const choisi = etat.choix[o.n] ?? (auChoix(o) ? 'ignorer' : o.categorie);
   const opt = (v, l) => `<option value="${esc(v)}" ${v === choisi ? 'selected' : ''}>${esc(l)}</option>`;
   const parType = (types) => CATEGORIES_RELEVE.filter((c) => types.includes(c.type)).map((c) => opt(c.id, c.label)).join('');
   const recette = o.montant > 0;
@@ -70,8 +71,8 @@ function dessiner() {
   }
   const annee = a.lignes.filter((o) => o.statut !== 'hors').sort((x, y) => ORDRE[x.statut] - ORDRE[y.statut] || String(x.date).localeCompare(String(y.date)));
   const ligne = (o) => {
-    const choix = o.statut === 'nouvelle' || AU_CHOIX.includes(o.statut)
-      ? `${AU_CHOIX.includes(o.statut) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ''}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie(o)}</select>`
+    const choix = o.statut === 'nouvelle' || auChoix(o)
+      ? `${auChoix(o) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ''}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie(o)}</select>`
       : `<span class="niveau ${o.statut === 'deja' ? 'ok' : o.statut === 'illisible' ? 'alerte' : 'info'}">${esc(LIBELLE_STATUT[o.statut] || '')}</span>`;
     const propose = o.propose && etat.choix[o.n] === undefined ? '<span class="rel-propose">proposée</span>' : '';
     return `<tr class="rel-${o.statut}"><td>${esc(dateFr(o.date))}</td><td>${esc(o.libelle)}</td><td class="num">${o.montant === null ? '—' : esc(euros(o.montant, 2))}</td><td>${choix} ${propose}${o.note ? `<small class="rel-note">${esc(o.note)}</small>` : ''}</td></tr>`;
@@ -108,6 +109,7 @@ function valider() {
   if (!w.lignes.length) { dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }
   const ids = ajouterLignesJournal(w.lignes);
   if (!ids) { $('#rel-erreur-valider').textContent = 'L\'ajout a été refusé : rien n\'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.'; return; }
+  etat.choix = {}; etat.texte = ''; // une nouvelle lecture du même relevé repart de zéro
   dlg().close();
   const avoirs = w.lignes.filter((x) => x.sensContraire).length;
   toast(`${ids.length} ligne${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ''}.`, {

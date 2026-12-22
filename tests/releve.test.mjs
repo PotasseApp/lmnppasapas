@@ -241,3 +241,60 @@ test('nom de personne « Orange » : pas une facture internet', () => {
   const a = lire('Date;Libellé;Montant\n01/03/2026;VIR M ORANGE PIERRE REMBOURSEMENT;-50,00\n02/03/2026;PRLV ORANGE SA;-30,00');
   assert.deepEqual(a.lignes.map((o) => o.categorie), ['', 'internet']);
 });
+
+// ---- Seconde revue (22/12) : régressions et cas silencieux restants.
+test('titres « Recettes ; Dépenses » : sens correct ; titres de montants inconnus : devinés, et c\'est dit', () => {
+  const a = lire('Date;Libellé;Recettes;Dépenses\n05/03/2026;VIR LOYER;700,00;\n12/04/2026;PRLV EDF;;45,20', dossierVide(2026));
+  assert.deepEqual(a.lignes.map((o) => o.montant), [700, -45.2]);
+  const b = lire('Date;Libellé;Plus;Moins\n05/03/2026;VIR LOYER;700,00;\n12/04/2026;PRLV EDF;;45,20', dossierVide(2026));
+  assert.ok(b.constats.some((c) => c.niveau === 'avertissement' && /devinées/.test(c.texte)));
+});
+
+test('une colonne de tirets, de C ou « Type » ne change jamais le signe d\'un montant déjà signé', () => {
+  for (const [titre, x, y] of [['Commentaire', '-', '-'], ['Statut', 'C', 'C'], ['Type', 'Virement', 'Prélèvement'], ['Sens', 'D', 'D']]) {
+    const a = lire(`Date;Libellé;Montant;${titre}\n05/03/2026;VIR LOYER;700,00;${x}\n12/04/2026;PRLV EDF;-45,20;${y}`, dossierVide(2026));
+    assert.deepEqual(a.lignes.map((o) => o.montant), [700, -45.2], titre);
+  }
+});
+
+test('« Montant EUR » préféré au montant en devise', () => {
+  const L = lireReleve('Date;Libellé;Montant en devise;Devise;Montant EUR\n12/02/2026;ACHAT;-50,00;USD;-45,20');
+  assert.equal(L.ops[0].montant, -45.2);
+});
+
+test('ligne sans date ou au montant illisible : signalée, pas sautée', () => {
+  for (const l of [';PRLV TOTAL ENERGIES;-45,20', '05/02;PRLV EDF;12,00-']) {
+    const a = lire(`Date;Libellé;Montant\n05/01/2026;LOYER;700,00\n${l}\n06/01/2026;EDF;-3,00`);
+    assert.ok(a.constats.some((c) => c.niveau === 'erreur' && /illisible/.test(c.texte)), l);
+  }
+  assert.equal(lireReleve('<STMTTRN><DTPOSTED>20260231<TRNAMT>-45.20<NAME>EDF').ops[0].date, null);
+});
+
+test('collage « APPT 3 700,00 » : montant signalé à vérifier', () => {
+  const a = lire('05/03/2026 VIR LOYER APPT 3 700,00', dossierVide(2026));
+  assert.match(a.lignes[0].note, /Montant à vérifier/);
+  assert.ok(a.constats.some((c) => c.niveau === 'avertissement' && /milliers/.test(c.texte)));
+});
+
+test('relire un relevé déjà importé (doublon et ligne de solde compris) n\'ajoute rien', () => {
+  const t = 'Date;Libellé;Montant\n05/01/2026;VIR CAF;250,00\n05/01/2026;VIR CAF;250,00\n06/02/2026;SOLDE FACTURE PLOMBIER;-120,00';
+  const d = dossierVide(2026); const choix = { 3: 'loyers', 4: 'entretien' };
+  const w = lignesAEcrire(analyserReleve(lireReleve(t), d), choix, d, d.logements?.[0]?.id || '');
+  assert.equal(w.lignes.length, 3);
+  d.journal.push(...w.lignes.map((x, i) => ({ id: 'i' + i, ...x })));
+  assert.equal(lignesAEcrire(analyserReleve(lireReleve(t), d), choix, d, d.logements?.[0]?.id || '').lignes.length, 0);
+});
+
+test('pied de page après la dernière opération : sans effet sur la catégorie proposée', () => {
+  const a = lire('Date;Libellé;Montant\n12/03/2026;CHQ 123;-45,20\n;Votre agence vous remercie;', dossierVide(2026));
+  assert.equal(a.lignes[0].categorie, '');
+});
+
+test('rapprochement douteux : importable si l\'utilisateur choisit une catégorie', () => {
+  const d = dossierVide(2026);
+  d.journal.push({ id: 'e', date: '2026-04-10', libelle: 'Ménage', categorie: 'entretien', montant: 19.99 });
+  const a = lire('Date;Libellé;Montant\n15/04/2026;PRLV FREE MOBILE;-19,99', d);
+  assert.ok(a.lignes[0].douteux);
+  assert.equal(lignesAEcrire(a, {}, d, d.logements?.[0]?.id || '').lignes.length, 0);
+  assert.equal(lignesAEcrire(a, { 2: 'internet' }, d, d.logements?.[0]?.id || '').lignes.length, 1);
+});
