@@ -67,7 +67,7 @@ with sync_playwright() as p:
     pg.on('request', lambda r: externes.append(r.url) if not (r.url.startswith(BASE) or r.url.startswith('blob:') or r.url.startswith('data:')) else None)
     pg.add_init_script(f"localStorage.setItem({json.dumps(CLE)}, {json.dumps(json.dumps(d))});")
 
-    pg.goto(BASE + '/app.html#etape-3')
+    pg.goto(BASE + '/app.html#etape-5')
     pg.wait_for_timeout(350)
     lignes = pg.locator('table.journal tbody tr').count()
     if lignes != 3:
@@ -86,7 +86,7 @@ with sync_playwright() as p:
         controler(pg, e)
 
     # États atteints par un geste : fenêtre « Nouvelle ligne », aperçu de quittance, fenêtres du bandeau.
-    pg.goto(BASE + '/app.html#etape-3')
+    pg.goto(BASE + '/app.html#etape-5')
     pg.wait_for_timeout(300)
     pg.click('#ajout-journal')
     pg.wait_for_timeout(200)

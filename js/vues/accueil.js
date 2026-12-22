@@ -1,22 +1,22 @@
 // Module « Accueil » : tableau de bord, reproduction de l'onglet Accueil du classeur de référence.
 import { esc, euros } from '../ui.js';
-import { etatDossier } from '../engine.js';
+import { aUnEmprunt, empruntFait, repriseSaisie, etatDossier } from '../engine.js';
 
 const ETAPES = [
-  [1, 'Votre bien'], [2, "Reprise de l'an dernier"], [3, 'Recettes et dépenses'], [4, "L'emprunt"],
-  [5, 'Biens amortis'], [6, 'Vérifications'], [7, 'Liasse à recopier'],
+  [1, 'Votre bien'], [2, "Reprise de l'an dernier"], [3, 'Biens amortis'], [4, "L'emprunt"],
+  [5, 'Recettes et dépenses'], [6, 'Vérifications'], [7, 'Liasse à recopier'],
 ];
 
 // Même règle que js/app.js (etapeFaite), qui ne l'exporte pas.
 const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
-function etapeFaite(n, d, r) {
+export function etapeFaite(n, d, r) {
   const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
   switch (n) {
     case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ouv_ok && Number(d.reprise.brut) > 0 && nbAlertes(2) === 0;
-    case 3: return d.journal.length > 0 && nbAlertes(3) === 0;
-    case 4: return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ''));
-    case 5: return d.immos.length > 0 && nbAlertes(5) === 0;
+    case 2: return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
+    case 3: return d.immos.length > 0 && nbAlertes(3) === 0;
+    case 4: return empruntFait(d) && nbAlertes(4) === 0;
+    case 5: return d.journal.length > 0 && nbAlertes(5) === 0;
     case 6: return d.journal.length > 0 && etatDossier(r.controles) !== 'bloquant';
     case 7: return r.liasse.length > 0 && r.liasse.every((l) => d.liasseFaites[cleLiasse(l)]);
     default: return false;
@@ -68,10 +68,11 @@ function detail(n, d, r, k) {
       const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(' ');
       return esc(qui.slice(0, 80));
     }
-    case 2: return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Liasse de l\'an dernier';
-    case 3: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
-    case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Aucun emprunt saisi';
-    case 5: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';
+    case 2: if (d.reprise.premierReel) return 'Première année au réel';
+      return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Liasse de l\'an dernier';
+    case 3: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';
+    case 4: return aUnEmprunt(d) ? `${k.echeances}/12 mois saisis` : 'Aucun emprunt saisi';
+    case 5: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
     case 6: return '';
     case 7: { const f = r.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length; return `${f}/${r.liasse.length} cases recopiées`; }
     default: return '';

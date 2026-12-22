@@ -93,7 +93,7 @@ function blocGeneration(d) {
     ${ign ? `<ul class="apercu ignorees">${ign}</ul>` : ''}
     <div class="boutons">
       <button type="button" class="bouton plein" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? '' : 'disabled'}>${g.total ? `Créer ${pl(g.total, 'ligne', 'lignes')} dans le journal` : 'Rien à créer'}</button>
-      <button type="button" class="bouton" data-etape="3">Voir le journal</button>
+      <button type="button" class="bouton" data-etape="5">Voir le journal</button>
     </div>
   </div></section>`;
 }
@@ -135,12 +135,12 @@ export default {
       <dl class="lexique">
         <dt>Première échéance</dt><dd>La date du premier paiement. Les suivantes tombent le même jour, chaque mois, trimestre, semestre ou année. Un 31 devient le dernier jour des mois plus courts.</dd>
         <dt>Dates choisies</dt><dd>Pour ce qui tombe à des dates irrégulières, par exemple 15/01, 15/07.</dd>
-        <dt>Fixe ou variable</dt><dd>Variable : la ligne est créée sans montant. Vous le complétez à l'étape 3 quand la facture arrive.</dd>
+        <dt>Fixe ou variable</dt><dd>Variable : la ligne est créée sans montant. Vous le complétez à l'étape 5 quand la facture arrive.</dd>
         <dt>Justificatif</dt><dd>« Un par échéance » : une pièce à joindre à chaque ligne. « Un pour la période » : un seul document (échéancier, contrat) recopié sur chaque ligne. « Aucun » : la ligne est marquée sans justificatif.</dd>
         <dt>Active</dt><dd>Décochez pour suspendre. Les échéances passées pendant la pause sont sautées pour de bon.</dd>
         <dt>Générée jusqu'au</dt><dd>La date jusqu'où les lignes ont déjà été créées. Videz-la pour recréer les échéances manquantes, par exemple après avoir avancé la première échéance : celles déjà au journal ne sont pas recréées.</dd>
       </dl></div>
-    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 3.</p></div></div>`;
+    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 5.</p></div></div>`;
   },
 
   actions: {

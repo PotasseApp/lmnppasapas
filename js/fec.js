@@ -3,7 +3,7 @@
 // Principe : les écritures reprennent exactement ce qui fait la liasse.
 //   - À-nouveaux (journal AN) : le bilan d'ouverture (liasse de l'an dernier, ou premier exercice au réel).
 //   - Banque (journal BQ) : chaque ligne du journal de l'appli (encaissements et paiements), les échéances de l'emprunt,
-//     l'emprunt débloqué, les achats de biens amortissables (valeurs de l'étape 5).
+//     l'emprunt débloqué, les achats de biens amortissables (valeurs de l'étape 3).
 //   - Opérations diverses (journal OD) au 31 décembre : dotations aux amortissements, sorties d'actif, variations des
 //     loyers à recevoir, des loyers perçus d'avance, des factures non payées, des charges payées d'avance, des autres
 //     créances et dettes, du dépôt de garantie ; enfin les prélèvements (ou apports) de l'exploitant, qui ramènent
@@ -69,7 +69,7 @@ export const COMPTE_CATEGORIE = {
   taxe_fonciere: ['635120', 'Taxe fonciere'],
   cfe: ['635110', 'Cotisation fonciere des entreprises'],
   autres_impots: ['635800', 'Autres impots et taxes'],
-  // Sans écriture ici : l'achat d'un bien est passé depuis l'étape 5 (valeur et date de mise en service) ; le dépôt de
+  // Sans écriture ici : l'achat d'un bien est passé depuis l'étape 3 (valeur et date de mise en service) ; le dépôt de
   // garantie et le fonds ALUR utilisé sont repris par le bilan et le résultat fiscal, pas par une ligne du journal.
   achat_amortissable: null,
   depot_garantie: null,
@@ -106,9 +106,9 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   if (alertes.length) erreurs.push(`${alertes.length} point${alertes.length > 1 ? 's' : ''} en alerte à l'étape 6 (${alertes.slice(0, 3).map((c) => c.titre).join(' ; ')}) : corrigez-les d'abord, le FEC doit correspondre à une liasse juste.`);
   const lignesAnnee = r.lignes.filter((l) => l.dansExercice);
   const sansMontant = lignesAnnee.filter((l) => l.categorie && !l.montantLisible);
-  if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? 's' : ''} de ${annee} sans montant (étape 3) : complétez-les.`);
+  if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? 's' : ''} de ${annee} sans montant (étape 5) : complétez-les.`);
   const sansCategorie = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
-  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? 's' : ''} de ${annee} sans catégorie (étape 3) : choisissez-en une.`);
+  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? 's' : ''} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
   if (vide(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) erreurs.push('Solde bancaire au 31 décembre non saisi (étape 2, « Autres postes du bilan ») : le FEC clôture le compte banque sur ce solde. Saisissez 0 si la location n\'a pas de compte dédié.');
   const siret = String(dossier.bien?.siret || '').replace(/\s/g, '');
   if (!/^\d{14}$/.test(siret)) erreurs.push('Numéro SIRET manquant ou incomplet (étape 1) : il donne le nom du fichier (SIREN + FEC + date de clôture).');
@@ -130,7 +130,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   const C = ([compte, lib], c) => (c >= 0 ? { compte, lib, debit: 0, credit: c } : { compte, lib, debit: -c, credit: 0 });
   const ouverture = dateFEC(annee, 1, 1), cloture = dateFEC(annee, 12, 31);
 
-  // À-nouveaux : bilan d'ouverture au centime (biens de l'étape 5, postes et emprunt de l'étape 2), comme les relevés.
+  // À-nouveaux : bilan d'ouverture au centime (biens de l'étape 3, postes et emprunt de l'étape 2), comme les relevés.
   // La liasse arrondit chaque case à l'euro : les contrôles plus bas en tiennent compte.
   const debutEx = cle({ a: annee, m: 1, j: 1 });
   const ancien = (i) => i.statut === 'ancien' || (i.statut === 'sorti' && cle(lireDate(i.miseEnService)) < debutEx);
@@ -152,7 +152,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   const soldeAN = an.reduce((s, x) => s + x.debit - x.credit, 0);
   const capitalAttendu = cts(v.ouvCap + v.arrondi_ouv);
   if (Math.abs(soldeAN - capitalAttendu) > 100 + 50 * an.filter((x) => x.debit || x.credit).length) {
-    erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 5.`);
+    erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 3.`);
     return res;
   }
   an.push(C(COMPTES.capital, soldeAN));
@@ -208,7 +208,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   const ajustCRD = emp164 - cts(v.crd_reprise);
   if (ajustCRD) ecrire('OD', cloture, 'EMP', 'Ajustement du capital restant du (tableau de la banque)', [D(COMPTES.emprunt, ajustCRD), C(COMPTES.dispo, ajustCRD)]);
 
-  // Biens acquis dans l'année (étape 5), à leur date de mise en service.
+  // Biens acquis dans l'année (étape 3), à leur date de mise en service.
   for (const im of r.immos.filter(neuf)) {
     const d = lireDate(im.miseEnService);
     const val = cts(im.valeur);
@@ -216,7 +216,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   }
   // Écart d'arrondi entre les biens (au centime) et la colonne « augmentations » du 2033-C (à l'euro) : la liasse fait foi.
   const augCts = r.immos.filter(neuf).reduce((s, i) => s + cts(i.valeur), 0);
-  if (Math.abs(augCts - cts(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push('Écart entre les biens acquis (étape 5) et la liasse : vérifiez l\'étape 5.');
+  if (Math.abs(augCts - cts(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push('Écart entre les biens acquis (étape 3) et la liasse : vérifiez l\'étape 3.');
 
   // Dotations aux amortissements et sorties d'actif (biens jetés, totalement amortis).
   const dotLignes = [['constructions', 'amo_constructions'], ['autres', 'amo_autres']].map(([k, ka]) => [k, ka, parPoste(k, (i) => i.statut !== 'futur', (i) => i.dotation)]);
@@ -266,7 +266,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   const ecarts = controleFEC(soldes, v, { nImmos: r.immos.length });
   if (ecarts.length) { erreurs.push(`Le FEC ne retombe pas sur la liasse : ${ecarts.join(' ; ')}. Rien n'est produit ; signalez-nous ce dossier.`); return res; }
   for (const [cat, nb] of Object.entries(ignorees)) if (nb) avertissements.push({
-    achat_amortissable: `${nb} ligne${nb > 1 ? 's' : ''} « achat amortissable » : passée${nb > 1 ? 's' : ''} depuis l'étape 5 (valeur et date de mise en service), pas en double.`,
+    achat_amortissable: `${nb} ligne${nb > 1 ? 's' : ''} « achat amortissable » : passée${nb > 1 ? 's' : ''} depuis l'étape 3 (valeur et date de mise en service), pas en double.`,
     depot_garantie: `${nb} ligne${nb > 1 ? 's' : ''} « dépôt de garantie » : le FEC reprend le dépôt détenu au 31 décembre (étape 2), pas chaque mouvement.`,
     alur_utilise: `${nb} ligne${nb > 1 ? 's' : ''} « fonds ALUR utilisé » : déduction fiscale (case 350), sans écriture comptable.`,
   }[cat]);

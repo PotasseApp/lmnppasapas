@@ -1124,6 +1124,28 @@ function calculer(dossier) {
   return { valeurs: v, immos, lignes: lignes2, controles: controler2(dossier, v, lignes2, immos, RG), liasse: liasse(dossier, v, RG) };
 }
 var fmt = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n) + " €";
+function aUnEmprunt(d) {
+  return Number(d.reprise.emprunt) > 0 || Number(d.emprunt.nouveau) > 0 || d.emprunt.mois.some((m) => ["capital", "interets", "assurance"].some((k2) => Number(m[k2]) !== 0));
+}
+function repriseSaisie(d) {
+  const R = d.reprise;
+  if (!R.premierReel) return Number(R.brut) > 0;
+  return d.immos.length > 0 || Number(R.emprunt) > 0 || Object.values(R.bilan || {}).some((x) => Number(x) !== 0);
+}
+function empruntFait(d) {
+  if (!aUnEmprunt(d)) return d.journal.length > 0 || !!d.source?.annee;
+  const plein = (x) => x !== null && x !== void 0 && x !== "";
+  const M = d.emprunt.mois, enCours2 = Number(d.reprise.emprunt) > 0;
+  if (!enCours2 && !(Number(d.emprunt.nouveau) > 0)) return false;
+  const saisi = (m) => plein(m.capital) || !enCours2 && (plein(m.interets) || plein(m.assurance));
+  const premier = M.findIndex(saisi);
+  if (premier < 0) return !enCours2 && plein(d.emprunt.crdBanque);
+  let dernier = 11;
+  while (!saisi(M[dernier])) dernier--;
+  const reste = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0) - M.reduce((t, m) => t + (Number(m.capital) || 0), 0);
+  const solde = Math.abs(reste) < 1;
+  return M.slice(enCours2 ? 0 : premier, solde ? dernier + 1 : 12).every(saisi);
+}
 function controler2(dossier, v, lignes2, immos, RG) {
   const out = [];
   const add = (niveau, etape2, titre, detail2, aller) => out.push({ niveau, etape: etape2, titre, detail: detail2, ...aller ? { aller } : {} });
@@ -1149,19 +1171,19 @@ function controler2(dossier, v, lignes2, immos, RG) {
   else if (cd !== "oui" && cd !== "non") add("verifier", 1, "Type de location", `Indiquez à l'étape 1 si vous louez à la nuitée ou à la semaine (courte durée) : cela change la déclaration au-delà de ${ST.cotisations}.`);
   const n = (f) => avecMontant.filter(f).length;
   const sansCat = n((l) => !l.categorie || !CAT[l.categorie]);
-  add(sansCat ? "alerte" : "ok", 3, "Lignes sans catégorie", sansCat ? `${sansCat} ligne${sansCat > 1 ? "s ont" : " a"} un montant mais pas de catégorie.` : "Aucune.");
+  add(sansCat ? "alerte" : "ok", 5, "Lignes sans catégorie", sansCat ? `${sansCat} ligne${sansCat > 1 ? "s ont" : " a"} un montant mais pas de catégorie.` : "Aucune.");
   const sansDate = n((l) => !l.d);
-  add(sansDate ? "alerte" : "ok", 3, "Lignes sans date valable", sansDate ? `${sansDate} ligne${sansDate > 1 ? "s" : ""} sans date lisible, non comptée${sansDate > 1 ? "s" : ""}.` : "Aucune.");
+  add(sansDate ? "alerte" : "ok", 5, "Lignes sans date valable", sansDate ? `${sansDate} ligne${sansDate > 1 ? "s" : ""} sans date lisible, non comptée${sansDate > 1 ? "s" : ""}.` : "Aucune.");
   const hors = lignes2.filter((l) => l.d && !l.dansExercice);
-  add(hors.length ? "alerte" : "ok", 3, "Dates hors de l'année", hors.length ? `${hors.length} ligne${hors.length > 1 ? "s" : ""} d'une autre année que ${v.annee}, non comptée${hors.length > 1 ? "s" : ""}.` : "Aucune.");
+  add(hors.length ? "alerte" : "ok", 5, "Dates hors de l'année", hors.length ? `${hors.length} ligne${hors.length > 1 ? "s" : ""} d'une autre année que ${v.annee}, non comptée${hors.length > 1 ? "s" : ""}.` : "Aucune.");
   const illisibles = n((l) => !l.montantLisible);
-  add(illisibles ? "alerte" : "ok", 3, "Montants illisibles", illisibles ? `${illisibles} montant${illisibles > 1 ? "s" : ""} à ressaisir en chiffres.` : "Aucun.");
+  add(illisibles ? "alerte" : "ok", 5, "Montants illisibles", illisibles ? `${illisibles} montant${illisibles > 1 ? "s" : ""} à ressaisir en chiffres.` : "Aucun.");
   const negatifs = lignes2.filter((l) => Number(l.montant) < 0).length;
-  add(negatifs ? "verifier" : "ok", 3, "Montants négatifs", negatifs ? `${negatifs} montant${negatifs > 1 ? "s" : ""} en négatif. C'est normal seulement pour un remboursement reçu ou un trop-perçu de charges rendu au locataire.` : "Aucun.");
+  add(negatifs ? "verifier" : "ok", 5, "Montants négatifs", negatifs ? `${negatifs} montant${negatifs > 1 ? "s" : ""} en négatif. C'est normal seulement pour un remboursement reçu ou un trop-perçu de charges rendu au locataire.` : "Aucun.");
   const sansJustif = n((l) => !l.justificatif);
-  add(sansJustif ? "verifier" : "ok", 3, "Justificatifs", sansJustif ? `${sansJustif} ligne${sansJustif > 1 ? "s" : ""} sans justificatif. Les pièces se gardent 6 ans.` : "Aucune ligne sans justificatif.");
+  add(sansJustif ? "verifier" : "ok", 5, "Justificatifs", sansJustif ? `${sansJustif} ligne${sansJustif > 1 ? "s" : ""} sans justificatif. Les pièces se gardent 6 ans.` : "Aucune ligne sans justificatif.");
   const na = nonAttribues(dossier);
-  if (na.lignes || na.biens) add("verifier", 3, "Logement de chaque ligne", `Sans logement : ${[na.lignes ? pl(na.lignes, "ligne du journal", "lignes du journal") : "", na.biens ? pl(na.biens, "bien", "biens") : ""].filter(Boolean).join(" et ")}. La liasse reste juste, mais le détail par logement est incomplet.`);
+  if (na.lignes || na.biens) add("verifier", na.lignes ? 5 : 3, "Logement de chaque ligne", `Sans logement : ${[na.lignes ? pl(na.lignes, "ligne du journal", "lignes du journal") : "", na.biens ? pl(na.biens, "bien", "biens") : ""].filter(Boolean).join(" et ")}. La liasse reste juste, mais le détail par logement est incomplet.`);
   const parMois = {};
   for (const l of lignes2) if (l.dansExercice && l.categorie === "loyers" && Number(l.montant) > 0) {
     const m = typeof l.mois === "string" ? l.mois.slice(0, 4) === String(dossier.annee) ? Number(l.mois.slice(5, 7)) : null : l.d.m;
@@ -1170,27 +1192,28 @@ function controler2(dossier, v, lignes2, immos, RG) {
     parMois[k2] = (parMois[k2] || 0) + 1;
   }
   const doublons = Object.entries(parMois).filter(([, n2]) => n2 > 1).map(([k2]) => Number(k2.split("|")[1]));
-  if (doublons.length) add("verifier", 3, "Deux loyers le même mois", `Mois concernés : ${[...new Set(doublons)].sort((a, b) => a - b).map((m) => ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]).join(", ")}. Normal pour une régularisation ou un rattrapage ; sinon, supprimez le doublon.`);
+  if (doublons.length) add("verifier", 5, "Deux loyers le même mois", `Mois concernés : ${[...new Set(doublons)].sort((a, b) => a - b).map((m) => ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]).join(", ")}. Normal pour une régularisation ou un rattrapage ; sinon, supprimez le doublon.`);
   for (const id of ["alur", "alur_utilise", "non_deductible", "achat_amortissable"]) {
     const t = Number(v.totCat?.[id]) || 0;
-    if (t < 0) add("alerte", 3, "Total négatif", `« ${CATEGORIES.find((c) => c.id === id)?.label || id} » : total de ${fmt(t)} sur l'année. Un total négatif fausserait la liasse : corrigez les lignes de cette catégorie (un avoir se saisit dans la catégorie de la dépense qu'il rembourse).`);
+    if (t < 0) add("alerte", 5, "Total négatif", `« ${CATEGORIES.find((c) => c.id === id)?.label || id} » : total de ${fmt(t)} sur l'année. Un total négatif fausserait la liasse : corrigez les lignes de cette catégorie (un avoir se saisit dans la catégorie de la dépense qu'il rembourse).`);
   }
   const aRecevoir = arrondi((dossier.quittances || []).filter((q) => q.aRecevoir > 0 && typeof q.mois === "string" && q.mois.slice(0, 4) === String(dossier.annee)).reduce((t, q) => t + Number(q.aRecevoir), 0));
   const cloClientsSaisi = !(dossier.cloture?.clients === null || dossier.cloture?.clients === void 0 || dossier.cloture?.clients === "");
   if (aRecevoir > 0 && v.clo.clients < aRecevoir) add("verifier", 2, "Loyers à recevoir", `Des loyers de ${dossier.annee} ont été payés l'année suivante (${fmt(aRecevoir)}). Ils comptent pour ${dossier.annee} : ajoutez-les à l'étape 2, dans « Loyers à recevoir » au 31 décembre (case ${A.actif.clients[0]}), où il y a ${fmt(v.clo.clients)} pour l'instant.`);
   if (v.ouv.clients > 0 && !cloClientsSaisi) add("verifier", 2, "Loyers à recevoir du 1er janvier", `Au 1er janvier, ${fmt(v.ouv.clients)} de loyers restaient à recevoir. S'ils ont été encaissés pendant l'année, indiquez à l'étape 2 le montant à recevoir au 31 décembre (0 s'il ne reste rien) : sinon ils seraient comptés deux fois.`);
-  add(v.moisLoyer < 12 ? "verifier" : "ok", 3, "Loyers des 12 mois", v.moisLoyer < 12 ? `${v.moisLoyer} mois sur 12 ont un loyer. C'est normal si le logement était vide les autres mois.` : "Les 12 mois ont un loyer.");
-  add(v.totCat.taxe_fonciere ? "ok" : "verifier", 3, "Taxe foncière", v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
-  add(v.c243 ? "ok" : "verifier", 3, "CFE", v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
+  add(v.moisLoyer < 12 ? "verifier" : "ok", 5, "Loyers des 12 mois", v.moisLoyer < 12 ? `${v.moisLoyer} mois sur 12 ont un loyer. C'est normal si le logement était vide les autres mois.` : "Les 12 mois ont un loyer.");
+  add(v.totCat.taxe_fonciere ? "ok" : "verifier", 5, "Taxe foncière", v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
+  add(v.c243 ? "ok" : "verifier", 5, "CFE", v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
   const seuil = S.immo;
   const gros = lignes2.filter((l) => l.dansExercice && l.categorie === "petit_equipement" && Number(l.montant) > seuil).length;
-  add(gros ? "verifier" : "ok", 3, `Petit équipement de plus de ${ST.immo}`, gros ? `${pl(gros, "ligne", "lignes")} : un objet de plus de ${ST.immo} s'amortit. Normal si la ligne regroupe plusieurs petits achats.` : "Rien à signaler.");
+  add(gros ? "verifier" : "ok", 5, `Petit équipement de plus de ${ST.immo}`, gros ? `${pl(gros, "ligne", "lignes")} : un objet de plus de ${ST.immo} s'amortit. Normal si la ligne regroupe plusieurs petits achats.` : "Rien à signaler.");
   const jImmo = arrondi(v.totCat.achat_amortissable);
   const nAcquis = immos.filter((i) => i.statut === "acquis").length;
   const tolerance = Math.max(1, Math.ceil(nAcquis / 2));
-  add(Math.abs(jImmo - v.acq) > tolerance ? "alerte" : "ok", 5, "Achats amortissables reportés", `Journal : ${fmt(jImmo)} · biens acquis dans l'année : ${fmt(v.acq)}. Les deux doivent être égaux.`);
+  const ecartImmo = Math.abs(jImmo - v.acq) > tolerance, manqueAuJournal = ecartImmo && v.acq > jImmo;
+  add(ecartImmo ? "alerte" : "ok", manqueAuJournal ? 5 : 3, "Achats amortissables reportés", `Journal : ${fmt(jImmo)} · biens acquis dans l'année : ${fmt(v.acq)}. Les deux doivent être égaux.${!ecartImmo ? "" : manqueAuJournal ? (jImmo > 0 ? " Complétez les achats notés à l'étape 5 (« Gros achat »), ou" : " Notez l'achat à l'étape 5 (« Gros achat »), ou") + " corrigez la valeur ou la date du bien à l'étape 3." : " Ajoutez le bien s'il manque à l'étape 3, ou corrigez le montant qui est faux."}`);
   const immoKO = immos.filter((i) => i.problemes.length);
-  add(immoKO.length ? "alerte" : "ok", 5, "Biens amortis", immoKO.length ? `${pl(immoKO.length, "bien", "biens")} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || "sans nom"} (${i.problemes[0]})`).join(" ; ")}.` : "Tous les biens sont complets.");
+  add(immoKO.length ? "alerte" : "ok", 3, "Biens amortis", immoKO.length ? `${pl(immoKO.length, "bien", "biens")} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || "sans nom"} (${i.problemes[0]})`).join(" ; ")}.` : "Tous les biens sont complets.");
   const B = dossier.bien || {};
   const da = lireDate(B.debutActivite);
   if (B.debutActivite && (!da || da.a > v.annee)) add("alerte", 1, "Début d'activité", "Date de début d'activité illisible ou postérieure à l'année du dossier.");
@@ -1198,6 +1221,7 @@ function controler2(dossier, v, lignes2, immos, RG) {
   const aEmprunt = (Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0 || v.capRemb !== 0;
   const sansDepart = aEmprunt && !((Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0);
   if (sansDepart) add("alerte", 4, "Emprunt sans capital de départ", `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`, 2);
+  else if (!aEmprunt && (v.interets || v.assurance)) add("verifier", 4, "Intérêts sans emprunt déclaré", `Des intérêts ou une assurance (${fmt(v.interets + v.assurance)}) sont déduits, mais aucun prêt n'est déclaré : indiquez le capital restant dû au 1er janvier (étape 2) ou l'emprunt débloqué cette année (étape 4), sinon la dette manque au bilan.`);
   else if (aEmprunt) {
     add(nEch < 12 ? "verifier" : "ok", 4, "Échéances de l'emprunt", `${nEch} mois sur 12 renseignés.`);
     const b = dossier.emprunt.crdBanque;
@@ -1227,14 +1251,14 @@ function controler2(dossier, v, lignes2, immos, RG) {
   add(dossier.optionSuperSimplifiee === null ? "verifier" : "ok", 1, "Comptabilité super-simplifiée", dossier.optionSuperSimplifiee === null ? "À indiquer une fois (voir la case en tête de votre dernière 2031)." : `Option : ${dossier.optionSuperSimplifiee ? "oui" : "non"}.`);
   add(F.rembN1 === null && aEmprunt ? "verifier" : "ok", 4, "Capital à rembourser l'an prochain", F.rembN1 === null && aEmprunt ? `À indiquer avant de déclarer (case ${A.passif.dettesPlusUnAn} du bilan).` : "Renseigné.");
   const aCompleter = lignes2.filter((l) => l.categorie && (l.montant === null || l.montant === "" || l.montant === void 0) && (!l.d || l.dansExercice)).length;
-  add(aCompleter ? "verifier" : "ok", 3, "Montants à compléter", aCompleter ? `${aCompleter} ligne${aCompleter > 1 ? "s" : ""} sans montant, à compléter quand la facture arrive.` : "Aucun.");
-  add(v.totCat.pno ? "ok" : "verifier", 3, "Assurance propriétaire non occupant", v.totCat.pno ? `Saisie : ${fmt(v.totCat.pno)}.` : "Pas encore saisie. Une échéance par an en général.");
+  add(aCompleter ? "verifier" : "ok", 5, "Montants à compléter", aCompleter ? `${aCompleter} ligne${aCompleter > 1 ? "s" : ""} sans montant, à compléter quand la facture arrive.` : "Aucun.");
+  add(v.totCat.pno ? "ok" : "verifier", 5, "Assurance propriétaire non occupant", v.totCat.pno ? `Saisie : ${fmt(v.totCat.pno)}.` : "Pas encore saisie. Une échéance par an en général.");
   const recsKO = (dossier.recurrences || []).filter((r) => r && probleme(r)).length;
-  if ((dossier.recurrences || []).length) add(recsKO ? "verifier" : "ok", 3, "Récurrences à corriger", recsKO ? `${recsKO} récurrence${recsKO > 1 ? "s" : ""} à corriger dans l'écran Récurrences. Sinon, les lignes risquent de ne pas être créées.` : "Toutes les récurrences sont complètes.");
+  if ((dossier.recurrences || []).length) add(recsKO ? "verifier" : "ok", 5, "Récurrences à corriger", recsKO ? `${recsKO} récurrence${recsKO > 1 ? "s" : ""} à corriger dans l'écran Récurrences. Sinon, les lignes risquent de ne pas être créées.` : "Toutes les récurrences sont complètes.");
   const alurUtilise = arrondi(v.totCat.alur_utilise), alurDispo = (Number(R.alur) || 0) + arrondi(v.totCat.alur);
   add(
     alurUtilise > alurDispo ? "alerte" : v.alur_use > 0 ? "verifier" : "ok",
-    3,
+    5,
     "Fonds travaux ALUR",
     alurUtilise > alurDispo ? `Utilisation déclarée (${fmt(alurUtilise)}) supérieure aux cotisations réintégrées (${fmt(alurDispo)}).` : v.alur_use > 0 ? `Déduction de ${fmt(v.alur_use)} (décompte du syndic à conserver). Cumul restant : ${fmt(v.alur_fin)}.` : `Cumul réintégré non utilisé : ${fmt(v.alur_fin)}.`
   );
@@ -2358,9 +2382,9 @@ var filtresActifs = (f) => Object.values(nettoyerFiltres(f)).some((v) => v !== "
 var ETAPES = [
   [1, "Votre bien"],
   [2, "Reprise de l'an dernier"],
-  [3, "Recettes et dépenses"],
+  [3, "Biens amortis"],
   [4, "L'emprunt"],
-  [5, "Biens amortis"],
+  [5, "Recettes et dépenses"],
   [6, "Vérifications"],
   [7, "Liasse à recopier"]
 ];
@@ -2371,13 +2395,13 @@ function etapeFaite(n, d, r) {
     case 1:
       return !!(d.bien.nom && d.annee);
     case 2:
-      return r.valeurs.ouv_ok && Number(d.reprise.brut) > 0 && nbAlertes(2) === 0;
+      return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
     case 3:
-      return d.journal.length > 0 && nbAlertes(3) === 0;
+      return d.immos.length > 0 && nbAlertes(3) === 0;
     case 4:
-      return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ""));
+      return empruntFait(d) && nbAlertes(4) === 0;
     case 5:
-      return d.immos.length > 0 && nbAlertes(5) === 0;
+      return d.journal.length > 0 && nbAlertes(5) === 0;
     case 6:
       return d.journal.length > 0 && etatDossier(r.controles) !== "bloquant";
     case 7:
@@ -2413,13 +2437,14 @@ function detail(n, d, r, k2) {
       return esc(qui.slice(0, 80));
     }
     case 2:
+      if (d.reprise.premierReel) return "Première année au réel";
       return Number(d.reprise.brut) > 0 ? v.ouv_ok ? "Bilan équilibré" : `Écart de ${entier(v.ecart_ouv)} €` : "Liasse de l'an dernier";
     case 3:
-      return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? "s" : ""} · ${k2.loyers}/12 loyers` : "Loyers, charges, taxes";
-    case 4:
-      return Number(d.reprise.emprunt) > 0 ? `${k2.echeances}/12 mois saisis` : "Aucun emprunt saisi";
-    case 5:
       return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? "s" : ""}` : "Logement, meubles, travaux";
+    case 4:
+      return aUnEmprunt(d) ? `${k2.echeances}/12 mois saisis` : "Aucun emprunt saisi";
+    case 5:
+      return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? "s" : ""} · ${k2.loyers}/12 loyers` : "Loyers, charges, taxes";
     case 6:
       return "";
     case 7: {
@@ -2582,7 +2607,7 @@ function blocGeneration(d) {
     ${ign ? `<ul class="apercu ignorees">${ign}</ul>` : ""}
     <div class="boutons">
       <button type="button" class="bouton plein" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? "" : "disabled"}>${g.total ? `Créer ${pl(g.total, "ligne", "lignes")} dans le journal` : "Rien à créer"}</button>
-      <button type="button" class="bouton" data-etape="3">Voir le journal</button>
+      <button type="button" class="bouton" data-etape="5">Voir le journal</button>
     </div>
   </div></section>`;
 }
@@ -2623,12 +2648,12 @@ var recurrences_default = {
       <dl class="lexique">
         <dt>Première échéance</dt><dd>La date du premier paiement. Les suivantes tombent le même jour, chaque mois, trimestre, semestre ou année. Un 31 devient le dernier jour des mois plus courts.</dd>
         <dt>Dates choisies</dt><dd>Pour ce qui tombe à des dates irrégulières, par exemple 15/01, 15/07.</dd>
-        <dt>Fixe ou variable</dt><dd>Variable : la ligne est créée sans montant. Vous le complétez à l'étape 3 quand la facture arrive.</dd>
+        <dt>Fixe ou variable</dt><dd>Variable : la ligne est créée sans montant. Vous le complétez à l'étape 5 quand la facture arrive.</dd>
         <dt>Justificatif</dt><dd>« Un par échéance » : une pièce à joindre à chaque ligne. « Un pour la période » : un seul document (échéancier, contrat) recopié sur chaque ligne. « Aucun » : la ligne est marquée sans justificatif.</dd>
         <dt>Active</dt><dd>Décochez pour suspendre. Les échéances passées pendant la pause sont sautées pour de bon.</dd>
         <dt>Générée jusqu'au</dt><dd>La date jusqu'où les lignes ont déjà été créées. Videz-la pour recréer les échéances manquantes, par exemple après avoir avancé la première échéance : celles déjà au journal ne sont pas recréées.</dd>
       </dl></div>
-    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 3.</p></div></div>`;
+    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 5.</p></div></div>`;
   },
   actions: {
     recOuvrirAjout(b, ctx2) {
@@ -2836,7 +2861,7 @@ var reglages_default = {
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi ces réglages ?</h3><p>Vous les saisissez une fois. Le nom, l'adresse et le SIRET figurent en tête de la liasse. Le loyer, les charges et le jour de paiement servent à créer les loyers de l'année sans les retaper.</p></div>
     <div class="encart"><h3>Forfait ou provision ?</h3><p>Avec un forfait, le locataire paie un montant fixe, sans régularisation. Avec une provision, vous comparez chaque année avec les vraies dépenses et vous régularisez.</p></div>
-    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 3.</p></div>`;
+    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 5.</p></div>`;
   },
   onChange(el2, ctx2) {
     if (el2.id === "rg-creer-recs") {
@@ -2962,7 +2987,7 @@ function listeLignes(ctx2) {
     const texte = [l.libelle, nomCat(l.categorie), dateFr(l.date), l.date, montant(l.montant), l.remarque].join(" ").toLowerCase();
     return texte.includes(q);
   });
-  if (!d.journal.length) return '<p class="vide">Le journal est vide. Saisissez d’abord vos lignes à l’étape 3.</p>';
+  if (!d.journal.length) return '<p class="vide">Le journal est vide. Saisissez d’abord vos lignes à l’étape 5.</p>';
   if (!lignes2.length) return '<p class="vide">Aucune ligne ne correspond à votre recherche.</p>';
   return `<ul class="j-lignes" aria-label="Lignes du journal">${lignes2.map((l) => {
     const id = "jc-" + esc(l.id);
@@ -3230,7 +3255,7 @@ var justificatifs_default = {
       ctx2.rendre();
       document.getElementById("j-titre-joindre")?.scrollIntoView({ block: "start", behavior: "smooth" });
     },
-    // Depuis le journal (étape 3) : bouton data-action="j-preparer" data-ligne="<id>"
+    // Depuis le journal (étape 5) : bouton data-action="j-preparer" data-ligne="<id>"
     "j-preparer": (b, ctx2) => {
       const id = b.dataset.ligne;
       if (id) {
@@ -3757,8 +3782,8 @@ var formulaires_default = {
     return `<div class="m-formulaires">
       <div class="ecran-seul">
         ${entete("Outils", "Formulaires PDF", "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
-        ${brouillon2 ? `<div class="etat bloquant" role="alert"><span>${(ctx2.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 3 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
-          ${(ctx2.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : `<button type="button" class="bouton petit" data-etape="3">Aller à l'étape 3</button>`}</div>` : ""}
+        ${brouillon2 ? `<div class="etat bloquant" role="alert"><span>${(ctx2.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 5 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
+          ${(ctx2.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : `<button type="button" class="bouton petit" data-etape="5">Aller à l'étape 5</button>`}</div>` : ""}
         ${verrouille ? ctx2.blocDeblocage() : `<div class="f-barre">
           <button type="button" class="bouton plein" data-action="formulairesToutImprimer">Tout imprimer / enregistrer en PDF</button>
           <button type="button" class="bouton" data-action="formulairesImprimerUn">Imprimer seulement le ${esc(courant.onglet)}</button>
@@ -4176,7 +4201,7 @@ var categories_default = {
       <p><strong>Ligne 2033-B :</strong> la case du compte de résultat où le montant est reporté. ${esc(KB.productionServices)} : recettes ; ${esc(KB.autresProduits)} : autres produits ; ${esc(KB.chargesExternes)} : charges externes ; ${esc(KB.impots)} : impôts et taxes.</p>
       <p><strong>Plafond 39 C :</strong> en LMNP, l’amortissement ne peut pas créer de déficit. Les charges marquées « Oui » réduisent la part d’amortissement déductible ; le reste est mis de côté pour les années suivantes.</p>
       <p><strong>Réintégrée :</strong> comptée en charge, puis ajoutée au résultat fiscal car non déductible.</p></div>
-      <div class="encart"><h3>Un doute sur une dépense ?</h3><p>Un objet de plus de 500 € ou des travaux qui améliorent le logement ne sont pas des charges : choisissez « Achat amortissable » et ajoutez le bien à l’étape 5.</p></div>`;
+      <div class="encart"><h3>Un doute sur une dépense ?</h3><p>Un objet de plus de 500 € ou des travaux qui améliorent le logement ne sont pas des charges : choisissez « Achat amortissable » et ajoutez le bien à l’étape 3.</p></div>`;
   }
 };
 
@@ -4716,7 +4741,7 @@ var quittances_default = {
     return `<div class="pourquoi"><h3>Pourquoi des quittances ?</h3><p>Le locataire peut en demander une chaque mois, gratuitement. Elle prouve qu'il a payé. Pour vous, c'est aussi le justificatif du loyer encaissé.</p></div>
     <div class="encart"><h3>Envoyer la quittance</h3><p>L'appli prépare le PDF et le message. Ils partent de votre propre messagerie, quand vous le décidez : rien ne passe par nous.</p></div>
     <div class="encart"><h3>Où sont ces informations ?</h3><p>Votre nom, celui du locataire, les adresses et le loyer se saisissent dans les Réglages. Ils restent dans votre dossier, sur votre ordinateur : nous ne les recevons pas.</p></div>
-    <div class="encart"><h3>Paiement partiel</h3><p>Si le locataire n'a payé qu'une partie, la loi prévoit un simple reçu, pas une quittance. Saisissez alors le montant à l'étape 3.</p></div>`;
+    <div class="encart"><h3>Paiement partiel</h3><p>Si le locataire n'a payé qu'une partie, la loi prévoit un simple reçu, pas une quittance. Saisissez alors le montant à l'étape 5.</p></div>`;
   },
   onSubmit(form, ctx2) {
     if (form.id !== "form-quittance") return false;
@@ -4996,7 +5021,7 @@ function rendre(ctx2) {
     ${recap2}
     ${periode2}
     ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ""}
-    ${etat3.categorie === "achat_amortissable" ? `<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d'un coup : ajoutez-le aussi à l'étape 5 « Biens amortis ».</p>` : ""}
+    ${etat3.categorie === "achat_amortissable" ? `<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d'un coup : il doit aussi figurer à l'étape 3, « Biens amortis ».</p>` : ""}
     <div class="nl-deux">
       <div class="champ"><label for="nl-date">${etat3.sens === "recette" ? "Mois du loyer ou date" : "Date de la facture"}</label><input id="nl-date" type="date" value="${esc(etat3.date)}" min="${ctx2.dossier.annee}-01-01" max="${ctx2.dossier.annee}-12-31" required></div>
       <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat3.montant)}" autocomplete="off" maxlength="14" required></div>
@@ -5004,7 +5029,7 @@ function rendre(ctx2) {
     ${champMois(ctx2)}
     ${champLogement(ctx2)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat3.libelle)}" maxlength="200" placeholder="${etat3.sens === "recette" ? "Loyer de janvier" : "Plombier — fuite évier"}"></div>
-    <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 3 pour ranger la facture dans votre dossier de justificatifs.</p>
+    <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 5 pour ranger la facture dans votre dossier de justificatifs.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat3.erreur || "")}</p>
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
@@ -5159,12 +5184,14 @@ function ouvrirNouvelleLigne(ctx2) {
         justificatif: etat3.justif || "",
         remarque: "",
         logement: logementChoisi(ctx2),
-        // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 3 suffit.
+        // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...["loyers", "charges_refact"].includes(etat3.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat3.mois || "") && etat3.mois !== String(etat3.date).slice(0, 7) ? { mois: etat3.mois } : {}
       });
       dlg3.close();
-      ctx2.toast("Ligne ajoutée au journal.");
       ctx2.changer();
+      const aVoir = etat3.categorie === "achat_amortissable" && ctx2.resultat.controles.some((c) => c.titre === "Achats amortissables reportés" && c.niveau === "alerte" && c.etape === 3);
+      if (aVoir) ctx2.toast(ctx2.resultat.valeurs.acq > 0 ? "Ligne ajoutée. Vérifiez vos biens à l'étape 3 : le total des achats de l'année n'est pas le même." : "Ligne ajoutée. Il reste à ajouter le bien à l'étape 3.", { action: { libelle: "Ouvrir l'étape 3", fn: () => ctx2.aller(3) } });
+      else ctx2.toast("Ligne ajoutée au journal.");
     });
   }
   const periode2 = moisACreer(ctx2.dossier, 1) === 12 ? "annee" : "mois";
@@ -5963,7 +5990,7 @@ function analyserCollage(texte, { annee, crdAttendu: crdAttendu2 = null, crdRepr
   if (mode2 === "ajouter" && res.crdFin === null) dire("avertissement", "Le capital restant dû au 31/12 gardera seulement le montant déjà saisi : ajoutez-y à la main celui de ce prêt.");
   if (kc("autre") >= 0) {
     const frais = c2(N.reduce((s, l) => s + autres(l), 0));
-    if (frais > 0) dire("avertissement", `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 3 (frais bancaires).`);
+    if (frais > 0) dire("avertissement", `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (frais bancaires).`);
   }
   const ign = table.ignorees.filter((x) => x.raison !== "en-tête" && x.texte);
   if (ign.length) dire("info", `${pluriel(ign.length, "ligne")} sans montants ignorée${ign.length > 1 ? "s" : ""} (titres, textes) : ${lignes(ign.map((x) => x.n))}.`);
@@ -6239,7 +6266,7 @@ var COMPTE_CATEGORIE = {
   taxe_fonciere: ["635120", "Taxe fonciere"],
   cfe: ["635110", "Cotisation fonciere des entreprises"],
   autres_impots: ["635800", "Autres impots et taxes"],
-  // Sans écriture ici : l'achat d'un bien est passé depuis l'étape 5 (valeur et date de mise en service) ; le dépôt de
+  // Sans écriture ici : l'achat d'un bien est passé depuis l'étape 3 (valeur et date de mise en service) ; le dépôt de
   // garantie et le fonds ALUR utilisé sont repris par le bilan et le résultat fiscal, pas par une ligne du journal.
   achat_amortissable: null,
   depot_garantie: null,
@@ -6263,9 +6290,9 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
   if (alertes.length) erreurs.push(`${alertes.length} point${alertes.length > 1 ? "s" : ""} en alerte à l'étape 6 (${alertes.slice(0, 3).map((c) => c.titre).join(" ; ")}) : corrigez-les d'abord, le FEC doit correspondre à une liasse juste.`);
   const lignesAnnee = r.lignes.filter((l) => l.dansExercice);
   const sansMontant = lignesAnnee.filter((l) => l.categorie && !l.montantLisible);
-  if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? "s" : ""} de ${annee} sans montant (étape 3) : complétez-les.`);
+  if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? "s" : ""} de ${annee} sans montant (étape 5) : complétez-les.`);
   const sansCategorie = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
-  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 3) : choisissez-en une.`);
+  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
   if (vide3(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) erreurs.push("Solde bancaire au 31 décembre non saisi (étape 2, « Autres postes du bilan ») : le FEC clôture le compte banque sur ce solde. Saisissez 0 si la location n'a pas de compte dédié.");
   const siret = String(dossier.bien?.siret || "").replace(/\s/g, "");
   if (!/^\d{14}$/.test(siret)) erreurs.push("Numéro SIRET manquant ou incomplet (étape 1) : il donne le nom du fichier (SIREN + FEC + date de clôture).");
@@ -6300,7 +6327,7 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
   const soldeAN = an2.reduce((s, x) => s + x.debit - x.credit, 0);
   const capitalAttendu = cts3(v.ouvCap + v.arrondi_ouv);
   if (Math.abs(soldeAN - capitalAttendu) > 100 + 50 * an2.filter((x) => x.debit || x.credit).length) {
-    erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 5.`);
+    erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 3.`);
     return res;
   }
   an2.push(C(COMPTES.capital, soldeAN));
@@ -6365,7 +6392,7 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
     ecrire("BQ", dateFEC(d.a, d.m, d.j), "IMMO", `Acquisition : ${im.designation || "bien"}`, [D(COMPTES[im.poste], val2), C(COMPTES.dispo, val2)]);
   }
   const augCts = r.immos.filter(neuf).reduce((s, i) => s + cts3(i.valeur), 0);
-  if (Math.abs(augCts - cts3(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push("Écart entre les biens acquis (étape 5) et la liasse : vérifiez l'étape 5.");
+  if (Math.abs(augCts - cts3(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push("Écart entre les biens acquis (étape 3) et la liasse : vérifiez l'étape 3.");
   const dotLignes = [["constructions", "amo_constructions"], ["autres", "amo_autres"]].map(([k2, ka]) => [k2, ka, parPoste(k2, (i) => i.statut !== "futur", (i) => i.dotation)]);
   ecrire(
     "OD",
@@ -6433,7 +6460,7 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
     return res;
   }
   for (const [cat, nb2] of Object.entries(ignorees)) if (nb2) avertissements.push({
-    achat_amortissable: `${nb2} ligne${nb2 > 1 ? "s" : ""} « achat amortissable » : passée${nb2 > 1 ? "s" : ""} depuis l'étape 5 (valeur et date de mise en service), pas en double.`,
+    achat_amortissable: `${nb2} ligne${nb2 > 1 ? "s" : ""} « achat amortissable » : passée${nb2 > 1 ? "s" : ""} depuis l'étape 3 (valeur et date de mise en service), pas en double.`,
     depot_garantie: `${nb2} ligne${nb2 > 1 ? "s" : ""} « dépôt de garantie » : le FEC reprend le dépôt détenu au 31 décembre (étape 2), pas chaque mouvement.`,
     alur_utilise: `${nb2} ligne${nb2 > 1 ? "s" : ""} « fonds ALUR utilisé » : déduction fiscale (case 350), sans écriture comptable.`
   }[cat]);
@@ -6830,7 +6857,7 @@ var REGLES = [
   { sens: -1, re: /\b(PNO|PROPRIETAIRE NON OCCUPANT)\b/, cat: "pno" },
   { sens: -1, re: /\bTAXE FONCIERE|\bTAXES FONCIERES|\bIMPOT FONCIER/, cat: "taxe_fonciere" },
   { sens: -1, re: /\bCFE\b|COTISATION FONCIERE/, cat: "cfe" },
-  { sens: -1, re: /\bNOTAIRE|\bNOTARIAL/, cat: "", note: "Frais de notaire : liés à l'achat du bien, ils s'ajoutent en général à sa valeur (étape 5) ; à classer avec votre comptable si besoin." },
+  { sens: -1, re: /\bNOTAIRE|\bNOTARIAL/, cat: "", note: "Frais de notaire : liés à l'achat du bien, ils s'ajoutent en général à sa valeur (étape 3) ; à classer avec votre comptable si besoin." },
   { sens: -1, re: /\b(AGENCE|GESTION LOCATIVE|HONORAIRES|ADMINISTRATEUR DE BIENS)\b/, cat: "honoraires" },
   { sens: -1, re: /\b(FRAIS|COTISATION CARTE|COTISATION COMPTE|COTIS\.? CARTE|COMMISSION|AGIOS|TENUE DE COMPTE|OFFRE GROUPEE|PACKAGE)\b/, cat: "banque" },
   { sens: 0, re: /\b(DEPOT DE GARANTIE|CAUTION)\b/, cat: "depot_garantie" },
@@ -6958,7 +6985,7 @@ function analyserReleve(lecture, dossier) {
     if (ech || o.montant < 0 && RE_EMPRUNT.test(L)) {
       if (ech) echPrises.add(ech.i);
       o.statut = "emprunt";
-      o.note = ech ? `Égale à l'échéance de ${MOIS4[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4. Si ce n'est pas une échéance, choisissez sa catégorie.";
+      o.note = ech ? `Égale à l'échéance de ${MOIS4[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4." : "Libellé d'emprunt, mais aucune échéance n'est saisie à l'étape 4 : remplissez-la.") + " Si ce n'est pas une échéance, choisissez sa catégorie.";
       if (!ech) o.alerte = true;
       continue;
     }
@@ -6969,7 +6996,7 @@ function analyserReleve(lecture, dossier) {
       o.categorie = o.prop.categorie;
       o.propose = !!o.prop.categorie;
       o.note = [o.note, o.prop.note].filter(Boolean).join(" ");
-    } else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? "Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l'étape 5)." : "Achat : petit équipement ou entretien ?";
+    } else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? "Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l'étape 3)." : "Achat : petit équipement ou entretien ?";
     const vide4 = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || o.categorie === "loyers+charges" && l.categorie === "loyers"));
     if (vide4) {
       o.note = `${o.note ? o.note + " " : ""}Le journal a une ligne sans montant proche (« ${vide4.libelle} » du ${vide4.date.split("-").reverse().join("/")}) : complétez-la plutôt que d'importer, ou supprimez-la après.`;
@@ -6983,7 +7010,7 @@ function analyserReleve(lecture, dossier) {
   else if (!nAnnee) dire("erreur", `Aucune opération en ${annee} dans ce relevé.`);
   else dire("ok", `${nAnnee} opération${nAnnee > 1 ? "s" : ""} en ${annee}.`);
   if (n("deja")) dire("ok", `${n("deja")} déjà dans le journal (même montant, à moins de ${ECART_JOURS} jours) : non importée${n("deja") > 1 ? "s" : ""}.`);
-  if (n("emprunt")) dire(lignes2.some((o) => o.alerte) ? "avertissement" : "info", `${n("emprunt")} échéance${n("emprunt") > 1 ? "s" : ""} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes2.some((o) => o.alerte) ? " Certaines ne correspondent à aucune échéance de l'étape 4 : vérifiez-la." : ""}`);
+  if (n("emprunt")) dire(lignes2.some((o) => o.alerte) ? "avertissement" : "info", `${n("emprunt")} échéance${n("emprunt") > 1 ? "s" : ""} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes2.some((o) => o.alerte) ? echeances.length ? " Certaines ne correspondent à aucune échéance de l'étape 4 : vérifiez-la." : " Aucune échéance n'est saisie à l'étape 4 : remplissez-la." : ""}`);
   if (n("resume")) dire("avertissement", `${n("resume")} ligne${n("resume") > 1 ? "s" : ""} datée${n("resume") > 1 ? "s" : ""} qui commence${n("resume") > 1 ? "nt" : ""} par « Solde », « Total » ou « Report » : non importée${n("resume") > 1 ? "s" : ""}, sauf si vous choisissez une catégorie (vérifiez que ce n'est pas une vraie opération).`);
   const douteux = lignes2.filter((o) => o.douteux).length;
   if (douteux) dire("avertissement", `${douteux} opération${douteux > 1 ? "s" : ""} rapprochée${douteux > 1 ? "s" : ""} d'une ligne du journal d'une autre catégorie : vérifiez que c'est la même opération.`);
@@ -7233,9 +7260,9 @@ if (encadree) throw new Error("LMNP pas à pas ne s'affiche pas dans le cadre d'
 var ETAPES2 = [
   { n: 1, titre: "Votre bien", sous: "identité, année, foyer" },
   { n: 2, titre: "Reprise de l'an dernier", sous: "soldes de la liasse N−1" },
-  { n: 3, titre: "Recettes et dépenses", sous: "loyers, charges, taxes" },
+  { n: 3, titre: "Biens amortis", sous: "logement, meubles, travaux" },
   { n: 4, titre: "L'emprunt", sous: "intérêts et assurance" },
-  { n: 5, titre: "Biens amortis", sous: "logement, meubles, travaux" },
+  { n: 5, titre: "Recettes et dépenses", sous: "loyers, charges, taxes" },
   { n: 6, titre: "Vérifications", sous: "ce qui manque ou cloche" },
   { n: 7, titre: "Liasse à recopier", sous: "2031 et 2033, case par case" }
 ];
@@ -7251,13 +7278,13 @@ function etapeFaite2(n, r) {
     case 1:
       return !!(d.bien.nom && d.annee);
     case 2:
-      return r.valeurs.ouv_ok && Number(d.reprise.brut) > 0 && nbAlertes(2) === 0;
+      return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
     case 3:
-      return d.journal.length > 0 && nbAlertes(3) === 0;
+      return d.immos.length > 0 && nbAlertes(3) === 0;
     case 4:
-      return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ""));
+      return empruntFait(d) && nbAlertes(4) === 0;
     case 5:
-      return d.immos.length > 0 && nbAlertes(5) === 0;
+      return d.journal.length > 0 && nbAlertes(5) === 0;
     case 6:
       return d.journal.length > 0 && etatDossier(r.controles) !== "bloquant";
     case 7:
@@ -7337,8 +7364,8 @@ var anneePrec = () => store.dossier.annee - 1;
 function blocBilanPrincipal() {
   const n = anneePrec(), v = resultat.valeurs;
   if (store.dossier.reprise.premierReel) {
-    return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 5) et votre emprunt.
-      Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.</p>
+    return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 3) et votre emprunt.
+      ${store.dossier.immos.length ? `Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.` : "Saisissez ici les soldes ci-dessous. Le reste se calculera quand vous aurez ajouté vos biens. Rien à saisir ? Passez à l'étape 3."}</p>
       ${champR("emprunt", "Capital restant dû de l'emprunt au 1er janvier", "Tableau d'amortissement de la banque.")}`;
   }
   return `${champR("brut", "Valeur des biens (brut)", `Liasse ${n}, 2033-A, case 028 (colonne 1).`)}
@@ -7381,7 +7408,8 @@ function blocSuivis() {
     ${champR("pv", "Amortissements de l'immeuble déjà déduits (cumul depuis le début)", "Depuis 2025, ils sont réintégrés dans la plus-value en cas de vente : gardez le cumul exact.")}`;
 }
 function etatOuverture() {
-  const v = resultat.valeurs;
+  const v = resultat.valeurs, d = store.dossier;
+  if (d.reprise.premierReel && !d.immos.length) return "";
   return `<div class="etat ${v.ouv_ok ? "pret" : "bloquant"}" role="status"><span>${v.ecart_ouv === 0 ? "Bilan d’ouverture équilibré." : v.ouv_ok ? `Bilan d’ouverture équilibré, à ${euros(Math.abs(v.ecart_ouv))} près : l’arrondi de la liasse précédente est absorbé dans le capital.` : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
 }
 function vueReprise() {
@@ -7445,13 +7473,13 @@ function vueEmprunt() {
     const c = (k2, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS4[i]}" data-nombre data-bind="emprunt.mois.${i}.${k2}" value="${esc(nombrePourSaisie(m[k2]))}"></td>`;
     return `<tr><th scope="row">${MOIS4[i]}</th>${c("capital", "Capital remboursé")}${c("interets", "Intérêts")}${c("assurance", "Assurance emprunteur")}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join("");
-  return entete2("L'emprunt", "Recopiez chaque mois la ligne du tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
+  return entete2("L'emprunt", "Recopiez une fois, pour toute l'année, le tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
-    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
+    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).${aUnEmprunt(d) ? "" : " Pas de prêt ? Passez à la suite."}</p>
     ${champ("emprunt.nouveau", `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain.</p>
+  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain. À la main : pas de capital remboursé un mois ? Écrivez 0.</p>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
@@ -7488,6 +7516,7 @@ function vueImmos() {
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
   <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement. Ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix. Vous pouvez aussi les déduire en charges, mais seulement l'année de l'achat. Si vous avez acheté avant votre passage au réel, ajoutez-les au prix.</p>
+  <p class="aide"><strong>Bien acheté en ${d.annee} :</strong> ajoutez-le ici, puis notez l'achat à l'étape 5 (« Gros achat »). L'appli vérifie que les deux montants sont égaux.</p>
   <p class="aide">Si un bien est jeté, donné ou vendu, ne le supprimez pas. Indiquez sa date de sortie, et son prix s'il est vendu : la liasse doit montrer cette sortie (2033-C). L'appli ne gère pas encore les ventes.</p>` : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
 }
@@ -7664,20 +7693,21 @@ function telechargerFEC() {
   setTimeout(() => URL.revokeObjectURL(url), 4e3);
   dire(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, "encart");
 }
-var VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueControles, vueLiasse];
+var VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
 var VIDEOS = {
   1: "votre bien",
   2: "reprendre l'an dernier",
-  3: "saisir loyers et dépenses",
+  3: "l'amortissement",
   4: "l'emprunt",
-  5: "l'amortissement",
+  5: "saisir loyers et dépenses",
   6: "les vérifications",
   7: "recopier sur impots.gouv.fr"
 };
 var blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (bientôt)"><span class="video-duree">Bientôt</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3></div>`;
 function rendreAside() {
-  const verif = etape === 3 ? [] : resultat.controles.filter((c) => c.etape === etape && c.niveau !== "ok");
-  $("#aside").innerHTML = blocVideo(etape) + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join("<br>")}</p></div>` : "");
+  const journal = etape === 5, biens = etape === 3;
+  const verif = resultat.controles.filter((c) => c.etape === etape && (journal ? c.niveau === "alerte" : c.niveau !== "ok"));
+  $("#aside").innerHTML = blocVideo(etape) + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || biens && c.niveau === "alerte" ? `${c.titre}. ${c.detail}` : c.titre)).join("<br>")}</p></div>` : "");
 }
 function filEtapes(mod) {
   const marches = ETAPES2.map((e) => {
@@ -8308,7 +8338,7 @@ $("#dlg-reprise").addEventListener("click", (e) => {
   if (b.dataset.reprise === "fin") {
     dlg3.close();
     allerA(3);
-    toast(`Liasse ${store.dossier.annee - 1} reprise. Vous pouvez saisir les loyers et dépenses de ${store.dossier.annee}.`);
+    toast(`Liasse ${store.dossier.annee - 1} reprise. Relisez vos biens et ajoutez ceux achetés en ${store.dossier.annee}.`);
     return;
   }
   rendreReprise();
@@ -8542,7 +8572,7 @@ $("#dlg-zero").addEventListener("click", (e) => {
   }
   if (b.id === "zero-fin") {
     $("#dlg-zero").close();
-    allerA(5);
+    allerA(2);
   }
 });
 

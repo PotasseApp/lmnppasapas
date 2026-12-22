@@ -1,4 +1,4 @@
-// Filtres du journal (étape 3) : recherche, type, mois, justificatif. Fonction pure, testable.
+// Filtres du journal (étape 5) : recherche, type, mois, justificatif. Fonction pure, testable.
 import { CAT } from './categories.js';
 
 export const FILTRES_VIDES = Object.freeze({ texte: '', type: '', mois: '', justif: '' });

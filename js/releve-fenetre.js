@@ -1,4 +1,4 @@
-// Étape 3 : fenêtre « Importer un relevé bancaire ».
+// Étape 5 : fenêtre « Importer un relevé bancaire ».
 // 1. Fichier CSV/OFX ou tableau collé. 2. Récapitulatif : chaque opération de l'année, rangée (déjà saisie, échéance
 // d'emprunt, doublon, à ajouter) ; l'utilisateur choisit les catégories. 3. Ajout d'un coup (ou rien), annulable.
 // Tout le texte du relevé est affiché par esc() : il peut contenir n'importe quoi.

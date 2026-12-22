@@ -15,7 +15,7 @@
 // Nouveau millésime : copier la dernière table (ex. 2026.js → 2027.js), la relire ligne à ligne contre les formulaires
 // et la notice de l'année, l'ajouter à TABLES ci-dessous et à FICHIERS dans sw.js. À relire aussi à cette occasion
 // (textes d'aide qui citent une case ou un seuil sans passer par la table) : js/app.js (étape 2 : cases de la liasse
-// N−1 et codes 5G… de la déclaration N−1 ; étape 4 : case 195 ; étape 5 : « 500 € »), js/emprunt-collage.js et
+// N−1 et codes 5G… de la déclaration N−1 ; étape 4 : case 195 ; étape 3 : « 500 € »), js/emprunt-collage.js et
 // js/emprunt-fenetre.js (case 195), js/fec.js (cases citées dans les contrôles du FEC), js/categories.js et
 // js/nouvelle-ligne.js (« 500 € », « 23 000 € »), et le gabarit des formulaires PDF (js/vues/formulaires.js : lignes
 // et libellés des formulaires ; les numéros viennent d'ici).

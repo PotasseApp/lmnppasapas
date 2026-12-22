@@ -19,15 +19,15 @@
 <meta name="referrer" content="no-referrer">
 <meta name="lmnp-inscription" content="">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.18.2"></script>
+<script src="js/anti-cadrage.js?v=0.19.0"></script>
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.18.2">
-<link rel="stylesheet" href="css/accueil.css?v=0.18.2">
-<script type="module" src="js/site.js?v=0.18.2"></script>
-<script type="module" src="js/simulateur.js?v=0.18.2"></script>
-<script type="module" src="js/chemin.js?v=0.18.2"></script>
+<link rel="stylesheet" href="css/site.css?v=0.19.0">
+<link rel="stylesheet" href="css/accueil.css?v=0.19.0">
+<script type="module" src="js/site.js?v=0.19.0"></script>
+<script type="module" src="js/simulateur.js?v=0.19.0"></script>
+<script type="module" src="js/chemin.js?v=0.19.0"></script>
 </head>
 <body class="s-page-bleue a-accueil">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -60,13 +60,13 @@
     <div class="a-carte">
       <a class="a-btn a-fort a-depart" id="acces-haut" href="#form-acces" data-acces>Créer mon accès</a>
       <picture><source media="(min-width: 1180px)" srcset="img/accueil/chemin-large.webp" width="1550" height="3041"><img class="a-dessin" src="img/accueil/chemin.webp" width="1246" height="3041" alt=""></picture>
-      <canvas class="a-palier a-p1" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p2" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p3" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p4" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p5" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p6" width="551" height="632" aria-hidden="true"></canvas>
-      <canvas class="a-palier a-p7" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p1" data-dessin="1" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p2" data-dessin="2" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p3" data-dessin="5" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p4" data-dessin="4" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p5" data-dessin="3" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p6" data-dessin="6" width="551" height="632" aria-hidden="true"></canvas>
+      <canvas class="a-palier a-p7" data-dessin="7" width="551" height="632" aria-hidden="true"></canvas>
       <span class="a-ombre" aria-hidden="true"></span>
       <img class="a-pion" src="img/accueil/pion.webp" alt="">
       <ol class="a-etapes" role="list" aria-label="Les sept étapes de l'appli">
@@ -77,13 +77,13 @@
           <div class="a-halte d a-e2"><small>Étape 2</small><h2>Reprise de l'an dernier</h2><p>Les chiffres de votre dernière déclaration, pour repartir sur de bonnes bases.</p><p class="a-clin">Même le classeur qui dort debout finit par se ranger.</p></div>
         </li>
         <li role="listitem">
-          <div class="a-halte g a-e3"><small>Étape 3</small><h2>Recettes et dépenses</h2><p>Chaque loyer et chaque facture, rangés dans la bonne catégorie.</p><p class="a-clin">Même la facture froissée au fond d'une poche a sa place.</p></div>
+          <div class="a-halte g a-e3"><small>Étape 3</small><h2>Biens amortis</h2><p>Le logement, les meubles et les travaux, déduits sur plusieurs années.</p><p class="a-clin">Un canapé s'use. Celui-ci vient de le prouver.</p></div>
         </li>
         <li role="listitem">
           <div class="a-halte d a-e4"><small>Étape 4</small><h2>L'emprunt</h2><p>Les intérêts et l'assurance, d'après votre tableau d'amortissement.</p><p class="a-clin">Chaque année, la marche est un peu moins haute.</p></div>
         </li>
         <li role="listitem">
-          <div class="a-halte g a-e5"><small>Étape 5</small><h2>Biens amortis</h2><p>Le logement, les meubles et les travaux, déduits sur plusieurs années.</p><p class="a-clin">Un canapé s'use. Celui-ci vient de le prouver.</p></div>
+          <div class="a-halte g a-e5"><small>Étape 5</small><h2>Recettes et dépenses</h2><p>Loyers et factures, rangés par catégorie.</p><p class="a-clin">Même la facture froissée au fond d'une poche a sa place.</p></div>
         </li>
         <li role="listitem">
           <div class="a-halte d a-e6"><small>Étape 6</small><h2>Vérifications</h2><p>L'appli repère ce qui manque ou ce qui cloche avant de déclarer.</p><p class="a-clin">Mieux vaut que ce soit elle qui le voie.</p></div>
@@ -145,9 +145,9 @@
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Qu'est-ce que le LMNP au réel ?</strong></li>
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 1 : votre bien</strong></li>
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 2 : reprendre l'an dernier</strong></li>
-        <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 3 : saisir loyers et dépenses</strong></li>
+        <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 3 : l'amortissement</strong></li>
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 4 : l'emprunt</strong></li>
-        <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 5 : l'amortissement</strong></li>
+        <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 5 : saisir loyers et dépenses</strong></li>
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 6 : les vérifications</strong></li>
         <li><span class="s-duree">Bientôt</span><span class="s-lecture" aria-hidden="true"></span><strong>Étape 7 : recopier sur impots.gouv.fr</strong></li>
       </ul>

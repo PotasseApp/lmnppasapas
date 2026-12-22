@@ -37,9 +37,9 @@
       "inLanguage": "fr-FR",
       "description": "Faites vous-même la comptabilité et la déclaration de votre location meublée au réel (LMNP), en sept étapes. Tous les calculs se font dans votre navigateur : vos chiffres ne quittent jamais votre ordinateur. Essai gratuit ; 39 € par déclaration pour accéder à la liasse.",
       "featureList": [
-        "Saisie des recettes et des dépenses, rangées par catégorie, et import du relevé bancaire (CSV, OFX)",
-        "Intérêts et assurance d'emprunt d'après le tableau d'amortissement de la banque",
         "Amortissement du logement par composants, des meubles et des travaux",
+        "Intérêts et assurance d'emprunt d'après le tableau d'amortissement de la banque",
+        "Saisie des recettes et des dépenses, rangées par catégorie, et import du relevé bancaire (CSV, OFX)",
         "Vérifications avant déclaration",
         "Liasse 2031 et 2033-A à 2033-G, case par case, et montants de la 2042-C-PRO",
         "Fichier des écritures comptables (FEC)",

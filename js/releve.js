@@ -1,4 +1,4 @@
-// Étape 3 : import d'un relevé de compte bancaire (fichier CSV ou OFX de la banque, ou copier-coller de son site).
+// Étape 5 : import d'un relevé de compte bancaire (fichier CSV ou OFX de la banque, ou copier-coller de son site).
 //
 // Principe, comme pour le tableau d'emprunt : rien n'est écrit en silence.
 //   1. lireReleve() lit les opérations (date, libellé, montant signé : + crédit, − débit).
@@ -276,7 +276,7 @@ const REGLES = [
   { sens: -1, re: /\b(PNO|PROPRIETAIRE NON OCCUPANT)\b/, cat: 'pno' },
   { sens: -1, re: /\bTAXE FONCIERE|\bTAXES FONCIERES|\bIMPOT FONCIER/, cat: 'taxe_fonciere' },
   { sens: -1, re: /\bCFE\b|COTISATION FONCIERE/, cat: 'cfe' },
-  { sens: -1, re: /\bNOTAIRE|\bNOTARIAL/, cat: '', note: 'Frais de notaire : liés à l\'achat du bien, ils s\'ajoutent en général à sa valeur (étape 5) ; à classer avec votre comptable si besoin.' },
+  { sens: -1, re: /\bNOTAIRE|\bNOTARIAL/, cat: '', note: 'Frais de notaire : liés à l\'achat du bien, ils s\'ajoutent en général à sa valeur (étape 3) ; à classer avec votre comptable si besoin.' },
   { sens: -1, re: /\b(AGENCE|GESTION LOCATIVE|HONORAIRES|ADMINISTRATEUR DE BIENS)\b/, cat: 'honoraires' },
   { sens: -1, re: /\b(FRAIS|COTISATION CARTE|COTISATION COMPTE|COTIS\.? CARTE|COMMISSION|AGIOS|TENUE DE COMPTE|OFFRE GROUPEE|PACKAGE)\b/, cat: 'banque' },
   { sens: 0, re: /\b(DEPOT DE GARANTIE|CAUTION)\b/, cat: 'depot_garantie' },
@@ -393,7 +393,7 @@ export function analyserReleve(lecture, dossier) {
     if (ech || (o.montant < 0 && RE_EMPRUNT.test(L))) {
       if (ech) echPrises.add(ech.i);
       o.statut = 'emprunt';
-      o.note = ech ? `Égale à l'échéance de ${MOIS[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : 'Libellé d\'emprunt, mais montant différent des échéances de l\'étape 4 : vérifiez l\'étape 4. Si ce n\'est pas une échéance, choisissez sa catégorie.';
+      o.note = ech ? `Égale à l'échéance de ${MOIS[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? 'Libellé d\'emprunt, mais montant différent des échéances de l\'étape 4 : vérifiez l\'étape 4.' : 'Libellé d\'emprunt, mais aucune échéance n\'est saisie à l\'étape 4 : remplissez-la.') + ' Si ce n\'est pas une échéance, choisissez sa catégorie.';
       if (!ech) o.alerte = true;
       continue;
     }
@@ -401,7 +401,7 @@ export function analyserReleve(lecture, dossier) {
     const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts(-o.montant) && Math.abs(e.i - mo) <= 1);
     if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
     if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
-    else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? 'Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l\'étape 5).' : 'Achat : petit équipement ou entretien ?';
+    else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? 'Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l\'étape 3).' : 'Achat : petit équipement ou entretien ?';
     const vide = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || (o.categorie === 'loyers+charges' && l.categorie === 'loyers')));
     if (vide) { o.note = `${o.note ? o.note + ' ' : ''}Le journal a une ligne sans montant proche (« ${vide.libelle} » du ${vide.date.split('-').reverse().join('/')}) : complétez-la plutôt que d'importer, ou supprimez-la après.`; o.ligneVide = true; }
   }
@@ -414,7 +414,7 @@ export function analyserReleve(lecture, dossier) {
   else if (!nAnnee) dire('erreur', `Aucune opération en ${annee} dans ce relevé.`);
   else dire('ok', `${nAnnee} opération${nAnnee > 1 ? 's' : ''} en ${annee}.`);
   if (n('deja')) dire('ok', `${n('deja')} déjà dans le journal (même montant, à moins de ${ECART_JOURS} jours) : non importée${n('deja') > 1 ? 's' : ''}.`);
-  if (n('emprunt')) dire(lignes.some((o) => o.alerte) ? 'avertissement' : 'info', `${n('emprunt')} échéance${n('emprunt') > 1 ? 's' : ''} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes.some((o) => o.alerte) ? ' Certaines ne correspondent à aucune échéance de l\'étape 4 : vérifiez-la.' : ''}`);
+  if (n('emprunt')) dire(lignes.some((o) => o.alerte) ? 'avertissement' : 'info', `${n('emprunt')} échéance${n('emprunt') > 1 ? 's' : ''} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes.some((o) => o.alerte) ? (echeances.length ? ' Certaines ne correspondent à aucune échéance de l\'étape 4 : vérifiez-la.' : ' Aucune échéance n\'est saisie à l\'étape 4 : remplissez-la.') : ''}`);
   if (n('resume')) dire('avertissement', `${n('resume')} ligne${n('resume') > 1 ? 's' : ''} datée${n('resume') > 1 ? 's' : ''} qui commence${n('resume') > 1 ? 'nt' : ''} par « Solde », « Total » ou « Report » : non importée${n('resume') > 1 ? 's' : ''}, sauf si vous choisissez une catégorie (vérifiez que ce n'est pas une vraie opération).`);
   const douteux = lignes.filter((o) => o.douteux).length;
   if (douteux) dire('avertissement', `${douteux} opération${douteux > 1 ? 's' : ''} rapprochée${douteux > 1 ? 's' : ''} d'une ligne du journal d'une autre catégorie : vérifiez que c'est la même opération.`);

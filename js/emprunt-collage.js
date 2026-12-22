@@ -744,7 +744,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   // ---- Frais : compris dans l'échéance mais non repris ici.
   if (kc('autre') >= 0) {
     const frais = c2(N.reduce((s, l) => s + autres(l), 0));
-    if (frais > 0) dire('avertissement', `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 3 (frais bancaires).`);
+    if (frais > 0) dire('avertissement', `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (frais bancaires).`);
   }
 
   // ---- Lignes ignorées : toujours dites.

@@ -79,11 +79,11 @@ test('les soldes retombent sur la liasse, case par case', () => {
   assert.equal(f.soldes['411000'] / 100, 650);
 });
 
-test('ce qui n\'est pas une écriture de banque est dit : achat (étape 5), dépôt (bilan)', () => {
+test('ce qui n\'est pas une écriture de banque est dit : achat (étape 3), dépôt (bilan)', () => {
   const f = genererFEC(dossier());
   assert.ok(f.avertissements.some((x) => /achat amortissable/.test(x)));
   assert.ok(f.avertissements.some((x) => /dépôt de garantie/.test(x)));
-  // Le canapé est passé une seule fois, depuis l'étape 5.
+  // Le canapé est passé une seule fois, depuis l'étape 3.
   assert.equal(f.ecritures.filter((e) => /Canap/.test(e.lib)).length, 1);
 });
 

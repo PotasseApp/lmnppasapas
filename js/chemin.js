@@ -30,7 +30,7 @@ const MARCHES_LARGES = [
 const LARGE = typeof matchMedia === 'function' ? matchMedia('(min-width: 1180px)') : { matches: false };
 const lesMarches = () => (LARGE.matches ? MARCHES_LARGES : MARCHES);
 const PALIERS = MARCHES.map((m, i) => (m[2] ? i : -1)).filter((i) => i >= 0);
-// pour chaque scène : images d'arrivée, images du clin d'œil, attente entre deux clins d'œil (ms)
+// pour chaque dessin (scene-1.bin, scene-2.bin…) : images d'arrivée, images du clin d'œil, attente entre deux clins d'œil (ms)
 const SCENES = [[24, 0, Infinity], [28, 18, 1500], [28, 0, Infinity], [34, 14, 1800], [28, 22, 1500], [22, 18, 1700], [34, 24, 0]];
 const IMAGES_PAR_SECONDE = 14;
 const LARGEUR = 551, HAUTEUR = 632;
@@ -65,30 +65,31 @@ function demarrer(carte) {
   document.documentElement.classList.add('a-anime');   // les textes n'apparaissent un à un que si ce script tourne
 
   // ---- scènes
-  const scenes = [...carte.querySelectorAll('.a-palier')].map((toile, i) => ({
-    i, toile, dessin: toile.getContext('2d'), images: null, affichee: -1, voulue: -1, demandee: false,
-    etat: 'attend', depuis: 0, arrivee: SCENES[i][0], clin: SCENES[i][1], pause: SCENES[i][2],
-  }));
+  // Le numéro du dessin est écrit dans la page (data-dessin), à côté du texte de l'étape : les deux changent toujours ensemble.
+  const scenes = [...carte.querySelectorAll('.a-palier')].map((toile, i) => {
+    const lu = Number(toile.dataset.dessin), n = SCENES[lu - 1] ? lu : i + 1, [arrivee, clin, pause] = SCENES[n - 1];
+    return { i, n, toile, dessin: toile.getContext('2d'), images: null, affichee: -1, voulue: -1, demandee: false, etat: 'attend', depuis: 0, arrivee, clin, pause };
+  });
   function dessiner(s, n) {
     if (!s.images || !s.images[n] || s.voulue === n) return;
     s.voulue = n;
     createImageBitmap(s.images[n]).then((b) => {
       if (s.voulue === n) { s.dessin.clearRect(0, 0, LARGEUR, HAUTEUR); s.dessin.drawImage(b, 0, 0); s.affichee = n; }
       b.close();
-    }).catch(() => { console.warn(`Accueil : image ${n} de la scène ${s.i + 1} illisible.`); });
+    }).catch(() => { console.warn(`Accueil : image ${n} de la scène ${s.i + 1} illisible.`); if (s.images) { s.images = null; imageFixe(s); } });
   }
   function imageFixe(s) {
     const im = new Image();
     im.onload = () => { s.dessin.clearRect(0, 0, LARGEUR, HAUTEUR); s.dessin.drawImage(im, 0, 0); };
     im.onerror = () => console.warn(`Accueil : image fixe de la scène ${s.i + 1} introuvable.`);
-    im.src = `img/accueil/fixe-${s.i + 1}.webp`;
+    im.src = `img/accueil/fixe-${s.n}.webp`;
   }
   async function charger(s) {
     if (s.demandee) return;
     s.demandee = true;
     if (econome) return imageFixe(s);
     try {
-      const rep = await fetch(`img/accueil/scene-${s.i + 1}.bin`, { credentials: 'omit', redirect: 'error' });
+      const rep = await fetch(`img/accueil/scene-${s.n}.bin`, { credentials: 'omit', redirect: 'error' });
       if (!rep.ok) throw new Error('scène : réponse ' + rep.status);
       if (Number(rep.headers.get('content-length')) > POIDS_MAX || /text\/html/i.test(rep.headers.get('content-type') || '')) throw new Error('scène : fichier inattendu');
       const images = decouper(await rep.arrayBuffer());

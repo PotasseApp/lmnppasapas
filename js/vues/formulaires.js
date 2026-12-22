@@ -458,8 +458,8 @@ export default {
     return `<div class="m-formulaires">
       <div class="ecran-seul">
         ${entete('Outils', 'Formulaires PDF', "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
-        ${brouillon ? `<div class="etat bloquant" role="alert"><span>${(ctx.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 3 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
-          ${(ctx.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : '<button type="button" class="bouton petit" data-etape="3">Aller à l\'étape 3</button>'}</div>` : ''}
+        ${brouillon ? `<div class="etat bloquant" role="alert"><span>${(ctx.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 5 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
+          ${(ctx.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : '<button type="button" class="bouton petit" data-etape="5">Aller à l\'étape 5</button>'}</div>` : ''}
         ${verrouille ? ctx.blocDeblocage() : `<div class="f-barre">
           <button type="button" class="bouton plein" data-action="formulairesToutImprimer">Tout imprimer / enregistrer en PDF</button>
           <button type="button" class="bouton" data-action="formulairesImprimerUn">Imprimer seulement le ${esc(courant.onglet)}</button>

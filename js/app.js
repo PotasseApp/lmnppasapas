@@ -1,6 +1,6 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { pl } from './mots.js';
-import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { calculer, aUnEmprunt, empruntFait, repriseSaisie, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
@@ -32,9 +32,9 @@ if (encadree) throw new Error('LMNP pas à pas ne s\'affiche pas dans le cadre d
 const ETAPES = [
   { n: 1, titre: 'Votre bien', sous: 'identité, année, foyer' },
   { n: 2, titre: "Reprise de l'an dernier", sous: 'soldes de la liasse N−1' },
-  { n: 3, titre: 'Recettes et dépenses', sous: 'loyers, charges, taxes' },
+  { n: 3, titre: 'Biens amortis', sous: 'logement, meubles, travaux' },
   { n: 4, titre: "L'emprunt", sous: 'intérêts et assurance' },
-  { n: 5, titre: 'Biens amortis', sous: 'logement, meubles, travaux' },
+  { n: 5, titre: 'Recettes et dépenses', sous: 'loyers, charges, taxes' },
   { n: 6, titre: 'Vérifications', sous: 'ce qui manque ou cloche' },
   { n: 7, titre: 'Liasse à recopier', sous: '2031 et 2033, case par case' },
 ];
@@ -50,10 +50,10 @@ function etapeFaite(n, r) {
   const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
   switch (n) {
     case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ouv_ok && (Number(d.reprise.brut) > 0) && nbAlertes(2) === 0;
-    case 3: return d.journal.length > 0 && nbAlertes(3) === 0;
-    case 4: return d.journal.length > 0 && (!(Number(d.reprise.emprunt) > 0) || d.emprunt.mois.every((m) => m.capital !== null && m.capital !== ''));
-    case 5: return d.immos.length > 0 && nbAlertes(5) === 0;
+    case 2: return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
+    case 3: return d.immos.length > 0 && nbAlertes(3) === 0;
+    case 4: return empruntFait(d) && nbAlertes(4) === 0;
+    case 5: return d.journal.length > 0 && nbAlertes(5) === 0;
     case 6: return d.journal.length > 0 && etatDossier(r.controles) !== 'bloquant';
     case 7: return r.liasse.length > 0 && r.liasse.every((l) => d.liasseFaites[cleLiasse(l)]);
     default: return false;
@@ -139,8 +139,8 @@ const anneePrec = () => store.dossier.annee - 1;
 function blocBilanPrincipal() {
   const n = anneePrec(), v = resultat.valeurs;
   if (store.dossier.reprise.premierReel) {
-    return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 5) et votre emprunt.
-      Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.</p>
+    return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 3) et votre emprunt.
+      ${store.dossier.immos.length ? `Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.` : "Saisissez ici les soldes ci-dessous. Le reste se calculera quand vous aurez ajouté vos biens. Rien à saisir ? Passez à l'étape 3."}</p>
       ${champR('emprunt', "Capital restant dû de l'emprunt au 1er janvier", "Tableau d'amortissement de la banque.")}`;
   }
   return `${champR('brut', 'Valeur des biens (brut)', `Liasse ${n}, 2033-A, case 028 (colonne 1).`)}
@@ -188,7 +188,8 @@ function blocSuivis() {
 }
 
 function etatOuverture() {
-  const v = resultat.valeurs;
+  const v = resultat.valeurs, d = store.dossier;
+  if (d.reprise.premierReel && !d.immos.length) return '';   // rien à équilibrer tant que les biens (étape 3) ne sont pas saisis
   return `<div class="etat ${v.ouv_ok ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : v.ouv_ok ? `Bilan d’ouverture équilibré, à ${euros(Math.abs(v.ecart_ouv))} près : l’arrondi de la liasse précédente est absorbé dans le capital.` : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
 }
 
@@ -201,7 +202,7 @@ function vueReprise() {
   <section class="carte"><div class="carte-tete"><h2>Ce qui se reporte d'une année sur l'autre</h2></div><div class="carte-corps champs">${blocSuivis()}</div></section>` + navigation();
 }
 
-// ---- étape 3
+// ---- étape 5
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
   const SEUILS = regles(d.annee).seuils;   // seuils du millésime de l'année du dossier (js/millesimes)
@@ -257,13 +258,13 @@ function vueEmprunt() {
     const c = (k, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS[i]}" data-nombre data-bind="emprunt.mois.${i}.${k}" value="${esc(nombrePourSaisie(m[k]))}"></td>`;
     return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${c('assurance', 'Assurance emprunteur')}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join('');
-  return entete("L'emprunt", "Recopiez chaque mois la ligne du tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
+  return entete("L'emprunt", "Recopiez une fois, pour toute l'année, le tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
-    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
+    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).${aUnEmprunt(d) ? '' : ' Pas de prêt ? Passez à la suite.'}</p>
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain.</p>
+  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain. À la main : pas de capital remboursé un mois ? Écrivez 0.</p>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
@@ -272,7 +273,7 @@ function vueEmprunt() {
   </div></section>` + navigation();
 }
 
-// ---- étape 5
+// ---- étape 3
 function vueImmos() {
   const d = store.dossier;
   const immos = calculerImmos(d);
@@ -302,6 +303,7 @@ function vueImmos() {
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
   <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement. Ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix. Vous pouvez aussi les déduire en charges, mais seulement l'année de l'achat. Si vous avez acheté avant votre passage au réel, ajoutez-les au prix.</p>
+  <p class="aide"><strong>Bien acheté en ${d.annee} :</strong> ajoutez-le ici, puis notez l'achat à l'étape 5 (« Gros achat »). L'appli vérifie que les deux montants sont égaux.</p>
   <p class="aide">Si un bien est jeté, donné ou vendu, ne le supprimez pas. Indiquez sa date de sortie, et son prix s'il est vendu : la liasse doit montrer cette sortie (2033-C). L'appli ne gère pas encore les ventes.</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
@@ -482,19 +484,21 @@ function telechargerFEC() {
   dire(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, 'encart');
 }
 
-const VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueControles, vueLiasse];
+const VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
 
 // ---------------------------------------------------------------- vidéo de l'étape (colonne de droite)
 const VIDEOS = {
-  1: 'votre bien', 2: "reprendre l'an dernier", 3: 'saisir loyers et dépenses', 4: "l'emprunt",
-  5: "l'amortissement", 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
+  1: 'votre bien', 2: "reprendre l'an dernier", 3: "l'amortissement", 4: "l'emprunt",
+  5: 'saisir loyers et dépenses', 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
 };
 export const blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (bientôt)"><span class="video-duree">Bientôt</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3></div>`;
 
 function rendreAside() {
-  const verif = etape === 3 ? [] : resultat.controles.filter((c) => c.etape === etape && c.niveau !== 'ok');
+  // Étape 5 : seulement les alertes, avec leur explication (les points « à vérifier » du journal se relisent à l'étape 6).
+  const journal = etape === 5, biens = etape === 3;
+  const verif = resultat.controles.filter((c) => c.etape === etape && (journal ? c.niveau === 'alerte' : c.niveau !== 'ok'));
   $('#aside').innerHTML = blocVideo(etape)
-    + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join('<br>')}</p></div>` : '');
+    + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || (biens && c.niveau === 'alerte') ? `${c.titre}. ${c.detail}` : c.titre)).join('<br>')}</p></div>` : '');
 }
 
 // ---------------------------------------------------------------- fil d'étapes
@@ -711,7 +715,7 @@ function allerA(n) {
 }
 
 // ---------------------------------------------------------------- événements
-// Filtres du journal (étape 3) : ils ne touchent pas au dossier, seulement à l'affichage.
+// Filtres du journal (étape 5) : ils ne touchent pas au dossier, seulement à l'affichage.
 const CHAMPS_FILTRE = { 'f-rech': 'texte', 'f-type': 'type', 'f-mois': 'mois', 'f-justif': 'justif' };
 function majFiltre(e) {
   const cle = CHAMPS_FILTRE[e.target.id];
@@ -1062,7 +1066,7 @@ $('#dlg-reprise').addEventListener('click', (e) => {
   if (b.dataset.reprise === 'fin') {
     dlg.close();
     allerA(3);
-    toast(`Liasse ${store.dossier.annee - 1} reprise. Vous pouvez saisir les loyers et dépenses de ${store.dossier.annee}.`);
+    toast(`Liasse ${store.dossier.annee - 1} reprise. Relisez vos biens et ajoutez ceux achetés en ${store.dossier.annee}.`);
     return;
   }
   rendreReprise();
@@ -1231,5 +1235,5 @@ $('#dlg-zero').addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'zero-retour') { pasZero = Math.max(0, pasZero - 1); montrerZero(); }
   if (b.id === 'zero-suivant') { pasZero = Math.min(2, pasZero + 1); montrerZero(); }
-  if (b.id === 'zero-fin') { $('#dlg-zero').close(); allerA(5); }
+  if (b.id === 'zero-fin') { $('#dlg-zero').close(); allerA(2); }
 });

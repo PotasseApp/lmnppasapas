@@ -103,7 +103,7 @@ export default {
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi ces réglages ?</h3><p>Vous les saisissez une fois. Le nom, l'adresse et le SIRET figurent en tête de la liasse. Le loyer, les charges et le jour de paiement servent à créer les loyers de l'année sans les retaper.</p></div>
     <div class="encart"><h3>Forfait ou provision ?</h3><p>Avec un forfait, le locataire paie un montant fixe, sans régularisation. Avec une provision, vous comparez chaque année avec les vraies dépenses et vous régularisez.</p></div>
-    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 3.</p></div>`;
+    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 5.</p></div>`;
   },
 
   onChange(el, ctx) {

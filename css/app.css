@@ -383,7 +383,7 @@ h1 { position: relative; }
 .bulle-btn:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
 .champ-tete { align-items: center; }
 
-/* Titre avec un bouton à droite (étape 3 : « + Nouvelle ligne » en haut). */
+/* Titre avec un bouton à droite (étape 5 : « + Nouvelle ligne » en haut). */
 .titre-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .titre-ligne > div { flex: 1 1 320px; }
 
@@ -555,7 +555,7 @@ html.cadre-inconnu body { display: none !important; }
 #emp-valider:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 600px) { .emp-c { grid-template-columns: 1fr; gap: 4px; } .emp-c .niveau { justify-self: start; } }
 
-/* ---- Étape 3 : import du relevé bancaire */
+/* ---- Étape 5 : import du relevé bancaire */
 .dlg-releve { width: min(1100px, calc(100vw - 32px)); }
 .entete-actions { display: inline-flex; flex-wrap: wrap; gap: 10px; }
 .rel-ou { margin-top: 16px; }

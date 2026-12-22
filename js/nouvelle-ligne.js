@@ -112,7 +112,7 @@ function rendre(ctx) {
     ${recap}
     ${periode}
     ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}
-    ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : ajoutez-le aussi à l\'étape 5 « Biens amortis ».</p>' : ''}
+    ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : il doit aussi figurer à l\'étape 3, « Biens amortis ».</p>' : ''}
     <div class="nl-deux">
       <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date de la facture'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
       <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" autocomplete="off" maxlength="14" required></div>
@@ -120,7 +120,7 @@ function rendre(ctx) {
     ${champMois(ctx)}
     ${champLogement(ctx)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
-    <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 3 pour ranger la facture dans votre dossier de justificatifs.</p>
+    <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 5 pour ranger la facture dans votre dossier de justificatifs.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
@@ -223,11 +223,14 @@ export function ouvrirNouvelleLigne(ctx) {
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
       ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx),
-        // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 3 suffit.
+        // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') && etat.mois !== String(etat.date).slice(0, 7) ? { mois: etat.mois } : {}) });
       dlg.close();
-      ctx.toast('Ligne ajoutée au journal.');
       ctx.changer();
+      // Achat amortissable sans son bien : on propose d'aller l'ajouter tout de suite, sinon il serait facile à oublier.
+      const aVoir = etat.categorie === 'achat_amortissable' && ctx.resultat.controles.some((c) => c.titre === 'Achats amortissables reportés' && c.niveau === 'alerte' && c.etape === 3);
+      if (aVoir) ctx.toast(ctx.resultat.valeurs.acq > 0 ? 'Ligne ajoutée. Vérifiez vos biens à l\'étape 3 : le total des achats de l\'année n\'est pas le même.' : 'Ligne ajoutée. Il reste à ajouter le bien à l\'étape 3.', { action: { libelle: 'Ouvrir l\'étape 3', fn: () => ctx.aller(3) } });
+      else ctx.toast('Ligne ajoutée au journal.');
     });
   }
   // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.

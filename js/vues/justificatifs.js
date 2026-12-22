@@ -67,7 +67,7 @@ function listeLignes(ctx) {
     const texte = [l.libelle, nomCat(l.categorie), dateFr(l.date), l.date, montant(l.montant), l.remarque].join(' ').toLowerCase();
     return texte.includes(q);
   });
-  if (!d.journal.length) return '<p class="vide">Le journal est vide. Saisissez d’abord vos lignes à l’étape 3.</p>';
+  if (!d.journal.length) return '<p class="vide">Le journal est vide. Saisissez d’abord vos lignes à l’étape 5.</p>';
   if (!lignes.length) return '<p class="vide">Aucune ligne ne correspond à votre recherche.</p>';
   return `<ul class="j-lignes" aria-label="Lignes du journal">${lignes.map((l) => {
     const id = 'jc-' + esc(l.id);
@@ -329,7 +329,7 @@ export default {
       ctx.rendre();
       document.getElementById('j-titre-joindre')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     },
-    // Depuis le journal (étape 3) : bouton data-action="j-preparer" data-ligne="<id>"
+    // Depuis le journal (étape 5) : bouton data-action="j-preparer" data-ligne="<id>"
     'j-preparer': (b, ctx) => {
       const id = b.dataset.ligne;
       if (id) { etat.coches.add(id); etat.sansSeulement = false; }
