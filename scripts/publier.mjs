@@ -116,6 +116,14 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
     avertissements.push("VERSION D'ESSAI du paiement : à déposer sur un site d'essai protégé par un mot de passe, jamais sur le site public.");
   }
 
+  // « Renoncer au contrat ici » en bas de chaque page du site, dès que la vente est ouverte (code de la consommation, L221-21).
+  const adresseVente = essai ? licence : (VENTE.ouverte ? VENTE.adresse : '');
+  for (const p of ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'mentions-legales.html']) {
+    const t = aCopier.get(p).toString('utf8');
+    if (t.split('<!-- lmnp:renoncer -->').length !== 2) throw new Error(`${p} : marqueur « lmnp:renoncer » introuvable.`);
+    if (adresseVente) aCopier.set(p, Buffer.from(t.replace('<!-- lmnp:renoncer -->', () => ` · <a href="${adresseVente}/renoncer.php" rel="noopener noreferrer">Renoncer au contrat ici</a>`)));
+  }
+
   // security.txt : publié seulement une fois complété (RFC 9116 : Contact et Expires obligatoires).
   const sec = fs.readFileSync(path.join(racine, '.well-known/security.txt'), 'utf8');
   if (/A-COMPLETER/.test(sec)) avertissements.push('.well-known/security.txt contient encore « A-COMPLETER » : il n\'est PAS publié. Complétez Contact et Expires.');

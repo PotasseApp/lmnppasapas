@@ -388,13 +388,13 @@ test('rétractation en ligne : relecture, accusé daté, vendeur prévenu, rien 
   const accuse = mails().find((x) => x.startsWith('À : renonce@exemple.fr') && x.includes('Accusé de réception'));
   assert.ok(accuse.includes(no) && accuse.includes('Option Quittances') && /heure de Paris/.test(accuse));
   const vendeur = mails().find((x) => x.startsWith('À : alerte@exemple.fr') && x.includes(no));
-  assert.ok(vendeur.includes(id) && /MOINS de 14 jours/.test(vendeur) && vendeur.includes('php annuler.php'));
+  assert.ok(vendeur.includes(id) && /DEMANDE DANS LE DÉLAI/.test(vendeur) && vendeur.includes(`php annuler.php ${id} quittances`));
   // Accusé qui n'était pas parti : renvoyé par la tâche planifiée, une seule fois.
   { const l = JSON.parse(fs.readFileSync(f)); l[no].accuse_le = null; fs.writeFileSync(f, JSON.stringify(l)); }
   const accuses = () => mails().filter((x) => x.startsWith('À : renonce@exemple.fr') && x.includes('Accusé de réception')).length;
   assert.equal(accuses(), 1); cli('rattrapage.php'); cli('rattrapage.php'); assert.equal(accuses(), 2);
   // Adresse inconnue : même page, au numéro et à l'heure près. Rien n'est remboursé tout seul.
-  const neutre = (h, mail) => h.replaceAll(mail, 'M').replace(/<strong>[0-9A-F]{8}<\/strong>/, 'N').replace(/\d\d:\d\d:\d\d/, 'H');
+  const neutre = (h, mail) => h.replaceAll(mail, 'M').replace(/<strong>R[0-9A-F]{8}<\/strong>/, 'N').replace(/\d\d:\d\d:\d\d/, 'H');
   const inconnu = await (await post('/renoncer.php', { ...champs, mail: 'jamais@exemple.fr', etape: 'confirmer' })).text();
   assert.equal(neutre(inconnu, 'jamais@exemple.fr'), neutre(fin, 'renonce@exemple.fr'));
   assert.equal(commandes()[id].etat, 'paye');
@@ -402,8 +402,15 @@ test('rétractation en ligne : relecture, accusé daté, vendeur prévenu, rien 
   assert.equal((await post('/renoncer.php', { ...champs, etape: 'confirmer' }, { Origin: 'https://ailleurs.example' })).status, 403);
   const piege = await (await post('/renoncer.php', { ...champs, nom: '<img src=x onerror=alert(1)>\r\nBcc: a@b.fr', etape: 'relire' })).text();
   assert.doesNotMatch(piege, /<img/); assert.doesNotMatch(piege, /\nBcc/);
-  let dernier; for (let i = 0; i < 4; i++) dernier = await post('/renoncer.php', { ...champs, etape: 'confirmer' });
+  for (const nom of ['Payez sur https://pirate.example/x', 'allez sur pirate.example', 'www.pirate.fr', '4 rue']) assert.match(await (await post('/renoncer.php', { ...champs, nom, etape: 'confirmer' })).text(), /seulement votre nom/, nom);
+  assert.match(await (await post('/renoncer.php', { ...champs, nom: 'É'.repeat(150), etape: 'relire' })).text(), /Confirmer la rétractation/);
+  // La même demande renvoyée garde son numéro ; une avalanche ne coupe que la connexion qui la lance.
+  sansLimites();
+  assert.ok((await (await post('/renoncer.php', { ...champs, etape: 'confirmer' })).text()).includes(no));
+  let dernier; for (let i = 0; i < 10; i++) dernier = await post('/renoncer.php', { ...champs, ref: 'X' + i, etape: 'confirmer' });
   assert.equal(dernier.status, 429); assert.match(await dernier.text(), /pas enregistrée/);
+  const l = JSON.parse(fs.readFileSync(f)); assert.ok(l[Object.keys(l).find((k) => l[k].ref === 'X8')], 'au-delà de 3 mails par heure, la demande reste enregistrée');
+  assert.ok(accuses() <= 5, 'mais les mails sont limités');
 });
 
 test('remboursement : le code est annulé, le produit gardé reçoit un nouveau code', o, async () => {
@@ -432,6 +439,45 @@ test('remboursement : le code est annulé, le produit gardé reçoit un nouveau 
   assert.equal(cli('annuler.php', [id]).status, 0);
   assert.equal(commandes()[id].etat, 'rembourse');
   assert.equal(cli('annuler.php', ['--liste']).stdout.match(/[a-f0-9]{12}/g).length, annules.length + 1);
+});
+
+test('messagerie en panne pendant une rétractation : accusé et message au vendeur partent plus tard, une fois', o, async () => {
+  sansLimites();
+  const d = path.join(T, 'donnees/mails');
+  cli('rattrapage.php'); sansLimites();
+  fs.renameSync(d, d + '-ok'); fs.writeFileSync(d, '');
+  try { assert.match(await (await post('/renoncer.php', { nom: 'Alex Panne', mail: 'panne@exemple.fr', p: 'declaration', etape: 'confirmer' })).text(), /partira un peu plus tard/); } finally { fs.rmSync(d); fs.renameSync(d + '-ok', d); }
+  const de = (a, x) => mails().filter((t) => t.startsWith(`À : ${a}`) && t.includes(x)).length;
+  assert.equal(de('alerte@exemple.fr', 'Alex Panne') + de('panne@exemple.fr', 'Accusé'), 0);
+  for (let i = 0; i < 3; i++) cli('rattrapage.php');
+  assert.equal(de('alerte@exemple.fr', 'Alex Panne'), 1); assert.equal(de('panne@exemple.fr', 'Accusé'), 1);
+});
+
+test('renoncé avant le code : pas de code délivré ; clé illisible : annuler ne change rien', o, async () => {
+  const { p, id } = await commander('avant@exemple.fr', 2015);
+  const ref = await reference(S1, 2015);
+  await post('/renoncer.php', { nom: 'Alex Avant', mail: 'avant@exemple.fr', ref: 'mauvaise', p: 'declaration', etape: 'confirmer' });
+  assert.equal(commandes()[id].renonce_le, undefined, 'sans la bonne référence, un tiers ne bloque rien');
+  await post('/renoncer.php', { nom: 'Alex Avant', mail: 'avant@exemple.fr', ref: ref.match(/.{4}/g).join('-'), p: 'declaration', etape: 'confirmer' });
+  etatPaiement(p, { etat: 'paye' }); await notifier(p);
+  assert.equal(commandes()[id].code, null); assert.equal(commandes()[id].etat, 'renonce');
+  assert.equal(cli('annuler.php', [id]).status, 0); assert.equal(commandes()[id].etat, 'rembourse');
+  assert.match(cli('annuler.php', [id]).stdout, /déjà remboursée/);
+  const x = await commander('cle2@exemple.fr', 2015, S1, 'declaration,quittances');
+  etatPaiement(x.p, { etat: 'paye' }); await notifier(x.p);
+  const avant = JSON.stringify(commandes()[x.id]), cleF = path.join(T, 'donnees/cle.pem');
+  fs.renameSync(cleF, cleF + '.x');
+  try { assert.notEqual(cli('annuler.php', [x.id, 'quittances']).status, 0); } finally { fs.renameSync(cleF + '.x', cleF); }
+  assert.equal(JSON.stringify(commandes()[x.id]), avant, 'l’ancien code n’est pas annulé si le nouveau n’existe pas');
+  // Deux annulations en même temps : tout est remboursé, et aucun code non annulé ne reste.
+  await Promise.all(['quittances', 'declaration'].map((q) => new Promise((fin) => spawn('php', [path.join(DIR, 'annuler.php'), x.id, q], { env: { ...process.env, LMNP_LICENCE_CONFIG: CONFIG }, stdio: 'ignore' }).on('close', fin))));
+  const n = commandes()[x.id];
+  assert.equal(n.etat, 'rembourse'); assert.ok(n.annules.includes(JSON.parse(Buffer.from(n.code.split('.')[1], 'base64url')).i));
+  // Remboursement total signalé par le prestataire : code annulé et acheteur prévenu.
+  const z = await commander('total@exemple.fr', 2015);
+  etatPaiement(z.p, { etat: 'paye' }); await notifier(z.p); etatPaiement(z.p, { etat: 'rembourse' }); await notifier(z.p); await notifier(z.p);
+  assert.equal(commandes()[z.id].annules.length, 1);
+  assert.equal(mails().filter((t) => t.startsWith('À : total@exemple.fr') && t.includes('Votre remboursement')).length, 1);
 });
 
 test('mail de confirmation : code, reçu, accord, lien de rétractation, conditions acceptées jointes', o, async () => {

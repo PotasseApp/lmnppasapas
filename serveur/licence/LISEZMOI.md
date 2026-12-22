@@ -28,6 +28,7 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 | `payer.php`, `retour.php`, `notification.php`, `perdu.php` | les pages publiques |
 | `renoncer.php` | « Renoncer au contrat ici » : rétractation en ligne, avec accusé de réception daté |
 | `annuler.php` | après un remboursement : annule le code, renvoie un code pour ce qui reste payé |
+| `retractations.php` | enregistrement des rétractations, accusés, messages au vendeur, calcul du délai |
 | `courrier.php` | mails (texte, mise en page, pièce jointe) et envoi par une boîte du domaine |
 | `conditions.pdf` | conditions jointes au mail, fabriquées par `scripts/conditions-pdf.mjs` |
 | `simulateur.php`, `prestataires/simule.php` | faux paiement, pour les essais ; refusé en production |
@@ -95,11 +96,14 @@ de passe réservé à ce service ; serveur `mail.infomaniak.com`, port 465. La f
 est désactivée par défaut et limitée. Un mail qui ne part pas est réessayé par `rattrapage.php`, et le vendeur est prévenu.
 
 ## Rétractation et remboursement
-1. L'acheteur passe par `renoncer.php`. Il reçoit l'accusé, le vendeur reçoit la demande avec l'achat concerné et son âge.
+1. L'acheteur passe par `renoncer.php`. Il reçoit l'accusé ; le vendeur reçoit la demande, l'achat concerné, le dernier jour du
+   délai et la commande à lancer. Une demande est toujours enregistrée ; un mail en panne est réessayé par `rattrapage.php`.
 2. Si le droit est ouvert : rembourser chez le prestataire, sous 14 jours.
-3. `php annuler.php COMMANDE quittances` (ou sans produit pour tout) : l'acheteur est prévenu, un nouveau code part pour ce qu'il garde.
+3. `php annuler.php COMMANDE quittances` (ou sans produit pour tout) : l'acheteur est prévenu, un nouveau code part pour ce qu'il
+   garde. Un remboursement total signalé par le prestataire fait la même chose tout seul.
 4. Recopier la ligne affichée dans `js/licence-cles.js` (`annules`), monter la version et publier : l'ancien code est refusé
    dès que l'acheteur rouvre l'appli avec une connexion.
 
-Données ajoutées : `retractations.json` (nom, adresse mail, référence donnée, produits, dates), `annulations.json` (identifiants
-de codes, sans donnée personnelle), `conditions/` (versions acceptées).
+Données ajoutées : `retractations.json` (nom, adresse mail, référence donnée, produits, dates ; effacé après 5 ans) et
+`conditions/` (versions acceptées). Les identifiants des codes annulés sont dans `commandes.json`, sans donnée personnelle
+dans la liste publiée.

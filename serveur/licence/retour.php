@@ -22,6 +22,7 @@ if ($c['etat'] === 'a_verifier') {
         page('Votre code est prêt', '<p>Votre paiement a été vérifié et votre code envoyé à <strong>' . e($c['mail']) . '</strong>.</p><p><a href="perdu.php">Je ne l\'ai pas reçu</a></p>');
     page_a_verifier($c['mail']);
 }
+if ($c['etat'] === 'renonce') page('Vous avez renoncé à cet achat', '<p>Aucun code n\'est délivré. Si vous avez été débité, vous êtes remboursé sous 14 jours.</p>');
 if ($c['etat'] === 'refuse') page('Le paiement n\'a pas abouti', '<p>Rien n\'a été débité.</p><p><a class="b" href="payer.php?r=' . e($c['reference']) . '&amp;a=' . e($c['annee']) . '&amp;p=' . e(implode(',', produits_de($c))) . '">Réessayer</a></p>');
 $n = min(20, max(0, (int)parametre($_GET, 'n', 2)));
 $suite = 'retour.php?c=' . $id . '&s=' . signer_lien($id) . '&n=' . ($n + 1);

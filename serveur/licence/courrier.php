@@ -112,23 +112,6 @@ function envoyer_blocs(string $a, string $sujet, array $blocs, array $pieces = [
     return envoyer_mail($a, $sujet, mail_texte($blocs), mail_html($sujet, $blocs), $pieces);
 }
 
-function date_exacte(string $iso): string { return date('d/m/Y \à H:i:s', strtotime($iso)) . ' (heure de Paris)'; }
-/** Accusé de réception d'une rétractation : contenu, date et heure. Envoyé une seule fois ; rejoué par rattrapage.php s'il n'est pas parti. */
-function envoyer_accuse(string $no): bool {
-    $r = avec_fichier('retractations.json', fn(array $l) => $l)[$no] ?? null;
-    if (!$r) return false;
-    if (!empty($r['accuse_le'])) return true;
-    $c = config();
-    $ok = envoyer_blocs($r['mail'], 'Accusé de réception de votre rétractation', [
-        ['p', "Bonjour {$r['nom']},"], ['p', 'Nous avons bien reçu votre rétractation le ' . date_exacte($r['le']) . '.'],
-        ['liste', array_values(array_filter(["Numéro de la demande : $no", "Nom : {$r['nom']}", "Adresse mail : {$r['mail']}", $r['ref'] !== '' ? "Commande ou référence : {$r['ref']}" : null, 'Vous renoncez à : ' . noms_produits($r['produits'])]))],
-        ['p', 'Si le remboursement est dû, il est fait au plus tard 14 jours après cette date, avec le moyen de paiement utilisé pour l\'achat. Le code correspondant est alors annulé.'],
-        ['p', 'Votre fichier et vos chiffres restent sur votre ordinateur.'],
-        ['petit', 'Gardez ce mail : c\'est votre preuve.' . (trim((string)$c['vendeur']) !== '' ? "\nVendeur : {$c['vendeur']}" : '')]]);
-    if ($ok) avec_fichier('retractations.json', function (array $l) use ($no) { if (isset($l[$no])) $l[$no]['accuse_le'] = date('c'); return $l; });
-    return $ok;
-}
-
 /** Conditions de vente jointes aux mails : [empreinte, octets], ou null si le fichier manque. Fabriquées par scripts/conditions-pdf.mjs. */
 function conditions_actuelles(): ?array {
     $o = @file_get_contents((config()['conditions'] ?? __DIR__) . '/conditions.pdf');

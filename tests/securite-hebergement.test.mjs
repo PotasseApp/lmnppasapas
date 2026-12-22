@@ -439,3 +439,18 @@ test('publication : refuse de vider un dossier qu\'elle n\'a pas produit', async
   assert.equal(fs.readFileSync(join(sortie, 'photo.txt'), 'utf8'), 'à garder');
   fs.rmSync(sortie, { recursive: true });
 });
+
+test('« Renoncer au contrat ici » : sur chaque page du site dès que la vente est ouverte, nulle part avant', async () => {
+  const { publier } = await import('../scripts/publier.mjs');
+  const os = await import('node:os'), path = await import('node:path'), fsm = await import('node:fs');
+  const d = fsm.mkdtempSync(path.join(os.tmpdir(), 'renoncer-'));
+  try {
+    const pages = ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'mentions-legales.html'];
+    publier({ sortie: path.join(d, 'a') });
+    publier({ sortie: path.join(d, 'b'), essai: 'B' + 'A'.repeat(86), licence: 'https://licence-essai.exemple.fr' });
+    for (const p of pages) {
+      assert.ok(!fsm.readFileSync(path.join(d, 'a', p), 'utf8').includes('/renoncer.php'), p);
+      assert.ok(fsm.readFileSync(path.join(d, 'b', p), 'utf8').includes('href="https://licence-essai.exemple.fr/renoncer.php"'), p);
+    }
+  } finally { fsm.rmSync(d, { recursive: true, force: true }); }
+});

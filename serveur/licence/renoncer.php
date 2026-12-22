@@ -10,7 +10,7 @@ $c = config();
 $envoi = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $s = $envoi ? $_POST : $_GET;
 $propre = fn(string $x) => trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[\p{C}<>]/u', ' ', $x)));
-$nom = $propre(parametre($s, 'nom', 160));
+$nom = $propre(parametre($s, 'nom', 700));
 $mail = trim(parametre($s, 'mail', 254));
 $ref = $propre(parametre($s, 'ref', 60));
 $produits = lire_produits($s['p'] ?? '');
@@ -19,7 +19,9 @@ $champs = '<input type="hidden" name="nom" value="' . e($nom) . '"><input type="
 $erreur = '';
 if ($envoi) {
     if (!origine_ok()) { http_response_code(403); page('Demande refusée', '<p>Rechargez la page et réessayez.</p>'); }
-    if (mb_strlen($nom) < 2) $erreur = 'Indiquez votre nom.';
+    // Le nom et la référence sont repris dans un mail : ni adresse de site, ni message glissé dedans.
+    if (mb_strlen($nom) < 2 || mb_strlen($nom) > 160 || !preg_match("/^[\p{L}\p{M} .,'’()-]+$/u", $nom) || preg_match('/[\p{L}-]{2,}\.[\p{L}]{2,}/u', $nom)) $erreur = 'Indiquez seulement votre nom et votre prénom.';
+    elseif (!preg_match('/^[A-Za-z0-9 #:-]*$/', $ref)) $erreur = 'La référence contient seulement des lettres et des chiffres. Laissez vide si vous ne l\'avez pas.';
     elseif (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que part l\'accusé de réception.';
     elseif (!$produits) $erreur = 'Cochez ce que vous voulez annuler.';
 }
@@ -40,18 +42,10 @@ if (parametre($_POST, 'etape', 10) !== 'confirmer') {
         . '<p>Après le remboursement, le code correspondant est annulé. Votre fichier et vos chiffres restent à vous.</p>'
         . '<form method="post" action="renoncer.php">' . $champs . '<p><button name="etape" value="confirmer">Confirmer la rétractation</button></p><p><button class="discret" name="modifier" value="1">Modifier</button></p></form>');
 }
-if (!limite_ok('renoncer', 5) || !limite_ok('renoncer-mail', 3, strtolower($mail))) { http_response_code(429); page('Trop de demandes', '<p>Votre demande n\'est pas enregistrée. Réessayez dans une heure, ou écrivez à ' . e($c['expediteur']) . '.</p>'); }
-
-$le = date('c');
-$quand = date_exacte($le);
-$no = strtoupper(bin2hex(random_bytes(4)));
-// Ce que le vendeur doit savoir : les achats de cette adresse, leur âge, et si le code et sa confirmation sont partis.
-$achats = [];
-foreach (commandes() as $id => $x) if (strcasecmp((string)$x['mail'], $mail) === 0 && !empty($x['code']) && empty($x['offert']) && array_intersect($produits, produits_de($x))) {
-    $achats[] = "commande $id : " . noms_produits(produits_de($x)) . " {$x['annee']}, payée le " . date('d/m/Y H:i', strtotime($x['paye_le'] ?? $x['cree_le'])) . ', ' . (strtotime($x['paye_le'] ?? $x['cree_le']) > time() - 14 * 86400 ? 'MOINS de 14 jours' : 'plus de 14 jours') . ', confirmation ' . (empty($x['mail_le']) ? 'NON envoyée' : 'envoyée');
-}
-avec_fichier('retractations.json', function (array $l) use ($no, $le, $nom, $mail, $ref, $produits) { $l[$no] = ['le' => $le, 'nom' => $nom, 'mail' => $mail, 'ref' => $ref, 'produits' => $produits, 'accuse_le' => null]; return $l; });
-$parti = envoyer_accuse($no);
-alerter("retractation-$no", "Rétractation $no reçue le $quand.\nNom : $nom\nMail : $mail\nRéférence donnée : " . ($ref ?: 'aucune') . "\nProduits : $quoi\nAccusé de réception : " . ($parti ? 'envoyé' : 'pas encore parti, nouvel essai à chaque passage de rattrapage.php') . "\n\nAchats de cette adresse :\n" . ($achats ? implode("\n", $achats) : 'aucun trouvé : répondre à la personne') . "\n\nÀ faire sous 14 jours si le droit est ouvert : rembourser chez le prestataire, puis php annuler.php COMMANDE " . implode(',', $produits));
-page('Votre rétractation est enregistrée', '<p>Reçue le <strong>' . e($quand) . '</strong>, sous le numéro <strong>' . e($no) . '</strong>.</p><ul><li>' . e($nom) . ', ' . e($mail) . '</li>' . ($ref !== '' ? '<li>Commande ou référence : ' . e($ref) . '</li>' : '') . '<li>Vous renoncez à : <strong>' . e($quoi) . '</strong></li></ul>'
-    . ($parti ? '<p>L\'accusé de réception part à cette adresse. Regardez aussi dans les indésirables.</p>' : '<p class="erreur" role="alert">Le mail d\'accusé de réception n\'a pas pu partir tout de suite : nous réessayons. Votre demande est bien enregistrée, gardez une copie de cette page.</p>'));
+// Limite par connexion seulement : personne ne peut empêcher quelqu'un d'autre d'exercer son droit.
+if (!limite_ok('renoncer', 10)) { http_response_code(429); page('Trop de demandes', '<p>Trop de demandes depuis cette connexion : celle-ci n\'est pas enregistrée. Réessayez dans une heure, ou écrivez à ' . e($c['expediteur']) . '.</p>'); }
+[$no, $r] = enregistrer_retractation($nom, $mail, $ref, $produits);
+$parti = envoyer_accuses($mail);
+prevenir_vendeur();
+page('Votre rétractation est enregistrée', '<p>Reçue le <strong>' . e(date_exacte($r['le'])) . '</strong>, sous le numéro <strong>' . e($no) . '</strong>.</p><ul><li>' . e($nom) . ', ' . e($mail) . '</li>' . ($ref !== '' ? '<li>Commande ou référence : ' . e($ref) . '</li>' : '') . '<li>Vous renoncez à : <strong>' . e($quoi) . '</strong></li></ul>'
+    . ($parti ? '<p>L\'accusé de réception part à cette adresse. Regardez aussi dans les indésirables.</p>' : '<p class="erreur" role="alert">Le mail d\'accusé de réception partira un peu plus tard. Votre demande est bien enregistrée : gardez une copie de cette page.</p>'));
