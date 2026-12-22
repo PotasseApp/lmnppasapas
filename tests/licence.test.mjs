@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { reference, lireReference, afficherReference, nettoyerCode, verifierCode, venteActive, adressePaiement, LONGUEUR_MAX_CODE } from '../js/licence.js';
+import { reference, lireReference, afficherReference, nettoyerCode, verifierCode, venteActive, estPayant, adressePaiement, LONGUEUR_MAX_CODE } from '../js/licence.js';
 import { VENTE } from '../js/licence-cles.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -17,8 +17,8 @@ const signer = async (k, contenu, prefixe = 'LMNP1') => {
   return `${m}.${b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.prive, new TextEncoder().encode(m)))}`;
 };
 const K = await paire(), AUTRE = await paire();
-const vente = { ouverte: true, mode: 'p', prix: 39, adresse: 'https://licence.exemple.fr', cles: [K.publique] };
-const bon = async (x = {}) => ({ v: 1, m: 'p', a: 2026, e: await reference(S1, 2026), d: '2027-02-15', i: 'a1b2c3' , ...x });
+const vente = { ouverte: true, mode: 'p', produits: { declaration: { nom: 'Déclaration', prix: 39 }, quittances: { nom: 'Option Quittances', prix: 12 } }, adresse: 'https://licence.exemple.fr', cles: [K.publique] };
+const bon = async (x = {}) => ({ v: 1, m: 'p', a: 2026, e: await reference(S1, 2026), p: ['declaration'], d: '2027-02-15', i: 'a1b2c3', ...x });
 const verif = (code, o = {}) => verifierCode(code, { siret: S1, annee: 2026, vente, ...o });
 
 test('référence : stable, propre au SIRET et à l’année, espaces du SIRET ignorés', async () => {
@@ -94,8 +94,9 @@ test('clé remplacée : l’ancienne n’est plus acceptée, deux clés peuvent 
 
 test('réglage incomplet : la vente reste fermée et personne n’est bloqué', () => {
   assert.equal(venteActive(vente), true);
-  for (const x of [{ ouverte: false }, { cles: [] }, { cles: null }, { cles: ['abc'] }, { cles: [K.publique, ''] }, { mode: 'x' }, { adresse: '' }, { adresse: 'http://licence.exemple.fr' }, { adresse: 'javascript:alert(1)' }]) assert.equal(venteActive({ ...vente, ...x }), false);
-  assert.equal(adressePaiement(vente, 'A&B', 2026), 'https://licence.exemple.fr/payer.php?r=A%26B&a=2026');
+  for (const x of [{ ouverte: false }, { cles: [] }, { cles: null }, { cles: ['abc'] }, { cles: [K.publique, ''] }, { mode: 'x' }, { produits: null }, { produits: {} }, { produits: { declaration: { nom: 'x', prix: 0 } } }, { adresse: '' }, { adresse: 'http://licence.exemple.fr' }, { adresse: 'javascript:alert(1)' }]) assert.equal(venteActive({ ...vente, ...x }), false);
+  assert.equal(adressePaiement(vente, 'A&B', 2026), 'https://licence.exemple.fr/payer.php?r=A%26B&a=2026&p=declaration');
+  assert.match(adressePaiement(vente, 'A', 2026, 'quittances'), /&p=quittances$/);
 });
 
 test('version publiée : clés de production seulement, réglage complet si la vente est ouverte', () => {
@@ -104,17 +105,56 @@ test('version publiée : clés de production seulement, réglage complet si la v
   assert.doesNotMatch(lire('js/licence-cles.js'), /PRIVATE KEY/);
 });
 
-test('dossier : le code est gardé dans le fichier, nettoyé à la lecture, retiré l’année suivante', async () => {
+test('un code ouvre ce qu’il porte, rien de plus ; un produit hors catalogue est gratuit', async () => {
+  assert.deepEqual((await verif(await signer(K, await bon()))).produits, ['declaration']);
+  assert.deepEqual((await verif(await signer(K, await bon({ p: ['quittances', 'declaration', 'inconnu', 3, '__proto__', 'toString'] })))).produits, ['quittances', 'declaration']);
+  for (const p of [undefined, null, [], 'declaration', ['inconnu'], ['constructor'], {}]) assert.equal((await verif(await signer(K, await bon({ p })))).ok, false, JSON.stringify(p));
+  assert.equal(estPayant(vente, 'quittances'), true);
+  assert.equal(estPayant(vente, 'autre'), false);
+  assert.equal(estPayant(vente, 'toString'), false);
+  assert.equal(estPayant({ ...vente, produits: { declaration: vente.produits.declaration } }, 'quittances'), false);
+  assert.equal(estPayant({ ...vente, ouverte: false }, 'declaration'), false);
+});
+
+test('mêmes produits et mêmes prix dans l’appli et dans les réglages du serveur', () => {
+  const php = lire('serveur/licence/config.exemple.php');
+  const serveur = Object.fromEntries([...php.matchAll(/^ {8}'([a-z]+)'\s+=> \['nom' => '([^']+)', 'centimes' => (\d+)/gm)].map((m) => [m[1], { nom: m[2], prix: Number(m[3]) / 100 }]));
+  assert.deepEqual(serveur, JSON.parse(JSON.stringify(VENTE.produits)));
+});
+
+test('dossier : les codes sont gardés dans le fichier, nettoyés à la lecture, retirés l’année suivante', async () => {
   const { dossierVide } = await import('../js/engine.js');
   const { normaliser, cheminModifiable } = await import('../js/store.js');
   const { construireAnneeSuivante } = await import('../js/annee.js');
   const d = dossierVide(2026);
-  assert.equal(d.licence, '');
-  d.licence = await signer(K, await bon());
-  assert.equal(normaliser(JSON.parse(JSON.stringify(d))).licence, d.licence);
-  for (const x of [null, 1, {}, ['LMNP1.a'], 'LMNP1.<b>', 'LMNP1.' + 'a'.repeat(700), 'autre']) assert.equal(normaliser({ ...JSON.parse(JSON.stringify(d)), licence: x }).licence, '');
-  assert.equal(construireAnneeSuivante(d).licence, '');
-  assert.equal(cheminModifiable('licence'), false);
+  assert.deepEqual(d.licences, []);
+  const a = await signer(K, await bon()), b = await signer(K, await bon({ p: ['quittances'] }));
+  const relu = (licences) => normaliser({ ...JSON.parse(JSON.stringify(d)), licences }).licences;
+  assert.deepEqual(relu([a, b, a]), [a, b]);
+  for (const x of [null, 1, {}, a, ['LMNP1.<b>'], ['LMNP1.' + 'a'.repeat(700)], ['autre', 3, null, {}]]) assert.deepEqual(relu(x), []);
+  assert.equal(relu(Array.from({ length: 50 }, (_, i) => 'LMNP1.a' + i)).length, 10);
+  d.licences = [a];
+  assert.deepEqual(construireAnneeSuivante(d).licences, []);
+  for (const c of ['licences', 'licences.0', 'licences.length']) assert.equal(cheminModifiable(c), false);
+});
+
+test('écran Quittances : sans l’option, préparer et enregistrer le PDF restent possibles', async () => {
+  const Q = (await import('../js/vues/quittances.js')).default;
+  const { dossierVide } = await import('../js/engine.js');
+  const d = dossierVide(2026);
+  Object.assign(d.bien, { nom: 'EXEMPLE', domicile: 'a', adresse: 'b' });
+  d.gestion.locNom = 'Alex';
+  d.journal = [{ id: 'a', date: '2026-01-05', libelle: 'Loyer', categorie: 'loyers', montant: 650 }];
+  d.quittances = [{ id: 'q', mois: '2026-02', loyer: 650, charges: 0, paiement: '2026-02-05', emise: '2026-02-05', lignes: [] }];
+  const vue = (quittances) => { Q.reinitialiser(); return Q.rendre({ dossier: d, store: { destinataire: {} }, acces: { quittances }, blocDeblocage: (p) => `<!-- bloc ${p} -->` }); };
+  const ferme = vue(false), ouvert = vue(true);
+  assert.match(ferme, /bloc quittances/);
+  assert.match(ferme, /form-quittance/);
+  assert.match(ferme, /data-action="q-pdf"/);
+  assert.doesNotMatch(ferme, /q-recu|data-action="q-envoyer"/);
+  assert.doesNotMatch(ouvert, /bloc quittances/);
+  assert.match(ouvert, /q-recu/);
+  assert.match(ouvert, /data-action="q-envoyer"/);
 });
 
 test('aperçu : aucun montant caché ne reste dans la page, sauf le formulaire donné en exemple', async () => {

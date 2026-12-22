@@ -10,7 +10,12 @@ export const VENTE = Object.freeze({
   ouverte: false,
   // 'p' : codes vendus. 'e' : codes d'essai (site d'essai seulement, jamais la version publique).
   mode: 'p',
-  prix: 39,
+  // Ce qui se vend. Un produit retiré de cette liste redevient gratuit dans l'appli. Les prix affichés ici sont repris
+  // du serveur de licence (config.php, « produits ») : c'est lui qui fait payer, les deux doivent être identiques.
+  produits: Object.freeze({
+    declaration: Object.freeze({ nom: 'Déclaration', prix: 39 }),
+    quittances: Object.freeze({ nom: 'Option Quittances', prix: 12 }),
+  }),
   // Adresse du serveur de licence, sans « / » final. Exemple : 'https://licence.lmnp-pas-a-pas.fr'
   adresse: '',
   // Clés publiques acceptées (point P-256 non compressé, en base64url).

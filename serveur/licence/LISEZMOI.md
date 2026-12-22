@@ -4,13 +4,23 @@ Quatre pages PHP, sans base de données ni dépendance. Le service connaît une 
 de déclaration et une année. Il ne reçoit **jamais** le SIRET, le nom, les montants ni le fichier `.lmnp`.
 
 ## Le parcours
-1. À l'étape 7, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre `payer.php`.
-2. L'acheteur donne son adresse mail et paie sur la page du prestataire.
+1. À l'étape 7 ou dans l'écran Quittances, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre
+   `payer.php`.
+2. L'acheteur choisit ses produits, voit le total, donne son adresse mail et paie sur la page du prestataire.
 3. Le prestataire prévient `notification.php`. Le service **relit le paiement chez le prestataire**, puis signe un code.
 4. Le code s'affiche sur `retour.php` et part par mail. L'acheteur le colle dans l'appli, qui le vérifie hors ligne.
 5. `perdu.php` renvoie le code à l'adresse du paiement, et à elle seule.
 
-Un code vaut pour un SIRET et une année, corrections comprises.
+Un code vaut pour un SIRET et une année, corrections comprises. Il porte la liste des produits achetés ; un dossier peut
+garder plusieurs codes (la déclaration, puis une option achetée plus tard).
+
+## Produits et options
+Le catalogue est dans `config.php` (`produits`) et, à l'identique, dans `js/licence-cles.js` : un test compare les deux.
+- Changer un prix : les deux fichiers.
+- Rendre une option gratuite : la retirer des deux. L'appli l'ouvre alors à tout le monde.
+- Ajouter une option : une ligne dans chacun, puis `estPayant()` et `construireAcces()` dans l'appli.
+
+Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 
 ## Fichiers
 | Fichier | Rôle |

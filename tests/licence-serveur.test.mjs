@@ -23,7 +23,7 @@ const S1 = '12345678900011';
 let serveur, cle;
 
 function reglages(nom, x = {}) {
-  const c = { mode: 'essai', prestataire: 'simule', prestataire_reglages: [], prix_centimes: 3900, site: SITE, appli: 'https://exemple.fr/app.html', cgv: 'https://exemple.fr/cgv', vendeur: 'Vendeur d\'essai', expediteur: 'licence@exemple.fr', expediteur_nom: 'Essai', alerte: 'alerte@exemple.fr', donnees: path.join(T, 'donnees'), cle_privee: path.join(T, 'donnees', 'cle.pem'), secret: SECRET, mails_dans_un_dossier: true, ...x };
+  const c = { mode: 'essai', prestataire: 'simule', prestataire_reglages: [], produits: { declaration: { nom: 'Déclaration', centimes: 3900, detail: 'd' }, quittances: { nom: 'Option Quittances', centimes: 1200, detail: 'q' } }, site: SITE, appli: 'https://exemple.fr/app.html', cgv: 'https://exemple.fr/cgv', vendeur: 'Vendeur d\'essai', expediteur: 'licence@exemple.fr', expediteur_nom: 'Essai', alerte: 'alerte@exemple.fr', donnees: path.join(T, 'donnees'), cle_privee: path.join(T, 'donnees', 'cle.pem'), secret: SECRET, mails_dans_un_dossier: true, ...x };
   const f = path.join(T, nom);
   fs.writeFileSync(f, `<?php return json_decode(${JSON.stringify(JSON.stringify(c)).replace(/\$/g, '\\$')}, true);`);
   return f;
@@ -35,9 +35,9 @@ const mails = () => { try { return fs.readdirSync(path.join(T, 'donnees/mails'))
 const sansLimites = () => fs.rmSync(path.join(T, 'donnees/limites.json'), { force: true });
 const get = (u) => fetch(u.startsWith('http') ? u : SITE + u, { redirect: 'manual' });
 const post = (u, champs, h = { Origin: SITE }) => fetch(u.startsWith('http') ? u : SITE + u, { method: 'POST', redirect: 'manual', headers: h, body: new URLSearchParams(champs) });
-const commander = async (mail, annee = 2026, siret = S1) => {
+const commander = async (mail, annee = 2026, siret = S1, produits = 'declaration') => {
   sansLimites();
-  const r = await post('/payer.php', { r: await reference(siret, annee), a: annee, mail, cgv: 'on', accord: 'on' });
+  const r = await post('/payer.php', { r: await reference(siret, annee), a: annee, p: produits, mail, cgv: 'on', accord: 'on' });
   assert.equal(r.status, 303, await r.text());
   const payer = r.headers.get('location'), p = new URL(payer).searchParams.get('p');
   const id = Object.entries(commandes()).find(([, c]) => c.paiement === p)[0];
@@ -48,7 +48,7 @@ const notifier = (p, { t = Math.floor(Date.now() / 1000), corps = JSON.stringify
   return fetch(SITE + '/notification.php', { method: 'POST', body: corps, headers: { 'X-Signature': sig ?? `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${corps}`).digest('hex')}` } });
 };
 const etatPaiement = (p, x) => { const f = path.join(T, 'donnees/paiements-simules.json'); const l = JSON.parse(fs.readFileSync(f)); Object.assign(l[p], x); fs.writeFileSync(f, JSON.stringify(l)); };
-const vente = () => ({ ouverte: true, mode: 'e', prix: 39, adresse: SITE, cles: [cle] });
+const vente = () => ({ ouverte: true, mode: 'e', produits: { declaration: { nom: 'D', prix: 39 }, quittances: { nom: 'Q', prix: 12 } }, adresse: SITE, cles: [cle] });
 
 before(async () => {
   if (!dispo) return;
@@ -63,7 +63,7 @@ after(() => { if (serveur) try { process.kill(-serveur.pid); } catch { /* déjà
 
 test('achat complet : page, paiement accepté, code affiché, envoyé par mail et accepté par l’appli', o, async () => {
   const ref = await reference(S1, 2026);
-  const page = await (await get(`/payer.php?r=${ref}&a=2026`)).text();
+  const page = await (await get(`/payer.php?r=${ref}&a=2026&p[]=declaration&total=1`)).text();
   assert.match(page, new RegExp(ref.match(/.{4}/g).join('-')));
   assert.match(page, /39 €/);
   const { payer, id } = await commander('acheteur@exemple.fr');
@@ -138,7 +138,7 @@ test('déjà payée avec la même adresse : pas de second paiement ; remboursée
   const avant = Object.keys(commandes()).length;
   const r = await post('/payer.php', { r: await reference(S1, 2025), a: 2025, mail: 'Double@exemple.fr', cgv: 'on', accord: 'on' });
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /déjà été payée/);
+  assert.match(await r.text(), /déjà payé/);
   assert.equal(Object.keys(commandes()).length, avant);
   etatPaiement(p, { etat: 'rembourse' });
   await notifier(p);
@@ -217,14 +217,56 @@ test('jamais deux paiements pour un acheteur : double clic, notification en reta
   assert.equal(miennes().length, 1);
   etatPaiement(miennes()[0].paiement, { etat: 'paye' });   // payé, mais la notification n'est pas arrivée
   const x = await post('/payer.php', { ...champs, mail: 'CLIC@exemple.fr' });
-  assert.match(await x.text(), /déjà été payée/);
+  assert.match(await x.text(), /déjà payé/);
   assert.equal(miennes().length, 1);
   assert.match(miennes()[0].code, /^LMNP1/);
   // Même déclaration payée avec une autre adresse : on ne peut pas le savoir avant, le vendeur est prévenu.
   const { p, id } = await commander('autre@exemple.fr', 2024);
   etatPaiement(p, { etat: 'paye' });
   await notifier(p);
-  assert.ok(mails().some((m) => m.includes('payée deux fois') && m.includes(id)));
+  assert.ok(mails().some((m) => m.includes('payé deux fois') && m.includes(id)));
+});
+
+test('options : choix, total, code qui les porte, achat d’une option plus tard, pas de double paiement', o, async () => {
+  sansLimites();
+  const ref = await reference(S1, 2019);
+  const choix = await (await get(`/payer.php?r=${ref}&a=2019&p=declaration`)).text();
+  assert.match(choix, /value="declaration" checked/);
+  assert.match(choix, /value="quittances"></);
+  assert.match(choix, /12 €/);
+  assert.match(await (await get(`/payer.php?r=${ref}&a=2019&total=1`)).text(), /Cochez au moins une ligne/);
+  const recap = await (await get(`/payer.php?r=${ref}&a=2019&p[]=quittances&p[]=declaration&p[]=pirate&total=1`)).text();
+  assert.match(recap, /Total : 51 €/);
+  assert.match(recap, /name="p" value="declaration,quittances"/);
+  // Le prix vient du serveur, jamais du formulaire.
+  const champs = { r: ref, a: 2019, p: 'quittances', mail: 'opt@exemple.fr', cgv: 'on', accord: 'on' };
+  const miennes = () => Object.values(commandes()).filter((c) => c.mail === 'opt@exemple.fr');
+  await post('/payer.php', { ...champs, centimes: 1, total: 1, prix: 0 });
+  assert.equal(miennes()[0].centimes, 1200);
+  etatPaiement(miennes()[0].paiement, { etat: 'paye' });
+  await notifier(miennes()[0].paiement);
+  const lu = async (c) => (await verifierCode(c.code, { siret: S1, annee: 2019, vente: vente() })).produits;
+  assert.deepEqual(await lu(miennes()[0]), ['quittances'], 'l’option seule n’ouvre pas la déclaration');
+  // Les deux redemandés : l'option déjà payée est retirée, le nouveau total est montré avant de payer.
+  const r = await post('/payer.php', { ...champs, p: 'declaration,quittances' });
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.match(h, /Déjà payé avec cette adresse, donc retiré : Option Quittances/);
+  assert.match(h, /Total : 39 €/);
+  assert.match(h, /name="p" value="declaration"/);
+  assert.equal(miennes().length, 1);
+  assert.equal((await post('/payer.php', { ...champs, p: 'declaration' })).status, 303);
+  const d = miennes().find((c) => !c.code);
+  etatPaiement(d.paiement, { etat: 'paye' });
+  await notifier(d.paiement);
+  assert.deepEqual(await lu(miennes().find((c) => c.produits.includes('declaration'))), ['declaration']);
+  assert.match(await (await post('/payer.php', { ...champs, p: 'declaration,quittances' })).text(), /déjà payé/);
+  assert.ok(!mails().some((m) => m.includes('payé deux fois') && miennes().some((c) => m.includes(c.reference))), 'deux produits différents : pas d’alerte de doublon');
+  // Montant de l'option payé pour une déclaration : refusé.
+  const x = await commander('ruse@exemple.fr', 2019, S1, 'declaration');
+  etatPaiement(x.p, { etat: 'paye', centimes: 1200 });
+  await notifier(x.p);
+  assert.equal(commandes()[x.id].code, null);
 });
 
 test('payé sans code : jamais en silence', o, async () => {
@@ -265,7 +307,7 @@ test('refusé puis payé, session expirée, création interrompue, fichiers d’
   const a = await commander('refus@exemple.fr', 2020);
   etatPaiement(a.p, { etat: 'refuse' }); await notifier(a.p);
   etatPaiement(a.p, { etat: 'paye' });
-  assert.match(await (await payer('refus@exemple.fr', 2020)).text(), /déjà été payée/);
+  assert.match(await (await payer('refus@exemple.fr', 2020)).text(), /déjà payé/);
   // Paiement que le prestataire ne connaît plus : un nouveau est possible.
   const b = await commander('expire@exemple.fr', 2020);
   { const g = path.join(T, 'donnees/paiements-simules.json'), l = JSON.parse(fs.readFileSync(g)); delete l[b.p]; fs.writeFileSync(g, JSON.stringify(l)); }
@@ -300,7 +342,7 @@ test('production : réglages dangereux ou incomplets refusés', o, () => {
   for (const cwd of [T, '/']) { const r = spawnSync('php', [path.join(DIR, 'rattrapage.php')], { cwd, env: { ...process.env, LMNP_LICENCE_CONFIG: reglages('prod.php', { ...prod, donnees: path.join(T, 'prod-vide') }) }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); }
   for (const [x, re] of [
     [{ ...prod, prestataire: 'simule' }, /simulé/], [{ ...prod, site: 'http://licence.exemple.fr' }, /https/], [{ ...prod, cgv: '' }, /cgv/], [{ ...prod, prestataire_reglages: [] }, /page_paiement/],
-    [{ ...prod, vendeur: '' }, /vendeur/], [{ ...prod, cle_privee: path.join(DIR, 'cle.pem') }, /en dehors/], [{ secret: 'court' }, /secret/], [{ prix_centimes: 0 }, /prix/],
+    [{ ...prod, vendeur: '' }, /vendeur/], [{ ...prod, cle_privee: path.join(DIR, 'cle.pem') }, /en dehors/], [{ secret: 'court' }, /secret/], [{ produits: { declaration: { nom: 'x', centimes: 0 } } }, /produits/], [{ produits: {} }, /produits/], [{ produits: { 'A<b>': { nom: 'x', centimes: 500 } } }, /produits/],
   ]) { const r = cli('cles.php', [], reglages('mauvais.php', x)); assert.equal(r.status, 1); assert.match(r.stderr, re); }
   assert.equal(fs.existsSync(path.join(DIR, 'cle.pem')), false);
 });
@@ -309,6 +351,9 @@ test('code offert, et changement de clé après une fuite', o, async () => {
   const ref = await reference(S1, 2026);
   assert.equal(cli('offrir.php', [ref, '2026', 'pas-une-adresse', 'motif']).status, 1);
   const r = cli('offrir.php', [ref, '2026', 'testeur@exemple.fr', 'testeur']);
+  assert.equal(cli('offrir.php', [ref, '2026', 'testeur@exemple.fr', 'testeur', 'inconnu']).status, 1);
+  const deux = cli('offrir.php', [ref, '2026', 'testeur2@exemple.fr', 'testeur', 'quittances,declaration']);
+  assert.deepEqual((await verifierCode(deux.stdout.trim(), { siret: S1, annee: 2026, vente: vente() })).produits, ['declaration', 'quittances']);
   assert.equal((await verifierCode(r.stdout.trim(), { siret: S1, annee: 2026, vente: vente() })).ok, true, r.stderr);
   assert.equal(cli('cles.php').stdout.trim(), cle, 'relancer cles.php n’écrase jamais la clé');
   fs.renameSync(path.join(T, 'donnees/cle.pem'), path.join(T, 'ancienne.pem'));

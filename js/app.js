@@ -16,7 +16,7 @@ import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
-import { reference, afficherReference, verifierCode, nettoyerCode, adressePaiement, adresseCodePerdu, venteActive } from './licence.js';
+import { reference, afficherReference, verifierCode, nettoyerCode, adressePaiement, adresseCodePerdu, venteActive, estPayant, MAX_CODES } from './licence.js';
 import { VENTE } from './licence-cles.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
@@ -332,41 +332,53 @@ function blocDetailLogements() {
     <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
 
-// ---- déblocage de la déclaration (js/licence.js)
-// Vente fermée (js/licence-cles.js) : tout est ouvert. Sinon la liasse, les PDF et le FEC s'ouvrent avec un code lié au
-// SIRET et à l'année. Le dossier, ses résultats et son enregistrement restent toujours accessibles sans payer.
+// ---- déblocage (js/licence.js)
+// Vente fermée (js/licence-cles.js) : tout est ouvert. Sinon la déclaration (liasse, PDF, FEC) et l'option Quittances
+// s'ouvrent avec un code lié au SIRET et à l'année. Le dossier, ses résultats et son enregistrement restent toujours
+// accessibles sans payer.
 const venteOuverte = venteActive(VENTE);
-let acces = { ouvert: !venteOuverte, reference: '', raison: '' };
+const construireAcces = (achetes, reste = {}) => ({
+  ouvert: !estPayant(VENTE, 'declaration') || achetes.includes('declaration'),
+  quittances: !estPayant(VENTE, 'quittances') || achetes.includes('quittances'),
+  reference: '', raison: '', ...reste,
+});
+let acces = construireAcces([]);
 let cleAcces = null;
 function majAcces() {
   if (!venteOuverte) return;
-  const { bien, annee, licence = '' } = store.dossier;
-  const cle = JSON.stringify([bien.siret, annee, licence]);
+  const { bien, annee, licences = [] } = store.dossier;
+  const cle = JSON.stringify([bien.siret, annee, licences]);
   if (cle === cleAcces) return;
   cleAcces = cle;
-  acces = { ouvert: false, reference: '', raison: '' };
-  Promise.all([reference(bien.siret, annee), licence ? verifierCode(licence, { siret: bien.siret, annee, vente: VENTE }) : null]).then(([ref, v]) => {
+  acces = construireAcces([]);
+  Promise.all([reference(bien.siret, annee), ...licences.map((c) => verifierCode(c, { siret: bien.siret, annee, vente: VENTE }))]).then(([ref, ...codes]) => {
     if (cle !== cleAcces) return;   // autre dossier, ou SIRET corrigé entre-temps
-    acces = { ouvert: !!v && v.ok, reference: ref, raison: v && !v.ok ? v.raison : '' };
+    acces = construireAcces(codes.flatMap((v) => (v.ok ? v.produits : [])), { reference: ref, raison: codes.find((v) => !v.ok)?.raison || '' });
     rendre();
   }, () => {
     if (cle !== cleAcces) return;
-    acces = { ouvert: false, reference: '', raison: "Ce navigateur ne permet pas de vérifier un code. Ouvrez l'appli dans une version récente de Chrome, Edge, Firefox ou Safari." };
+    acces = construireAcces([], { raison: "Ce navigateur ne permet pas de vérifier un code. Ouvrez l'appli dans une version récente de Chrome, Edge, Firefox ou Safari." });
     rendre();
   });
 }
 
-function blocDeblocage() {
-  const d = store.dossier;
-  const pret = etatDossier(resultat.controles) !== 'bloquant' && d.journal.length > 0;
+/** Carte « Débloquer » : la même pour la déclaration (étape 7, formulaires) et pour l'option Quittances. */
+function blocDeblocage(produit = 'declaration') {
+  const d = store.dossier, P = VENTE.produits, prix = esc(P[produit].prix);
+  const declaration = produit === 'declaration';
+  const pret = !declaration || (etatDossier(resultat.controles) !== 'bloquant' && d.journal.length > 0);
+  const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
+  const texte = declaration
+    ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.`
+    : `Préparer une quittance et enregistrer son PDF reste gratuit. Pour ${prix} €, l'option ajoute la liste des loyers à confirmer, l'envoi au locataire et le suivi des envois, pour toute l'année ${esc(d.annee)}.`;
   const suite = !acces.reference
     ? (acces.raison ? '' : '<p>Le code est lié à votre SIRET : indiquez-le d\'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l\'étape 1</button></p>')
     : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>'
-      : `<p>Référence de cette déclaration : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
-      <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee))}" target="_blank" rel="noopener noreferrer">Payer ${esc(VENTE.prix)} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence et l'année, jamais votre SIRET ni vos chiffres.</p>`;
-  return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">Débloquer la déclaration ${esc(d.annee)}</h2></div>
-    <div class="carte-corps"><p>Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${esc(VENTE.prix)} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.</p>
+      : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
+      <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
+      <p class="aide">La page de paiement reçoit cette référence et l'année, jamais votre SIRET ni vos chiffres.${declaration && estPayant(VENTE, 'quittances') && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ''}</p>`;
+  return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
+    <div class="carte-corps"><p>${texte}</p>
     ${suite}
     <form id="form-licence" class="form-licence"><label for="licence-code">Votre code</label>
       <div class="ligne-licence champ"><input type="text" id="licence-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="LMNP1.…" ${acces.raison ? 'aria-invalid="true" aria-describedby="licence-message"' : ''}><button type="submit" class="bouton">Débloquer</button></div>
@@ -382,16 +394,21 @@ document.addEventListener('submit', async (e) => {
   const generation = store.generation;
   const v = await verifierCode(code, { siret: bien.siret, annee, vente: VENTE });
   if (generation !== store.generation || bien.siret !== store.dossier.bien.siret || annee !== store.dossier.annee) return;
-  if (!v.ok) {
+  const L = store.dossier.licences;
+  const refus = !v.ok ? v.raison : L.includes(code) ? 'Ce code est déjà enregistré dans votre dossier.' : '';
+  if (refus) {
     // Un code refusé n'est pas gardé dans le dossier, et ne remplace pas un code déjà enregistré.
     const m = $('#licence-message');
-    if (m) m.textContent = v.raison;
+    if (m) m.textContent = refus;
     $('#licence-code')?.setAttribute('aria-invalid', 'true');
     return;
   }
-  store.dossier.licence = code;
+  // Codes devenus inutilisables (autre SIRET, clé remplacée) : retirés seulement quand un code valable arrive.
+  const etats = await Promise.all(L.map((c) => verifierCode(c, { siret: bien.siret, annee, vente: VENTE })));
+  if (generation !== store.generation) return;
+  store.dossier.licences = [...L.filter((_, i) => etats[i].ok), code].slice(-MAX_CODES);
   changer();
-  toast(`Déclaration ${annee} débloquée. Le code est gardé dans votre dossier : enregistrez-le.`, { duree: 6000 });
+  toast(`Débloqué pour ${annee} : ${v.produits.map((p) => VENTE.produits[p].nom).join(', ')}. Le code est gardé dans votre dossier : enregistrez-le.`, { duree: 6000 });
 });
 
 // ---- étape 7

@@ -153,7 +153,8 @@ export default {
     const manque = manquants(d);
     const s = etat.saisie || (etat.saisie = saisieParDefaut(d));
     const qs = (d.quittances || []).filter((q) => q.mois.startsWith(String(d.annee)));
-    const aEnvoyer = etat.envoi && qs.find((q) => q.id === etat.envoi);
+    const option = !ctx.acces || ctx.acces.quittances;   // sans l'option : préparer, valider et enregistrer le PDF
+    const aEnvoyer = option && etat.envoi && qs.find((q) => q.id === etat.envoi);
     const optionsMois = Array.from({ length: 12 }, (_, i) => `${d.annee}-${String(i + 1).padStart(2, '0')}`)
       .map((m) => `<option value="${m}" ${m === s.mois ? 'selected' : ''}>${esc(nomMois(m))}${qs.some((q) => q.mois === m) ? ' (déjà émise)' : ''}</option>`).join('');
 
@@ -164,7 +165,8 @@ export default {
       ${etat.message ? `<div class="etat ${etat.message.ok ? 'pret' : 'a_revoir'}" role="status"><span>${esc(etat.message.texte)}</span></div>` : ''}
 
       ${aEnvoyer ? carteEnvoi(d, aEnvoyer) : ''}
-      ${etat.apercu || aEnvoyer ? '' : carteLoyers(loyersSansQuittance(d, aujourdhui()), manque.length > 0, moisAvantLeBail(d))}
+      ${option ? '' : ctx.blocDeblocage('quittances')}
+      ${etat.apercu || aEnvoyer || !option ? '' : carteLoyers(loyersSansQuittance(d, aujourdhui()), manque.length > 0, moisAvantLeBail(d))}
 
       ${aEnvoyer ? '' : `<section class="carte"><div class="carte-tete"><h2>${etat.apercu ? 'Vérifiez la quittance' : 'Nouvelle quittance'}</h2></div><div class="carte-corps">
       ${etat.apercu ? `${apercuHtml(d, s)}
@@ -185,9 +187,9 @@ export default {
 
       <section class="carte"><div class="carte-tete"><h2>Quittances ${esc(String(d.annee))}</h2></div><div class="carte-corps">
       ${qs.length ? `<table class="q-liste"><thead><tr><th scope="col">Mois</th><th scope="col" class="nombre">Montant</th><th scope="col">Payé le</th><th scope="col">Envoyée</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-        ${qs.map((q) => `<tr><td>${esc(nomMois(q.mois))}</td><td class="nombre">${euros(q.loyer + q.charges, 2)}</td><td>${esc(dateFr(q.paiement))}</td><td>${q.envoyee ? `Le ${esc(dateFr(q.envoyee))}` : 'À envoyer'}</td>
+        ${qs.map((q) => `<tr><td>${esc(nomMois(q.mois))}</td><td class="nombre">${euros(q.loyer + q.charges, 2)}</td><td>${esc(dateFr(q.paiement))}</td><td>${q.envoyee ? `Le ${esc(dateFr(q.envoyee))}` : (option ? 'À envoyer' : '—')}</td>
           <td class="q-boutons"><button type="button" class="bouton petit" data-action="q-pdf" data-q="${esc(q.id)}" aria-label="Télécharger la quittance de ${esc(nomMois(q.mois))}">PDF</button>
-          <button type="button" class="bouton petit" data-action="q-envoyer" data-q="${esc(q.id)}" aria-label="Envoyer la quittance de ${esc(nomMois(q.mois))}">Envoyer</button>
+          ${option ? `<button type="button" class="bouton petit" data-action="q-envoyer" data-q="${esc(q.id)}" aria-label="Envoyer la quittance de ${esc(nomMois(q.mois))}">Envoyer</button>` : ''}
           <button type="button" class="bouton petit q-danger" data-action="q-suppr" data-q="${esc(q.id)}" aria-label="Retirer la quittance de ${esc(nomMois(q.mois))}">Retirer</button></td></tr>`).join('')}
         </tbody></table>` : '<p class="note">Aucune quittance validée pour cette année.</p>'}
       </div></section>
@@ -197,6 +199,7 @@ export default {
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi des quittances ?</h3><p>Le locataire peut en demander une chaque mois, gratuitement. Elle prouve qu'il a payé. Pour vous, c'est aussi le justificatif du loyer encaissé.</p></div>
     <div class="encart"><h3>Envoyer la quittance</h3><p>L'appli prépare le PDF et le message. Ils partent de votre propre messagerie, quand vous le décidez : rien ne passe par nous.</p></div>
+    <div class="encart"><h3>Où sont ces informations ?</h3><p>Votre nom, celui du locataire, les adresses et le loyer se saisissent dans les Réglages. Ils restent dans votre dossier, sur votre ordinateur : nous ne les recevons pas.</p></div>
     <div class="encart"><h3>Paiement partiel</h3><p>Si le locataire n'a payé qu'une partie, la loi prévoit un simple reçu, pas une quittance. Saisissez alors le montant à l'étape 3.</p></div>`;
   },
 

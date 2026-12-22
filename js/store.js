@@ -2,7 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
 import { pl } from './mots.js';
-import { LONGUEUR_MAX_CODE } from './licence.js';
+import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -208,7 +208,7 @@ export function normaliser(brut, avis = []) {
   d.liasseFaites = {};
   const LF = o(brut.liasseFaites);
   for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;
-  d.licence = typeof brut.licence === 'string' && brut.licence.length <= LONGUEUR_MAX_CODE && /^LMNP1\.[A-Za-z0-9._-]+$/.test(brut.licence) ? brut.licence : '';
+  d.licences = Array.isArray(brut.licences) ? [...new Set(brut.licences.slice(0, MAX_CODES).filter((c) => typeof c === 'string' && c.length <= LONGUEUR_MAX_CODE && /^LMNP1\.[A-Za-z0-9._-]+$/.test(c)))] : [];
   return d;
 }
 

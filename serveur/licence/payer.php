@@ -1,6 +1,6 @@
 <?php
-// Page « Payer » : la référence et l'année viennent de l'appli, l'acheteur donne son adresse mail, puis il paie
-// sur la page du prestataire. Aucun numéro de carte ne passe ici.
+// Page « Payer » : la référence, l'année et le produit viennent de l'appli. L'acheteur choisit ses options, voit le
+// total, donne son adresse mail, puis paie sur la page du prestataire. Aucun numéro de carte ne passe ici.
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 
@@ -13,7 +13,17 @@ if ($reference === '' || !annee_ok($annee)) {
     http_response_code(400);
     page('Référence incomplète', '<p>Cette page s\'ouvre depuis l\'appli : étape 7, bouton « Payer ». Si vous avez copié l\'adresse, elle a été coupée.</p><p><a class="b" href="' . e($c['appli']) . '">Ouvrir l\'appli</a></p>');
 }
-$prix = number_format($c['prix_centimes'] / 100, $c['prix_centimes'] % 100 ? 2 : 0, ',', ' ') . ' €';
+$catalogue = $c['produits'];
+$produits = lire_produits($source['p'] ?? '');
+// Premier écran : le choix, avec les prix. Il est sauté quand il n'y a qu'un seul produit en vente.
+if (!$envoi && count($catalogue) > 1 && (!$produits || !isset($_GET['total']))) {
+    $lignes = '';
+    foreach ($catalogue as $k => $x) $lignes .= '<label class="choix"><input type="checkbox" name="p[]" value="' . e($k) . '"' . (in_array($k, $produits, true) ? ' checked' : '') . '><strong>' . e($x['nom']) . ' ' . e($annee) . ' : ' . e(euros($x['centimes'])) . '</strong><br><span class="petit">' . e($x['detail'] ?? '') . '</span></label>';
+    page('Votre choix', (isset($_GET['total']) ? '<p class="erreur" role="alert">Cochez au moins une ligne.</p>' : '')
+        . '<form method="get" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="total" value="1">'
+        . $lignes . '<p><button>Voir le total</button></p></form><p class="petit">Référence : ' . e(afficher_reference($reference)) . '. Elle doit être identique à celle affichée dans l\'appli.</p>');
+}
+if (!$produits) $produits = [array_key_first($catalogue)];
 $mail = trim(parametre($source, 'mail', 254));
 $erreur = '';
 
@@ -35,21 +45,29 @@ if ($envoi) {
         }
         // Déjà payée avec cette adresse : on renvoie le code au lieu de faire payer deux fois.
         $deja = array_values(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && $meme($x)));
-        if ($deja) {
+        $payes = $deja ? array_merge(...array_map('produits_de', $deja)) : [];
+        $restants = array_values(array_diff($produits, $payes));
+        if ($restants && count($restants) < count($produits)) {
+            $erreur = 'Déjà payé avec cette adresse, donc retiré : ' . noms_produits(array_values(array_intersect($produits, $payes))) . '. Voici le nouveau total.';
+            $produits = $restants;
+        }
+        if (!$restants) {
             $suite = ['envoye' => 'Le code vient de vous être renvoyé par mail.', 'deja' => 'Le code vous a déjà été envoyé il y a moins d\'une heure : regardez aussi dans les indésirables.',
                 'echec' => 'Le mail n\'a pas pu partir : réessayez dans quelques minutes avec « J\'ai perdu mon code ».'][!empty($deja[0]['mail_le']) && strtotime($deja[0]['mail_le']) > time() - 300 ? 'deja' : renvoyer_codes($deja)];
-            page('Déjà payée', '<p>Cette déclaration a déjà été payée avec cette adresse. ' . e($suite) . ' Rien de plus n\'a été débité.</p><p><a href="perdu.php">J\'ai perdu mon code</a></p>');
+            page('Déjà payée', '<p>Vous avez déjà payé cela avec cette adresse : ' . e(noms_produits($produits)) . '. ' . e($suite) . ' Rien de plus n\'a été débité.</p><p><a href="perdu.php">J\'ai perdu mon code</a></p>');
         }
+    }
+    if ($erreur === '') {
         // La place est réservée sous verrou avant d'appeler le prestataire : un double clic retombe sur le même paiement.
         $id = bin2hex(random_bytes(16));
         $existante = null;
-        avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $c, $meme, &$existante) {
-            foreach ($l as $k => $x) if ($meme($x) && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
+        avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $produits, $meme, &$existante) {
+            foreach ($l as $k => $x) if ($meme($x) && produits_de($x) === $produits && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
                 if (empty($x['url']) && strtotime($x['cree_le']) < time() - 60) { unset($l[$k]); continue; }   // création interrompue : on reprend
                 $existante = (string)$k;
                 return $l;
             }
-            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'mail' => $mail, 'centimes' => $c['prix_centimes'], 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
+            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'produits' => $produits, 'mail' => $mail, 'centimes' => total($produits), 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
             return $l;
         });
         if ($existante !== null) {
@@ -58,7 +76,7 @@ if ($envoi) {
             if (!$url) indisponible('paiement déjà en préparation');
         } else {
             try {
-                $p = prestataire()->creer($id, $c['prix_centimes'], $mail, lien_retour($id));
+                $p = prestataire()->creer($id, total($produits), $mail, lien_retour($id));
                 if (!is_string($p['id'] ?? null) || !preg_match('#^https://|^http://127\.0\.0\.1:#', (string)($p['url'] ?? ''))) throw new RuntimeException('réponse du prestataire illisible');
             } catch (Throwable $x) {
                 avec_fichier('commandes.json', function (array $l) use ($id) { unset($l[$id]); return $l; });
@@ -73,14 +91,19 @@ if ($envoi) {
 }
 
 $cgv = trim((string)$c['cgv']) !== '' ? '<a href="' . e($c['cgv']) . '" target="_blank" rel="noopener">conditions de vente</a>' : 'conditions de vente';
-page('Votre déclaration LMNP ' . $annee,
+$prix = euros(total($produits));
+$recap = '';
+foreach ($produits as $k) $recap .= '<li>' . e($catalogue[$k]['nom']) . ' ' . e($annee) . ' : <strong>' . e(euros($catalogue[$k]['centimes'])) . '</strong><br><span class="petit">' . e($catalogue[$k]['detail'] ?? '') . '</span></li>';
+page('Payer ' . $prix,
     ($erreur !== '' ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
-  . '<p class="prix">' . e($prix) . '</p>'
-  . '<p>Toutes les cases, les formulaires PDF et le FEC de l\'année ' . e($annee) . ' pour un SIRET. Les corrections sont comprises.</p>'
+  . '<ul>' . $recap . '</ul>'
+  . '<p class="prix">Total : ' . e($prix) . '</p>'
+  . '<p>Pour un SIRET et une année. Aucun renouvellement automatique.</p>'
   . '<p>Référence : <strong>' . e(afficher_reference($reference)) . '</strong><br><span class="petit">Elle doit être identique à celle affichée dans l\'appli.</span></p>'
-  . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '">'
+  . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="p" value="' . e(implode(',', $produits)) . '">'
   . '<label>Votre adresse mail, pour recevoir le code<input type="email" name="mail" required maxlength="254" autocomplete="email" value="' . e($mail) . '"></label>'
   . '<label><input type="checkbox" name="cgv" required>J\'accepte les ' . $cgv . '.</label>'
   . '<label><input type="checkbox" name="accord" required>Je veux recevoir mon code tout de suite et je renonce à mon droit de rétractation de 14 jours.</label>'
   . '<p><button>Payer ' . e($prix) . '</button></p></form>'
+  . (count($catalogue) > 1 ? '<p><a href="payer.php?r=' . e($reference) . '&amp;a=' . e($annee) . '&amp;p=' . e(implode(',', $produits)) . '">Changer mon choix</a></p>' : '')
   . '<p class="petit">Vos chiffres et votre SIRET ne sont pas transmis.' . (trim((string)$c['vendeur']) !== '' ? '<br>Vendeur : ' . e($c['vendeur']) : '') . '</p>');

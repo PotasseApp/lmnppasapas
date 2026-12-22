@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 R = pathlib.Path(__file__).resolve().parent.parent
 T = pathlib.Path(tempfile.mkdtemp(prefix='nav-licence-')); PL, PA = 18471, 18472
 cap = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
-conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], prix_centimes=3900, site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
+conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], produits=dict(declaration=dict(nom='Déclaration',centimes=3900,detail='Toutes les cases, les formulaires PDF et le FEC.'),quittances=dict(nom='Option Quittances',centimes=1200,detail='Loyers à confirmer, envoi et suivi.')), site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
 (T/'c.json').write_text(json.dumps(conf)); (T/'c.php').write_text(f"<?php return json_decode(file_get_contents('{T}/c.json'), true);")
 env = {**os.environ, 'LMNP_LICENCE_CONFIG': str(T/'c.php')}
 cle = subprocess.run(['php', 'cles.php'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True, check=True).stdout.strip()
@@ -32,7 +32,7 @@ try:
         with c.expect_page() as pop: pg.click('.deblocage a.plein')
         pay = pop.value; pay.on('console', lambda m: csp.append(m.text) if 'Content Security' in m.text else None); pay.wait_for_load_state()
         assert pg.locator('.ref-licence').inner_text() in pay.inner_text('main'), 'même référence des deux côtés'
-        photo(pay, '2-payer')
+        photo(pay, '2-choix'); pay.click('button'); assert 'Total : 39' in pay.inner_text('main'); photo(pay, '2-payer')
         pay.fill('input[name=mail]', 'camille@exemple.fr'); pay.check('input[name=cgv]'); pay.check('input[name=accord]'); pay.click('button')
         pay.click('button[value=payer]'); pay.wait_for_selector('textarea'); photo(pay, '3-code')
         code = pay.input_value('textarea'); assert re.match(r'^LMNP1\.', code), code[:20]
@@ -41,6 +41,16 @@ try:
         photo(pg, '4-debloque')
         pg.reload(); pg.wait_for_timeout(600); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
         assert pg.locator('.deblocage').count() == 0, 'toujours ouverte après rechargement'
+        # option Quittances, achetée ensuite, ajoutée au même dossier
+        pg.goto(U+'#vue-quittances'); pg.wait_for_timeout(300)
+        assert pg.locator('.deblocage').count() == 1 and pg.locator('[data-action=q-recu]').count() == 0; photo(pg, '6-option', full_page=True)
+        pg.fill('#licence-code', code); pg.click('#form-licence button'); pg.wait_for_timeout(300); assert 'déjà enregistré' in pg.locator('#licence-message').inner_text()
+        with c.expect_page() as pop: pg.click('.deblocage a.plein')
+        pay = pop.value; pay.wait_for_load_state(); pay.click('button'); assert 'Total : 12' in pay.inner_text('main')
+        pay.fill('input[name=mail]', 'camille@exemple.fr'); pay.check('input[name=cgv]'); pay.check('input[name=accord]'); pay.click('button'); pay.click('button[value=payer]'); pay.wait_for_selector('textarea')
+        pg.fill('#licence-code', pay.input_value('textarea')); pg.click('#form-licence button'); pg.wait_for_timeout(500)
+        assert pg.locator('.deblocage').count() == 0 and pg.locator('[data-action=q-recu]').count() > 0, 'option ouverte'
+        assert pg.evaluate("import('./js/store.js').then(m=>m.store.dossier.licences.length)") == 2, 'les deux codes sont gardés'
         pg.goto(U+'#vue-formulaires'); pg.wait_for_timeout(300); assert pg.locator('.filigrane.apercu').count() == 0
         pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900029'))"); pg.wait_for_timeout(500)
         assert 'autre SIRET' in pg.locator('.deblocage').inner_text() and pg.locator('.filigrane.apercu').count() > 0, 'autre SIRET : refermée'

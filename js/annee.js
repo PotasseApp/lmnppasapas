@@ -66,7 +66,7 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   d.foyer = { ...d.foyer, rembN1: null, autresRevenus: null };
   d.recurrences = (d.recurrences || []).map((r) => ({ ...r, jusqua: '', lien: '' }));
   d.liasseFaites = {};
-  d.licence = '';   // un code vaut pour une année
+  d.licences = [];   // un code vaut pour une année
   d.source = { annee: Number(dossier.annee), date };
   return d;
 }

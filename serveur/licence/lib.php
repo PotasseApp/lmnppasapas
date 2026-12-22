@@ -34,7 +34,8 @@ function config(): array {
     $manque = [];
     if (!in_array($c['mode'] ?? '', [ESSAI, PRODUCTION], true)) $manque[] = 'mode';
     if (strlen((string)($c['secret'] ?? '')) < 32 || str_contains((string)$c['secret'], 'A_REMPLACER')) $manque[] = 'secret';
-    if (!is_int($c['prix_centimes'] ?? null) || $c['prix_centimes'] < 100) $manque[] = 'prix_centimes';
+    if (!is_array($c['produits'] ?? null) || !$c['produits']) $manque[] = 'produits';
+    else foreach ($c['produits'] as $k => $x) if (!preg_match('/^[a-z]{2,20}$/', (string)$k) || !is_string($x['nom'] ?? null) || !is_int($x['centimes'] ?? null) || $x['centimes'] < 100) $manque[] = "produits ($k : nom et prix en centimes, 100 au moins)";
     if (!preg_match('/^[a-z]{2,30}$/', (string)($c['prestataire'] ?? ''))) $manque[] = 'prestataire';
     foreach (['donnees', 'cle_privee', 'site'] as $k) if (!is_string($c[$k] ?? null) || $c[$k] === '' || str_contains($c[$k], 'A_REMPLACER')) $manque[] = $k;
     if (($c['mode'] ?? '') === PRODUCTION) {
@@ -82,8 +83,8 @@ function page(string $titre, string $contenu, string $tete = ''): never {
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' . $tete . '<title>' . e($titre) . ' — LMNP pas à pas</title><style>'
        . 'body{margin:0;font:18px/1.5 system-ui,sans-serif;background:#F2F6F6;color:#12393D}main{box-sizing:border-box;max-width:620px;margin:32px auto;padding:32px;background:#fff;box-shadow:0 2px 10px rgba(10,66,71,.16)}'
        . 'h1{color:#0F5C63;margin-top:0;font-size:28px;line-height:1.2}label{display:block;margin:16px 0}input[type=email],textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid #3D8A91;border-radius:8px;font:inherit}textarea{font:15px/1.5 ui-monospace,monospace;word-break:break-all}'
-       . 'input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin:0 8px 0 0}button,a.b{display:inline-block;padding:14px 24px;background:#F4D35E;color:#0F5C63;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}'
-       . '.prix{font-size:34px;font-weight:700;color:#0F5C63;margin:0}.erreur{background:#FBE6DF;color:#9C2B12;padding:12px 16px}.essai{background:#FFF6D6;color:#6B4E00;margin:0;padding:10px 16px;text-align:center}.petit{font-size:15px;color:#3D6B70}a{color:#0F5C63}'
+       . 'input[type=checkbox]{accent-color:#0F5C63;width:22px;height:22px;vertical-align:middle;margin:0 8px 0 0}button,a.b{display:inline-block;padding:14px 24px;background:#F4D35E;color:#0F5C63;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}'
+       . '.choix{border:1px solid #DCEBEA;padding:14px 16px}ul{padding-left:20px}li{margin:8px 0}.prix{font-size:30px;font-weight:700;color:#0F5C63;margin:0}.erreur{background:#FBE6DF;color:#9C2B12;padding:12px 16px}.essai{background:#FFF6D6;color:#6B4E00;margin:0;padding:10px 16px;text-align:center}.petit{font-size:15px;color:#3D6B70}a{color:#0F5C63}'
        . '@media(max-width:660px){main{margin:0;padding:22px}}</style></head><body>' . $bandeau . '<main><h1>' . e($titre) . '</h1>' . $contenu . '</main></body></html>';
     exit;
 }
@@ -235,6 +236,19 @@ function mail_valide(string $v): bool {
     return $v !== '' && strlen($v) <= 254 && filter_var($v, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n]/', $v);
 }
 
+// ---------------------------------------------------------------- produits
+
+/** Produits demandés, limités au catalogue et rangés dans son ordre : « declaration,quittances » ou une liste de cases cochées. */
+function lire_produits(mixed $v): array {
+    $d = is_string($v) ? explode(',', substr($v, 0, 200)) : (is_array($v) ? $v : []);
+    return array_values(array_filter(array_keys(config()['produits']), fn($k) => in_array($k, $d, true)));
+}
+/** Produits d'une commande. */
+function produits_de(array $c): array { return array_values(array_filter((array)($c['produits'] ?? []), 'is_string')); }
+function noms_produits(array $produits): string { return implode(' + ', array_map(fn($k) => config()['produits'][$k]['nom'] ?? $k, $produits)); }
+function total(array $produits): int { return array_sum(array_map(fn($k) => config()['produits'][$k]['centimes'], $produits)); }
+function euros(int $centimes): string { return number_format($centimes / 100, $centimes % 100 ? 2 : 0, ',', ' ') . ' €'; }
+
 // ---------------------------------------------------------------- codes
 
 function b64url(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
@@ -263,10 +277,11 @@ function cle_de_signature(): OpenSSLAsymmetricKey {
 }
 
 /** Fabrique le code d'une déclaration : LMNP1.<contenu>.<signature>. */
-function fabriquer_code(string $reference, int $annee): string {
+function fabriquer_code(string $reference, int $annee, array $produits): string {
+    if (!$produits) throw new RuntimeException('aucun produit');
     if (lire_reference($reference) !== $reference || $reference === '' || !annee_ok($annee)) throw new RuntimeException('référence ou année refusée');
     $cle = cle_de_signature();
-    $contenu = json_encode(['v' => 1, 'm' => config()['mode'] === PRODUCTION ? 'p' : 'e', 'a' => $annee, 'e' => $reference, 'd' => date('Y-m-d'), 'i' => bin2hex(random_bytes(6))], JSON_THROW_ON_ERROR);
+    $contenu = json_encode(['v' => 1, 'm' => config()['mode'] === PRODUCTION ? 'p' : 'e', 'a' => $annee, 'e' => $reference, 'p' => $produits, 'd' => date('Y-m-d'), 'i' => bin2hex(random_bytes(6))], JSON_THROW_ON_ERROR);
     $message = 'LMNP1.' . b64url($contenu);
     if (!openssl_sign($message, $der, $cle, OPENSSL_ALGO_SHA256)) throw new RuntimeException('signature impossible');
     return $message . '.' . b64url(der_vers_brut($der));
@@ -329,13 +344,13 @@ function traiter_commande(string $id): ?array {
     if ($etat !== 'paye') return $c;
     avec_fichier('commandes.json', function (array $l) use ($id) {
         if (!isset($l[$id]) || !empty($l[$id]['code'])) return $l;
-        $l[$id]['code'] = fabriquer_code($l[$id]['reference'], $l[$id]['annee']);
+        $l[$id]['code'] = fabriquer_code($l[$id]['reference'], $l[$id]['annee'], produits_de($l[$id]));
         $l[$id]['etat'] = 'paye';
         $l[$id]['paye_le'] = date('c');
         return $l;
     });
-    foreach (commandes() as $k => $x) if ((string)$k !== $id && !empty($x['code']) && empty($x['offert']) && $x['etat'] === 'paye' && $x['reference'] === $c['reference'] && $x['annee'] === $c['annee']) {
-        alerter("double-$id", "La même déclaration a été payée deux fois : commandes $k et $id. Remboursez la seconde.");
+    foreach (commandes() as $k => $x) if ((string)$k !== $id && !empty($x['code']) && empty($x['offert']) && $x['etat'] === 'paye' && $x['reference'] === $c['reference'] && $x['annee'] === $c['annee'] && array_intersect(produits_de($x), produits_de($c))) {
+        alerter("double-$id", "Le même produit a été payé deux fois pour cette déclaration : commandes $k et $id. Remboursez la seconde.");
         break;
     }
     envoyer_code($id);
@@ -349,7 +364,7 @@ function envoyer_code(string $id): void {
         if (!empty($l[$id]['code']) && empty($l[$id]['mail_le'])) { $l[$id]['mail_le'] = date('c'); $a_moi = true; }
         return $l;
     });
-    if (!$a_moi || envoyer_mail($l[$id]['mail'], "Votre code pour la déclaration LMNP {$l[$id]['annee']}", texte_code([$l[$id]]))) return;
+    if (!$a_moi || envoyer_mail($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", texte_code([$l[$id]]))) return;
     avec_fichier('commandes.json', function (array $l) use ($id) { if (isset($l[$id])) $l[$id]['mail_le'] = null; return $l; });
     alerter('mail-' . date('Y-m-d'), "Le mail du code n'a pas pu partir (commande $id). Nouvel essai au prochain passage de la tâche planifiée.");
 }
@@ -358,11 +373,11 @@ function texte_code(array $commandes): string {
     $c = config();
     $t = "Bonjour,\n\n";
     foreach ($commandes as $x) {
-        $t .= "Voici le code de votre déclaration LMNP {$x['annee']} (référence " . afficher_reference($x['reference']) . ") :\n\n{$x['code']}\n\n";
+        $t .= "Voici votre code LMNP {$x['annee']} : " . noms_produits(produits_de($x)) . " (référence " . afficher_reference($x['reference']) . ") :\n\n{$x['code']}\n\n";
     }
-    $t .= "Dans l'appli, ouvrez votre dossier, allez à l'étape 7 et collez le code dans « Votre code ».\n"
+    $t .= "Dans l'appli, ouvrez votre dossier et collez le code dans « Votre code » (étape 7, ou écran Quittances).\n"
         . "Il est ensuite gardé dans votre fichier .lmnp : vous n'aurez pas à le ressaisir.\n"
-        . "Vous pouvez corriger et réimprimer cette déclaration autant de fois que vous voulez.\n\n";
+        . "Vous pouvez corriger et réimprimer autant de fois que vous voulez.\n\n";
     foreach ($commandes as $x) if (!empty($x['accord_le'])) {
         $t .= 'Le ' . date('d/m/Y', strtotime($x['accord_le'])) . ", vous avez demandé à recevoir ce code tout de suite et renoncé à votre droit de rétractation de 14 jours.\n";
     }

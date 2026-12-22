@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { VENTE } from '../js/licence-cles.js';
 
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -111,7 +112,7 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
   // Version d'essai : la vente est ouverte avec la clé d'essai. Elle refuse les codes vendus, et la version publique
   // refuse les siens : les deux lettres « m » d'un code ne se mélangent pas.
   if (essai) {
-    aCopier.set('js/licence-cles.js', Buffer.from(`export const VENTE = Object.freeze(${JSON.stringify({ ouverte: true, mode: 'e', prix: 39, adresse: licence, cles: [essai] })});\n`));
+    aCopier.set('js/licence-cles.js', Buffer.from(`export const VENTE = Object.freeze(${JSON.stringify({ ouverte: true, mode: 'e', produits: VENTE.produits, adresse: licence, cles: [essai] })});\n`));
     avertissements.push("VERSION D'ESSAI du paiement : à déposer sur un site d'essai protégé par un mot de passe, jamais sur le site public.");
   }
 
