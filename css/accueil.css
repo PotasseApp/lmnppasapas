@@ -101,47 +101,47 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
 .a-dlg .s-carte-tete { padding-right: 48px; }
 
-/* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers aux deux bords) */
+/* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers écartés) */
 @media (min-width: 1180px) {
   .a-intro { max-width: 1440px; padding: 8px 32px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; align-items: start; }
   .a-intro #t-heros, .a-intro > p { grid-column: 1; }
   .a-intro .s-arguments { grid-column: 2; grid-row: 1 / span 2; }
   .a-intro .a-actions { grid-column: 1 / -1; justify-self: end; }
   .a-suite { display: none; }
-  .a-carte { width: min(1440px, calc(100vw - 64px)); }
-  .a-palier { width: 29.704%; }
-  .a-pion { width: 3.829%; }
-  .a-ombre { width: 2.955%; }
+  .a-carte { width: min(1150px, calc(100vw - 64px)); }
+  .a-palier { width: 35.548%; }
+  .a-pion { width: 4.582%; }
+  .a-ombre { width: 3.537%; }
   .a-halte { width: 34%; }
   .a-halte.g { right: 2%; }
   .a-halte.d { left: 2%; }
-  .a-p1 { left: 0.27%; top: 0%; }
-  .a-p2 { left: 70.027%; top: 13.116%; }
-  .a-p3 { left: 0.27%; top: 26.222%; }
-  .a-p4 { left: 70.027%; top: 39.338%; }
-  .a-p5 { left: 0.27%; top: 52.453%; }
-  .a-p6 { left: 70.027%; top: 65.559%; }
-  .a-p7 { left: 0.27%; top: 78.675%; }
-  /* les petites phrases : centrées sous leur marche */
-  .a-carte .a-mot { width: 220px; margin-top: 58px; text-align: center; translate: -50% 0; }
-  .a-m11 { left: 36.26%; right: auto; }
-  .a-m12 { left: 50%; right: auto; }
-  .a-m13 { left: 63.73%; right: auto; }
-  .a-m21 { left: 63.73%; right: auto; }
-  .a-m22 { left: 50%; right: auto; }
-  .a-m23 { left: 36.26%; right: auto; }
-  .a-m31 { left: 36.26%; right: auto; }
-  .a-m32 { left: 50%; right: auto; }
-  .a-m33 { left: 63.73%; right: auto; }
-  .a-m41 { left: 63.73%; right: auto; }
-  .a-m42 { left: 50%; right: auto; }
-  .a-m43 { left: 36.26%; right: auto; }
-  .a-m51 { left: 36.26%; right: auto; }
-  .a-m52 { left: 50%; right: auto; }
-  .a-m53 { left: 63.73%; right: auto; }
-  .a-m61 { left: 63.73%; right: auto; }
-  .a-m62 { left: 50%; right: auto; }
-  .a-m63 { left: 36.26%; right: auto; }
+  .a-p1 { left: 0.323%; top: 0%; }
+  .a-p2 { left: 64.129%; top: 13.116%; }
+  .a-p3 { left: 0.323%; top: 26.222%; }
+  .a-p4 { left: 64.129%; top: 39.338%; }
+  .a-p5 { left: 0.323%; top: 52.453%; }
+  .a-p6 { left: 64.129%; top: 65.559%; }
+  .a-p7 { left: 0.323%; top: 78.675%; }
+  /* les petites phrases : à côté de leur marche, comme sur petit écran */
+  .a-carte .a-mot { width: 240px; }
+  .a-m11 { right: 67.129%; left: auto; }
+  .a-m12 { right: 55.609%; left: auto; }
+  .a-m13 { right: 44.099%; left: auto; }
+  .a-m21 { left: 67.119%; right: auto; }
+  .a-m22 { left: 55.609%; right: auto; }
+  .a-m23 { left: 44.089%; right: auto; }
+  .a-m31 { right: 67.129%; left: auto; }
+  .a-m32 { right: 55.609%; left: auto; }
+  .a-m33 { right: 44.099%; left: auto; }
+  .a-m41 { left: 67.119%; right: auto; }
+  .a-m42 { left: 55.609%; right: auto; }
+  .a-m43 { left: 44.089%; right: auto; }
+  .a-m51 { right: 67.129%; left: auto; }
+  .a-m52 { right: 55.609%; left: auto; }
+  .a-m53 { right: 44.099%; left: auto; }
+  .a-m61 { left: 67.119%; right: auto; }
+  .a-m62 { left: 55.609%; right: auto; }
+  .a-m63 { left: 44.089%; right: auto; }
 }
 
 @media (max-width: 1179px) {
