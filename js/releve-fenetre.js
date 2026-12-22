@@ -50,7 +50,7 @@ function optionsCategorie(o) {
   const opt = (v, l) => `<option value="${esc(v)}" ${v === choisi ? 'selected' : ''}>${esc(l)}</option>`;
   const parType = (types) => CATEGORIES_RELEVE.filter((c) => types.includes(c.type)).map((c) => opt(c.id, c.label)).join('');
   const recette = o.montant > 0;
-  return `${opt('', '— Choisir —')}${opt('ignorer', 'Ne pas importer (dépense personnelle, virement interne…)')}
+  return `${opt('', 'Choisir…')}${opt('ignorer', 'Ne pas importer (dépense personnelle, virement interne…)')}
     ${recette && store.dossier.gestion?.loyerHC && store.dossier.gestion?.charges ? opt('loyers+charges', 'Loyer + charges (réglages du bail)') : ''}
     <optgroup label="${recette ? 'Recettes' : 'Recettes (remboursement)'}">${parType(['produit'])}</optgroup>
     <optgroup label="${recette ? 'Dépenses (avoir, remboursement)' : 'Dépenses'}">${parType(['charge', 'immobilisation'])}</optgroup>
@@ -79,7 +79,7 @@ function dessiner() {
   };
   const aClasser = a.lignes.filter((o) => o.statut === 'nouvelle').length;
   const logements = d.logements || [];
-  const choixLogement = logements.length > 1 ? `<div class="emp-debut"><label for="rel-logement">Logement concerné</label><select id="rel-logement"><option value="">— Choisir —</option>${logements.map((l, i) => `<option value="${esc(l.id)}" ${etat.logement === l.id ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>` : '';
+  const choixLogement = logements.length > 1 ? `<div class="emp-debut"><label for="rel-logement">Logement concerné</label><select id="rel-logement"><option value="">Choisir…</option>${logements.map((l, i) => `<option value="${esc(l.id)}" ${etat.logement === l.id ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>` : '';
   const proposees = a.lignes.some((o) => o.statut === 'nouvelle' && o.propose);
   $('#rel-contenu').innerHTML = `
     <p class="emp-resume">${a.lignes.length} opération${a.lignes.length > 1 ? 's' : ''} lue${a.lignes.length > 1 ? 's' : ''} (${esc(etat.source)}) · ${aClasser} à ajouter au journal${nb('erreur') ? ` · ${nb('erreur')} point${nb('erreur') > 1 ? 's' : ''} à corriger` : ''}.</p>

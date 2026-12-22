@@ -27,6 +27,6 @@
   .q-liste td:nth-child(3), .q-liste td:nth-child(4) { font-size: 14px; color: var(--gris); }
   .q-boutons { grid-column: 1 / -1; justify-content: flex-start; }
 }
-/* Aperçu : la phrase signée, et l'avertissement quand un nom contient autre chose qu'un nom (S-8) */
+/* Aperçu : la phrase signée, et l'avertissement quand un nom contient autre chose qu'un nom */
 .m-quittances .q-phrase { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--brume); font-size: 14px; }
 .m-quittances .q-alerte { margin-top: 12px; font-weight: 400; }

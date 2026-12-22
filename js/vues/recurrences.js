@@ -1,5 +1,6 @@
 // Module « Récurrences » : ce qui revient chaque mois, chaque trimestre ou chaque année.
 // Tableau éditable (comme l'onglet du classeur), ajout contrôlé, puis génération des écritures avec aperçu.
+import { pl } from '../mots.js';
 import { entete, esc, dateFr, nombrePourSaisie, lireNombre } from '../ui.js';
 import { CATEGORIES } from '../categories.js';
 import {
@@ -12,7 +13,7 @@ let limite = '';            // date limite choisie pour la génération
 let ajoutOuvert = false;
 let erreurAjout = '';
 let brouillon = {};         // valeurs du formulaire d'ajout, gardées si une erreur s'affiche
-// Seuls champs d'une récurrence que le tableau peut modifier (S-15) : ni « id », ni « jusqua », ni une clé interne.
+// Seuls champs d'une récurrence que le tableau peut modifier : ni « id », ni « jusqua », ni une clé interne.
 const CHAMPS_MODIFIABLES = new Set(['active', 'libelle', 'categorie', 'frequence', 'debut', 'fin', 'variable', 'montant', 'justif', 'lien', 'dates', 'remarque']);
 
 const aujourdhui = () => {
@@ -21,14 +22,14 @@ const aujourdhui = () => {
 };
 
 const GROUPES = [['produit', 'Recettes'], ['charge', 'Dépenses'], ['fiscal', 'Fonds ALUR'], ['immobilisation', 'Achat amortissable'], ['hors_resultat', 'Hors résultat']];
-const optionsCategorie = (sel) => '<option value="">— choisir —</option>' + GROUPES.map(([t, lab]) => `<optgroup label="${lab}">`
+const optionsCategorie = (sel) => '<option value="">Choisir…</option>' + GROUPES.map(([t, lab]) => `<optgroup label="${lab}">`
   + CATEGORIES.filter((c) => c.type === t && (!CATEGORIES_EXCLUES.includes(c.id) || c.id === sel)).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>').join('');
 const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const options = (liste, sel) => liste.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 function ligne(r) {
   const p = `recurrences#${esc(r.id)}`;
-  const pb = probleme(r) || '';   // calculé, jamais écrit dans le dossier (J-36)
+  const pb = probleme(r) || '';   // calculé, jamais écrit dans le dossier
   const actif = estActive(r);
   const nom = r.libelle ? ` ${r.libelle}` : '';
   return `<tr class="${actif ? '' : 'inactive'} ${pb ? 'a-corriger' : ''}">
@@ -91,7 +92,7 @@ function blocGeneration(d) {
     ${parRec ? `<ul class="apercu">${parRec}</ul>` : ''}
     ${ign ? `<ul class="apercu ignorees">${ign}</ul>` : ''}
     <div class="boutons">
-      <button type="button" class="bouton plein" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? '' : 'disabled'}>${g.total ? `Créer ${g.total} écriture(s) dans le journal` : 'Rien à créer'}</button>
+      <button type="button" class="bouton plein" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? '' : 'disabled'}>${g.total ? `Créer ${pl(g.total, 'ligne', 'lignes')} dans le journal` : 'Rien à créer'}</button>
       <button type="button" class="bouton" data-etape="3">Voir le journal</button>
     </div>
   </div></section>`;
@@ -103,7 +104,7 @@ export default {
   sous: "ce qui revient chaque mois",
   icone: '↻',
 
-  /** Changement de dossier : formulaire d'ajout et date limite ne suivent pas (S-11). */
+  /** Changement de dossier : formulaire d'ajout et date limite ne suivent pas. */
   reinitialiser() { limite = ''; ajoutOuvert = false; erreurAjout = ''; brouillon = {}; },
 
   rendre(ctx) {
@@ -115,7 +116,7 @@ export default {
     const nbKO = recs.filter((r) => probleme(r)).length;
     return entete('Outils', 'Récurrences', "Notez une fois ce qui revient à date fixe : loyer, charges, assurance, abonnements. L'appli crée ensuite les lignes du journal pour vous.")
       + `<div class="m-recurrences">
-      ${nbKO ? `<div class="etat a_revoir"><span>${nbKO} récurrence(s) à corriger : elles ne seront pas générées tant que la colonne Contrôle n'indique pas OK.</span></div>` : ''}
+      ${nbKO ? `<div class="etat a_revoir"><span>${pl(nbKO, 'récurrence', 'récurrences')} à corriger. Rien ne sera créé tant que la colonne Contrôle n'indique pas OK.</span></div>` : ''}
       <section class="carte"><div class="carte-tete"><h2>Vos récurrences</h2>
         ${ajoutOuvert ? '' : '<button type="button" class="bouton plein" data-action="recOuvrirAjout">+ Ajouter une récurrence</button>'}</div>
         ${ajoutOuvert ? `<div class="carte-corps">${formulaireAjout(d)}</div>` : ''}
@@ -129,7 +130,7 @@ export default {
   },
 
   aside() {
-    return `<div class="m-recurrences aside-rec"><div class="pourquoi"><h3>À quoi ça sert ?</h3><p>Une récurrence, c'est une recette ou une dépense qui revient à date fixe. Vous la décrivez une fois, puis l'appli crée les lignes du journal jusqu'à la date choisie. Vous pouvez relancer sans risque : rien n'est créé deux fois.</p></div>
+    return `<div class="m-recurrences aside-rec"><div class="pourquoi"><h3>Créer les lignes</h3><p>L'appli crée les lignes du journal jusqu'à la date choisie. Si vous recommencez, elle ne fait pas de doublon.</p></div>
     <div class="encart"><h3>Les mots du tableau</h3>
       <dl class="lexique">
         <dt>Première échéance</dt><dd>La date du premier paiement. Les suivantes tombent le même jour, chaque mois, trimestre, semestre ou année. Un 31 devient le dernier jour des mois plus courts.</dd>
@@ -139,7 +140,7 @@ export default {
         <dt>Active</dt><dd>Décochez pour suspendre. Les échéances passées pendant la pause sont sautées pour de bon.</dd>
         <dt>Générée jusqu'au</dt><dd>La date jusqu'où les lignes ont déjà été créées. Videz-la pour recréer les échéances manquantes, par exemple après avoir avancé la première échéance : celles déjà au journal ne sont pas recréées.</dd>
       </dl></div>
-    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de générer, ou corrigez la ligne à l'étape 3. En cas de doute, faites-vous accompagner.</p></div></div>`;
+    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 3.</p></div></div>`;
   },
 
   actions: {

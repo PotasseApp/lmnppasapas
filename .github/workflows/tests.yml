@@ -4,8 +4,6 @@
 # Actions épinglées par l'empreinte complète de leur commit (relevée le 15/12/2026 par
 # « git ls-remote --tags https://github.com/<action> » ; l'étiquette correspondante est en commentaire).
 # Pour mettre une action à jour : relever la nouvelle empreinte de la même façon, jamais recopier une étiquette.
-#
-# NON EXÉCUTÉ au moment de l'écriture (aucun accès à GitHub Actions) : à valider à la première poussée.
 name: Tests et sécurité
 
 on:

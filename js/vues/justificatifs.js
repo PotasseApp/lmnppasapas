@@ -2,6 +2,7 @@
 // Chrome et Edge : le fichier est COPIÉ dans un dossier « Justificatifs » choisi une fois sur l'ordinateur,
 // rangé par année et par catégorie, et son chemin s'inscrit dans les lignes cochées.
 // Autres navigateurs : on note seulement le nom du fichier. Rien n'est envoyé sur Internet.
+import { pl } from '../mots.js';
 import { entete, esc, euros, dateFr } from '../ui.js';
 import { CAT } from '../categories.js';
 import {
@@ -30,7 +31,7 @@ const taille = (o) => (o < 1048576 ? `${Math.max(1, Math.round(o / 1024))} Ko` :
 const montant = (m) => (typeof m === 'number' ? euros(m, 2) : '—');
 const estLien = (s) => !!lienExterne(s); // https seulement, sans identifiant dans l'adresse : ni http, ni javascript:, ni data:
 
-/** Ouvre une adresse dans un nouvel onglet, sans lien avec celui-ci : ni window.opener, ni en-tête Referer (S-9, S-19). */
+/** Ouvre une adresse dans un nouvel onglet, sans lien avec celui-ci : ni window.opener, ni en-tête Referer. */
 function ouvrirOnglet(url) {
   const a = document.createElement('a');
   a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -93,11 +94,11 @@ function resume(ctx) {
       : `<p>Le nom « ${esc(etat.fichier.name)} » sera noté dans ${ids.length > 1 ? 'les lignes cochées' : 'la ligne cochée'}.</p>`);
   }
   const deja = lignes.filter(aUnFichier).length;
-  if (deja) parts.push(`<p class="note">${deja} ligne(s) cochée(s) ont déjà un justificatif : il sera remplacé dans la ligne. L’ancien fichier reste dans votre dossier.</p>`);
+  if (deja) parts.push(`<p class="note">${deja > 1 ? `${deja} lignes cochées ont` : '1 ligne cochée a'} déjà un justificatif : il sera remplacé dans la ligne. L’ancien fichier reste dans votre dossier.</p>`);
   const recs = recurrencesPeriode(d, ids);
   const option = recs.length ? `<div class="j-option"><input type="checkbox" id="j-periode" ${etat.periode ? 'checked' : ''}>
       <label for="j-periode"><strong>Justificatif pour la période.</strong> Le rattacher aussi à toutes les échéances sans justificatif de ${recs.map((r) => `« ${esc(r.libelle || r.id)} »`).join(', ')}, y compris celles générées plus tard dans l’année.</label></div>` : '';
-  return `<p class="j-compte"><strong>${ids.length}</strong> ligne(s) cochée(s)</p>${parts.join('')}${option}
+  return `<p class="j-compte"><strong>${ids.length}</strong> ${ids.length > 1 ? 'lignes cochées' : 'ligne cochée'}</p>${parts.join('')}${option}
     <button type="button" class="bouton plein" data-action="j-joindre" ${etat.enCours ? 'aria-disabled="true"' : ''}>${etat.enCours ? 'Copie en cours…' : 'Joindre le justificatif'}</button>`;
 }
 
@@ -127,8 +128,8 @@ function carteDossier() {
 function carteDernier() {
   const r = etat.dernier;
   if (!r) return '';
-  const extra = r.propagees ? ` et à ${r.propagees} autre(s) échéance(s) de ${r.recurrences.map((x) => `« ${esc(x)} »`).join(', ')}` : '';
-  return `<div class="etat pret j-dernier" role="status"><span>Justificatif joint à ${r.lignes} ligne(s)${extra} : ${esc(r.chemin)}. Pensez à enregistrer votre dossier.</span>
+  const extra = r.propagees ? ` et à ${pl(r.propagees, 'autre échéance', 'autres échéances')} de ${r.recurrences.map((x) => `« ${esc(x)} »`).join(', ')}` : '';
+  return `<div class="etat pret j-dernier" role="status"><span>Justificatif joint à ${pl(r.lignes, 'ligne', 'lignes')}${extra} : ${esc(r.chemin)}. Pensez à enregistrer votre dossier.</span>
     ${!r.repli ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-chemin="${esc(r.chemin)}">Ouvrir</button>` : ''}</div>`;
 }
 
@@ -136,7 +137,7 @@ function boutonOuvrir(l) {
   if (!aUnFichier(l)) return '';
   const lien = lienExterne(l.justificatif);
   if (lien) {
-    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="Lien vers le site ${esc(lien.hote)}" aria-label="Ouvrir le lien vers le site ${esc(lien.hote)}, justificatif de ${esc(l.libelle || 'cette ligne')}">Lien ↗</button>`;
+    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="Lien vers le site ${esc(lien.hote)}" aria-label="Ouvrir le lien vers le site ${esc(lien.hote)}, justificatif de ${esc(l.libelle || 'cette ligne')}">Lien</button>`;
   }
   if (apiDossierDisponible()) {
     return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle || 'cette ligne')}">Ouvrir</button>`;
@@ -155,7 +156,7 @@ function carteSans(ctx) {
       </tbody></table></div>`
     : '<p class="vide">Toutes les lignes de l’exercice ont un justificatif.</p>';
   return `<section class="carte" id="j-sans"><div class="carte-tete"><h2>Lignes sans justificatif (${sans.length})</h2></div>${corps}
-    ${parRec ? `<p class="note j-pied">${parRec} ligne(s) portent la mention « ${esc(SANS_JUSTIF)} » : la pièce existe ailleurs (le bail, les quittances).</p>` : ''}</section>`;
+    ${parRec ? `<p class="note j-pied">${parRec > 1 ? `${parRec} lignes portent` : '1 ligne porte'} la mention « ${esc(SANS_JUSTIF)} » : la pièce existe ailleurs (le bail, les quittances).</p>` : ''}</section>`;
 }
 
 function carteJoints(ctx) {
@@ -186,7 +187,7 @@ async function choisirDossier(ctx) {
     const h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', mode: 'readwrite', startIn: 'documents' });
     etat.racine = h;
     etat.perm = await permission(h, true);
-    // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre (S-3, S-4).
+    // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
     if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
     ctx.toast(copieNavigateur() ? `Dossier « ${h.name} » choisi.` : `Dossier « ${h.name} » choisi pour cette visite : ce navigateur ne le retiendra pas.`);
     ctx.rendre();
@@ -198,7 +199,7 @@ async function choisirDossier(ctx) {
 }
 
 async function ouvrirChemin(chemin, ctx) {
-  // Lien Internet (S-9, D-4) : jamais ouvert sans montrer le site réellement visé et demander l'accord.
+  // Lien Internet : jamais ouvert sans montrer le site réellement visé et demander l'accord.
   // Un dossier reçu d'un tiers peut présenter une page d'hameçonnage comme un « justificatif ».
   const lien = lienExterne(chemin);
   if (lien) {
@@ -218,7 +219,7 @@ async function ouvrirChemin(chemin, ctx) {
     const url = URL.createObjectURL(type ? new Blob([f], { type }) : new Blob([f], { type: 'application/octet-stream' }));
     if (type) {
       // Par un lien, sans tester de valeur de retour : avec « noopener », window.open renvoie toujours null,
-      // et l'ancien message « le navigateur a bloqué l'ouverture » s'affichait à chaque ouverture réussie (S-19).
+      // et l'ancien message « le navigateur a bloqué l'ouverture » s'affichait à chaque ouverture réussie.
       ouvrirOnglet(url);
     } else {
       const a = document.createElement('a');
@@ -273,7 +274,7 @@ export default {
   titre: 'Justificatifs',
   sous: 'factures et quittances',
   icone: 'J',
-  /** Changement de dossier : fichier choisi, lignes cochées et dernier chemin ne suivent pas (S-11). Le dossier des justificatifs reste. */
+  /** Changement de dossier : fichier choisi, lignes cochées et dernier chemin ne suivent pas. Le dossier des justificatifs reste. */
   reinitialiser() {
     etat.fichier = null; etat.coches.clear(); etat.recherche = ''; etat.sansSeulement = false;
     etat.periode = true; etat.enCours = false; etat.dernier = null;
@@ -312,7 +313,7 @@ export default {
     return `<div class="pourquoi"><h3>Pourquoi garder les pièces ?</h3><p>En cas de contrôle, chaque recette et chaque dépense doit pouvoir être prouvée. Les justificatifs se gardent 6 ans.</p></div>
     <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome et Edge copient le fichier dans votre dossier des justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Le chemin s’inscrit dans la colonne Justificatif du journal.</p></div>
     <div class="encart"><h3>Un document pour l’année</h3><p>Échéancier, avis de taxe, attestation d’assurance : si la récurrence est réglée sur « justificatif pour la période », joignez-le une fois. Il est rattaché à toutes ses échéances, même celles générées plus tard.</p></div>
-    <div class="encart"><h3>Vos fichiers restent chez vous</h3><p class="note">Rien n’est envoyé sur Internet. Le dossier .lmnp contient seulement le chemin de chaque fichier : sauvegardez aussi le dossier des justificatifs.</p></div>`;
+    <div class="encart"><h3>À sauvegarder aussi</h3><p class="note">Votre fichier .lmnp ne contient pas les justificatifs eux-mêmes. Sauvegardez aussi leur dossier.</p></div>`;
   },
   actions: {
     'j-choisir-dossier': (b, ctx) => { choisirDossier(ctx); },

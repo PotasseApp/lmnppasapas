@@ -1,8 +1,8 @@
-# Sécurité — LMNP pas à pas
+# Sécurité de LMNP pas à pas
 
 L'appli manipule des données fiscales et personnelles : identité, adresse, SIRET, revenus, emprunt, nom et adresse du locataire. La règle de base : **ces données ne quittent jamais l'ordinateur de l'utilisateur.** Aucun serveur ne les reçoit ; il n'y a ni compte, ni cookie, ni mesure d'audience.
 
-Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**. Il a été revu après l'audit de sécurité de décembre 2026 (v0.9.8) ; les identifiants S-n, D-n, J-n et H-n renvoient aux constats de cet audit.
+Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 
 ## Ce que l'appli garde, et où
 
@@ -20,7 +20,7 @@ Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 | --- | --- | --- |
 | Fuite des données vers Internet | Aucune requête réseau depuis l'appli et les mentions légales : politique de sécurité du contenu (CSP) `connect-src 'none'`, polices locales, aucune bibliothèque ni ressource externe. Le service worker ne met en cache que les fichiers de sa liste, sous son propre préfixe de cache. | La CSP ne bloque pas une sortie par navigation (lien, `mailto:`). « Quittances → Envoyer » ouvre la messagerie de l'utilisateur, à son initiative. |
 | Fichier `.lmnp` piégé (reçu par courriel, téléchargé, préparé par un tiers) | Un seul lecteur de fichier (`lireFichierDossier` dans `js/store.js`) : 5 Mo au plus, quel que soit l'écran ; version du format contrôlée ; chaque champ reconstruit selon le schéma (`normaliser`) ; retours à la ligne et caractères invisibles retirés ; dates réelles seulement ; clés `__proto__`, `constructor` et `prototype` rejetées ; listes plafonnées, le surplus étant annoncé. Les seuils légaux (23 000 €, 20 000 €, 500 €) viennent de l'appli, jamais du fichier. Les récurrences « dates choisies » ne peuvent plus figer le calcul. | Le fichier **est** la comptabilité : des montants faux mais plausibles ne sont pas détectables. L'appli signale ce qu'elle a écarté ou corrigé ; elle ne certifie pas l'origine du fichier. |
-| Injection de code HTML ou JavaScript (XSS) | Toute donnée du dossier passe par `esc()` avant d'entrer dans du HTML, identifiants compris. CSP sans script ni style en ligne (`script-src 'self'`, `style-src 'self'`). Les treize écritures `innerHTML` ont été relues une à une ; un test échoue si une quatorzième apparaît sans relecture, ESLint (`no-unsanitized`) l'interdit hors de ces fichiers. | Discipline manuelle : pas de Trusted Types (proposé, non appliqué). |
+| Injection de code HTML ou JavaScript (XSS) | Toute donnée du dossier passe par `esc()` avant d'entrer dans du HTML, identifiants compris. CSP sans script ni style en ligne (`script-src 'self'`, `style-src 'self'`). Chaque écriture `innerHTML` est relue et comptée ; un test échoue si une nouvelle apparaît, ESLint (`no-unsanitized`) l'interdit hors de ces fichiers. | Discipline manuelle : pas de Trusted Types (proposé, non appliqué). |
 | Écriture hors des champs prévus | `modifier()` n'écrit que dans les champs liés par l'interface (liste `CHEMINS_MODIFIABLES`), avec un texte, un nombre ou un booléen, et ne remplace jamais un objet du dossier. Le tableau des récurrences ne modifie que ses douze colonnes. | — |
 | Justificatif piégé (SVG, HTML renommé en .pdf) | SVG refusé à l'ajout. À l'ouverture, le type est déterminé par la signature du contenu (PDF, JPEG, PNG, GIF, WebP), jamais par le nom ; tout le reste est téléchargé, jamais affiché dans l'origine de l'appli. Chemins sans `..`. 10 Mo au plus. | La signature ne détecte pas un fichier polyglotte ; le type imposé empêche son exécution comme page. |
 | Lien dangereux présenté comme un justificatif | Seuls les liens `https://` sans identifiant dans l'adresse sont reconnus. Avant d'ouvrir : confirmation qui montre le site réellement visé. Ouverture en `noopener noreferrer`. | L'utilisateur peut accepter : le message lui rappelle de ne jamais saisir ses identifiants sur une page ouverte depuis un dossier. |
@@ -35,7 +35,7 @@ Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 
 ## Ce qui n'est pas fait (choix du propriétaire)
 
-- **Chiffrement de la copie de travail ou du fichier** par phrase secrète : décrit dans les notes d'audit, non appliqué.
+- **Chiffrement de la copie de travail ou du fichier** par phrase secrète : non appliqué.
 - **Copie de travail coupée par défaut** : elle reste active tant que l'utilisateur ne la coupe pas.
 - **Mise à jour proposée plutôt qu'immédiate** : le service worker prend la main dès qu'une nouvelle version est publiée (`skipWaiting`).
 - **Intégrité du fichier `.lmnp`** : ni empreinte ni signature.
@@ -63,7 +63,7 @@ node --test tests/*.test.mjs
 ```
 
 - `tests/securite.test.mjs` : fichiers piégés, identifiants, pollution des objets internes, justificatifs.
-- `tests/securite-durcissement.test.mjs` : un test par constat corrigé (blocage par les récurrences, seuils, version, textes, étape de l'adresse, suppression, état des écrans, liens, destinataire, chemins modifiables).
+- `tests/securite-durcissement.test.mjs` : garde-fous (blocage par les récurrences, seuils, version, textes, étape de l'adresse, suppression, état des écrans, liens, destinataire, chemins modifiables).
 - `tests/securite-stockage.test.mjs` : effacement complet, second onglet, mode « ne rien garder » (navigateur simulé).
 - `tests/securite-service-worker.test.mjs` : `sw.js` exécuté dans un faux environnement de service worker.
 - `tests/securite-hebergement.test.mjs` : CSP des pages et de l'en-tête, encadrement, publication, version, intégration continue, lanceur.
@@ -76,15 +76,8 @@ python3 tests/navigateur_injection.py
 
 ## Mise en ligne
 
-La production n'est pas servie depuis la racine du dépôt : `node scripts/publier.mjs --domaine=<domaine>` construit `dist/` (liste blanche, `.htaccess`, `SHA256SUMS`). Les en-têtes de sécurité sont à contrôler après chaque dépôt ; la procédure est dans les notes d'audit.
+La production n'est pas servie depuis la racine du dépôt : `node scripts/publier.mjs --domaine=<domaine>` construit `dist/` (liste blanche, `.htaccess`, `SHA256SUMS`). Les en-têtes de sécurité sont à contrôler après chaque dépôt.
 
 ## Signaler un problème de sécurité
 
-**À COMPLÉTER par l'éditeur avant toute mise en vente** — aucun canal de signalement n'existe encore :
-
-- adresse de signalement : **À COMPLÉTER** (la même que dans `.well-known/security.txt`, lui aussi à compléter) ;
-- signalement privé sur GitHub (« Report a vulnerability ») : **à activer** dans les réglages du dépôt ;
-- versions maintenues et durée de prise en charge : **À COMPLÉTER** ;
-- délai d'accusé de réception visé : **À COMPLÉTER**.
-
-En attendant, ne publiez pas le détail d'une faille dans un ticket public.
+L'adresse de signalement sera publiée ici et sur la page Sécurité du site avant l'ouverture du service. En attendant, ne publiez pas le détail d'une faille dans un ticket public.

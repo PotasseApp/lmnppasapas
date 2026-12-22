@@ -8,7 +8,7 @@
 .m-justificatifs .j-etape h3 { margin: 0 0 8px; font-size: 17px; color: var(--canard); }
 .m-justificatifs .j-etape p { margin: 0 0 8px; }
 .m-justificatifs .j-label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
-.m-justificatifs .j-fichier { display: block; width: 100%; max-width: 520px; min-height: 46px; padding: 8px 12px; border: 1px dashed var(--canard-clair); border-radius: 10px; background: var(--fond); cursor: pointer; }
+.m-justificatifs .j-fichier { display: block; width: 100%; max-width: 520px; min-height: 46px; padding: 8px 12px; border: 1px dashed var(--canard-clair); border-radius: 8px; background: var(--fond); cursor: pointer; }
 .m-justificatifs .j-fichier::file-selector-button { min-height: 32px; margin-right: 12px; border-radius: 8px; border: 1px solid var(--canard); background: #fff; color: var(--canard); padding: 4px 12px; cursor: pointer; }
 .m-justificatifs .j-fichier-choisi { word-break: break-word; }
 
@@ -18,7 +18,7 @@
 .m-justificatifs .j-option input[type="checkbox"] { width: 24px; height: 24px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--canard); }
 .m-justificatifs .j-option label { cursor: pointer; }
 
-.m-justificatifs .j-zone-lignes { max-height: 460px; overflow-y: auto; border: 1px solid var(--brume); border-radius: 10px; }
+.m-justificatifs .j-zone-lignes { max-height: 460px; overflow-y: auto; border: 1px solid var(--brume); border-radius: 0; }
 .m-justificatifs .j-lignes { list-style: none; margin: 0; padding: 0; }
 .m-justificatifs .j-lignes li { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--brume); }
 .m-justificatifs .j-lignes li:last-child { border-bottom: 0; }
@@ -30,7 +30,7 @@
 .m-justificatifs .j-date { font-variant-numeric: tabular-nums; color: var(--gris); font-size: 14px; }
 .m-justificatifs .j-mt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .m-justificatifs .j-etat { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-justificatifs .j-etiquette { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.m-justificatifs .j-etiquette { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
 .m-justificatifs .j-etiquette.manque { background: var(--verif-fond); color: var(--verif); }
 .m-justificatifs .j-etiquette.ok { background: var(--ok-fond); color: var(--ok); }
 .m-justificatifs .j-etiquette.neutre { background: var(--fond); color: var(--gris); }

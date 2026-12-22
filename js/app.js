@@ -1,4 +1,5 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
+import { pl } from './mots.js';
 import { calculer, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -18,7 +19,7 @@ import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
 
-// Encadrement (clickjacking, D-1, S-13) : affichée dans le cadre d'une autre page, l'appli ne démarre pas.
+// Encadrement (clickjacking) : affichée dans le cadre d'une autre page, l'appli ne démarre pas.
 // Aucun écran n'est rendu, aucun bouton n'est branché ; js/anti-cadrage.js garde la page masquée.
 let encadree = true;
 try { encadree = window.self !== window.top; } catch { encadree = true; }
@@ -35,7 +36,7 @@ const ETAPES = [
   { n: 7, titre: 'Liasse à recopier', sous: '2031 et 2033, case par case' },
 ];
 
-let etape = etapeDuHash(location.hash) || 1;   // bornée de 1 à 7 : « #etape-8 » ne vide plus l'écran (D-6, S-7, J-15)
+let etape = etapeDuHash(location.hash) || 1;   // bornée de 1 à 7 : « #etape-8 » ne vide plus l'écran
 let vue = (location.hash.match(/vue-([a-z-]+)/) || [])[1] || (location.hash ? null : 'accueil');
 if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
 let ongletLiasse = '2033-B';
@@ -74,8 +75,8 @@ const entete = (titre, chapo, apres = '') => apres
   : `<div>${titreAvecAide(titre, chapo)}</div>`;
 let filtres = { ...FILTRES_VIDES };
 const navigation = () => `<div class="navigation nav-bas">
-  ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">← ${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
-  ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>` : ''}</div>`;
+  ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
+  ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)}</button>` : ''}</div>`;
 
 /** Options « logement » d'une ligne ou d'un bien (avec « Non attribué » si la valeur est vide). */
 function optsLogement(sel) {
@@ -94,8 +95,8 @@ function blocLogements() {
     <div class="biens-onglets" role="group" aria-label="Logements">${L.map((x, k) => `<button type="button" class="bien-onglet" data-logement="${esc(x.id)}" aria-pressed="${x.id === logementActif}">${esc(libelleLogement(d, x.id))}</button>`).join('')}
       ${L.length < MAX_LOGEMENTS ? '<button type="button" class="bien-onglet bien-ajout" id="ajout-logement">+ Ajouter un bien</button>' : ''}</div>
     <div class="champs">${champ(`logements#${esc(l.id)}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}</div>
-    ${L.length > 1 ? `<p class="aide">Tous vos logements meublés forment une seule activité : une seule liasse les additionne. À chaque recette, dépense ou bien amorti, vous indiquez le logement : l'appli vous montre ensuite le détail par logement.</p>
-      ${i > 0 ? `<button type="button" class="bouton petit danger" data-suppr-logement="${esc(l.id)}">Retirer ce logement${nb(l.id) ? ` (${nb(l.id)} ligne(s) et bien(s) repassent au logement 1)` : ''}</button>` : ''}` : ''}
+    ${L.length > 1 ? `<p class="aide">Il y a une seule liasse pour tous vos logements meublés. Indiquez le logement sur chaque recette, dépense ou bien amorti : vous verrez le détail de chacun à l'étape 7.</p>
+      ${i > 0 ? `<button type="button" class="bouton petit danger" data-suppr-logement="${esc(l.id)}">Retirer ce logement${nb(l.id) ? ` (${pl(nb(l.id), 'ligne ou bien repasse', 'lignes et biens repassent')} au logement 1)` : ''}</button>` : ''}` : ''}
   </div></section>`;
 }
 
@@ -156,7 +157,7 @@ function blocAutresPostes({ cloture = true } = {}) {
   return `<div class="defile"><table class="grille postes-bilan"><thead><tr><th scope="col">Poste</th><th scope="col" class="num">Au 31/12/${n}</th>${cloture ? `<th scope="col" class="num">Au 31/12/${d.annee}</th>` : ''}</tr></thead>
     <tbody><tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">À l'actif</th></tr>${POSTES_ACTIF.map((p) => ligne(p)).join('')}
     <tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">Au passif</th></tr>${POSTES_PASSIF.map((p) => ligne(p)).join('')}</tbody></table></div>
-    ${cloture ? `<p class="note">Colonne ${d.annee} : laissez vide si rien n'a changé (le montant du 1er janvier est repris), sauf la banque : indiquez toujours son solde au 31/12 (0 si vous n'avez pas de compte dédié).</p>
+    ${cloture ? `<p class="note">Dans la colonne ${d.annee}, laissez vide ce qui n'a pas changé : le montant du 1er janvier est repris. Pour la banque, indiquez toujours le solde au 31/12, ou 0 si vous n'avez pas de compte dédié.</p>
     <p class="note">Un loyer de décembre payé en janvier va en « loyers à recevoir » : il compte dans les recettes de ${d.annee}. De même, une facture de ${d.annee} payée l'an prochain va en « fournisseurs ».</p>` : ''}`;
 }
 
@@ -189,7 +190,7 @@ function etatOuverture() {
 }
 
 function vueReprise() {
-  return entete("Reprise de l'an dernier", "Recopiez les soldes de votre liasse de l'année précédente. Première année au réel ? L'assistant vous explique quoi faire : l'ouverture se calcule depuis vos biens.", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + `
+  return entete("Reprise de l'an dernier", "Recopiez les chiffres de votre liasse de l'an dernier. Si c'est votre première année au réel, cliquez sur « Commencer pas à pas ».", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + `
   <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
   ${etatOuverture()}
@@ -204,13 +205,13 @@ function vueJournal() {
   const lignes = [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const toutes = lignes.length;
   const visibles = filtrerJournal(lignes, filtres);
-  const opts = (sel) => `<option value="">— choisir —</option>` + ['produit', 'charge', 'fiscal', 'immobilisation', 'hors_resultat'].map((t) => {
+  const opts = (sel) => `<option value="">Choisir…</option>` + ['produit', 'charge', 'fiscal', 'immobilisation', 'hors_resultat'].map((t) => {
     const lab = { produit: 'Recettes', charge: 'Dépenses', fiscal: 'Fonds ALUR', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' }[t];
     return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
   }).join('');
   const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
-    const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier (S-15)
+    const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
       <td><input type="date" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
@@ -219,7 +220,7 @@ function vueJournal() {
       <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif">${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
-        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien ↗' : 'Ouvrir'}</button> `
+        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
         : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
@@ -259,7 +260,7 @@ function vueEmprunt() {
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce">Votre banque vous donne le tableau en fichier de tableur, sur son site ou en PDF ? Copiez-le et collez-le : l'appli remplit les 12 mois, le capital restant dû au 31/12 et celui de l'an prochain, après vous avoir montré ce qu'elle a lu et vérifié.</p>
+  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain.</p>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
@@ -297,8 +298,8 @@ function vueImmos() {
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
-  <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement (ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix) ou, seulement l'année de l'achat, les déduire en charges. Logement acheté avant votre passage au réel : ajoutez-les au prix.</p>
-  <p class="aide">Un bien jeté, donné ou vendu ? Indiquez la date de sortie (et le prix s'il est vendu) : ne le supprimez pas, la liasse doit montrer sa sortie (2033-C). La vente n'est pas encore prise en charge : l'appli vous le signalera.</p>`
+  <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement. Ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix. Vous pouvez aussi les déduire en charges, mais seulement l'année de l'achat. Si vous avez acheté avant votre passage au réel, ajoutez-les au prix.</p>
+  <p class="aide">Si un bien est jeté, donné ou vendu, ne le supprimez pas. Indiquez sa date de sortie, et son prix s'il est vendu : la liasse doit montrer cette sortie (2033-C). L'appli ne gère pas encore les ventes.</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
 }
@@ -306,12 +307,12 @@ function vueImmos() {
 // ---- étape 6
 function vueControles() {
   const etat = etatDossier(resultat.controles);
-  const libelle = { pret: 'Prêt à déclarer', a_revoir: 'À revoir', bloquant: 'Bloquant' }[etat];
+  const libelle = { pret: 'Prêt à déclarer', a_revoir: 'À revoir', bloquant: 'À corriger' }[etat];
   const ordre = { alerte: 0, verifier: 1, ok: 2 };
   const cs = [...resultat.controles].sort((a, b) => ordre[a.niveau] - ordre[b.niveau]);
   const nb = (n) => resultat.controles.filter((c) => c.niveau === n).length;
-  return entete('Vérifications', "L'appli relit tout votre dossier. Une alerte se corrige avant de déclarer ; un point « à vérifier » se lit et se comprend, il peut être normal.") + `
-  <div class="etat ${etat}"><span class="gros">${libelle}</span><span>${nb('alerte')} alerte(s) · ${nb('verifier')} point(s) à vérifier · ${nb('ok')} contrôle(s) OK</span></div>
+  return entete('Vérifications', "L'appli relit tout votre dossier. Corrigez les alertes avant de déclarer. Relisez les points « à vérifier » : ils peuvent être normaux.") + `
+  <div class="etat ${etat}"><span class="gros">${libelle}</span><span>${[[nb('alerte'), 'alerte à corriger', 'alertes à corriger'], [nb('verifier'), 'point à vérifier', 'points à vérifier'], [nb('ok'), 'contrôle bon', 'contrôles bons']].filter(([n]) => n).map(([n, s, p]) => `${n} ${n > 1 ? p : s}`).join(', ')}</span></div>
   <section class="carte">${cs.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
     ${c.niveau !== 'ok' && (c.aller || c.etape) !== 6 ? `<button type="button" class="bouton petit" data-etape="${c.aller || c.etape}">Aller à l'étape ${c.aller || c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
@@ -339,7 +340,7 @@ function vueLiasse() {
   const etat = etatDossier(resultat.controles);
   const v = resultat.valeurs;
   const val = (x) => (typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
-  return entete('Liasse à recopier', "Ouvrez impots.gouv.fr, espace professionnel, rubrique « Déclarer un résultat », et recopiez chaque case dans l'ordre. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
+  return entete('Liasse à recopier', "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
   ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>' : ''}
   <div class="tuiles">
     <div class="tuile"><p>Résultat comptable</p><strong>${euros(v.r310)}</strong></div>
@@ -350,12 +351,12 @@ function vueLiasse() {
   ${guideDepot(d, resultat)}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
-  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label)}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
+  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(l.aide)}</td></tr>`; }).join('')}
   </tbody></table></div></section>
   <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2><button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button></div>
-    <p class="aide carte-corps">L'administration peut le demander en cas de contrôle : votre comptabilité au format officiel, à garder avec votre liasse. Il est fait à partir de ce que vous avez déjà saisi, rien à ajouter. Il ne s'envoie pas avec la déclaration.</p>
+    <p class="aide carte-corps">C'est votre comptabilité au format officiel. Gardez-le avec votre liasse : l'administration peut le demander en cas de contrôle. Il ne s'envoie pas avec la déclaration.</p>
     <div class="carte-corps fec-message" id="fec-message" role="status" hidden></div></section>
-  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">← Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
+  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">Vérifications</button><button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button></div>`;
 }
 
 // FEC : produit seulement si le dossier est prêt ; sinon, la raison est dite. Messages écrits par textContent.
@@ -393,17 +394,17 @@ const VUES = [null, vueBien, vueReprise, vueJournal, vueEmprunt, vueImmos, vueCo
 // ---------------------------------------------------------------- vidéo de l'étape (colonne de droite)
 const VIDEOS = {
   1: 'votre bien', 2: "reprendre l'an dernier", 3: 'saisir loyers et dépenses', 4: "l'emprunt",
-  5: "l'amortissement, simplement", 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
+  5: "l'amortissement", 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
 };
-export const blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (1 min)"><span class="video-duree">1 min</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3><p>Pas de jargon : on vous montre quoi saisir, et où.</p></div>`;
+export const blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (bientôt)"><span class="video-duree">Bientôt</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3></div>`;
 
 function rendreAside() {
   const verif = etape === 3 ? [] : resultat.controles.filter((c) => c.etape === etape && c.niveau !== 'ok');
   $('#aside').innerHTML = blocVideo(etape)
-    + (verif.length ? `<div class="encart jaune"><h3>${verif.length} point(s) à regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join(' · ')}</p></div>` : '');
+    + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(c.titre)).join('<br>')}</p></div>` : '');
 }
 
-// ---------------------------------------------------------------- fil d'étapes (piste C : pas de colonne à gauche)
+// ---------------------------------------------------------------- fil d'étapes
 function filEtapes(mod) {
   // Même bandeau sur toutes les pages : marche jaune = page en cours ; chiffre jaune = étape faite, blanc = à faire.
   const marches = ETAPES.map((e) => {
@@ -415,9 +416,9 @@ function filEtapes(mod) {
   const ou = mod ? esc(mod.titre) : `<span class="fil-ou-num">Étape ${etape} sur 7 · </span>${esc(ETAPES[etape - 1].titre)}`;
   // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
   const suite = mod ? '' : etape < 7
-    ? `<button type="button" class="bouton citron fil-suivant" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)} →</button>`
+    ? `<button type="button" class="bouton citron fil-suivant" data-etape="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
     : '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>';
-  return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">← Tableau de bord</button>
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
     <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou${mod ? '' : ' fil-ou-tel'}">${ou}</span>${suite}</nav></div>`;
 }
 
@@ -494,7 +495,7 @@ function rendreAvis() {
     bandeaux.push(bandeauAvis('a_revoir', 'À lire : ce dossier a été corrigé à l\'ouverture', store.avis,
       [['J\'ai compris', () => { store.avis = []; rendre(); }, 'avis-compris']]));
   }
-  // Autre onglet de l'appli (S-3, J-5) : une seule copie de travail pour tous les onglets, il faut le savoir.
+  // Autre onglet de l'appli : une seule copie de travail pour tous les onglets, il faut le savoir.
   if (store.autreOnglet === 'modifie') {
     bandeaux.push(bandeauAvis('bloquant', 'Un autre onglet vient de modifier la copie de travail de ce navigateur',
       ['Les onglets de LMNP pas à pas partagent une seule copie de travail. Si vous rechargez cette page, c\'est le dossier de l\'autre onglet qui s\'affichera. Enregistrez ce dossier dans son fichier pour ne rien perdre, et travaillez dans un seul onglet.'],
@@ -513,7 +514,7 @@ function rendreAvis() {
   zone.hidden = bandeaux.length === 0;
 }
 
-// ---------------------------------------------------------------- ce que le navigateur garde (S-3, S-4, D-2)
+// ---------------------------------------------------------------- ce que le navigateur garde
 /** Le dossier affiché n'a été ni ouvert depuis un fichier ni enregistré pendant cette visite, et il n'est pas vide. */
 function jamaisEnregistreIci() {
   if (store.nomFichier || store.derniereSauvegarde) return false;
@@ -539,7 +540,7 @@ async function reglerCopie(garder) {
   rendre();
 }
 
-/** Efface tout ce que l'appli garde dans ce navigateur, puis recharge la page pour vider aussi la mémoire des écrans (S-4). */
+/** Efface tout ce que l'appli garde dans ce navigateur, puis recharge la page pour vider aussi la mémoire des écrans. */
 async function effacerNavigateur() {
   const perdu = (store.modifie && !store.auto) || jamaisEnregistreIci();
   const msg = (perdu
@@ -560,7 +561,7 @@ async function effacerNavigateur() {
 // ---------------------------------------------------------------- rendu global
 let generationVue = store.generation;
 function rendre() {
-  // Autre dossier : rien de ce qu'un écran avait retenu du précédent ne doit rester (S-11) —
+  // Autre dossier : rien de ce qu'un écran avait retenu du précédent ne doit rester —
   // soldes lus dans un fichier N−1, dossier N+1 en attente, quittance en cours, filtres, saisies refusées.
   if (generationVue !== store.generation) {
     generationVue = store.generation;
@@ -670,9 +671,9 @@ function surChangement(e) {
     if (!(Number.isInteger(v) && v >= 2000 && v <= 2100)) { el.setAttribute('aria-invalid', 'true'); toast('Année illisible : tapez une année entre 2000 et 2100.'); return; }
     el.removeAttribute('aria-invalid');
   }
-  else if (chemin === 'optionSuperSimplifiee') v = v === 'true' ? true : (v === 'false' ? false : null);   // J-39 : retour à « non renseigné »
+  else if (chemin === 'optionSuperSimplifiee') v = v === 'true' ? true : (v === 'false' ? false : null);   // Retour à « non renseigné »
   else if (chemin === 'bien.siret') {
-    // J-22 : même contrôle qu'aux Réglages : 14 chiffres (espaces tolérés), ou vide.
+    // Même contrôle qu'aux Réglages : 14 chiffres (espaces tolérés), ou vide.
     const s = String(v).replace(/\s/g, '');
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
@@ -682,7 +683,7 @@ function surChangement(e) {
 }
 
 /**
- * Supprime une ligne du journal ou un bien amorti (D-1, J-8) : jamais en un seul clic.
+ * Supprime une ligne du journal ou un bien amorti : jamais en un seul clic.
  * 1. confirmation, sauf pour une ligne encore vide — une page qui encadrerait l'appli ne peut pas y répondre ;
  * 2. bouton « Annuler » pendant dix secondes, qui remet l'élément à sa place.
  */
@@ -710,7 +711,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.etape) return allerA(Number(b.dataset.etape));
   if (b.dataset.vue) return allerA(b.dataset.vue);
   if (b.dataset.action) {
-    // Seulement une action déclarée par le module : « constructor » ou « toString » ne sont pas des actions (S-15).
+    // Seulement une action déclarée par le module : « constructor » ou « toString » ne sont pas des actions.
     for (const m of MODULES) if (m.actions && Object.prototype.hasOwnProperty.call(m.actions, b.dataset.action)) return m.actions[b.dataset.action](b, ctx, e);
   }
   if (b.dataset.onglet) { ongletLiasse = b.dataset.onglet; return rendre(); }
@@ -750,7 +751,7 @@ document.addEventListener('click', (e) => {
     const d = store.dossier, id = b.dataset.supprLogement;
     if (d.logements[0].id === id || !d.logements.some((x) => x.id === id)) return;
     const nb = d.journal.filter((x) => x.logement === id).length + d.immos.filter((x) => x.logement === id).length;
-    if (nb && !confirm(`${nb} ligne(s) et bien(s) de ce logement seront rattachés au logement 1. Continuer ?`)) return;
+    if (nb && !confirm(`${pl(nb, 'ligne ou bien', 'lignes et biens')} de ce logement ${nb > 1 ? 'seront rattachés' : 'sera rattaché'} au logement 1. Continuer ?`)) return;
     for (const x of [...d.journal, ...d.immos]) if (x.logement === id) x.logement = d.logements[0].id;
     d.logements = d.logements.filter((x) => x.id !== id);
     logementActif = d.logements[0].id;
@@ -878,7 +879,7 @@ function controleReprise(n) {
   if (n === 1) return v.ouv_ok ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dépôt de garantie, dette).`;
   if (n === 2) {
     const pb = calculerImmos(store.dossier).filter((i) => i.problemes.length && i.statut !== 'acquis');
-    if (pb.length) return `${pb.length} bien(s) incomplet(s) : ${pb.map((i) => i.designation || 'sans nom').join(', ')}.`;
+    if (pb.length) return `${pl(pb.length, 'bien incomplet', 'biens incomplets')} : ${pb.map((i) => i.designation || 'sans nom').join(', ')}.`;
     if (v.brut_deb !== Math.round(Number(R.brut) || 0)) return `Total des valeurs : ${euros(v.brut_deb)}, alors que le bilan indique ${euros(Number(R.brut) || 0)} (case 028).`;
     if (v.amo_deb !== Math.round(Number(R.amort) || 0)) return `Total des cumuls : ${euros(v.amo_deb)}, alors que le bilan indique ${euros(Number(R.amort) || 0)} (case 030).`;
   }
@@ -932,8 +933,8 @@ function corpsReprise() {
     <p class="sr-only">Étape ${i + 1} sur ${total}.</p>
     <div class="reprise-contenu">${contenu}</div>
     <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ''}
-    <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">← Retour</button>' : '<span></span>'}
-      ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant →'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
+    <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">Retour</button>' : '<span></span>'}
+      ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
 }
 function rendreReprise() {

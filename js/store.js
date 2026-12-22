@@ -1,6 +1,7 @@
 // État du dossier, brouillon local et enregistrement dans un fichier sur l'ordinateur.
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
 
+import { pl } from './mots.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -8,11 +9,11 @@ import { CATEGORIES } from './categories.js';
 import { lireNombre } from './ui.js';
 import { MAX_LOGEMENTS } from './logements.js';
 
-// Tout ce que l'appli écrit dans le stockage du navigateur porte ce préfixe : l'effacement (S-4) retire toutes ces clés,
+// Tout ce que l'appli écrit dans le stockage du navigateur porte ce préfixe : l'effacement retire toutes ces clés,
 // et elles seules (une autre page servie à la même adresse garde les siennes).
 export const PREFIXE_STOCKAGE = 'lmnp-pas-a-pas:';
 const CLE_BROUILLON = PREFIXE_STOCKAGE + 'brouillon';
-const CLE_ETAT = PREFIXE_STOCKAGE + 'etat'; // J-4 : « modifié ? » et nom du fichier, pour les retrouver au rechargement
+const CLE_ETAT = PREFIXE_STOCKAGE + 'etat'; // « modifié ? » et nom du fichier, pour les retrouver au rechargement
 const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « non » si le bailleur ne veut rien garder dans le navigateur
 const CLE_ONGLET = PREFIXE_STOCKAGE + 'onglet';          // signal de présence entre onglets : valeur éphémère, sans donnée du dossier
 const CLE_EFFACE = PREFIXE_STOCKAGE + 'efface';          // sessionStorage : « l'effacement vient d'avoir lieu » (message après rechargement)
@@ -37,12 +38,12 @@ export const store = {
   erreurAuto: '',
   // Ce que la dernière lecture (fichier ou copie de travail) a écarté ou corrigé : affiché en bandeau jusqu'à lecture.
   avis: [],
-  // Augmente à chaque changement de dossier (remplacer) : les écrans remettent alors leur état à zéro (S-11).
+  // Augmente à chaque changement de dossier (remplacer) : les écrans remettent alors leur état à zéro.
   generation: 0,
-  // Autre onglet de l'appli dans ce navigateur (S-3, J-5) : null, 'ouvert', 'modifie' (il a écrit la copie de travail)
+  // Autre onglet de l'appli dans ce navigateur : null, 'ouvert', 'modifie' (il a écrit la copie de travail)
   // ou 'efface' (il a effacé ce que le navigateur gardait).
   autreOnglet: null,
-  // Adresse du locataire (D-5) : saisi = tapée dans les Réglages pendant cette visite ; confirme = déjà validée
+  // Adresse du locataire : saisi = tapée dans les Réglages pendant cette visite ; confirme = déjà validée
   // par le bailleur au moment d'un envoi. Toute autre adresse vient d'un fichier ou de la copie de travail.
   destinataire: { saisi: null, confirme: null },
 };
@@ -62,7 +63,7 @@ const MAX = { journal: 5000, immos: 500, recurrences: 200, liasse: 2000, quittan
 const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
 /** Version du format de fichier que cette appli sait lire et écrit : celle de dossierVide() (js/engine.js). */
 export const VERSION_FORMAT = dossierVide().version;
-// Caractères retirés de tout texte lu (S-8, S-17) : contrôles C0 et C1, césure invisible, marques de direction
+// Caractères retirés de tout texte lu : contrôles C0 et C1, césure invisible, marques de direction
 // (qui peuvent maquiller un texte), séparateurs de ligne Unicode, caractères de largeur nulle, marque d'ordre des
 // octets, ancres d'annotation, et caractères « étiquette » (U+E0000 à U+E007F, écrits ici en paires de substitution).
 // Tous sont écrits en échappements \uXXXX : aucun caractère invisible brut dans ce fichier (un éditeur pourrait le retirer).
@@ -78,7 +79,7 @@ const nb = (x) => {
   const n = typeof x === 'number' ? x : lireNombre(x);
   return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e12 ? n : null;
 };
-// Date réelle seulement : « 2026-02-30 » ou « 2026-13-45 » sont écartées (S-8).
+// Date réelle seulement : « 2026-02-30 » ou « 2026-13-45 » sont écartées.
 const date = (x) => (typeof x === 'string' && lireDate(x) ? x : '');
 const choixDe = (x, liste, defaut = '') => (liste.includes(x) ? x : defaut);
 const bool = (x) => x === true || x === 'true';
@@ -107,7 +108,7 @@ const SEUILS_LEGAUX = [
 export function normaliser(brut, avis = []) {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut) || brut.format !== 'lmnp-pas-a-pas') throw new Error("Ce fichier n'est pas un dossier LMNP pas à pas.");
   if (brut.annee !== undefined && !(Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100)) throw new Error("L'année de ce dossier est illisible : le fichier n'a pas été ouvert.");
-  // Version du format (J-9, S-10) : un fichier d'une version plus récente n'est pas relu à moitié puis réécrit en version 1.
+  // Version du format : un fichier d'une version plus récente n'est pas relu à moitié puis réécrit en version 1.
   if (typeof brut.version === 'number' && brut.version > VERSION_FORMAT) throw new Error(`Ce fichier a été créé par une version plus récente de LMNP pas à pas (format ${nombreFr(brut.version)}) : mettez l'appli à jour pour l'ouvrir. Il n'a pas été modifié.`);
   if (brut.version !== VERSION_FORMAT) avis.push(`Ce fichier n'indique pas la version attendue du format (${VERSION_FORMAT}) : il a été relu comme un dossier de cette version. Vérifiez vos chiffres avant de l'enregistrer.`);
   const annee = Number.isInteger(Number(brut.annee)) && Number(brut.annee) >= 2000 && Number(brut.annee) <= 2100 ? Number(brut.annee) : undefined;
@@ -131,7 +132,7 @@ export function normaliser(brut, avis = []) {
   }
   for (const k of ['autresRevenus', 'rembN1']) d.foyer[k] = nb(F[k]);
   // Les seuils réglementaires ne se lisent jamais dans le fichier (millésime du code, js/millesimes). Un fichier qui en porte
-  // d'autres (S-2 / D-3) ne peut ni masquer ni déclencher une alerte : la différence est signalée en clair à l'ouverture.
+  // d'autres ne peut ni masquer ni déclencher une alerte : la différence est signalée en clair à l'ouverture.
   const seuilsLegaux = regles(d.annee).seuils;
   for (const [k, nom, cle] of SEUILS_LEGAUX) {
     const legal = seuilsLegaux[cle];
@@ -148,7 +149,7 @@ export function normaliser(brut, avis = []) {
   for (const k of Object.keys(d.gestion)) {
     d.gestion[k] = ['loyerHC', 'charges', 'depot', 'jourPaiement'].includes(k) ? nb(G[k]) : (k === 'bailDebut' ? date(G[k]) : txt(G[k], 200));
   }
-  // Jour de paiement : un entier de 1 à 31, comme à la saisie dans les Réglages (S-8).
+  // Jour de paiement : un entier de 1 à 31, comme à la saisie dans les Réglages.
   if (!(Number.isInteger(d.gestion.jourPaiement) && d.gestion.jourPaiement >= 1 && d.gestion.jourPaiement <= 31)) d.gestion.jourPaiement = null;
   d.source = { annee: Number.isInteger(S.annee) ? S.annee : null, date: date(S.date) || null };
 
@@ -163,7 +164,7 @@ export function normaliser(brut, avis = []) {
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({
     id: idSur(l.id, vusJ), date: date(l.date), libelle: txt(l.libelle, 200), categorie: choixDe(l.categorie, CATEGORIES.map((c) => c.id)),
     montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500), logement: logement(l.logement),
-    // Mois concerné d'un loyer (I4) : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
+    // Mois concerné d'un loyer : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
     ...(typeof l.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.mois) && [annee, annee - 1].includes(Number(l.mois.slice(0, 4))) ? { mois: l.mois } : {}),
     ...(typeof l.ref === 'string' && /^R\d{1,5}\|\d{4}-\d{2}-\d{2}$/.test(l.ref) ? { ref: l.ref } : {}),
   }));
@@ -188,16 +189,16 @@ export function normaliser(brut, avis = []) {
     loyer: nb(q.loyer) ?? 0, charges: nb(q.charges) ?? 0, paiement: date(q.paiement), emise: date(q.emise),
     lignes: Array.isArray(q.lignes) ? q.lignes.filter((x) => typeof x === 'string' && idsJournal.has(x)).slice(0, 4) : [],
     fichier: txt(q.fichier, 500),
-    // « À recevoir » (J-6) : seulement pour un paiement daté d'une année postérieure au mois, au plus loyer + charges.
+    // « À recevoir » : seulement pour un paiement daté d'une année postérieure au mois, au plus loyer + charges.
     ...(nb(q.aRecevoir) > 0 && date(q.paiement) && typeof q.mois === 'string' && date(q.paiement).slice(0, 4) > q.mois.slice(0, 4)
       ? { aRecevoir: Math.min(nb(q.aRecevoir), (nb(q.loyer) ?? 0) + (nb(q.charges) ?? 0)) } : {}),
   })).filter((q) => q.mois && !moisVus.has(q.mois) && moisVus.add(q.mois));
   // Montants d'une quittance : mêmes bornes qu'à la saisie (loyer de 0 à 1 000 000 € exclus/inclus, charges de 0 à 1 000 000 €).
-  // Une quittance « déjà émise » venue d'un fichier ne peut pas porter un montant que l'appli aurait refusé (S-8).
+  // Une quittance « déjà émise » venue d'un fichier ne peut pas porter un montant que l'appli aurait refusé.
   const nbQuittances = d.quittances.length;
   d.quittances = d.quittances.filter((q) => q.loyer > 0 && q.loyer <= 1e6 && q.charges >= 0 && q.charges <= 1e6);
-  if (d.quittances.length < nbQuittances) avis.push(`${nbQuittances - d.quittances.length} quittance(s) au montant impossible (négatif, nul ou démesuré) ont été écartées à la lecture.`);
-  // Listes trop longues : le surplus est écarté, et c'est dit (J-12, S-10).
+  if (d.quittances.length < nbQuittances) avis.push(`${pl(nbQuittances - d.quittances.length, 'quittance écartée', 'quittances écartées')} à la lecture : montant impossible (négatif, nul ou démesuré).`);
+  // Listes trop longues : le surplus est écarté, et c'est dit.
   for (const [cle, nom] of [['journal', 'lignes du journal'], ['immos', 'biens amortis'], ['recurrences', 'récurrences'], ['quittances', 'quittances']]) {
     if (Array.isArray(brut[cle]) && brut[cle].length > MAX[cle]) avis.push(`Ce fichier contenait ${nombreFr(brut[cle].length)} ${nom} : seules les ${nombreFr(MAX[cle])} premières ont été lues.`);
   }
@@ -225,7 +226,7 @@ export function effacerBrouillon() {
 function magasin(nom) { try { return globalThis[nom] || null; } catch { return null; } }
 
 /**
- * Efface TOUT ce que l'appli a écrit dans le stockage de ce navigateur (S-4) : copie de travail, préférence
+ * Efface TOUT ce que l'appli a écrit dans le stockage de ce navigateur : copie de travail, préférence
  * « ne rien garder », signaux entre onglets — toutes les clés à son préfixe, dans localStorage et sessionStorage.
  * La poignée du dossier des justificatifs (IndexedDB) est effacée par oublierTout() de js/justificatifs.js,
  * et l'état en mémoire des écrans par le rechargement de la page (voir js/app.js).
@@ -253,7 +254,7 @@ export function effacementRecent() {
   return false;
 }
 
-// ------------------------------------------------------------ autres onglets (S-3, J-5)
+// ------------------------------------------------------------ autres onglets
 // Deux onglets de l'appli partagent une seule copie de travail : le dernier qui écrit l'emporte. On ne peut pas
 // l'empêcher sans changer le format du stockage ; on le DIT, dès qu'un second onglet s'ouvre et dès qu'il écrit.
 const idOnglet = Math.random().toString(36).slice(2, 10);
@@ -297,7 +298,7 @@ function enregistrerBrouillon() {
   try { localStorage.setItem(CLE_BROUILLON, JSON.stringify(store.dossier)); } catch { /* stockage indisponible : le fichier reste la référence */ }
   noterEtat();
 }
-/** J-4 : garde, à côté de la copie de travail, si elle a des modifications non enregistrées et le nom du fichier. */
+/** Garde, à côté de la copie de travail, si elle a des modifications non enregistrées et le nom du fichier. */
 function noterEtat() {
   if (!copieNavigateur()) return;
   try { localStorage.setItem(CLE_ETAT, JSON.stringify({ modifie: store.modifie === true, nomFichier: store.nomFichier || null })); } catch { /* sans gravité */ }
@@ -311,8 +312,8 @@ function lireEtat() {
   } catch { return null; }
 }
 
-// Chemins que l'interface a le droit de modifier (S-16). Tout le reste est refusé : « journal.length », « format »,
-// « version », une liste entière, ou les seuils légaux du foyer (S-2). Un nouveau champ lié par data-bind dans un
+// Chemins que l'interface a le droit de modifier. Tout le reste est refusé : « journal.length », « format »,
+// « version », une liste entière, ou les seuils légaux du foyer. Un nouveau champ lié par data-bind dans un
 // groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
 const ID = '[A-Za-z0-9_-]{1,40}';
 /** Champs v0.11 qu'un dossier construit en mémoire peut ne pas encore avoir (voir modifier()). */
@@ -334,7 +335,7 @@ export const cheminModifiable = (chemin) => typeof chemin === 'string' && CHEMIN
 /** Modifie une valeur du dossier. Chemin : "bien.nom", "emprunt.mois.3.capital", "journal#<id>.montant". */
 export function modifier(chemin, valeur) {
   if (!cheminModifiable(chemin)) { console.warn('modifier() : chemin refusé (voir CHEMINS_MODIFIABLES dans js/store.js) :', String(chemin).slice(0, 80)); return; }
-  // Une case de formulaire donne un texte, un nombre, un booléen ou rien : jamais un objet ni une liste (S-16).
+  // Une case de formulaire donne un texte, un nombre, un booléen ou rien : jamais un objet ni une liste.
   if (valeur !== null && !['string', 'number', 'boolean'].includes(typeof valeur)) return;
   const morceaux = String(chemin).split('.');
   // Un chemin ne peut viser que les données du dossier, jamais les objets internes du navigateur.
@@ -557,7 +558,7 @@ function terminer() {
 }
 
 /**
- * Lit un fichier .lmnp choisi par l'utilisateur. SEUL point d'entrée des fichiers de dossier (S-6) :
+ * Lit un fichier .lmnp choisi par l'utilisateur. SEUL point d'entrée des fichiers de dossier :
  * taille plafonnée AVANT toute lecture, JSON, puis lecture stricte (normaliser).
  * Renvoie { dossier, avis } ; avis = ce que la lecture a écarté ou corrigé, à montrer à l'utilisateur.
  */
@@ -582,7 +583,7 @@ export async function ouvrirDepuisFichier(file, handle = null) {
   const b = chargerBrouillon();
   store.dossier = b || dossierVide();
   store.depuisBrouillon = !!b;   // une copie de travail existait : on reprend là où on en était
-  // J-4 : après un rechargement, on dit encore vrai : modifications non enregistrées, et nom du fichier d'origine.
+  // Après un rechargement, on dit encore vrai : modifications non enregistrées, et nom du fichier d'origine.
   const e = b ? lireEtat() : null;
   if (e) { store.modifie = e.modifie; store.nomFichier = e.nomFichier; }
 }

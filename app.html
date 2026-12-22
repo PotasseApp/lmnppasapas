@@ -4,27 +4,27 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LMNP pas à pas — votre déclaration, sans faux pas</title>
+<title>LMNP pas à pas | votre déclaration, sans faux pas</title>
 <meta name="description" content="Faites vous-même la comptabilité et la liasse fiscale de votre location meublée (LMNP au réel). Vos chiffres ne quittent jamais votre ordinateur.">
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.14.0"></script>
+<script src="js/anti-cadrage.js?v=0.15.0"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-annee.css?v=0.14.0">
-<link rel="stylesheet" href="css/m-categories.css?v=0.14.0">
-<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.14.0"></noscript>
-<script type="module" src="js/app.js?v=0.14.0"></script>
+<link rel="stylesheet" href="css/app.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-annee.css?v=0.15.0">
+<link rel="stylesheet" href="css/m-categories.css?v=0.15.0">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.15.0"></noscript>
+<script type="module" src="js/app.js?v=0.15.0"></script>
 </head>
 <body>
 <header class="entete">
@@ -90,8 +90,8 @@
   <div class="grille-depart">
     <button type="button" class="carte-depart" data-depart="nouveau" autofocus><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Commencer un nouveau dossier</strong><span>Votre première déclaration avec l'appli. On vous demande ensuite où l'enregistrer.</span></button>
     <button type="button" class="carte-depart" data-depart="ouvrir"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><strong>Ouvrir mon dossier en cours</strong><span>Votre fichier .lmnp de cette année, pour reprendre où vous en étiez.</span></button>
-    <button type="button" class="carte-depart" data-depart="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Recopier ma liasse de l'an dernier</strong><span>Vous avez déclaré sans l'appli : vous recopiez les chiffres de votre dernière liasse, on vous montre où.</span></button>
-    <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>Vous aviez déjà l'appli : elle reprend tout et prépare l'année suivante.</span></button>
+    <button type="button" class="carte-depart" data-depart="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Recopier ma liasse de l'an dernier</strong><span>L'an dernier, vous avez déclaré sans l'appli. On vous montre quels chiffres recopier, et où.</span></button>
+    <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>L'an dernier, vous aviez déjà l'appli. Elle reprend vos soldes et prépare la nouvelle année.</span></button>
   </div>
   <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-depart">Plus tard, je regarde d'abord</button></div>
 </dialog>
@@ -107,8 +107,8 @@
   <div id="rel-saisie">
     <ol class="emp-conseils">
       <li>Sur le site de votre banque, exportez les opérations du compte de la location au format <strong>CSV</strong> ou <strong>OFX</strong> (parfois appelé « Money » ou « Quicken »). Ou copiez le tableau des opérations.</li>
-      <li>Choisissez le fichier, ou collez le tableau ci-dessous. Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
-      <li>L'appli vous montre ensuite chaque opération : déjà saisie, échéance d'emprunt, ou à ajouter. Vous choisissez ; rien n'est ajouté sans votre accord.</li>
+      <li>Choisissez le fichier, ou collez le tableau ci-dessous. Rien n'est envoyé sur Internet.</li>
+      <li>L'appli vous montre la liste des opérations. Vous choisissez celles à ajouter.</li>
     </ol>
     <label class="emp-etiquette" for="rel-fichier">Fichier de la banque (CSV, OFX)</label>
     <input type="file" id="rel-fichier" accept=".csv,.ofx,.txt,.tsv,text/csv,text/plain">
@@ -120,14 +120,14 @@
   <div id="rel-recap" hidden>
     <div id="rel-contenu" aria-live="polite"></div>
     <p class="nl-erreur" id="rel-erreur-valider" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">← Revenir au relevé</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">Revenir au relevé</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
   </div>
 </dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Coller le tableau d'amortissement</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
     <ol class="emp-conseils">
-      <li>Ouvrez le tableau d'amortissement de votre banque : fichier de tableur, espace client ou PDF.</li>
+      <li>Ouvrez le tableau d'amortissement de votre banque (Excel, espace client ou PDF).</li>
       <li>Sélectionnez le tableau, <strong>titres des colonnes compris</strong>, au moins de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span>. Prendre tout le tableau convient aussi.</li>
       <li>Copiez (Ctrl+C), puis collez ici (Ctrl+V). Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
     </ol>
@@ -143,7 +143,7 @@
   </div>
   <div id="emp-recap" hidden>
     <div id="emp-contenu" aria-live="polite"></div>
-    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">← Revenir au texte collé</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Revenir au texte collé</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
   </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">
@@ -152,7 +152,7 @@
     <div class="nl-progres nl-progres-3" aria-hidden="true"><i class="fait"></i><i></i><i></i></div>
     <div class="reprise-contenu">
       <div data-zero-pas data-titre="Ce qu'il vous faut">
-        <p>C'est votre première année au réel : il n'y a pas de liasse à recopier. Vous n'avez rien à remplir ici. On vous explique ce qui compte, puis vous saisirez chaque chiffre dans l'étape qui lui correspond.</p>
+        <p>C'est votre première année au réel, vous n'avez donc pas de liasse à recopier. Voici ce qu'il faut préparer. Vous saisirez les chiffres ensuite, étape par étape.</p>
         <h3>Rassemblez ces papiers</h3>
         <ul>
           <li><strong>L'acte notarié</strong> : le prix d'achat et les frais (notaire, agence). Vous le saisirez à l'étape 5, « Biens amortis ».</li>
@@ -167,26 +167,26 @@
         </ul></div>
       </div>
       <div data-zero-pas data-titre="Dans quel ordre" hidden>
-        <p>Trois étapes à remplir, dans cet ordre. Chacune s'appuie sur la précédente.</p>
+        <p>Remplissez ces trois étapes, dans cet ordre.</p>
         <ol>
           <li><strong>Étape 5 · Biens amortis</strong> : créez le logement (prix d'achat, part du terrain, date de début), puis vos meubles et vos travaux de plus de 500 €. Notez les frais de notaire et d'agence à part : l'étape 5 vous dit comment les compter.</li>
           <li><strong>Étape 4 · L'emprunt</strong> : le capital restant dû au 1er janvier, puis les 12 échéances de l'année (capital, intérêts, assurance). Pas de prêt ? Passez cette étape.</li>
           <li><strong>Étape 2 · Le bilan</strong> : l'appli calcule l'ouverture à partir de vos biens et de votre prêt. Vous indiquez seulement le solde du compte de la location au 1er janvier, et un dépôt de garantie reçu s'il y en a un.</li>
         </ol>
-        <div class="encart"><h3>Bon à savoir</h3><p>Les loyers et les dépenses de l'année se saisissent ensuite à l'étape 3, comme pour tout le monde.</p></div>
+        <div class="encart"><h3>Ensuite</h3><p>Vous saisirez les loyers et les dépenses de l'année à l'étape 3.</p></div>
       </div>
       <div data-zero-pas data-titre="C'est parti" hidden>
         <p>Vous avez tout ce qu'il faut. On commence par vos biens, à l'étape 5.</p>
         <ul>
           <li>Gardez l'acte notarié et vos factures à côté de vous.</li>
-          <li>En cas de doute, la bulle « ? » à côté de chaque champ vous dit où trouver le chiffre.</li>
+          <li>Les bulles « ? » vous disent où trouver les chiffres.</li>
           <li>Vous pouvez rouvrir cet assistant à tout moment depuis l'étape 2, avec le bouton « Commencer pas à pas ».</li>
         </ul>
       </div>
     </div>
-    <div class="reprise-pied"><div class="nl-actions"><button type="button" class="bouton" id="zero-retour" hidden>← Retour</button>
-      <button type="button" class="bouton citron" id="zero-suivant">Suivant →</button>
-      <button type="button" class="bouton citron" id="zero-fin" hidden>Ouvrir l'étape 5 →</button></div></div>
+    <div class="reprise-pied"><div class="nl-actions"><button type="button" class="bouton" id="zero-retour" hidden>Retour</button>
+      <button type="button" class="bouton citron" id="zero-suivant">Suivant</button>
+      <button type="button" class="bouton citron" id="zero-fin" hidden>Ouvrir l'étape 5</button></div></div>
   </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-reprise" aria-labelledby="t-reprise">
@@ -213,8 +213,8 @@
 </div>
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
-  <p>Vos chiffres restent sur votre ordinateur : rien n'est envoyé sur Internet. LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas — tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="securite.html">Sécurité</a> · <a href="mentions-legales.html">Mentions légales</a> · <span class="version-appli">v0.14.0</span></p>
+  <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="securite.html">Sécurité</a> · <a href="mentions-legales.html">Mentions légales</a> · <span class="version-appli">v0.15.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>

@@ -1,30 +1,30 @@
-/* Tableau de bord en cartes (piste C) — toutes les règles sont préfixées par .m-accueil */
+/* Tableau de bord en cartes — toutes les règles sont préfixées par .m-accueil */
 .m-accueil { display: flex; flex-direction: column; gap: 22px; }
 
-.m-accueil .heros { background: var(--canard); color: #fff; border-radius: 24px; padding: 28px 32px 32px; display: flex; flex-wrap: wrap; gap: 28px 40px; align-items: flex-end; }
+.m-accueil .heros { background: var(--canard); color: #fff; border-radius: 0; padding: 28px 32px 32px; display: flex; flex-wrap: wrap; gap: 28px 40px; align-items: flex-end; box-shadow: var(--ombre); }
 .m-accueil .heros-texte { flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .m-accueil .heros-sur { margin: 0; color: var(--citron); font-weight: 700; }
 .m-accueil .heros h1 { margin: 0; color: #fff; font-size: clamp(30px, 4.2vw, 48px); line-height: 1.05; }
 .m-accueil .marches-grandes { display: flex; gap: 8px; }
-.m-accueil .marche { flex: 1; height: 10px; min-width: 0; border-radius: 10px; border: 0; padding: 0; background: rgba(255, 255, 255, .2); cursor: pointer; position: relative; }
+.m-accueil .marche { flex: 1; height: 10px; min-width: 0; border-radius: 8px; border: 0; padding: 0; background: rgba(255, 255, 255, .2); cursor: pointer; position: relative; }
 .m-accueil .marche::after { content: ''; position: absolute; inset: -17px 0; } /* cible de 44 px */
 .m-accueil .marche.faite { background: var(--citron); }
 .m-accueil .marche.ici { background: transparent; box-shadow: inset 0 0 0 2px var(--citron); }
 .m-accueil .heros-chiffres { flex: 1 1 280px; display: flex; gap: 14px; }
-.m-accueil .heros-tuile { flex: 1; background: rgba(255, 255, 255, .09); border-radius: 18px; padding: 16px 18px; }
+.m-accueil .heros-tuile { flex: 1; background: rgba(255, 255, 255, .09); border-radius: 0; padding: 16px 18px; }
 .m-accueil .heros-tuile p { margin: 0; font-size: 14px; color: var(--brume); }
 .m-accueil .heros-tuile strong { display: block; margin-top: 4px; font-family: 'Outfit', sans-serif; font-size: 28px; font-variant-numeric: tabular-nums; }
 
 .m-accueil .grille-cartes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 @media (max-width: 1100px) { .m-accueil .grille-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .m-accueil .grille-cartes { grid-template-columns: 1fr; } }
-.m-accueil .carte-etape { display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: left; min-height: 200px; padding: 20px; border-radius: 22px; border: 1.5px solid var(--brume); background: #fff; color: var(--encre); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+.m-accueil .carte-etape { display: flex; flex-direction: column; align-items: stretch; gap: 10px; text-align: left; min-height: 200px; padding: 20px; border-radius: 0; border: 1.5px solid var(--brume); background: #fff; color: var(--encre); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
 .m-accueil .carte-etape:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(10, 66, 71, .10); }
 .m-accueil .carte-etape.active { background: var(--canard); border-color: var(--canard); color: #fff; }
 .m-accueil .carte-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.m-accueil .num { width: 40px; height: 40px; border-radius: 12px; background: var(--fond); color: var(--canard); font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 18px; display: grid; place-items: center; }
+.m-accueil .num { width: 40px; height: 40px; border-radius: 8px; background: var(--fond); color: var(--canard); font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 18px; display: grid; place-items: center; }
 .m-accueil .active .num { background: var(--citron); }
-.m-accueil .puce { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.m-accueil .puce { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
 .m-accueil .puce.fait { background: var(--ok-fond); color: var(--ok); }
 .m-accueil .puce.encours { background: var(--citron); color: var(--canard); }
 .m-accueil .puce.afaire { background: var(--fond); color: var(--gris); }
@@ -36,18 +36,17 @@
 .m-accueil .active .carte-detail { color: var(--brume); }
 .m-accueil .carte-bas { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; color: var(--canard); }
 .m-accueil .active .carte-bas { color: var(--citron); }
-.m-accueil .fleche { font-size: 20px; }
 
 .m-accueil .titre-outils { margin: 8px 0 0; font-size: 20px; color: var(--canard); }
 .m-accueil .grille-outils { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1100px) { .m-accueil .grille-outils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .m-accueil .grille-outils { grid-template-columns: 1fr 1fr; } }
-.m-accueil .carte-outil { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 14px 16px; min-height: 72px; border-radius: 16px; border: 1.5px solid var(--brume); background: #fff; color: var(--encre); cursor: pointer; }
+.m-accueil .carte-outil { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 14px 16px; min-height: 72px; border-radius: 0; border: 1.5px solid var(--brume); background: #fff; color: var(--encre); cursor: pointer; }
 .m-accueil .carte-outil:hover { border-color: var(--canard-clair); }
 .m-accueil .carte-outil strong { font-size: 16px; }
 .m-accueil .carte-outil span { font-size: 13px; color: var(--gris); }
 
-.m-accueil .calendrier { background: #fff; border: 1px solid var(--brume); border-radius: 16px; padding: 14px 18px; }
+.m-accueil .calendrier { background: #fff; border: 1px solid var(--brume); border-radius: 0; padding: 14px 18px; }
 .m-accueil .calendrier summary { cursor: pointer; font-weight: 700; color: var(--canard); min-height: 28px; }
 .m-accueil .calendrier dl { margin: 12px 0 0; display: grid; gap: 8px; }
 .m-accueil .calendrier dl div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
@@ -55,9 +54,9 @@
 .m-accueil .calendrier dd { margin: 0; color: var(--gris); }
 @media (max-width: 520px) { .m-accueil .calendrier dl div { grid-template-columns: 1fr; gap: 0; } .m-accueil .heros { padding: 22px; } }
 
-/* ---- retouches de la maquette (11/12, 14h) */
+/* ---- Ajustements */
 /* marches numérotées, plus hautes, qui se soulèvent au survol */
-.m-accueil .marche { height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; line-height: 1; color: #fff; transition: transform .15s, filter .15s; }
+.m-accueil .marche { height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; line-height: 1; color: #fff; transition: transform .15s, filter .15s; }
 .m-accueil .marche::after { inset: -6px 0; }
 .m-accueil .marche.faite { color: var(--canard); }
 .m-accueil .marche.ici { color: var(--citron); }
@@ -68,27 +67,26 @@
 .m-accueil .heros-texte { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .m-accueil .heros-texte .marches-grandes { margin-top: 0; margin-bottom: 0; }
 /* cartes des étapes : coins carrés, ombre, case cochée, « Ouvrir » contre la flèche */
-.m-accueil .carte-etape { border-radius: 0; box-shadow: 0 2px 12px rgba(10, 40, 44, .14); }
+.m-accueil .carte-etape { border-radius: 0; box-shadow: var(--ombre); }
 .m-accueil .carte-etape .carte-bas { display: flex; justify-content: flex-end; align-items: center; gap: .4em; }
-.m-accueil .carte-etape .carte-bas .fleche { margin: 0; }
 .case-etape { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid #A9B4B5; border-radius: 6px; background: #EEF1F1; color: #A9B4B5; font-weight: 700; }
 .case-etape.cochee { background: #1F8A4C; border-color: #1F8A4C; color: #fff; }
 .case-etape.alerte { background: var(--alerte-fond); border-color: var(--alerte); color: var(--alerte); }
 
-/* « Bienvenue » visible, puis la prochaine étape en bouton (maquette) */
+/* « Bienvenue » visible, puis la prochaine étape en bouton */
 .m-accueil .heros-texte { gap: 12px; }
-.m-accueil .heros-suite { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px 16px 8px 10px; border: 2px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.m-accueil .heros-suite { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px 16px 8px 10px; border: 2px solid rgba(255,255,255,.35); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
 .m-accueil button.heros-suite:hover, .m-accueil button.heros-suite:focus-visible { border-color: var(--citron); }
 .m-accueil .heros-suite-lib { color: var(--citron); }
-.m-accueil .heros-suite-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--citron); color: var(--canard); font-family: 'Outfit', sans-serif; }
+.m-accueil .heros-suite-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--citron); color: var(--canard); font-family: 'Outfit', sans-serif; }
 .m-accueil .heros-suite.fini { border-color: var(--citron); padding: 8px 16px; }
 .m-accueil .heros-suite { white-space: nowrap; max-width: 100%; }
 @media (max-width: 520px) { .m-accueil .heros-suite { font-size: 15px; gap: 8px; padding: 7px 12px 7px 8px; } }
-.m-accueil .heros-suite-lib, .m-accueil .heros-suite-n, .m-accueil .heros-suite .fleche { flex: none; }
-@media (max-width: 520px) { .m-accueil .heros-suite { white-space: normal; text-align: left; border-radius: 22px; } .m-accueil .heros-suite-lib { white-space: nowrap; } }
+.m-accueil .heros-suite-lib, .m-accueil .heros-suite-n { flex: none; }
+@media (max-width: 520px) { .m-accueil .heros-suite { white-space: normal; text-align: left; border-radius: 8px; } .m-accueil .heros-suite-lib { white-space: nowrap; } }
 @media (max-width: 520px) { .m-accueil .heros-suite { flex-wrap: wrap; row-gap: 4px; padding: 8px 14px 10px; } .m-accueil .heros-suite-lib { flex-basis: 100%; font-size: 14px; } }
 
-/* ===== v0.9.5 (maquette) ===== */
+/* ---- Titres, aides et bandeau d'étapes */
 /* Cases cochées des étapes : bleu pétrole au lieu de vert. */
 .case-etape.cochee { background: #1F6F99; border-color: #1F6F99; color: #fff; }
 
@@ -101,7 +99,7 @@
 
 /* Bandeau d'étapes, identique sur toutes les pages (étapes et outils). */
 .fil-accueil .heros.fil { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 20px 28px; margin: 0 0 8px; border: 0; }
-.fil-accueil .fil-retour { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; background: var(--canard); border: 2px solid var(--citron); border-radius: 10px; color: #fff; font-weight: 700; }
+.fil-accueil .fil-retour { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; background: var(--canard); border: 2px solid var(--citron); border-radius: 8px; color: #fff; font-weight: 700; }
 .fil-accueil .fil-retour:hover { background: var(--canard-fonce); }
 .fil-accueil .fil-ou { color: #fff; font-weight: 700; font-size: 15px; }
 .fil-accueil .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; flex: 1 1 320px; margin: 0; }
@@ -125,13 +123,13 @@
 @media (max-width: 520px) {
   .m-accueil .heros:not(.fil) { padding: 22px; gap: 18px; }
   .m-accueil .heros:not(.fil) h1 { font-size: 30px; }
-  .m-accueil .heros-droite .heros-suite { flex-wrap: nowrap; white-space: nowrap; border-radius: 999px; padding: 0 14px; font-size: 15px; }
+  .m-accueil .heros-droite .heros-suite { flex-wrap: nowrap; white-space: nowrap; padding: 0 14px; font-size: 15px; }
   .m-accueil .heros-droite .heros-suite-lib { flex-basis: auto; font-size: 15px; }
   .m-accueil .heros-texte .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
   .m-accueil .heros-droite .heros-tile, .m-accueil .heros-droite .heros-tuile { padding: 14px 16px; }
 }
 
-/* ===== v0.9.8 : bandeau d'étapes toujours sur une ligne, carrés de taille fixe ===== */
+/* ---- Bandeau d'étapes toujours sur une ligne, carrés de taille fixe */
 .fil-accueil .heros.fil { flex-wrap: nowrap; gap: 20px; }
 .fil-accueil .fil-retour { flex: none; white-space: nowrap; }
 .fil-accueil .marches-grandes { flex: none; display: grid; grid-template-columns: repeat(7, 46px); gap: 10px; }

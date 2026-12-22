@@ -6,26 +6,26 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.14.0
+## État : v0.15.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
 1. **Votre bien** : identité, année, option super-simplifiée, revenus du foyer (test LMP).
 2. **Reprise de l'an dernier** : soldes de la liasse N−1, avec contrôle de l'équilibre du bilan d'ouverture.
-3. **Recettes et dépenses** : journal par catégorie, et création des 12 loyers en un clic.
-4. **L'emprunt** : tableau d'amortissement mois par mois, contrôle du capital restant dû.
+3. **Recettes et dépenses** : journal par catégorie, 12 loyers créés d'un coup, import d'un relevé bancaire (CSV, OFX).
+4. **L'emprunt** : tableau d'amortissement mois par mois (à coller depuis la banque), contrôle du capital restant dû.
 5. **Biens amortis** : amortissement linéaire au prorata (jours sur 360), par composant.
-6. **Vérifications** : environ 25 contrôles, avec un état Prêt, À revoir ou Bloquant.
-7. **Liasse à recopier** : cases 2033-A, B, C, D à G, 2031, 2031 bis et 2042-C-PRO, à cocher au fur et à mesure.
+6. **Vérifications** : contrôle du dossier avant de déclarer.
+7. **Liasse à recopier** : cases 2033-A, B, C, D à G, 2031, 2031 bis et 2042-C-PRO, à cocher au fur et à mesure ; guide de dépôt ; fichier des écritures comptables (FEC).
 
 Calculs couverts : limitation des amortissements (art. 39 C II du CGI) avec report sans limite de durée, fonds travaux ALUR réintégré puis déduit à l'utilisation, déficits LMNP, bilan simplifié équilibré, suivi des amortissements de l'immeuble pour la plus-value.
 
-Le moteur (`js/engine.js`) reprend les formules du classeur de référence audité. Il retrouve exactement une liasse réelle déposée : résultat comptable, résultat fiscal, bilan et plafond 39 C.
+Le moteur est dans `js/engine.js`. Les seuils et les numéros de cases de chaque année sont dans `js/millesimes/`.
 
-### Écrans « Outils » (reprise du classeur)
+### Outils
 
 - **Tableau de bord** : chiffres de l'année, état du dossier, prochaine étape, où en est la saisie, calendrier.
-- **Récurrences** : loyers, charges et factures qui reviennent ; génération des écritures sans doublon.
+- **Récurrences** : loyers, charges et factures qui reviennent ; création des lignes sans doublon.
 - **Réglages** : bailleur, bien, locataire, bail (création automatique des récurrences Loyer et Charges).
 - **Justificatifs** : copie de chaque facture dans un dossier de votre ordinateur, rangée par année et catégorie.
 - **Formulaires PDF** : 2031, 2033-A à G et trois annexes, au format des formulaires, à imprimer ou garder en PDF.
@@ -44,7 +44,6 @@ Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie 
 
 ### Pas encore fait
 
-- L'import d'un relevé bancaire.
 - La cession d'un bien (plus-value, sortie d'immobilisation).
 - La télétransmission : la liasse se recopie en ligne sur impots.gouv.fr.
 
@@ -92,7 +91,9 @@ Aucune dépendance n'est nécessaire pour les tests ni pour l'appli. `npm ci --i
 ```
 index.html            page d'accueil du site (présentation, inscription)
 app.html              l'appli (page unique)
-mentions-legales.html mentions légales (éditeur à compléter)
+en-savoir-plus.html   ce que fait l'appli, questions fréquentes
+securite.html         page Sécurité
+mentions-legales.html mentions légales
 css/app.css           charte C6 (bleu canard, citron, brume)
 js/engine.js          moteur de calcul pur (aucun accès au navigateur)
 js/categories.js      catégories du journal → lignes de la 2033-B
@@ -119,4 +120,4 @@ Voir `SECURITY.md` : modèle de menace, protections en place et règles pour tou
 
 ## Droits
 
-© 2026 LMNP pas à pas — tous droits réservés. Voir le fichier `LICENSE`.
+© 2026 LMNP pas à pas, tous droits réservés. Voir le fichier `LICENSE`.

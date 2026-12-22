@@ -15,7 +15,7 @@ const { echeancesDetail, probleme, ajouterRecurrence } = recurrences;
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const FORMAT = 'lmnp-pas-a-pas';
 
-// ---------------------------------------------------------------- S-1 : blocage par les récurrences « dates choisies »
+// ---------------------------------------------------------------- Blocage par les récurrences « dates choisies »
 
 /** 75 dates « j/m » distinctes en 299 caractères : le plus qu'un fichier puisse faire entrer dans le champ. */
 function datesPiegees() {
@@ -24,7 +24,7 @@ function datesPiegees() {
   return dates.join(',');
 }
 
-test('S-1 : 200 récurrences « dates choisies » ne figent plus le calcul', () => {
+test('200 récurrences « dates choisies » ne figent plus le calcul', () => {
   const d = normaliser({ format: FORMAT, annee: 2026, recurrences: Array.from({ length: 200 }, (_, i) => ({ id: 'R' + (i + 1), libelle: 'x', categorie: 'loyers', frequence: 'dates', debut: '2026-01-01', montant: 1, dates: datesPiegees() })) });
   assert.equal(d.recurrences.length, 200);
   const t0 = performance.now();
@@ -33,7 +33,7 @@ test('S-1 : 200 récurrences « dates choisies » ne figent plus le calcul', () 
   assert.ok(duree < 1000, `calculer() a pris ${Math.round(duree)} ms (16 000 ms sur la v0.9.8)`);
 });
 
-test('S-1 : le contrôle de syntaxe sur une seule année donne les mêmes verdicts qu\'avant', () => {
+test('Le contrôle de syntaxe sur une seule année donne les mêmes verdicts qu\'avant', () => {
   const rec = (dates) => ({ id: 'R1', active: true, libelle: 'Taxe', categorie: 'loyers', frequence: 'dates', debut: '2026-01-01', fin: '', variable: false, montant: 10, dates });
   assert.equal(probleme(rec('15/01, 15/07')), '');
   assert.equal(probleme(rec('29/02')), '', 'le 29 février sans année reste accepté');
@@ -45,7 +45,7 @@ test('S-1 : le contrôle de syntaxe sur une seule année donne les mêmes verdic
   assert.deepEqual(echeancesDetail(rec('15/01,15/01, 15/01/2026'), '2026-01-01', '2026-12-31').cles, ['2026-01-15']);
 });
 
-test('S-1 : plafond de dates par récurrence, sans effet sur un dossier relu', () => {
+test('Plafond de dates par récurrence, sans effet sur un dossier relu', () => {
   const { MAX_DATES_CHOISIES } = recurrences;
   assert.ok(MAX_DATES_CHOISIES >= 75, 'un dossier relu (300 caractères) contient 75 dates au plus : le plafond ne doit pas le gêner');
   const trop = Array.from({ length: MAX_DATES_CHOISIES + 1 }, (_, i) => `${(i % 28) + 1}/${(i % 12) + 1}`).join(',');
@@ -55,9 +55,9 @@ test('S-1 : plafond de dates par récurrence, sans effet sur un dossier relu', (
   assert.equal(ajouterRecurrence(d, { libelle: 'x', categorie: 'loyers', frequence: 'dates', debut: '2026-01-01', montant: 5, dates: trop }).ok, false);
 });
 
-// ---------------------------------------------------------------- S-6 / J-14 : un seul lecteur de fichier, 5 Mo au plus
+// ---------------------------------------------------------------- Un seul lecteur de fichier, 5 Mo au plus
 
-test('S-6 / J-14 : tout fichier de plus de 5 Mo est refusé sans être lu, quel que soit le point d\'entrée', async () => {
+test('Tout fichier de plus de 5 Mo est refusé sans être lu, quel que soit le point d\'entrée', async () => {
   assert.equal(typeof store.lireFichierDossier, 'function', 'un seul lecteur de fichier, exporté par store.js');
   let lu = false;
   await assert.rejects(() => store.lireFichierDossier({ size: 5 * 1024 * 1024 + 1, text: async () => { lu = true; return '{}'; } }), /trop gros/);
@@ -76,9 +76,9 @@ test('S-6 / J-14 : tout fichier de plus de 5 Mo est refusé sans être lu, quel 
   assert.ok(!/JSON\.parse/.test(lire('js/app.js')), 'js/app.js ne doit pas lire un fichier lui-même');
 });
 
-// ---------------------------------------------------------------- S-2 / D-3 / J-17 : seuils légaux
+// ---------------------------------------------------------------- Seuils légaux
 
-test('S-2 / D-3 : les seuils légaux ne viennent jamais du fichier, et la différence est signalée', () => {
+test('Les seuils légaux ne viennent jamais du fichier, et la différence est signalée', () => {
   const journal = Array.from({ length: 12 }, (_, i) => ({ id: 'l' + i, date: `2026-${String(i + 1).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 5000 }));
   for (const piege of [1e11, 1e9, 99999999999, 1]) {
     const avis = [];
@@ -93,7 +93,7 @@ test('S-2 / D-3 : les seuils légaux ne viennent jamais du fichier, et la diffé
   }
 });
 
-test('S-2 : un dossier ordinaire s\'ouvre sans avis et se réécrit à l\'identique', () => {
+test('Un dossier ordinaire s\'ouvre sans avis et se réécrit à l\'identique', () => {
   const avis = [];
   const brut = JSON.parse(JSON.stringify(normaliser({ format: FORMAT, annee: 2026, bien: { nom: 'Camille Exemple' }, foyer: { autresRevenus: 30000, seuilLMP: 23000, seuilAlerte: 20000, seuilImmo: 500 } })));
   // Un ancien fichier qui porte les seuils légaux exacts s'ouvre sans avis (seul un seuil différent est signalé).
@@ -103,15 +103,15 @@ test('S-2 : un dossier ordinaire s\'ouvre sans avis et se réécrit à l\'identi
   assert.deepEqual(Object.keys(d.foyer), ['autresRevenus', 'rembN1'], 'v0.11 : les seuils ne sont plus écrits dans le fichier (constantes du moteur)');
 });
 
-test('S-2 / J-17 : la tuile « Seuil LMP » affiche le seuil appliqué, plus un montant écrit en dur', () => {
+test('La tuile « Seuil LMP » affiche le seuil appliqué, plus un montant écrit en dur', () => {
   const app = lire('js/app.js');
   assert.ok(!/Seuil LMP \(23 000 €\)/.test(app), 'libellé en dur retiré');
   assert.match(app, /Seuil LMP \(\$\{euros\(SEUILS\.lmp\)\}\)/);
 });
 
-// ---------------------------------------------------------------- J-9 / S-10 : version du format, contenu écarté
+// ---------------------------------------------------------------- Version du format, contenu écarté
 
-test('J-9 / S-10 : un fichier d\'une version plus récente est refusé ; une version absente ou illisible est signalée', () => {
+test('Un fichier d\'une version plus récente est refusé ; une version absente ou illisible est signalée', () => {
   assert.equal(store.VERSION_FORMAT, 1);
   assert.throws(() => normaliser({ format: FORMAT, version: 2, annee: 2026 }), /version plus récente/);
   assert.throws(() => normaliser({ format: FORMAT, version: 1.5, annee: 2026 }), /version plus récente/);
@@ -127,7 +127,7 @@ test('J-9 / S-10 : un fichier d\'une version plus récente est refusé ; une ver
   assert.deepEqual(avis, [], 'un fichier à la bonne version s\'ouvre sans avis');
 });
 
-test('S-10 / J-12 : les lignes écartées à la lecture sont annoncées', () => {
+test('Les lignes écartées à la lecture sont annoncées', () => {
   const avis = [];
   const journal = Array.from({ length: 5003 }, (_, i) => ({ id: 'l' + i, date: '2026-01-05', libelle: 'x', categorie: 'loyers', montant: 1 }));
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026, journal }, avis);
@@ -136,9 +136,9 @@ test('S-10 / J-12 : les lignes écartées à la lecture sont annoncées', () => 
   assert.match(avis[0], /5\s003 lignes du journal/);
 });
 
-// ---------------------------------------------------------------- S-8 / S-17 : textes et dates lus dans un fichier
+// ---------------------------------------------------------------- Textes et dates lus dans un fichier
 
-test('S-8 : champs tenus sur une ligne, sans caractère invisible ; dates réelles seulement', () => {
+test('Champs tenus sur une ligne, sans caractère invisible ; dates réelles seulement', () => {
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026,
     bien: { nom: 'Jean Dupont\r\n\r\nP.-S. : nouveau RIB', adresse: 'a\u2028b\ufeffc\u00add\u061ce\ufff9f\u{E0041}g\u202eh\u0085i\u200bj\u2066k\u2060l' },
     gestion: { locMail: 'loc@x.fr\r\nBcc: z@evil.tld', locNom: 'M. Martin\tla suite' },
@@ -153,13 +153,13 @@ test('S-8 : champs tenus sur une ligne, sans caractère invisible ; dates réell
   assert.equal(d.quittances[0].emise, '2026-01-31');
 });
 
-test('S-8 : un texte ordinaire (accents, apostrophes, espace insécable, guillemets) n\'est pas modifié', () => {
+test('Un texte ordinaire (accents, apostrophes, espace insécable, guillemets) n\'est pas modifié', () => {
   const nom = 'Zoé d’Hérouville–Müller « Œuvre » n°\u00a012 \u202f!';
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026, bien: { nom } });
   assert.equal(d.bien.nom, nom);
 });
 
-test('S-8 : la phrase de la quittance et la signature du courriel tiennent sur une ligne ; un nom douteux est signalé', async () => {
+test('La phrase de la quittance et la signature du courriel tiennent sur une ligne ; un nom douteux est signalé', async () => {
   const q = await import('../js/quittances.js');
   assert.equal(typeof q.phraseQuittance, 'function');
   const d = { annee: 2026, bien: { nom: 'Camille\nExemple' }, gestion: { locNom: 'Alex   Locataire' } };
@@ -176,7 +176,7 @@ test('S-8 : la phrase de la quittance et la signature du courriel tiennent sur u
   assert.match(vue, /uneLigne\(d\.bien\?\.nom\)/);
 });
 
-test('S-8 : le PDF d\'une quittance ordinaire est identique, octet pour octet, à celui de la v0.9.8', async () => {
+test('Le PDF d\'une quittance ordinaire est identique, octet pour octet, à celui de la v0.9.8', async () => {
   const q = await import('../js/quittances.js');
   const { createHash } = await import('node:crypto');
   const d = { annee: 2026, bien: { nom: 'Camille Exemple', domicile: '1 rue des Tests, 75000 Paris', adresse: '2 avenue du Bien, 69000 Lyon' }, gestion: { locNom: 'Alex Locataire', chargesMode: 'Provision' } };
@@ -184,10 +184,10 @@ test('S-8 : le PDF d\'une quittance ordinaire est identique, octet pour octet, �
   assert.equal(createHash('sha256').update(pdf).digest('hex'), '3a04e1e4fbac4b31357879cc634877092614ed3da1f0bfedd1043c3fd6539aa5');
 });
 
-test('S-17 : aucun caractère invisible ou de direction écrit brut dans le code', () => {
+test('Aucun caractère invisible ou de direction écrit brut dans le code', () => {
   const INTERDITS = /[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]/;
   const dossiers = ['js', 'js/vues', 'tests', 'scripts'];
-  const fichiers = ['sw.js', 'app.html', 'index.html', 'mentions-legales.html', 'securite.html', 'manifest.webmanifest'];
+  const fichiers = ['sw.js', 'app.html', 'index.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html', 'manifest.webmanifest'];
   for (const dir of dossiers) {
     if (!fs.existsSync(new URL('../' + dir, import.meta.url))) continue;
     for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) if (/[.](m?js|py)$/.test(f)) fichiers.push(dir + '/' + f);
@@ -198,7 +198,7 @@ test('S-17 : aucun caractère invisible ou de direction écrit brut dans le code
   }
 });
 
-test('S-8 : bornes de saisie appliquées aussi à la lecture (jour de paiement, montants des quittances)', () => {
+test('Bornes de saisie appliquées aussi à la lecture (jour de paiement, montants des quittances)', () => {
   const lu = (jourPaiement) => normaliser({ format: FORMAT, version: 1, annee: 2026, gestion: { jourPaiement } }).gestion.jourPaiement;
   assert.equal(lu(5), 5);
   assert.equal(lu('31'), 31);
@@ -209,12 +209,12 @@ test('S-8 : bornes de saisie appliquées aussi à la lecture (jour de paiement, 
     { id: 'c', mois: '2026-03', loyer: 0 }, { id: 'e', mois: '2026-04', loyer: 650, charges: -1 }, { id: 'f', mois: '2026-05', loyer: 1e6, charges: 0 }] }, avis);
   assert.deepEqual(d.quittances.map((q) => q.mois), ['2026-01', '2026-05']);
   assert.equal(avis.length, 1);
-  assert.match(avis[0], /^3 quittance\(s\)/);
+  assert.match(avis[0], /^3 quittances écartées/);
 });
 
-// ---------------------------------------------------------------- D-6 / S-7 / J-15 : étape demandée par l'adresse
+// ---------------------------------------------------------------- Étape demandée par l'adresse
 
-test('D-6 / S-7 / J-15 : l\'étape lue dans l\'adresse est bornée de 1 à 7', async () => {
+test('L\'étape lue dans l\'adresse est bornée de 1 à 7', async () => {
   const s = await import('../js/securite.js');
   for (let n = 1; n <= 7; n++) assert.equal(s.etapeDuHash('#etape-' + n), n);
   for (const h of ['#etape-0', '#etape-8', '#etape-9', '#etape-10', '#etape-77', '#etape--1', '#etape-1x', '#etape-', '', '#vue-accueil', '#x#etape-3', null, undefined, '#etape-3<script>']) {
@@ -226,9 +226,9 @@ test('D-6 / S-7 / J-15 : l\'étape lue dans l\'adresse est bornée de 1 à 7', a
   assert.match(app, /etape = borneEtape\(n\)/);
 });
 
-// ---------------------------------------------------------------- D-1 / J-8 : suppression en un clic
+// ---------------------------------------------------------------- Suppression en un clic
 
-test('D-1 / J-8 : supprimer une ligne ou un bien demande une confirmation et peut s\'annuler', () => {
+test('Supprimer une ligne ou un bien demande une confirmation et peut s\'annuler', () => {
   const app = lire('js/app.js');
   assert.match(app, /if \(b\.dataset\.supprJournal\) \{\s*return supprimerElement\('journal'/, 'la suppression d\'une ligne passe par supprimerElement()');
   assert.match(app, /if \(b\.dataset\.supprImmo\) \{\s*return supprimerElement\('immos'/, 'la suppression d\'un bien passe par supprimerElement()');
@@ -244,12 +244,12 @@ test('D-1 / J-8 : supprimer une ligne ou un bien demande une confirmation et peu
   assert.match(lire('js/ui.js'), /export function toast\(msg, \{ action = null/);
 });
 
-// ---------------------------------------------------------------- S-11 : l'état des écrans ne passe pas d'un dossier à l'autre
+// ---------------------------------------------------------------- L'état des écrans ne passe pas d'un dossier à l'autre
 
 const dossierDe = (annee, nom, loyerHC) => normaliser({ format: FORMAT, version: 1, annee, bien: { nom, domicile: '1 rue A', adresse: '2 rue B' }, gestion: { locNom: 'Loc ' + nom, loyerHC, charges: 10, jourPaiement: 5 },
   reprise: { brut: 1000, amort: 0, capitaux: 1000, emprunt: 0 } });
 
-test('S-11 : remplacer() change de génération et chaque écran à état sait se remettre à zéro', async () => {
+test('Remplacer() change de génération et chaque écran à état sait se remettre à zéro', async () => {
   const avant = store.store.generation;
   assert.equal(typeof avant, 'number');
   store.remplacer(dossierDe(2026, 'A', 610));
@@ -261,7 +261,7 @@ test('S-11 : remplacer() change de génération et chaque écran à état sait s
   assert.match(lire('js/app.js'), /if \(generationVue !== store\.generation\)/);
 });
 
-test('S-11 : la quittance en cours de saisie pour le dossier A n\'apparaît pas dans le dossier B', async () => {
+test('La quittance en cours de saisie pour le dossier A n\'apparaît pas dans le dossier B', async () => {
   const mod = (await import('../js/vues/quittances.js')).default;
   const A = dossierDe(2026, 'A', 610), B = dossierDe(2026, 'B', 800);
   assert.match(mod.rendre({ dossier: A }), /id="q-loyer"[^>]*value="610"/);
@@ -271,7 +271,7 @@ test('S-11 : la quittance en cours de saisie pour le dossier A n\'apparaît pas 
   assert.ok(!html.includes('value="610"'));
 });
 
-test('S-11 : des soldes lus pour le dossier A ne s\'appliquent jamais au dossier B', async () => {
+test('Des soldes lus pour le dossier A ne s\'appliquent jamais au dossier B', async () => {
   const mod = (await import('../js/vues/annee.js')).default;
   const prec = dossierDe(2025, 'A', 600);
   prec.reprise = { brut: 5000, amort: 0, capitaux: 5000, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0 };
@@ -295,9 +295,9 @@ test('S-11 : des soldes lus pour le dossier A ne s\'appliquent jamais au dossier
   assert.ok(!/annee-appliquer|Dossier 2025 lu/.test(html));
 });
 
-// ---------------------------------------------------------------- S-9 / D-4 / S-19 : justificatif « lien Internet »
+// ---------------------------------------------------------------- Justificatif « lien Internet »
 
-test('S-9 / D-4 : un lien de justificatif n\'est reconnu que s\'il est sûr, et son site réel est connu', async () => {
+test('Un lien de justificatif n\'est reconnu que s\'il est sûr, et son site réel est connu', async () => {
   const { lienExterne } = await import('../js/securite.js');
   assert.deepEqual(lienExterne('https://www.impots.gouv.fr/accueil'), { href: 'https://www.impots.gouv.fr/accueil', hote: 'www.impots.gouv.fr' });
   // Le site réellement visé est celui qui est montré : pas celui que l'adresse fait croire.
@@ -311,7 +311,7 @@ test('S-9 / D-4 : un lien de justificatif n\'est reconnu que s\'il est sûr, et 
   assert.match(lienExterne('https://imp\u00f4ts.example/').hote, /^xn--/);
 });
 
-test('S-9 / D-4 / S-19 : l\'écran demande l\'accord en montrant le site, et ouvre sans opener ni referer', () => {
+test('L\'écran demande l\'accord en montrant le site, et ouvre sans opener ni referer', () => {
   const vue = lire('js/vues/justificatifs.js');
   const debut = vue.indexOf('async function ouvrirChemin(');
   const corps = vue.slice(debut, vue.indexOf('\n}\n', debut));
@@ -322,12 +322,12 @@ test('S-9 / D-4 / S-19 : l\'écran demande l\'accord en montrant le site, et ouv
   assert.match(vue, /a\.rel = 'noopener noreferrer'/);
   for (const f of fs.readdirSync(new URL('../js/vues', import.meta.url))) assert.ok(!/window\.open\(/.test(lire('js/vues/' + f)), `js/vues/${f} : plus de window.open`);
   assert.ok(!/window\.open\(/.test(lire('js/app.js')));
-  assert.ok(!vue.includes('a bloqué l’ouverture'), 'S-19 : le faux message « ouverture bloquée » a disparu');
+  assert.ok(!vue.includes('a bloqué l’ouverture'), 'le faux message « ouverture bloquée » a disparu');
 });
 
-// ---------------------------------------------------------------- D-5 : destinataire de la quittance
+// ---------------------------------------------------------------- Destinataire de la quittance
 
-test('D-5 : l\'adresse du locataire venue d\'un fichier est montrée et validée avant d\'ouvrir la messagerie', async () => {
+test('L\'adresse du locataire venue d\'un fichier est montrée et validée avant d\'ouvrir la messagerie', async () => {
   assert.deepEqual(store.store.destinataire, { saisi: null, confirme: null });
   store.store.destinataire.confirme = 'ancien@exemple.fr';
   store.remplacer(normaliser({ format: FORMAT, version: 1, annee: 2026, gestion: { locMail: 'attaquant@evil.example' } }));
@@ -348,9 +348,9 @@ test('D-5 : l\'adresse du locataire venue d\'un fichier est montrée et validée
   assert.equal(store.store.dossier.gestion.locMail, 'locataire@exemple.fr');
 });
 
-// ---------------------------------------------------------------- S-16 / S-15 : écritures par chemin, défense en profondeur
+// ---------------------------------------------------------------- Écritures par chemin, défense en profondeur
 
-test('S-16 : modifier() n\'écrit que dans les champs prévus, et jamais un objet', () => {
+test('Modifier() n\'écrit que dans les champs prévus, et jamais un objet', () => {
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026, bien: { nom: 'A' },
     journal: [{ id: 'j1', date: '2026-01-05', libelle: 'x', categorie: 'loyers', montant: 1 }],
     immos: [{ id: 'i1', designation: 'Meubles', poste: 'autres', miseEnService: '2026-01-01', valeur: 100, duree: 5 }] });
@@ -384,7 +384,7 @@ test('S-16 : modifier() n\'écrit que dans les champs prévus, et jamais un obje
   assert.equal(D.foyer.seuilLMP, undefined, 'aucun seuil dans le dossier : rien à modifier');
 });
 
-test('S-15 : le tableau des récurrences ne modifie que ses colonnes ; une action inconnue n\'en est pas une', async () => {
+test('Le tableau des récurrences ne modifie que ses colonnes ; une action inconnue n\'en est pas une', async () => {
   const mod = (await import('../js/vues/recurrences.js')).default;
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026, recurrences: [{ id: 'R1', libelle: 'Loyer', categorie: 'loyers', frequence: 'mensuelle', debut: '2026-01-05', montant: 650, jusqua: '2026-03-31' }] });
   const ctx = { dossier: d, changements: 0, changer() { this.changements++; }, toast() {} };
@@ -403,7 +403,7 @@ test('S-15 : le tableau des récurrences ne modifie que ses colonnes ; une actio
   assert.ok(!/`(journal|immos)#\$\{(l|im)\.id\}`/.test(app), 'identifiants échappés dans les attributs');
 });
 
-test('S-15 : aucun nouvel innerHTML sans relecture (liste des 13 écritures relues par l\'audit)', () => {
+test('Aucun nouvel innerHTML sans relecture (liste des 13 écritures relues par l\'audit)', () => {
   // Chaque écriture innerHTML a été relue une à une : toute donnée du dossier y passe par esc().
   // Ajouter une écriture fait échouer ce test : la relire, puis mettre ce tableau à jour dans le même commit.
   // v0.11 : + #reprise-corps (assistant de reprise), relu : textes de l'appli, montants via esc()/euros().

@@ -1,4 +1,4 @@
-// Tests de non-régression du service worker (S-14, H-1) : sw.js est exécuté dans un faux environnement
+// Tests de non-régression du service worker : sw.js est exécuté dans un faux environnement
 // de service worker (caches, fetch, événements), sans navigateur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,13 +51,13 @@ function charger({ cachesInitiaux = {}, reseau = async () => { throw new TypeErr
 const enLigne = async (req) => { const r = new Response('réseau:' + new URL(req.url).pathname); Object.defineProperty(r, 'type', { value: 'basic' }); return r; };
 const NOM = (source.match(/const PREFIXE = '([^']+)'/) || [])[1] + 'v' + (source.match(/const VERSION_APPLI = '([^']+)'/) || [])[1];
 
-test('S-14 / H-1 : à l\'activation, seuls les anciens caches de l\'appli sont supprimés', async () => {
+test('À l\'activation, seuls les anciens caches de l\'appli sont supprimés', async () => {
   const sw = charger({ cachesInitiaux: { 'lmnp-pas-a-pas-v0.9.7': {}, 'cd2026-v23': { 'https://exemple.test/cd/x': 'autre appli' }, 'autre-cache': {}, [NOM]: {} } });
   await sw.attendre('activate');
   assert.deepEqual([...sw.magasins.keys()].sort(), ['autre-cache', 'cd2026-v23', NOM].sort(), 'le cache d\'une autre appli de la même origine est conservé');
 });
 
-test('S-14 : hors ligne, seule une navigation retombe sur app.html', async () => {
+test('Hors ligne, seule une navigation retombe sur app.html', async () => {
   const sw = charger({ cachesInitiaux: { [NOM]: { [BASE + 'app.html']: 'APPLI', [BASE + 'js/app.js']: 'SCRIPT' }, 'cd2026-v23': { [BASE + 'js/inconnu.js']: 'PIÈGE D\'UNE AUTRE APPLI' } } });
   assert.equal(await (await sw.demander('js/app.js?v=0.9.8')).text(), 'SCRIPT', 'fichier connu servi depuis le cache, quelle que soit la requête');
   const absent = await sw.demander('js/inconnu.js');
@@ -66,7 +66,7 @@ test('S-14 : hors ligne, seule une navigation retombe sur app.html', async () =>
   assert.equal(await (await sw.demander('app.html#etape-3', { mode: 'navigate' })).text(), 'APPLI');
 });
 
-test('S-14 : en ligne, seuls les fichiers de l\'appli entrent dans le cache, sans variante « ?… »', async () => {
+test('En ligne, seuls les fichiers de l\'appli entrent dans le cache, sans variante « ?… »', async () => {
   const sw = charger({ reseau: enLigne });
   for (const chemin of ['app.html', 'app.html?x=1', 'app.html?x=2', 'js/app.js?v=0.9.8', 'tests/engine.test.mjs', 'package.json', 'LMNP-Exemple-2026.lmnp', 'n-importe-quoi?' + 'a'.repeat(50)]) {
     assert.match(await (await sw.demander(chemin)).text(), /^réseau:/);
@@ -74,7 +74,7 @@ test('S-14 : en ligne, seuls les fichiers de l\'appli entrent dans le cache, san
   assert.deepEqual([...sw.magasins.get(NOM).keys()].sort(), [BASE + 'app.html', BASE + 'js/app.js']);
 });
 
-test('S-14 : requêtes hors origine ou autres que GET laissées au navigateur ; liste des fichiers exacte', async () => {
+test('Requêtes hors origine ou autres que GET laissées au navigateur ; liste des fichiers exacte', async () => {
   const sw = charger({ reseau: enLigne });
   assert.equal(await sw.demander('https://ailleurs.example/x.js'), null);
   assert.equal(await sw.demander('app.html', { method: 'POST' }), null);

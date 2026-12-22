@@ -1,4 +1,4 @@
-// Tests de non-régression du durcissement du stockage local (S-3, S-4, D-2, J-5).
+// Tests de non-régression du durcissement du stockage local.
 // Le navigateur est simulé AVANT le chargement de js/store.js : localStorage, sessionStorage, IndexedDB, window.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const P = 'lmnp-pas-a-pas:';
 const BROUILLON = P + 'brouillon';
 
-test('S-3 : toutes les clés écrites par l\'appli portent son préfixe', () => {
+test('Toutes les clés écrites par l\'appli portent son préfixe', () => {
   assert.equal(store.PREFIXE_STOCKAGE, P);
   store.store.dossier.bien.nom = 'Camille Exemple';
   store.changer();
@@ -58,7 +58,7 @@ test('S-3 : toutes les clés écrites par l\'appli portent son préfixe', () => 
   }
 });
 
-test('S-4 : « Effacer de ce navigateur » retire toutes les clés de l\'appli, et seulement elles', () => {
+test('« Effacer de ce navigateur » retire toutes les clés de l\'appli, et seulement elles', () => {
   assert.equal(typeof store.effacerStockage, 'function');
   localStorage.setItem(BROUILLON, '{"format":"lmnp-pas-a-pas"}');
   localStorage.setItem(P + 'copie-navigateur', 'non');
@@ -66,13 +66,13 @@ test('S-4 : « Effacer de ce navigateur » retire toutes les clés de l\'appli, 
   localStorage.setItem('autre-appli:reglage', 'à garder');
   sessionStorage.setItem(P + 'efface', '1');
   sessionStorage.setItem('autre-appli:session', 'à garder');
-  assert.ok(store.effacerStockage() >= 4, 'au moins les 4 clés posées ici (plus l\'état de la copie de travail, J-4)');
+  assert.ok(store.effacerStockage() >= 4, 'au moins les 4 clés posées ici (plus l\'état de la copie de travail');
   assert.deepEqual(localStorage.cles(), ['autre-appli:reglage']);
   assert.deepEqual(sessionStorage.cles(), ['autre-appli:session']);
   assert.equal(store.copieNavigateur(), true, 'après effacement, retour au réglage par défaut');
 });
 
-test('S-4 : la poignée du dossier des justificatifs et sa base IndexedDB sont effacées', async () => {
+test('La poignée du dossier des justificatifs et sa base IndexedDB sont effacées', async () => {
   assert.equal(typeof justificatifs.oublierTout, 'function');
   indexedDB.supprimees.length = 0;
   assert.equal(await justificatifs.oublierTout(), true);
@@ -86,7 +86,7 @@ test('S-4 : la poignée du dossier des justificatifs et sa base IndexedDB sont e
   assert.match(app, /\$\('#btn-effacer'\)\.addEventListener\('click', \(\) => \{[^}]*effacerNavigateur\(\)/);
 });
 
-test('S-3 / J-5 : un second onglet est détecté à son ouverture et quand il écrit', () => {
+test('Un second onglet est détecté à son ouverture et quand il écrit', () => {
   assert.equal(typeof store.surveillerOnglets, 'function');
   localStorage.journal.length = 0;
   store.surveillerOnglets();
@@ -123,7 +123,7 @@ test('S-3 / J-5 : un second onglet est détecté à son ouverture et quand il é
   for (const cas of ['modifie', 'efface', 'ouvert']) assert.ok(app.includes(`store.autreOnglet === '${cas}'`), `bandeau pour « ${cas} »`);
 });
 
-test('S-3 / D-2 : mode « ne rien garder dans ce navigateur »', () => {
+test('Mode « ne rien garder dans ce navigateur »', () => {
   store.choisirCopieNavigateur(true);
   store.changer();
   assert.ok(localStorage.getItem(BROUILLON));
@@ -146,7 +146,7 @@ test('S-3 / D-2 : mode « ne rien garder dans ce navigateur »', () => {
   store.choisirCopieNavigateur(true);
 });
 
-test('J-4 : après rechargement, « modifié » et le nom du fichier sont retrouvés ; « ne rien garder » les efface', async () => {
+test('Après rechargement, « modifié » et le nom du fichier sont retrouvés ; « ne rien garder » les efface', async () => {
   store.remplacer(store.normaliser({ format: 'lmnp-pas-a-pas', annee: 2026 }), { nomFichier: 'Mon dossier 2026.lmnp' });
   store.store.dossier.bien.nom = 'Camille Exemple';
   store.changer();

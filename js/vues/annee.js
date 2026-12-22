@@ -1,5 +1,6 @@
 // Écran « Année suivante » : créer le dossier N+1 et mettre à jour ses soldes d'ouverture.
 // Reprend les fonctions « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture » du classeur.
+import { pl } from '../mots.js';
 import { entete, esc, euros, dateFr } from '../ui.js';
 import { lireFichierDossier } from '../store.js';
 import { calculer, etatDossier } from '../engine.js';
@@ -48,7 +49,7 @@ async function enregistrerNouveau(dossier, nom) {
 }
 
 async function lireDossierPrecedent(file, ctx) {
-  // Même lecteur que « Ouvrir un dossier » : limite de 5 Mo et lecture stricte (S-6, J-14).
+  // Même lecteur que « Ouvrir un dossier » : limite de 5 Mo et lecture stricte.
   const { dossier: prec } = await lireFichierDossier(file);
   const attendu = Number(ctx.dossier.annee) - 1;
   if (Number(prec.annee) !== attendu) throw new Error(`Ce dossier est celui de ${prec.annee}. Choisissez le dossier ${attendu}, l'année juste avant celle-ci.`);
@@ -121,10 +122,10 @@ function carteMaj(ctx) {
     const ch = maj.changements;
     detail = `<div class="maj" aria-live="polite"><h3>Dossier ${maj.soldes.annee} lu : ${esc(maj.nom)}</h3>
       ${maj.etat === 'bloquant' ? `<div class="etat bloquant avert"><span>Ce dossier ${maj.soldes.annee} est encore BLOQUANT : ses soldes risquent d'être faux.</span></div>` : ''}
-      ${maj.nonRattaches.length ? `<div class="etat a_revoir avert"><span>${maj.nonRattaches.length} bien(s) de ce dossier introuvable(s) dans le dossier ${maj.soldes.annee} : leur cumul n'est pas modifié (${maj.nonRattaches.map((i) => esc(i.designation || 'sans nom')).join(', ')}).</span></div>` : ''}
+      ${maj.nonRattaches.length ? `<div class="etat a_revoir avert"><span>${pl(maj.nonRattaches.length, 'bien de ce dossier introuvable', 'biens de ce dossier introuvables')} dans le dossier ${maj.soldes.annee} : leur cumul n'est pas modifié (${maj.nonRattaches.map((i) => esc(i.designation || 'sans nom')).join(', ')}).</span></div>` : ''}
       ${ch.length ? `<div class="defile"><table class="grille"><caption class="sr-only">Changements proposés</caption><thead><tr><th scope="col">Solde</th><th scope="col" class="num">Actuel</th><th scope="col" class="num">Nouveau</th></tr></thead>
         <tbody>${ch.map((c) => `<tr><th scope="row">${esc(c.label)}</th><td class="num">${montant(c.avant)}</td><td class="num">${montant(c.apres)}</td></tr>`).join('')}</tbody></table></div>
-        <div class="boutons"><button type="button" class="bouton plein" data-action="annee-appliquer">Appliquer ces ${ch.length} changement(s)</button><button type="button" class="bouton" data-action="annee-annuler">Annuler</button></div>`
+        <div class="boutons"><button type="button" class="bouton plein" data-action="annee-appliquer">Appliquer ${pl(ch.length, 'changement', 'changements')}</button><button type="button" class="bouton" data-action="annee-annuler">Annuler</button></div>`
       : `<p>Les soldes d'ouverture sont déjà à jour : rien à changer.</p><div class="boutons"><button type="button" class="bouton" data-action="annee-annuler">Fermer</button></div>`}
     </div>`;
   }
@@ -144,7 +145,7 @@ export default {
   titre: "Année suivante",
   sous: "reprise des soldes",
   icone: '→',
-  /** Changement de dossier : rien de l'ancien ne reste à l'écran (S-11). */
+  /** Changement de dossier : rien de l'ancien ne reste à l'écran. */
   reinitialiser() { cree = null; maj = null; message = null; },
   rendre(ctx) {
     return `<div class="m-annee">` + entete('Outils', 'Année suivante', "Une comptabilité se continue d'une année sur l'autre. Une fois l'année close, l'appli crée le dossier suivant avec les bons chiffres de départ.")
@@ -194,7 +195,7 @@ export default {
     },
     'annee-appliquer': (b, ctx) => {
       if (!maj) return;
-      // Sûreté (S-11) : des soldes lus pour une autre année ne s'appliquent jamais à ce dossier.
+      // Sûreté : des soldes lus pour une autre année ne s'appliquent jamais à ce dossier.
       if (Number(maj.soldes.annee) !== Number(ctx.dossier.annee) - 1) { maj = null; message = { type: 'bloquant', texte: `Ces soldes ne sont pas ceux de ${ctx.dossier.annee - 1} : choisissez de nouveau le dossier ${ctx.dossier.annee - 1}.` }; return ctx.rendre(); }
       const n = maj.changements.length;
       const nouveau = appliquerSoldes(ctx.dossier, maj.soldes, aujourdhui());
@@ -202,8 +203,8 @@ export default {
       maj = null;
       const { ecart_ouv: ecart, ouv_ok: ok } = calculer(ctx.dossier).valeurs;
       message = ok
-        ? { type: 'pret', texte: `${n} solde(s) mis à jour. Bilan d'ouverture équilibré. Pensez à enregistrer.` }
-        : { type: 'bloquant', texte: `${n} solde(s) mis à jour, mais le bilan d'ouverture a un écart de ${euros(ecart)}. Vérifiez le dossier ${ctx.dossier.annee - 1} ; si l'écart persiste, faites-vous accompagner.` };
+        ? { type: 'pret', texte: `${pl(n, 'solde', 'soldes')} mis à jour. Bilan d'ouverture équilibré. Pensez à enregistrer.` }
+        : { type: 'bloquant', texte: `${pl(n, 'solde', 'soldes')} mis à jour, mais le bilan d'ouverture a un écart de ${euros(ecart)}. Vérifiez le dossier ${ctx.dossier.annee - 1} ; si l'écart persiste, faites-vous accompagner.` };
       ctx.changer();
     },
     'annee-annuler': (b, ctx) => { maj = null; ctx.rendre(); },

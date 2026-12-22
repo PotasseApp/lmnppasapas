@@ -9,7 +9,7 @@
 
 /* onglets (sélecteur de formulaire) */
 .m-formulaires .f-onglets { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 2px solid var(--canard); padding-bottom: 8px; }
-.m-formulaires .f-onglets button { border-radius: 999px; padding: 6px 14px; border: 1px solid var(--canard); background: #fff; color: var(--canard); cursor: pointer; min-height: 40px; font-size: 15px; }
+.m-formulaires .f-onglets button { border-radius: 8px; padding: 6px 14px; border: 1px solid var(--canard); background: #fff; color: var(--canard); cursor: pointer; min-height: 40px; font-size: 15px; }
 .m-formulaires .f-onglets button[aria-selected="true"] { background: var(--canard); color: #fff; font-weight: 700; }
 
 /* ---- la feuille */

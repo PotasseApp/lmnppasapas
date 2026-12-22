@@ -3,7 +3,7 @@
 export const $ = (s) => document.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const euros = (n, dec = 0) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + ' €';
-// Affichage dans une case : au centime près (J-24 : pas de « 3333,333333333 » venu d'un calcul ou d'un fichier).
+// Affichage dans une case : au centime près (pas de « 3333,333333333 » venu d'un calcul ou d'un fichier).
 export const nombrePourSaisie = (n) => (n === null || n === undefined || n === '' ? '' : String(typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 100) / 100 : n).replace('.', ','));
 export const dateFr = (iso) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '');
 
@@ -81,7 +81,7 @@ export const champ = (chemin, label, valeur, { type = 'text', aide = '', nombre 
 export const choix = (chemin, label, valeur, options, { aide = '', vide = true } = {}) => {
   const id = 'c-' + chemin.replace(/[^a-z0-9]/gi, '-');
   return `<div class="champ"><label for="${id}">${esc(label)}</label>
-    <select id="${id}" data-bind="${esc(chemin)}">${vide ? '<option value="">— choisir —</option>' : ''}${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(valeur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    <select id="${id}" data-bind="${esc(chemin)}">${vide ? '<option value="">Choisir…</option>' : ''}${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(valeur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     ${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
 };
 

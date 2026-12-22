@@ -7,6 +7,7 @@
 //   justificatif 'Un par échéance'|'Un pour la période'|'Aucun' → 'echeance'|'periode'|'aucun'
 //   type de montant 'Variable'|'Fixe' → variable: true|false ; catégorie : son id (js/categories.js)
 
+import { pl } from './mots.js';
 import { lireDate } from './engine.js';
 import { lireNombre } from './ui.js';
 import { CAT } from './categories.js';
@@ -22,7 +23,7 @@ export const FREQUENCES = [
 ];
 const PAS_MOIS = { mensuelle: 1, trimestrielle: 3, semestrielle: 6, annuelle: 12 };
 /**
- * Garde-fou (S-1) : une récurrence « dates choisies » ne développe jamais plus de dates que de jours dans une année.
+ * Garde-fou : une récurrence « dates choisies » ne développe jamais plus de dates que de jours dans une année.
  * Un dossier relu en garde 300 caractères au plus (75 dates) ; ce plafond ne gêne donc aucun dossier existant.
  */
 export const MAX_DATES_CHOISIES = 366;
@@ -79,7 +80,7 @@ export function echeancesDetail(rec, mini, maxi) {
   if (bas > haut) return { cles: res, erreurs };
   if (rec.frequence === 'dates') {
     const aBas = parties(bas)[0], aHaut = parties(haut)[0];
-    const vues = new Set();   // dédoublonnage en temps constant (S-1) : plus de recherche linéaire dans la liste
+    const vues = new Set();   // dédoublonnage en temps constant : plus de recherche linéaire dans la liste
     const morceaux = String(rec.dates || '').split(/[,;]/);
     if (morceaux.length > MAX_DATES_CHOISIES) erreurs.push(`trop de dates (${MAX_DATES_CHOISIES} au plus)`);
     morceaux.slice(0, MAX_DATES_CHOISIES).forEach((brut) => {
@@ -145,7 +146,7 @@ export function probleme(rec) {
 }
 
 /**
- * J-36 : le problème d'une récurrence se calcule à l'affichage (probleme(r)), il n'est plus écrit dans le dossier
+ * Le problème d'une récurrence se calcule à l'affichage (probleme(r)), il n'est plus écrit dans le dossier
  * (il finissait dans le fichier .lmnp). Les anciens champs « probleme » lus d'un fichier sont retirés ici.
  */
 export function controler(dossier) {
@@ -287,10 +288,10 @@ export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}
 
 /** Textes de la fenêtre « Générer » du classeur. */
 export const textesGeneration = {
-  apercu: (g) => `${g.total} écriture(s) à créer jusqu'au ${affiche(g.jusqua)}.`,
-  ligne: (x) => `${x.libelle} : ${x.nouvelles} à créer, ${x.deja} déjà présente(s)`,
+  apercu: (g) => `${pl(g.total, 'ligne', 'lignes')} à créer jusqu'au ${affiche(g.jusqua)}.`,
+  ligne: (x) => `${x.libelle} : ${x.nouvelles} à créer, ${pl(x.deja, 'déjà présente', 'déjà présentes')}`,
   ignoree: (raison) => `Ignorée — ${raison}`,
-  fait: (g) => `${g.total} écriture(s) créée(s) dans le journal. Les montants variables sont à compléter.`,
+  fait: (g) => `${pl(g.total, 'ligne créée', 'lignes créées')} dans le journal. Les montants variables sont à compléter.`,
 };
 
 // ---------------------------------------------------------------- réglages
@@ -313,7 +314,7 @@ export const TYPES_REGLAGES = {
 export function verifierReglage(type, v) {
   const s = String(v === null || v === undefined ? '' : v).trim();
   if (s === '') return { ok: true, valeur: '' };
-  // Montant : même lecture que toutes les autres cases (« 1.810 » = 1 810, J-3) ; un négatif a son propre message (J-32).
+  // Montant : même lecture que toutes les autres cases (« 1.810 » = 1 810) ; un négatif a son propre message.
   if (type === 'montant') {
     const n = lireNombre(s);
     if (typeof n !== 'number') return { ok: false, msg: 'montant illisible (exemple : 650 ou 650,50)' };

@@ -68,9 +68,9 @@ function detail(n, d, r, k) {
       const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(' ');
       return esc(qui.slice(0, 80));
     }
-    case 2: return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Soldes de la liasse N−1';
+    case 2: return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Liasse de l\'an dernier';
     case 3: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
-    case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Pas d\'emprunt ?';
+    case 4: return Number(d.reprise.emprunt) > 0 ? `${k.echeances}/12 mois saisis` : 'Aucun emprunt saisi';
     case 5: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';
     case 6: return '';
     case 7: { const f = r.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length; return `${f}/${r.liasse.length} cases recopiées`; }
@@ -101,12 +101,12 @@ export default {
     const salut = salutation();
     // Accueil visible : « Bienvenue » puis la prochaine étape (cliquable).
     const suite = prochaine
-      ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span> <span class="fleche" aria-hidden="true">→</span></button>`
+      ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span></button>`
       : '<p class="heros-suite fini">Tout est prêt : il ne reste plus qu\'à déclarer.</p>';
     const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}">${n}</button>`).join('');
 
     const carte = ([n, t]) => {
-      // Carte 6 (Vérifications) : toutes les alertes du dossier, comme son détail (m6) ; les autres : celles de l'étape.
+      // Carte 6 (Vérifications) : toutes les alertes du dossier, comme son détail ; les autres : celles de l'étape.
       const al = r.controles.filter((c) => (n === 6 || c.etape === n) && c.niveau === 'alerte').length;
       const enCours = prochaine && prochaine[0] === n;
       // Case cochée verte quand l'étape est faite, grise sinon ; rouge avec « ! » s'il reste des alertes.
@@ -122,7 +122,7 @@ export default {
         <span class="carte-haut"><span class="num" aria-hidden="true">${n}</span><span class="case-etape ${cls}">${coche}<span class="sr-only">${lu}</span></span></span>
         <span class="carte-titre">${esc(t)}</span>
         <span class="carte-detail">${det}</span>
-        <span class="carte-bas" aria-hidden="true">${enCours ? 'Continuer' : 'Ouvrir'} <span class="fleche">→</span></span></button>`;
+        <span class="carte-bas" aria-hidden="true">${enCours ? 'Continuer' : 'Ouvrir'}</span></button>`;
     };
 
     return `<div class="m-accueil">
@@ -146,7 +146,7 @@ export default {
         <span class="carte-haut"><span class="num" aria-hidden="true">★</span><span class="puce ${etat === 'bloquant' || !d.journal.length ? 'alerte' : 'pdf'}">${etat === 'bloquant' || !d.journal.length ? 'Brouillon' : 'À imprimer'}</span></span>
         <span class="carte-titre">Formulaires PDF</span>
         <span class="carte-detail">La liasse au format officiel, à garder</span>
-        <span class="carte-bas" aria-hidden="true">Ouvrir <span class="fleche">→</span></span></button>
+        <span class="carte-bas" aria-hidden="true">Ouvrir</span></button>
     </div>
 
     </div>`;

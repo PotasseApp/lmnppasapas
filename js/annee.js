@@ -42,7 +42,7 @@ export function soldesCloture(dossier, resultat = calculer(dossier)) {
 /** Avertissements avant de créer l'année suivante (comme le classeur). */
 export function avertissementsCreation(dossier, resultat = calculer(dossier), date = new Date()) {
   const out = [];
-  if (etatDossier(resultat.controles) === 'bloquant') out.push("Le dossier est BLOQUANT : il reste des alertes à l'étape 6. Les soldes repris risquent d'être faux. Vous pourrez les mettre à jour plus tard.");
+  if (etatDossier(resultat.controles) === 'bloquant') out.push("Il reste des alertes à l'étape 6 : les soldes repris risquent d'être faux. Vous pourrez les mettre à jour plus tard.");
   if (date < new Date(Number(dossier.annee) + 1, 0, 1)) out.push(`L'année ${dossier.annee} n'est pas terminée : les soldes repris sont provisoires. Pensez à les mettre à jour une fois l'année close.`);
   return out;
 }
@@ -59,6 +59,8 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   const sortis = new Set(resultat.immos.filter((i) => i.statut === 'sorti').map((i) => i.id));
   d.immos = d.immos.filter((im) => !sortis.has(im.id)).map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
+  // Les quittances de N restent dans le dossier de N, qui garde aussi leur rapprochement.
+  d.quittances = [];
   d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null };
   // Revenus d'activité du foyer : propres à chaque année (test du loueur professionnel)
   d.foyer = { ...d.foyer, rembN1: null, autresRevenus: null };

@@ -1,6 +1,7 @@
 // Module « Quittances » : préparer, vérifier, valider, envoyer et ranger la quittance du mois.
 // Le bailleur valide chaque quittance ; rien n'est envoyé sans lui, et tout reste sur son ordinateur :
 // le PDF est fabriqué dans le navigateur, l'envoi passe par sa propre messagerie.
+import { pl } from '../mots.js';
 import { entete, esc, euros, nombrePourSaisie, lireNombre, dateFr } from '../ui.js';
 import { manquants, verifier, valider, pdfQuittance, nomFichierQuittance, nomMois, periode, paiementPropose, phraseQuittance, alertesTexte, uneLigne, avertissementPaiement } from '../quittances.js';
 import { lireDossierMemorise, permission, copierDansDossier, cheminJustificatif, appliquerJustificatif, apiDossierDisponible } from '../justificatifs.js';
@@ -39,7 +40,7 @@ function telecharger(fichier) {
 async function envoyer(d, q, ctx) {
   const f = fichierDe(d, q);
   const titre = `Quittance de loyer — ${nomMois(q.mois)}`;
-  // La signature tient sur une ligne : un nom lu dans un fichier ne peut pas ajouter de paragraphe au message (S-8).
+  // La signature tient sur une ligne : un nom lu dans un fichier ne peut pas ajouter de paragraphe au message.
   const texte = `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${uneLigne(d.bien?.nom).slice(0, 200)}`;
   if (navigator.canShare && navigator.canShare({ files: [f] })) {
     try { await navigator.share({ files: [f], title: titre, text: texte }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -47,7 +48,7 @@ async function envoyer(d, q, ctx) {
   telecharger(f);
   const mail = String(d.gestion?.locMail || '').trim();
   if (MAIL.test(mail)) {
-    // Destinataire (D-5) : une adresse que le bailleur n'a pas tapée pendant cette visite vient d'un fichier ou de la
+    // Destinataire : une adresse que le bailleur n'a pas tapée pendant cette visite vient d'un fichier ou de la
     // copie de travail. Elle lui est montrée, et il la valide, avant que sa messagerie s'ouvre vers elle.
     const dest = ctx.store.destinataire || {};
     if (dest.saisi !== mail && dest.confirme !== mail) {
@@ -104,7 +105,7 @@ export default {
   sous: 'chaque mois, en un clic',
   icone: '✉',
 
-  /** Changement de dossier : la saisie en cours (loyer, charges, aperçu) ne suit pas (S-11). */
+  /** Changement de dossier : la saisie en cours (loyer, charges, aperçu) ne suit pas. */
   reinitialiser() { etat.saisie = null; etat.apercu = false; etat.message = null; etat.erreurs = []; },
 
   rendre(ctx) {
@@ -115,7 +116,7 @@ export default {
     const optionsMois = Array.from({ length: 12 }, (_, i) => `${d.annee}-${String(i + 1).padStart(2, '0')}`)
       .map((m) => `<option value="${m}" ${m === s.mois ? 'selected' : ''}>${esc(nomMois(m))}${qs.some((q) => q.mois === m) ? ' (déjà émise)' : ''}</option>`).join('');
 
-    return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis validez. Rien ne part sans votre accord, et tout reste sur votre ordinateur.")
+    return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis validez.")
       + `<div class="m-quittances">
       ${manque.length ? `<div class="etat a_revoir" role="status"><span>Il manque ${esc(manque.join(', '))} pour établir la quittance.</span> <button type="button" class="bouton petit" data-vue="reglages">Compléter les réglages</button></div>` : ''}
       ${(d.logements || []).length > 1 ? `<div class="etat a_revoir" role="note"><span>Les quittances concernent le logement 1 (${esc(d.logements[0].adresse || 'adresse à compléter')}) et le locataire indiqué dans les Réglages. Pour les autres logements, les quittances ne sont pas encore prises en charge.</span></div>` : ''}
@@ -124,7 +125,7 @@ export default {
       <section class="carte"><div class="carte-tete"><h2>${etat.apercu ? 'Vérifiez la quittance' : 'Nouvelle quittance'}</h2></div><div class="carte-corps">
       ${etat.apercu ? `${apercuHtml(d, s)}
         <div class="q-actions">
-          <button type="button" class="bouton" data-action="q-modifier">← Modifier</button>
+          <button type="button" class="bouton" data-action="q-modifier">Modifier</button>
           <button type="button" class="bouton plein" data-action="q-valider">Valider la quittance</button>
         </div>
         <p class="aide">En validant, le loyer${Number(s.charges) > 0 ? ' et les charges' : ''} du mois sont rangés dans votre journal (sans doublon), et le PDF est rangé avec vos justificatifs si vous avez choisi leur dossier.</p>`
@@ -151,7 +152,7 @@ export default {
 
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi des quittances ?</h3><p>Le locataire peut en demander une chaque mois, gratuitement. Elle prouve qu'il a payé. Pour vous, c'est aussi le justificatif du loyer encaissé.</p></div>
-    <div class="encart"><h3>Qui envoie ?</h3><p>Vous. L'appli prépare le PDF ; « Envoyer » ouvre votre propre messagerie (ou le partage du téléphone). Rien ne passe par nous.</p></div>
+    <div class="encart"><h3>Envoyer la quittance</h3><p>L'appli prépare le PDF. « Envoyer » ouvre votre messagerie, ou le partage du téléphone, et c'est vous qui envoyez.</p></div>
     <div class="encart"><h3>Paiement partiel</h3><p>Si le locataire n'a payé qu'une partie, la loi prévoit un simple reçu, pas une quittance. Saisissez alors le montant à l'étape 3.</p></div>`;
   },
 
@@ -191,9 +192,9 @@ export default {
       let rangement = { range: false };
       try { rangement = await ranger(d, r.quittance); } catch { rangement = { range: false, raison: 'erreur' }; }
       const morceaux = [`Quittance de ${nomMois(r.quittance.mois)} validée.`];
-      if (r.ajoutees.length) morceaux.push(`${r.ajoutees.length} ligne(s) ajoutée(s) au journal.`);
+      if (r.ajoutees.length) morceaux.push(`${pl(r.ajoutees.length, 'ligne ajoutée', 'lignes ajoutées')} au journal.`);
       if (r.peutEtreDecembre.length) morceaux.push(`Attention : la ligne reprise (« ${r.peutEtreDecembre[0].libelle} ») est peut-être le paiement du loyer de décembre de l'an dernier, puisqu'il restait des loyers à recevoir au 1er janvier. Si c'est le cas, supprimez cette quittance, ressaisissez ce paiement avec « Nouvelle ligne » et « Mois concerné : décembre », puis revalidez la quittance de janvier.`);
-      if (r.dejaDansLAnnee.length) morceaux.push(`Attention : le journal de ${d.annee} compte déjà ce mois (ligne « ${r.dejaDansLAnnee[0].libelle} »), alors que le paiement est arrivé en ${r.quittance.paiement.slice(0, 4)}. Le total de l'année est juste, mais l'an prochain, NE ressaisissez PAS ce paiement au journal : il serait compté deux fois.`);
+      if (r.dejaDansLAnnee.length) morceaux.push(`Ce loyer est déjà dans le journal de ${d.annee} (ligne « ${r.dejaDansLAnnee[0].libelle} »), alors qu'il a été payé en ${r.quittance.paiement.slice(0, 4)}. Le total de l'année est juste. L'an prochain, ne ressaisissez pas ce paiement : il serait compté deux fois.`);
       if (r.quittance.aRecevoir > 0) morceaux.push(`Payé en ${r.quittance.paiement.slice(0, 4)} : ${euros(r.quittance.aRecevoir, 2)} ne sont pas ajoutés au journal de ${d.annee}, mais appartiennent pourtant à ${d.annee}. Ajoutez-les aux « Loyers à recevoir » de clôture (étape 2, case 068). L'an prochain, saisissez ce paiement au journal avec « Mois concerné : ${nomMois(r.quittance.mois)} », et mettez à jour cette case.`);
       if (r.reprises.length) morceaux.push('Le loyer était déjà dans le journal : rien en double.');
       for (const e of r.ecarts) morceaux.push(`Attention : « ${e.libelle} » vaut ${euros(e.journal, 2)} dans le journal et ${euros(e.quittance, 2)} sur la quittance.`);

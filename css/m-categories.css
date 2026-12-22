@@ -9,7 +9,7 @@
 .m-categories .c-total { white-space: nowrap; font-weight: 700; color: var(--canard); }
 .m-categories .c-oui { font-weight: 700; color: var(--canard); }
 .m-categories .c-non { color: var(--gris); }
-.m-categories .c-type { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--fond); color: var(--gris); }
+.m-categories .c-type { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; background: var(--fond); color: var(--gris); }
 .m-categories .c-type.c-produit { background: var(--ok-fond); color: var(--ok); }
 .m-categories .c-type.c-charge { background: var(--brume); color: var(--canard-fonce); }
 .m-categories .c-type.c-fiscal, .m-categories .c-type.c-immobilisation { background: var(--verif-fond); color: var(--verif); }

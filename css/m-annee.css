@@ -9,7 +9,7 @@
 .m-annee table.soldes td { font-weight: 700; white-space: nowrap; }
 .m-annee .avert { margin: 12px 0; font-weight: 400; }
 .m-annee .boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.m-annee .etat-mini { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.m-annee .etat-mini { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 4px; }
 .m-annee .etat-mini.pret { background: var(--ok-fond); color: var(--ok); }
 .m-annee .etat-mini.a_revoir { background: var(--verif-fond); color: var(--verif); }
 .m-annee .etat-mini.bloquant { background: var(--alerte-fond); color: var(--alerte); }

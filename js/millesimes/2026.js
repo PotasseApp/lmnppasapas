@@ -21,7 +21,7 @@ export default {
     alerte: 20000,           // alerte « proche du seuil » (choix de l'appli)
     immo: 500,               // un objet de plus de 500 € HT s'amortit
     cotisations: 23000,      // CSS art. L.611-1 6° : courte durée au-delà de 23 000 € → affiliation sociale
-    bilanFacultatif: 61000,  // notice 2033-NOT-SD : 2033-A facultatif si les recettes N−1 ne dépassent pas ce montant HT
+    bilanFacultatif: 66000,  // dispense de bilan, années 2026 à 2028 (recettes N−1, HT) ; 61 000 € jusqu'en 2025 (engine.js)
     tableau2033E: 152500,    // 2033-E dû au-delà de ce chiffre d'affaires
   },
   // Les mêmes, tels qu'écrits dans les messages (tests/millesime.test.mjs vérifie qu'ils disent le même montant).
@@ -29,7 +29,7 @@ export default {
     lmp: '23 000 €',
     immo: '500 €',
     cotisations: '23 000 €',
-    bilanFacultatif: '61 000 €',
+    bilanFacultatif: '66 000 €',
     tableau2033E: '152 500 €',
   },
 

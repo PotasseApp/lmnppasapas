@@ -121,3 +121,10 @@ test('avertissements : année non terminée et dossier bloquant', () => {
 test('nom du fichier N+1', () => {
   assert.equal(nomFichier(construireAnneeSuivante(dossierFictif())), 'LMNP-Camille-Exemple-2027.lmnp');
 });
+
+test('les quittances de N ne passent pas dans le dossier N+1', () => {
+  const d = dossierFictif();
+  d.quittances = [{ id: 'q', mois: '2026-03', loyer: 650, charges: 0, paiement: '2026-03-05', emise: '2026-03-05', lignes: [] }];
+  assert.deepEqual(construireAnneeSuivante(d).quittances, []);
+  assert.equal(d.quittances.length, 1);
+});

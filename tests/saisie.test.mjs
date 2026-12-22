@@ -1,4 +1,4 @@
-// Saisies qui faussaient un chiffre sans prévenir (audit de reprise : J-2, J-3, J-7, G.3, G.4, G.20).
+// Saisies qui faussaient un chiffre sans prévenir.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lireNombre, pointDeMilliers } from '../js/ui.js';

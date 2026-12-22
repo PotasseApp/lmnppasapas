@@ -2,12 +2,13 @@
 // Tout est calculé ici, dans le navigateur : rien n'est envoyé ni enregistré.
 // Sécurité : saisies lues comme nombres bornés, résultats écrits en textContent uniquement.
 
-// Barèmes des revenus 2025 (déclaration 2026). Sources : impots.gouv.fr (FAQ LMNP 03/2026), LFSS 2026 art. 12.
+// Barèmes des revenus 2026 (déclaration 2027). Sources : BOFiP ACTU-2025-00127 (seuils micro-BIC 2026 à 2028 :
+// 83 600 € ; 15 000 € pour les meublés de tourisme non classés), LFSS 2026 art. 12.
 export const BAREME = {
-  annee: 2025,
+  annee: 2026,
   types: {
-    longue: { libelle: 'Location meublée classique (bail d\'habitation, étudiant, mobilité)', plafond: 77700, abattement: 0.5 },
-    classe: { libelle: 'Meublé de tourisme classé ou chambre d\'hôtes', plafond: 77700, abattement: 0.5 },
+    longue: { libelle: 'Location meublée classique (bail d\'habitation, étudiant, mobilité)', plafond: 83600, abattement: 0.5 },
+    classe: { libelle: 'Meublé de tourisme classé ou chambre d\'hôtes', plafond: 83600, abattement: 0.5 },
     nonclasse: { libelle: 'Meublé de tourisme non classé (type Airbnb)', plafond: 15000, abattement: 0.3 },
   },
   prelevementsSociaux: 0.186,
@@ -87,9 +88,9 @@ function afficher(zone, r) {
   const p = document.createElement('p');
   p.textContent = {
     lmp: `Vos loyers dépassent ${eur(BAREME.seuilLMP)} et vos autres revenus d'activité. Le statut LMP a ses propres règles (cotisations sociales, plus-values) : LMNP pas à pas ne le couvre pas. Parlez-en à un professionnel.`,
-    'reel-oblige': `Vos loyers dépassent le plafond du micro-BIC (${eur(r.type.plafond)} pour ce type de location) : vous devez déclarer au réel. C'est exactement ce que fait l'appli, étape par étape.`,
+    'reel-oblige': `Vos loyers dépassent le plafond du micro-BIC (${eur(r.type.plafond)} pour ce type de location) : vous devez déclarer au réel. C'est ce que fait l'appli.`,
     reel: 'Au réel, vous déduisez vos vraies charges et l\'amortissement du logement et des meubles. L\'appli vous guide pour tout déclarer vous-même.',
-    micro: 'Avec vos chiffres, l\'abattement forfaitaire du micro-BIC est plus avantageux que vos charges réelles. Vous n\'avez pas besoin de comptabilité : il suffit de déclarer vos loyers.',
+    micro: 'Avec vos chiffres, l\'abattement forfaitaire du micro-BIC est plus avantageux que vos charges réelles. Vous n\'avez pas de liasse à faire : tenez le registre de vos recettes et déclarez vos loyers.',
   }[r.verdict];
   v.append(p);
 
@@ -107,7 +108,7 @@ function afficher(zone, r) {
   note(`Amortissement estimé : ${eur(r.amortAnnuel)} par an (logement hors terrain sur ${BAREME.dureeBati} ans, meubles sur ${BAREME.dureeMeubles} ans)` + (r.amortReporte > 0 ? `, dont ${eur(r.amortReporte)} gardés pour les années suivantes.` : '.'));
   if (r.deficit > 0) note(`Vos charges dépassent vos loyers de ${eur(r.deficit)} : ce déficit se reporte sur vos loyers meublés des 10 années suivantes.`);
   note('À la revente, les amortissements déduits augmentent la plus-value imposable.');
-  note(`Estimation sur les barèmes des revenus ${BAREME.annee}, sans valeur de conseil. Rien n'a quitté votre ordinateur.`);
+  note(`Estimation sur les barèmes des revenus ${BAREME.annee}, sans valeur de conseil.`);
 
   const cta = document.getElementById('sim-commencer');
   cta.hidden = !(r.verdict === 'reel' || r.verdict === 'reel-oblige');

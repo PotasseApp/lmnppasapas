@@ -55,7 +55,7 @@ export function verifier(d, { mois, loyer, charges, paiement }) {
 }
 
 /**
- * J-40 : une quittance atteste un paiement COMPLET ; pour un paiement partiel, la loi prévoit un reçu (loi du
+ * Une quittance atteste un paiement COMPLET ; pour un paiement partiel, la loi prévoit un reçu (loi du
  * 6 juillet 1989, art. 21). Le loyer reçu est comparé à celui des Réglages. Ce n'est qu'un avertissement : un mois au
  * prorata (entrée ou sortie), une révision de loyer ou un second logement expliquent un écart légitime.
  */
@@ -83,15 +83,15 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   const q = { id: uid(), mois: saisie.mois, loyer: arrondi2(saisie.loyer), charges: arrondi2(saisie.charges || 0), paiement: saisie.paiement, emise: aujourdhui, lignes: [] };
   d.journal = d.journal || [];
   const ajoutees = [], reprises = [], ecarts = [], dejaDansLAnnee = [], peutEtreDecembre = [];
-  // J-6 : loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Il appartient à
+  // Loyer d'un mois de l'année payé l'année suivante (décembre encaissé en janvier). Il appartient à
   // l'exercice, mais rien n'est arrivé sur le compte au 31/12 : la quittance n'ajoute pas de ligne au journal et
   // note le montant « à recevoir ». Elle ne modifie JAMAIS la case de clôture « Loyers à recevoir » (case 068) :
   // le bailleur la remplit lui-même à l'étape 2 ; un contrôle compare les deux. Une ligne déjà présente dans le mois
   // (récurrence, saisie) est reprise comme d'habitude : rien en double.
   const apres = Number(String(q.paiement).slice(0, 4)) > Number(d.annee);
   // Mois concerné d'une ligne : son champ « mois » s'il existe (loyer de décembre payé en janvier…), sinon le mois
-  // de sa date (I4). Avec plusieurs logements, les quittances sont celles du logement 1 (le locataire des Réglages,
-  // I5) : seules ses lignes, ou celles sans logement, sont rapprochées.
+  // de sa date. Avec plusieurs logements, les quittances sont celles du logement 1 (le locataire des Réglages) :
+  // seules ses lignes, ou celles sans logement, sont rapprochées.
   const L1 = (d.logements || []).length > 1 ? d.logements[0].id : '';
   const dansLeMois = (l) => (typeof l.mois === 'string' ? l.mois : (typeof l.date === 'string' ? l.date.slice(0, 7) : '')) === q.mois
     && (!L1 || !l.logement || l.logement === L1);
@@ -102,7 +102,7 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
       q.lignes.push(existante.id); reprises.push(existante);
       // R1 : ligne du mois déjà au journal (récurrence, « tous les mois ») alors que le paiement arrive l'an prochain.
       if (apres) dejaDansLAnnee.push(existante);
-      // I4 : en janvier, une ligne sans mois concerné peut être le règlement du loyer de décembre de l'an dernier.
+      // En janvier, une ligne sans mois concerné peut être le règlement du loyer de décembre de l'an dernier.
       if (q.mois.endsWith('-01') && typeof existante.mois !== 'string' && (Number(d.reprise?.bilan?.clients) || 0) > 0) peutEtreDecembre.push(existante);
       if (arrondi2(existante.montant) !== montant) ecarts.push({ libelle: existante.libelle, journal: arrondi2(existante.montant), quittance: montant });
     } else if (apres) {
@@ -119,10 +119,10 @@ export function valider(d, saisie, { aujourdhui = new Date().toISOString().slice
   return { quittance: q, ajoutees, reprises, ecarts, dejaDansLAnnee, peutEtreDecembre };
 }
 
-/** Texte tenu sur une ligne : retours à la ligne et espaces multiples ramenés à une espace (S-8). */
+/** Texte tenu sur une ligne : retours à la ligne et espaces multiples ramenés à une espace. */
 export const uneLigne = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
-/** La phrase signée par le bailleur, telle qu'elle figure sur le PDF : l'aperçu montre exactement ce texte (S-8). */
+/** La phrase signée par le bailleur, telle qu'elle figure sur le PDF : l'aperçu montre exactement ce texte. */
 export function phraseQuittance(d, q) {
   const B = d.bien || {}, G = d.gestion || {};
   const total = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
@@ -130,7 +130,7 @@ export function phraseQuittance(d, q) {
 }
 
 /**
- * Noms qui ne ressemblent pas à des noms (S-8) : un nom venu d'un fichier, ou recopié tel que le locataire l'a fourni,
+ * Noms qui ne ressemblent pas à des noms : un nom venu d'un fichier, ou recopié tel que le locataire l'a fourni,
  * peut contenir un morceau de phrase (« … la somme de 9 999 € … ») qui change le sens de la quittance.
  * Renvoie les avertissements à montrer avant de valider (vide si rien à signaler).
  */

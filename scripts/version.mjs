@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Numéro de version : UNE seule source, le champ « version » de package.json (H-7, H-14).
+// Numéro de version : UNE seule source, le champ « version » de package.json.
 // Ce script le recopie partout où il doit apparaître ; l'appli reste sans étape de construction,
 // les fichiers recopiés sont enregistrés dans le dépôt comme les autres.
 //
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = ['index.html', 'app.html', 'mentions-legales.html', 'securite.html'];
+const PAGES = ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html'];
 const lire = (f, racine) => fs.readFileSync(path.join(racine, f), 'utf8');
 
 /** Endroits où la version est recopiée : [fichier, expression (groupe 1 = la version), description]. */

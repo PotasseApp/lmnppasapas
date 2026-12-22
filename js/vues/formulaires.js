@@ -1,5 +1,5 @@
 // Module « Formulaires PDF » : la liasse au format des formulaires officiels, imprimable en PDF.
-// Reproduit les 8 onglets « PDF … » du classeur v3 audité (mêmes lignes, même ordre, mêmes cases,
+// Reproduit les 8 onglets « PDF … » du classeur (mêmes lignes, même ordre, mêmes cases,
 // cases non servies grisées, zéro = case vide). Aucune valeur n'est recalculée ici : tout vient de
 // ctx.resultat (js/engine.js), comme l'onglet Liasse du classeur lit l'onglet Calculs.
 import { entete, esc } from '../ui.js';
@@ -412,7 +412,7 @@ function feuille(f, d, brouillon) {
 
 /** Titre proposé comme nom de fichier par le navigateur pendant l'impression. */
 function titreImpression(ctx) {
-  const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // J-19 : journal vide = brouillon
+  const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // Journal vide = brouillon
   return `Liasse LMNP ${ctx.dossier.annee}${brouillon ? ' - BROUILLON' : ''}`;
 }
 
@@ -444,7 +444,7 @@ export default {
   icone: '▤',
   rendre(ctx) {
     const d = ctx.dossier;
-    const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // J-19 : journal vide = brouillon
+    const brouillon = etatDossier(ctx.resultat.controles) === 'bloquant' || !(ctx.dossier.journal || []).length;   // Journal vide = brouillon
     const forms = formulaires(ctx);
     if (!forms.some((f) => f.id === actif)) actif = forms[0].id;
     const courant = forms.find((f) => f.id === actif);

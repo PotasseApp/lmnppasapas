@@ -194,7 +194,7 @@ async function transaction(mode, fn) {
 export const memoriserDossier = (h) => transaction('readwrite', (s) => s.put(h, CLE));
 export async function lireDossierMemorise() {
   try {
-    // Ne pas créer la base pour une simple lecture : après « Effacer de ce navigateur », il ne doit rien rester (S-4).
+    // Ne pas créer la base pour une simple lecture : après « Effacer de ce navigateur », il ne doit rien rester.
     if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some((b) => b.name === BASE)) return null;
     return await transaction('readonly', (s) => s.get(CLE));
   } catch { return null; }
@@ -202,7 +202,7 @@ export async function lireDossierMemorise() {
 export const oublierDossier = () => transaction('readwrite', (s) => s.delete(CLE));
 
 /**
- * Efface tout ce que l'appli garde dans IndexedDB (S-4) : la poignée du dossier « Justificatifs », puis la base elle-même.
+ * Efface tout ce que l'appli garde dans IndexedDB : la poignée du dossier « Justificatifs », puis la base elle-même.
  * Après cela, la personne suivante ne voit plus le nom du dossier et ne peut plus en redemander l'accès d'un clic.
  * Ne lève jamais d'erreur. Renvoie true si la base a bien été supprimée.
  */

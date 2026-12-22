@@ -4,6 +4,7 @@
      Pas de lastmod (Google ne s'en sert que s'il est toujours exact), ni changefreq ni priority (ignorés). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://__DOMAINE__/</loc></url>
+  <url><loc>https://__DOMAINE__/en-savoir-plus.html</loc></url>
   <url><loc>https://__DOMAINE__/securite.html</loc></url>
   <url><loc>https://__DOMAINE__/mentions-legales.html</loc></url>
 </urlset>

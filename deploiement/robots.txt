@@ -1,10 +1,6 @@
-# robots.txt — LMNP pas à pas (publié à la racine du domaine par scripts/publier.mjs, qui remplace __DOMAINE__)
-#
-# Politique : TOUT est ouvert, moteurs de recherche ET assistants IA (recherche, citation, entraînement).
-# Le site est une vitrine commerciale qui veut être trouvée et citée ; il ne contient aucune donnée
-# d'utilisateur (tout reste dans le navigateur). Ce fichier n'est PAS une mesure de sécurité.
-#
-# Pourquoi nommer les robots alors que « User-agent: * » suffit ? Pour documenter le choix.
+# Le site est ouvert à tous les moteurs et assistants. Ce fichier n'est pas une mesure de sécurité.
+# Pour bloquer un robot, lui créer son propre groupe (sinon il suit celui-ci).
+User-agent: * » suffit ? Pour documenter le choix.
 # Règle RFC 9309 : un robot suit le groupe qui le nomme ; sinon le groupe « * ». Ici tout est dans
 # UN SEUL groupe avec « Allow: / » : le résultat est le même pour tous.
 # Si un jour on veut bloquer UN robot, lui créer son propre groupe (sinon il resterait autorisé).
@@ -46,8 +42,6 @@ User-agent: DuckAssistBot
 User-agent: CCBot
 Allow: /
 
-# Pas de « Disallow » pour app.html : l'appli est exclue des résultats par
-# <meta name="robots" content="noindex"> dans app.html. Un Disallow empêcherait
-# les robots de lire ce noindex (Google l'explique dans sa documentation).
+# L'appli (app.html) porte une balise « noindex » : ne pas la bloquer ici, les robots ne la liraient plus.
 
 Sitemap: https://__DOMAINE__/sitemap.xml

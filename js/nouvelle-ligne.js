@@ -42,7 +42,7 @@ function champLogement(ctx) {
   const L = ctx.dossier.logements || [];
   if (L.length < 2) return '';
   return `<div class="champ"><label for="nl-logement">Logement</label><select id="nl-logement" required>
-    <option value="" ${etat.logement ? '' : 'selected'}>— choisir —</option>
+    <option value="" ${etat.logement ? '' : 'selected'}>Choisir…</option>
     ${L.map((l, i) => `<option value="${esc(l.id)}" ${l.id === etat.logement ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>`;
 }
 function logementChoisi(ctx) {
@@ -73,7 +73,7 @@ function rendre(ctx) {
       <div class="nl-grille" role="group" aria-label="C'est quoi ?">${tuiles}</div>
       <label class="nl-autre">Autre catégorie
         <select id="nl-autre"><option value="">—</option>${autres.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
-      <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button></div>
+      <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button></div>
     </div>`;
     return;
   }
@@ -103,7 +103,7 @@ function rendre(ctx) {
     </div>
     <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">réglez le bail</button>.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
-    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button><button type="submit" class="bouton citron" ${n ? '' : 'disabled'}>${n ? `Créer ${n === 12 ? 'les 12 mois' : `${n} mois`}` : 'Tous les mois sont déjà saisis'}</button></div>
+    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron" ${n ? '' : 'disabled'}>${n ? `Créer ${n === 12 ? 'les 12 mois' : `${n} mois`}` : 'Tous les mois sont déjà saisis'}</button></div>
   </form>`;
     return;
   }
@@ -122,7 +122,7 @@ function rendre(ctx) {
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
     <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 3 pour ranger la facture dans votre dossier de justificatifs.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
-    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">← Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
+    <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
 }
 
@@ -141,7 +141,7 @@ function focusPas(dlg) {
   cible?.focus();
 }
 
-/** I4 : pour un loyer ou des charges d'un seul mois, le mois concerné (par défaut celui de la date). */
+/** Pour un loyer ou des charges d'un seul mois, le mois concerné (par défaut celui de la date). */
 const MOIS_NOMS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 function champMois(ctx) {
   if (!['loyers', 'charges_refact'].includes(etat.categorie) || etat.periode === 'annee') return '';
@@ -215,7 +215,7 @@ export function ouvrirNouvelleLigne(ctx) {
       const m = lireNombre(etat.montant);
       if (!etat.categorie) etat.erreur = 'Choisissez ce que c\'est.';
       else if (typeof m !== 'number' || m === 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
-      // J-23 : un montant négatif est un avoir ou un remboursement (trop-perçu, régularisation) : permis, après confirmation.
+      // Un montant négatif est un avoir ou un remboursement (trop-perçu, régularisation) : permis, après confirmation.
       else if (m < 0 && ['alur', 'alur_utilise', 'non_deductible', 'achat_amortissable'].includes(etat.categorie)) etat.erreur = 'Pas de montant négatif pour cette catégorie : un avoir se saisit dans la catégorie de la dépense qu\'il rembourse.';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';

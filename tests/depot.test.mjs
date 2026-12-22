@@ -40,3 +40,11 @@ test('les cases cochées sont reprises, et rien du dossier n\'entre sans échapp
   assert.ok(!h.includes('<img'));
   assert.match(h, /data-liasse="depot:espace" checked/);
 });
+
+test('une seule partie ouverte au départ ; la suivante s\'ouvre quand la première est finie', () => {
+  const d = dossier();
+  const ouvertes = () => [...guideDepot(d, calculer(d)).matchAll(/<details class="depot-groupe"( open)?>/g)].map((m) => !!m[1]);
+  assert.deepEqual(ouvertes(), [true, false, false]);
+  d.liasseFaites['depot:espace'] = true;
+  assert.deepEqual(ouvertes(), [false, true, false]);
+});

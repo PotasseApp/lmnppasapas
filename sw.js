@@ -1,12 +1,12 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Il ne voit jamais les données du dossier, qui restent dans la page et dans le fichier de l'utilisateur.
 //
-// Règles de sécurité (S-14, H-1) :
+// Règles de sécurité :
 //  - il ne touche qu'à SES caches (préfixe ci-dessous) : le stockage de cache est commun à toute l'origine ;
 //  - il ne met en cache que les fichiers de la liste FICHIERS, sous leur adresse sans « ?… » ;
 //  - hors ligne, seule une navigation retombe sur app.html ; un script ou une image absents échouent franchement.
 const PREFIXE = 'lmnp-pas-a-pas-';
-const VERSION_APPLI = '0.14.0';   // écrit par scripts/version.mjs (source : package.json)
+const VERSION_APPLI = '0.15.0';   // écrit par scripts/version.mjs (source : package.json)
 const VERSION = PREFIXE + 'v' + VERSION_APPLI;
 const FICHIERS = [
   './',
@@ -14,6 +14,7 @@ const FICHIERS = [
   './app.html',
   './mentions-legales.html',
   './securite.html',
+  './en-savoir-plus.html',
   './css/site.css',
   './js/site.js',
   './js/simulateur.js',
@@ -35,6 +36,7 @@ const FICHIERS = [
   './css/sans-script.css',
   './fonts/atkinson-hyperlegible-latin-400-normal.woff2',
   './fonts/atkinson-hyperlegible-latin-700-normal.woff2',
+  './fonts/outfit-latin-400-normal.woff2',
   './fonts/outfit-latin-500-normal.woff2',
   './fonts/outfit-latin-700-normal.woff2',
   './icons/icone-192.png',
@@ -45,6 +47,7 @@ const FICHIERS = [
   './js/emprunt-collage.js',
   './js/emprunt-fenetre.js',
   './js/fec.js',
+  './js/mots.js',
   './js/depot.js',
   './js/releve.js',
   './js/releve-fenetre.js',

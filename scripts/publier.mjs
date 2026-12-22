@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Construit le dossier de publication dist/ : UNIQUEMENT les fichiers du site, d'après une liste blanche (H-5).
+// Construit le dossier de publication dist/ : UNIQUEMENT les fichiers du site, d'après une liste blanche.
 // Rien n'est copié « par dossier entier » : ni tests/, ni outils/, ni scripts/, ni le lanceur .bat, ni package.json,
 // ni README.md, ni SECURITY.md, ni aucun fichier de configuration ne peut partir en ligne par erreur.
 // Ce n'est pas une étape de compilation : les fichiers sont copiés tels quels, octet pour octet.

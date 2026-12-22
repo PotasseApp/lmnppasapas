@@ -53,3 +53,12 @@ test('salutation : bonjour le jour, bonsoir le soir', async () => {
   assert.equal(salutation(18), 'Bonsoir');
   assert.equal(salutation(2), 'Bonsoir');
 });
+
+test('loyer de décembre N-1 payé en janvier : le loyer de janvier est quand même créé (mois concerné)', () => {
+  const d = dossier();
+  d.journal.push({ id: 'x', date: '2026-01-05', mois: '2025-12', libelle: 'Loyer de décembre', categorie: 'loyers', montant: 700 });
+  assert.equal(moisACreer(d), 12);
+  let i = 0;
+  assert.equal(creerLoyersAnnee(d, { hc: 700, uid: () => `n${i++}` }), 12);
+  assert.ok(d.journal.some((l) => l.id !== 'x' && l.date === '2026-01-05'));
+});

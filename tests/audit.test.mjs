@@ -55,7 +55,7 @@ test('B3 : un loyer couru non encaissé entre dans le résultat (218), sans cass
   assert.equal(v1.ecart_ouv, 0);
 });
 
-test('I3 : le fonds ALUR utilisé réduit la limite de l’art. 39 C', () => {
+test('Le fonds ALUR utilisé réduit la limite de l’art. 39 C', () => {
   const d = base();
   d.reprise.alur = 1000;
   const avant = calculer(d).valeurs.plaf;
@@ -63,14 +63,14 @@ test('I3 : le fonds ALUR utilisé réduit la limite de l’art. 39 C', () => {
   assert.equal(calculer(d).valeurs.plaf, avant - 600);
 });
 
-test('I1 : prélèvements de l’exploitant en case 399 du 2033-D', () => {
+test('Prélèvements de l’exploitant en case 399 du 2033-D', () => {
   const r = calculer(base());
   const l = r.liasse.find((x) => x.form === '2033-D' && x.case === '399');
   assert.ok(l);
   assert.equal(l.valeur, Math.max(0, r.valeurs.prelev));
 });
 
-test('I2 : banque au 31/12 non saisie → alerte si un solde existait au 1er janvier', () => {
+test('Banque au 31/12 non saisie → alerte si un solde existait au 1er janvier', () => {
   const d = base();
   d.cloture.dispo = null;
   d.reprise.bilan.dispo = 2000; d.reprise.capitaux += 2000;
@@ -80,7 +80,7 @@ test('I2 : banque au 31/12 non saisie → alerte si un solde existait au 1er jan
   assert.equal(calculer(d).controles.find((x) => x.titre === 'Banque au 31 décembre'), undefined);
 });
 
-test('I5 : les seuils réglementaires ne viennent jamais du fichier', () => {
+test('Les seuils réglementaires ne viennent jamais du fichier', () => {
   const brut = JSON.parse(JSON.stringify(base()));
   brut.foyer.seuilLMP = 1e11; brut.foyer.seuilImmo = 1e11;
   const d = normaliser(brut);
@@ -100,7 +100,7 @@ test('B4 : courte durée au-delà de 23 000 € → alerte bloquante ; type non 
   assert.equal(calculer(d).controles.find((x) => x.titre === 'Location de courte durée').niveau, 'alerte');
 });
 
-test('I6 : premier exercice ouvert au début d’activité, sans exercice précédent', () => {
+test('Premier exercice ouvert au début d’activité, sans exercice précédent', () => {
   const d = base();
   d.bien.debutActivite = '2026-04-01';
   const L = calculer(d).liasse;
@@ -163,7 +163,7 @@ test('Vente ou sortie d’un bien non amorti : bloqué, avec un message clair', 
   const d = base();
   d.immos[3].sortie = '2026-05-10';
   const r = calculer(d);
-  assert.match(r.immos[3].problemes.join(), /pas encore pris en charge/);
+  assert.match(r.immos[3].problemes.join(), /ne gère pas encore ce cas/);
   assert.equal(r.controles.find((c) => c.titre === 'Biens amortis').niveau, 'alerte');
 });
 
@@ -221,7 +221,7 @@ test('CV-B2/B3 : premier exercice et exercice suivant (durées en mois arrondies
   assert.match(calculer(n1).liasse.find((l) => l.label.startsWith("Durée de l'exercice")).valeur, /^12 \/ 6$/);
 });
 
-test('CV-I1/I3/I4 : vente avec prix bloquée ; courte durée non répondue au-delà de 23 000 € bloquée ; banque négative bloquée', () => {
+test('Vente avec prix bloquée ; courte durée non répondue au-delà de 23 000 € bloquée ; banque négative bloquée', () => {
   const d = base();
   d.immos[3] = { ...d.immos[3], cumulDebut: 5000, sortie: '2026-06-01', prixSortie: 150 };
   d.reprise.amort += 2000;
@@ -251,14 +251,14 @@ test('CV : rattachement par désignation sans doublon, bien mis au rebut retiré
   assert.equal(calculer(m2).valeurs.ecart_ouv, 0);
 });
 
-test('G.14 / G.16 : pas de « -0 », fonds ALUR utilisé jamais négatif', () => {
+test('Pas de « -0 », fonds ALUR utilisé jamais négatif', () => {
   assert.ok(!Object.is(arrondi(-0.2), -0));
   assert.equal(arrondi(-0.6), -1);
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, reprise: { alur: 500 }, journal: [{ id: 'a', date: '2026-03-01', libelle: 'ALUR', categorie: 'alur_utilise', montant: -100 }] });
   assert.equal(calculer(d).valeurs.alur_use, 0);
 });
 
-test('J-6 : loyer de décembre payé en janvier : rien au journal, rien de modifié d\'office, contrôle de la case 068', async () => {
+test('Loyer de décembre payé en janvier : rien au journal, rien de modifié d\'office, contrôle de la case 068', async () => {
   const { valider } = await import('../js/quittances.js');
   const base = (extra = {}) => normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, ...extra,
     journal: Array.from({ length: 11 }, (_, i) => ({ id: 'l' + i, date: `2026-${String(i + 1).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 650 })) });
@@ -284,17 +284,17 @@ test('J-6 : loyer de décembre payé en janvier : rien au journal, rien de modif
   // B2 : créance d'ouverture et case de clôture vide → contrôle « à vérifier ».
   const d3 = base({ reprise: { bilan: { clients: 650 } } });
   assert.ok(calculer(d3).controles.some((c) => c.titre === 'Loyers à recevoir du 1er janvier'));
-  // m1 : « à recevoir » relu seulement pour un paiement de l'année suivante, plafonné.
+  // « à recevoir » relu seulement pour un paiement de l'année suivante, plafonné.
   const lu = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, quittances: [{ id: 'a', mois: '2026-11', loyer: 650, charges: 0, paiement: '2026-11-05', aRecevoir: 999999 }, { id: 'b', mois: '2026-12', loyer: 650, charges: 40, paiement: '2027-01-05', aRecevoir: 999999 }] });
   assert.equal(lu.quittances[0].aRecevoir, undefined);
   assert.equal(lu.quittances[1].aRecevoir, 690);
 });
 
-test('J-40 / J-31 / J-32 : quittance refusée pour un paiement partiel ; montants des Réglages lus comme ailleurs', async () => {
+test('Quittance refusée pour un paiement partiel ; montants des Réglages lus comme ailleurs', async () => {
   const { verifier, avertissementPaiement } = await import('../js/quittances.js');
   const { verifierReglage } = await import('../js/recurrences.js');
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, gestion: { loyerHC: 650, charges: 40 } });
-  // I8 : un loyer plus bas que celui des Réglages n'est plus refusé : avertissement à confirmer (prorata, révision…).
+  // Un loyer plus bas que celui des Réglages n'est plus refusé : avertissement à confirmer (prorata, révision…).
   assert.deepEqual(verifier(d, { mois: '2026-03', loyer: 400, charges: 40, paiement: '2026-03-05' }), []);
   assert.match(avertissementPaiement(d, { loyer: 400 }), /paiement partiel/);
   assert.equal(avertissementPaiement(d, { loyer: 650 }), '');
@@ -302,7 +302,7 @@ test('J-40 / J-31 / J-32 : quittance refusée pour un paiement partiel ; montant
   assert.match(verifierReglage('montant', '-100').msg, /négatif/);
 });
 
-test('I7 / R1 : total négatif d\'une catégorie sensible = alerte ; ligne de décembre déjà au journal = avertissement', async () => {
+test('Total négatif d\'une catégorie sensible = alerte ; ligne de décembre déjà au journal = avertissement', async () => {
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2026, journal: [{ id: 'n', date: '2026-03-01', libelle: 'x', categorie: 'non_deductible', montant: -300 }] });
   assert.ok(calculer(d).controles.some((c) => c.titre === 'Total négatif' && c.niveau === 'alerte'));
   const { valider } = await import('../js/quittances.js');
@@ -311,7 +311,7 @@ test('I7 / R1 : total négatif d\'une catégorie sensible = alerte ; ligne de d�
   assert.equal(r.dejaDansLAnnee.length, 1);
 });
 
-test('I4 / I5 : mois concerné d\'une ligne ; quittances rapprochées dans le logement 1', async () => {
+test('Mois concerné d\'une ligne ; quittances rapprochées dans le logement 1', async () => {
   const { valider } = await import('../js/quittances.js');
   // Année N+1 : le loyer de décembre N payé le 05/01 porte « mois : décembre N » ; la quittance de janvier ne le reprend pas.
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2027, journal: [{ id: 'dec', date: '2027-01-05', libelle: 'Loyer décembre', categorie: 'loyers', montant: 650, mois: '2026-12' }] });
@@ -333,10 +333,25 @@ test('I4 / I5 : mois concerné d\'une ligne ; quittances rapprochées dans le lo
   assert.equal(r2.ajoutees[0].logement, 'A');
 });
 
-test('I4 : ligne de janvier sans mois reprise alors qu\'il restait des loyers à recevoir → avertissement', async () => {
+test('Ligne de janvier sans mois reprise alors qu\'il restait des loyers à recevoir → avertissement', async () => {
   const { valider } = await import('../js/quittances.js');
   const d = normaliser({ format: 'lmnp-pas-a-pas', annee: 2027, reprise: { bilan: { clients: 650 } },
     journal: [{ id: 'reg', date: '2027-01-05', libelle: 'Virement locataire', categorie: 'loyers', montant: 650 }] });
   const r = valider(d, { mois: '2027-01', loyer: 650, charges: 0, paiement: '2027-01-06' }, { uid: () => 'q' });
   assert.equal(r.peutEtreDecembre.length, 1);
+});
+
+test('seuil de 23 000 € : comparé au centime, message juste quand on reste LMNP au-dessus', () => {
+  const statut = (montant, autres) => {
+    const d = dossierVide(2026); d.foyer.autresRevenus = autres; d.bien.courteDuree = 'non';
+    d.journal.push({ id: 'l', date: '2026-02-01', libelle: 'Loyer', categorie: 'loyers', montant });
+    return calculer(d).controles.find((c) => c.titre === 'Statut de loueur professionnel');
+  };
+  assert.equal(statut(23000.49, 10000).niveau, 'alerte');
+  assert.match(statut(23000.49, 10000).detail, /23000,49 €/);
+  assert.equal(statut(23000, 10000).niveau, 'verifier');
+  const c = statut(30000, 50000);
+  assert.equal(c.niveau, 'verifier');
+  assert.match(c.detail, /Vous restez LMNP/);
+  assert.doesNotMatch(c.detail, /proches/);
 });

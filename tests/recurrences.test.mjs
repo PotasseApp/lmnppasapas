@@ -112,10 +112,10 @@ test('génération : lignes conformes, mémoire posée, pas de doublon en relan�
   assert.equal(apercu.total, 3);
   assert.equal(d.journal.length, 0, "l'aperçu n'écrit rien");
   assert.equal(d.recurrences[0].jusqua, '');
-  assert.equal(textesGeneration.apercu(apercu), "3 écriture(s) à créer jusqu'au 31/03/2026.");
-  assert.equal(textesGeneration.ligne(apercu.resume[0]), 'Loyer : 3 à créer, 0 déjà présente(s)');
+  assert.equal(textesGeneration.apercu(apercu), "3 lignes à créer jusqu'au 31/03/2026.");
+  assert.equal(textesGeneration.ligne(apercu.resume[0]), 'Loyer : 3 à créer, 0 déjà présente');
   const g = generer(d, '2026-03-31', { ecrire: true });
-  assert.equal(textesGeneration.fait(g), '3 écriture(s) créée(s) dans le journal. Les montants variables sont à compléter.');
+  assert.equal(textesGeneration.fait(g), '3 lignes créées dans le journal. Les montants variables sont à compléter.');
   assert.deepEqual({ ...d.journal[0], id: 'x' }, { id: 'x', date: '2026-01-05', libelle: 'Loyer — janvier 2026', categorie: 'loyers', montant: 650, justificatif: SANS_JUSTIF, remarque: '', ref: 'R1|2026-01-05' });
   assert.equal(d.recurrences[0].jusqua, '2026-03-31');
   assert.equal(generer(d, '2026-03-31', { ecrire: true }).total, 0);
@@ -198,7 +198,7 @@ test('récurrence à corriger : ignorée avec sa raison, mémoire intacte', () =
   assert.deepEqual(g.ignorees, ['Loyer : dates choisies : date impossible « 45/02 »', 'Ligne 2 : ligne incomplète']);
   assert.equal(d.recurrences[0].jusqua, '');
   assert.match(probleme(d.recurrences[0]), /impossible/);
-  assert.equal(d.recurrences[0].probleme, undefined, 'J-36 : rien de calculé n\'est écrit dans le dossier');
+  assert.equal(d.recurrences[0].probleme, undefined, 'rien de calculé n\'est écrit dans le dossier');
 });
 
 test('fin avant début : signalée, rien n\'est généré', () => {
@@ -288,7 +288,7 @@ test('verifierReglage : mêmes types et messages', () => {
   assert.equal(verifierReglage('mail', 'a.b@exemple').msg, 'adresse mail invalide');
   assert.equal(verifierReglage('date', '2026-02-30').msg, 'date invalide');
   assert.deepEqual(verifierReglage('montant', '1 234,567 €'), { ok: true, valeur: 1234.57 });
-  assert.equal(verifierReglage('montant', '-5').msg, 'un montant ne peut pas être négatif ici');   // J-32
+  assert.equal(verifierReglage('montant', '-5').msg, 'un montant ne peut pas être négatif ici');
   assert.equal(verifierReglage('montant', 'abc').msg, 'montant illisible (exemple : 650 ou 650,50)');
   assert.deepEqual(verifierReglage('jour', '31'), { ok: true, valeur: 31 });
   assert.equal(verifierReglage('jour', '4.5').msg, 'jour entre 1 et 31');

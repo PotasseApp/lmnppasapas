@@ -6,7 +6,7 @@ export const NB_ETAPES = 7;
 
 /**
  * Étape demandée par l'adresse (« #etape-3 ») : un entier de 1 à NB_ETAPES, sinon 0.
- * « #etape-8 », « #etape-9 » ou « #etape-10 » ne désignent aucune étape (D-6, S-7, J-15) : ils vidaient l'écran.
+ * « #etape-8 », « #etape-9 » ou « #etape-10 » ne désignent aucune étape : ils vidaient l'écran.
  */
 export function etapeDuHash(hash) {
   const m = /^#etape-([1-9])$/.exec(String(hash ?? ''));
@@ -21,7 +21,7 @@ export function borneEtape(n) {
 }
 
 /**
- * Lien externe acceptable comme « justificatif en ligne » (S-9, D-4) : https seulement, sans identifiant ni mot de
+ * Lien externe acceptable comme « justificatif en ligne » : https seulement, sans identifiant ni mot de
  * passe dans l'adresse (« https://impots.gouv.fr@site-pirate.example/ » ouvre site-pirate.example), sans espace ni
  * caractère de balise. Renvoie { href, hote } — hote est le nom du site réellement visé, à MONTRER avant d'ouvrir —
  * ou null si ce n'est pas un lien (c'est alors un chemin de fichier dans le dossier des justificatifs).

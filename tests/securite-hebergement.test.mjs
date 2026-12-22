@@ -1,5 +1,5 @@
 // Tests de non-régression : politique de sécurité du contenu, encadrement, hébergement, publication,
-// version, intégration continue et documentation (S-5, S-12, S-13, S-18, D-1, H-2, H-4, H-5, H-7, H-9, H-13, H-14).
+// version, intégration continue et documentation.
 // Ce sont des contrôles statiques : ils relisent les fichiers du dépôt. Ce qui dépend du navigateur ou du serveur
 // est vérifié par tests/navigateur_injection.py (harnais Playwright) et par la procédure de mise en ligne.
 import test from 'node:test';
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const existe = (f) => fs.existsSync(new URL('../' + f, import.meta.url));
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'securite.html'];
+const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html'];
 
 /** « default-src 'self'; img-src 'self' » → Map { 'default-src' → ['\'self\''], … } */
 function directives(csp) {
@@ -24,9 +24,9 @@ const cspMeta = (html) => (html.match(/<meta http-equiv="Content-Security-Policy
 const effectif = (d, nom) => d.get(nom) || (nom === 'worker-src' ? d.get('script-src') : null) || d.get('default-src') || [];
 const CHARGEMENT = ['script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'worker-src', 'manifest-src', 'object-src', 'frame-src', 'media-src'];
 
-// ---------------------------------------------------------------- S-13 / H-4 : politique de sécurité du contenu (balise meta)
+// ---------------------------------------------------------------- Politique de sécurité du contenu (balise meta)
 
-test('S-13 / H-4 : chaque page porte une politique stricte, resserrée par rapport à la v0.9.8', () => {
+test('Chaque page porte une politique stricte, resserrée par rapport à la v0.9.8', () => {
   for (const f of PAGES) {
     const html = lire(f);
     const csp = cspMeta(html);
@@ -52,12 +52,14 @@ test('S-13 / H-4 : chaque page porte une politique stricte, resserrée par rappo
     }
   }
   assert.deepEqual(directives(cspMeta(lire('mentions-legales.html'))).get('script-src'), ["'none'"], 'mentions légales : aucun script');
-  assert.deepEqual(directives(cspMeta(lire('securite.html'))).get('script-src'), ["'none'"], 'page Sécurité : aucun script');
-  assert.deepEqual(directives(cspMeta(lire('securite.html'))).get('connect-src'), ["'none'"], 'page Sécurité : aucune connexion');
+  for (const p of ['securite.html', 'en-savoir-plus.html']) {
+    assert.deepEqual(directives(cspMeta(lire(p))).get('script-src'), ["'none'"], `${p} : aucun script`);
+    assert.deepEqual(directives(cspMeta(lire(p))).get('connect-src'), ["'none'"], `${p} : aucune connexion`);
+  }
   for (const nom of ['worker-src', 'manifest-src', 'script-src']) assert.deepEqual(directives(cspMeta(lire('app.html'))).get(nom), ["'self'"], `app.html : ${nom}`);
 });
 
-test('S-13 : aucune page ne contient de script, de style ni de gestionnaire en ligne, ni de ressource externe', () => {
+test('Aucune page ne contient de script, de style ni de gestionnaire en ligne, ni de ressource externe', () => {
   const pages = [...PAGES, ...(existe('deploiement/404.html') ? ['deploiement/404.html'] : [])];
   for (const f of pages) {
     const html = lire(f);
@@ -74,9 +76,9 @@ test('S-13 : aucune page ne contient de script, de style ni de gestionnaire en l
   }
 });
 
-// ---------------------------------------------------------------- D-1 / S-13 : encadrement (clickjacking), côté navigateur
+// ---------------------------------------------------------------- Encadrement (clickjacking), côté navigateur
 
-test('D-1 / S-13 : l\'appli reste masquée et ne démarre pas dans le cadre d\'une autre page', () => {
+test('L\'appli reste masquée et ne démarre pas dans le cadre d\'une autre page', () => {
   const html = lire('app.html');
   assert.match(html, /<html lang="fr" class="cadre-inconnu">/, 'app.html : masquée par défaut');
   const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1]);
@@ -99,9 +101,9 @@ test('D-1 / S-13 : l\'appli reste masquée et ne démarre pas dans le cadre d\'u
   assert.match(lire('css/site.css'), /html\.cadre-inconnu body \{ display: none !important; \}/);
 });
 
-// ---------------------------------------------------------------- H-7 / H-14 : une seule source pour le numéro de version
+// ---------------------------------------------------------------- Une seule source pour le numéro de version
 
-test('H-7 / H-14 : le numéro de version est le même partout (source : package.json) et il est affiché', async () => {
+test('Le numéro de version est le même partout (source : package.json) et il est affiché', async () => {
   const { ecarts, versionSource } = await import('../scripts/version.mjs');
   assert.deepEqual(ecarts(), [], 'lancer « node scripts/version.mjs <version> » pour réaligner');
   const v = versionSource();
@@ -112,7 +114,7 @@ test('H-7 / H-14 : le numéro de version est le même partout (source : package.
   for (const f of PAGES) for (const m of lire(f).matchAll(/\?v=([0-9A-Za-z.-]+)/g)) assert.equal(m[1], v, `${f} : ?v=${m[1]}`);
 });
 
-// ---------------------------------------------------------------- H-4 / S-13 : en-têtes du serveur (modèle de .htaccess)
+// ---------------------------------------------------------------- En-têtes du serveur (modèle de .htaccess)
 
 const HTACCESS = 'deploiement/htaccess.modele';
 /** Valeur d'un en-tête posé par « Header always set Nom "valeur" » (lignes commentées ignorées). */
@@ -121,7 +123,7 @@ function enTete(htaccess, nom) {
   return m ? m[1] : null;
 }
 
-test('H-4 / S-13 : le .htaccess pose tous les en-têtes de sécurité, par mod_headers', () => {
+test('Le .htaccess pose tous les en-têtes de sécurité, par mod_headers', () => {
   const h = lire(HTACCESS);
   const csp = directives(enTete(h, 'Content-Security-Policy'));
   assert.deepEqual(csp.get('frame-ancestors'), ["'none'"], 'frame-ancestors \'none\' : aucune page ne peut encadrer l\'appli');
@@ -143,7 +145,7 @@ test('H-4 / S-13 : le .htaccess pose tous les en-têtes de sécurité, par mod_h
   assert.match(h, /grep -ci '\^strict-transport-security'/, 'le contrôle « une seule ligne » est écrit à côté');
 });
 
-test('H-4 / S-13 : l\'en-tête et les balises meta sont cohérents (une ressource doit satisfaire les deux)', () => {
+test('L\'en-tête et les balises meta sont cohérents (une ressource doit satisfaire les deux)', () => {
   const entete = directives(enTete(lire(HTACCESS), 'Content-Security-Policy'));
   const pages = [...PAGES, 'deploiement/404.html'];
   for (const f of pages) {
@@ -158,7 +160,7 @@ test('H-4 / S-13 : l\'en-tête et les balises meta sont cohérents (une ressourc
   assert.deepEqual(entete.get('connect-src'), ["'self'"], 'connect-src \'self\' dans l\'en-tête, sinon le service worker ne peut rien mettre en cache');
 });
 
-test('H-4 : chaque directive du .htaccess est protégée par <IfModule>, HTTPS forcé, cache adapté à une PWA', () => {
+test('Chaque directive du .htaccess est protégée par <IfModule>, HTTPS forcé, cache adapté à une PWA', () => {
   const h = lire(HTACCESS);
   // Directives dépendant d'un module : toujours dans un bloc <IfModule> (un module absent ne doit pas donner d'erreur 500).
   const MODULES = { Header: 'mod_headers.c', RewriteEngine: 'mod_rewrite.c', RewriteRule: 'mod_rewrite.c', RewriteCond: 'mod_rewrite.c', AddType: 'mod_mime.c', AddCharset: 'mod_mime.c', ForceType: 'mod_mime.c', AddOutputFilterByType: 'mod_filter.c', Options: 'mod_autoindex.c' };
@@ -193,9 +195,9 @@ test('H-4 : chaque directive du .htaccess est protégée par <IfModule>, HTTPS f
   for (const f of ['sw\\.js', 'app\\.html', 'index\\.html', 'manifest\\.webmanifest']) assert.ok(court && court[1].includes(f), `jamais de cache long pour ${f}`);
 });
 
-// ---------------------------------------------------------------- H-5 : publication par liste blanche
+// ---------------------------------------------------------------- Publication par liste blanche
 
-test('H-5 : la publication ne contient que les fichiers du site, avec leurs empreintes', async () => {
+test('La publication ne contient que les fichiers du site, avec leurs empreintes', async () => {
   const { publier } = await import('../scripts/publier.mjs');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -212,7 +214,7 @@ test('H-5 : la publication ne contient que les fichiers du site, avec leurs empr
       assert.ok(!/^(package\.json|README\.md|SECURITY\.md|LICENSE|\.gitignore|eslint\.config\.mjs)$/.test(c), `fichier du dépôt publié : ${c}`);
     }
     // Tout ce dont le site a besoin.
-    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
+    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'securite.html', 'en-savoir-plus.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
       'fonts/outfit-latin-700-normal.woff2', 'fonts/OFL-Outfit.txt', 'icons/icone-192.png', 'icons/icone-masquable-512.png']) assert.ok(chemins.includes(c), `absent de la publication : ${c}`);
     // Copie exacte, et empreintes vérifiables.
     const sommes = fs.readFileSync(path.join(sortie, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => l.split('  '));
@@ -243,9 +245,9 @@ test('H-5 : la publication ne contient que les fichiers du site, avec leurs empr
   assert.match(lire('.gitignore'), /^dist\/$/m, 'dist/ n\'est pas enregistré dans le dépôt');
 });
 
-// ---------------------------------------------------------------- H-9 / S-18 : security.txt (RFC 9116)
+// ---------------------------------------------------------------- Security.txt (RFC 9116)
 
-test('H-9 / S-18 : security.txt existe, au bon endroit, sans adresse inventée', () => {
+test('Security.txt existe, au bon endroit, sans adresse inventée', () => {
   const s = lire('.well-known/security.txt');
   const champs = s.split('\n').filter((l) => l && !l.startsWith('#'));
   assert.equal(champs.filter((l) => l.startsWith('Contact:')).length, 1);
@@ -256,9 +258,9 @@ test('H-9 / S-18 : security.txt existe, au bon endroit, sans adresse inventée',
   else { assert.match(s, /^Contact: (mailto:|https:\/\/)\S+$/m); assert.ok(Number.isFinite(Date.parse(s.match(/^Expires: (\S+)$/m)[1]))); }
 });
 
-// ---------------------------------------------------------------- S-5 / S-12 / H-8 : serveur local et lanceur Windows
+// ---------------------------------------------------------------- Serveur local et lanceur Windows
 
-test('S-5 : toute commande de serveur local documentée n\'écoute que l\'ordinateur lui-même', () => {
+test('Toute commande de serveur local documentée n\'écoute que l\'ordinateur lui-même', () => {
   let n = 0;
   for (const f of ['README.md', 'package.json', 'SECURITY.md', 'tests/navigateur_injection.py']) {
     for (const m of lire(f).matchAll(/python3? -m http\.server[^\n"`)]*/g)) { n++; assert.match(m[0], /--bind 127\.0\.0\.1/, `${f} : ${m[0]}`); }
@@ -267,7 +269,7 @@ test('S-5 : toute commande de serveur local documentée n\'écoute que l\'ordina
   assert.match(lire('README.md'), /Ne rangez jamais vos fichiers `\.lmnp`/);
 });
 
-test('S-12 / H-8 : le lanceur Windows n\'ouvre pas le navigateur sur le serveur d\'un autre programme', () => {
+test('Le lanceur Windows n\'ouvre pas le navigateur sur le serveur d\'un autre programme', () => {
   const bat = fs.readFileSync(new URL('../Lancer LMNP pas a pas.bat', import.meta.url));
   const texteBat = bat.toString('latin1');
   assert.match(texteBat, /^"%SystemRoot%\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe" -NoProfile /m, 'PowerShell appelé par son chemin complet');
@@ -292,11 +294,11 @@ test('S-12 / H-8 : le lanceur Windows n\'ouvre pas le navigateur sur le serveur 
   assert.match(lire('.gitattributes'), /^\*\.bat -text$/m);
 });
 
-// ---------------------------------------------------------------- H-13 / H-2 : intégration continue et déploiement
+// ---------------------------------------------------------------- Intégration continue et déploiement
 
 const usesDe = (yml) => [...yml.matchAll(/^\s*(?:- )?uses:\s*(\S+)(.*)$/gm)].map((m) => ({ action: m[1], suite: m[2] }));
 
-test('H-13 : le fichier de tests de l\'intégration continue a des droits minimaux et des actions épinglées', () => {
+test('Le fichier de tests de l\'intégration continue a des droits minimaux et des actions épinglées', () => {
   const yml = lire('.github/workflows/tests.yml');
   assert.match(yml, /^permissions:\n {2}contents: read\n/m, 'jeton en lecture seule');
   assert.ok(!/pull_request_target|write-all|contents: write|id-token: write/.test(yml), 'ni pull_request_target ni droit d\'écriture');
@@ -313,7 +315,7 @@ test('H-13 : le fichier de tests de l\'intégration continue a des droits minima
   assert.deepEqual([...new Set(secrets)], ['GITHUB_TOKEN'], 'aucun secret de déploiement dans le fichier de tests');
 });
 
-test('H-2 / H-13 : l\'exemple de déploiement Infomaniak est manuel, protégé par un environnement, sans secret en clair', () => {
+test('L\'exemple de déploiement Infomaniak est manuel, protégé par un environnement, sans secret en clair', () => {
   const nom = '.github/workflows/deploiement-infomaniak.yml.exemple';
   const yml = lire(nom);
   const actif = yml.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
@@ -339,7 +341,7 @@ test('H-2 / H-13 : l\'exemple de déploiement Infomaniak est manuel, protégé p
   assert.ok(!/BEGIN [A-Z ]*PRIVATE KEY|@[a-z0-9.-]+\.ftp\.infomaniak\.com/.test(yml));
 });
 
-test('H-13 : aucune dépendance d\'exécution ; les outils de développement sont figés', () => {
+test('Aucune dépendance d\'exécution ; les outils de développement sont figés', () => {
   const pkg = JSON.parse(lire('package.json'));
   assert.equal(pkg.dependencies, undefined, 'l\'appli n\'a aucune dépendance d\'exécution');
   assert.equal(pkg.scripts.postinstall, undefined);
@@ -361,7 +363,7 @@ test('H-13 : aucune dépendance d\'exécution ; les outils de développement son
   assert.match(lire('eslint.config.mjs'), /'no-unsanitized\/property': 'error'/);
 });
 
-test('H-12 : aucun secret ni fichier de dossier dans les fichiers du dépôt', () => {
+test('Aucun secret ni fichier de dossier dans les fichiers du dépôt', () => {
   const MOTIFS = [
     ['clé privée', new RegExp('-----BEGIN [A-Z ]*PRIVATE ' + 'KEY-----')],
     ['jeton GitHub', new RegExp('\\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{36}\\b|\\bgithub_' + 'pat_[A-Za-z0-9_]{20,}')],

@@ -35,3 +35,10 @@ test('saisies absurdes neutralisées', () => {
   assert.equal(r.tmi, 0.3);
   assert.ok(Number.isFinite(r.amortAnnuel));
 });
+
+test('seuil du micro-BIC des revenus 2026 : 83 600 €, 15 000 € en meublé de tourisme non classé', () => {
+  const e = { charges: 0, interets: 0, prix: 0, meubles: 0, autresRevenus: 200000, tmi: 0.3 };
+  assert.equal(simuler({ ...e, type: 'longue', recettes: 80000 }).microPossible, true);
+  assert.equal(simuler({ ...e, type: 'longue', recettes: 83601 }).verdict, 'reel-oblige');
+  assert.equal(simuler({ ...e, type: 'nonclasse', recettes: 15001 }).verdict, 'reel-oblige');
+});

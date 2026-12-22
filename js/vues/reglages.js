@@ -26,7 +26,7 @@ function caseReglage(d, chemin, o = {}) {
   const communs = `id="${id}" data-reglage="${esc(chemin)}" ${decrit ? `aria-describedby="${decrit}"` : ''} ${r ? 'aria-invalid="true"' : ''}`;
   let saisie;
   if (o.options) {
-    saisie = `<select ${communs}><option value="">— choisir —</option>${o.options.map((x) => `<option value="${esc(x)}" ${x === valeur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    saisie = `<select ${communs}><option value="">Choisir…</option>${o.options.map((x) => `<option value="${esc(x)}" ${x === valeur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   } else {
     const nombre = NOMBRES.has(chemin);
     const v = nombre && !r ? nombrePourSaisie(valeur) : valeur ?? '';
@@ -43,7 +43,7 @@ export default {
   sous: "bailleur, locataire, bail",
   icone: '⚙',
 
-  /** Changement de dossier : une saisie refusée dans l'ancien dossier ne s'affiche pas dans le nouveau (S-11). */
+  /** Changement de dossier : une saisie refusée dans l'ancien dossier ne s'affiche pas dans le nouveau. */
   reinitialiser() { messageBail = null; for (const k of Object.keys(refus)) delete refus[k]; },
 
   rendre(ctx) {
@@ -102,7 +102,7 @@ export default {
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi ces réglages ?</h3><p>Vous les saisissez une fois. Le nom, l'adresse et le SIRET figurent en tête de la liasse. Le loyer, les charges et le jour de paiement servent à créer les loyers de l'année sans les retaper.</p></div>
     <div class="encart"><h3>Forfait ou provision ?</h3><p>Avec un forfait, le locataire paie un montant fixe, sans régularisation. Avec une provision, vous comparez chaque année avec les vraies dépenses et vous régularisez.</p></div>
-    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 3. Pour un cas particulier, faites-vous accompagner.</p></div>`;
+    <div class="encart"><h3>Bail commencé en cours d'année</h3><p>Le premier loyer est souvent au prorata. Saisissez-le ou corrigez-le à la main à l'étape 3.</p></div>`;
   },
 
   onChange(el, ctx) {
@@ -125,7 +125,7 @@ export default {
       ctx.rendre();
       return true;
     }
-    // J-31 : en meublé, le dépôt de garantie ne peut pas dépasser deux mois de loyer hors charges (loi du 6 juillet 1989, art. 25-6).
+    // En meublé, le dépôt de garantie ne peut pas dépasser deux mois de loyer hors charges (loi du 6 juillet 1989, art. 25-6).
     const loyerHC = chemin === 'gestion.loyerHC' ? v.valeur : Number(ctx.dossier.gestion?.loyerHC) || 0;
     const depot = chemin === 'gestion.depot' ? v.valeur : Number(ctx.dossier.gestion?.depot) || 0;
     // Contrôlé seulement quand on modifie le dépôt : il est fixé à la signature, une baisse de loyer ensuite ne le rend pas irrégulier.
@@ -136,7 +136,7 @@ export default {
       ctx.rendre();
       return true;
     }
-    // m12 : le bail mobilité interdit tout dépôt de garantie (loi du 6 juillet 1989, art. 25-13).
+    // Le bail mobilité interdit tout dépôt de garantie (loi du 6 juillet 1989, art. 25-13).
     const typeBail = chemin === 'gestion.bailType' ? v.valeur : ctx.dossier.gestion?.bailType;
     if (typeBail === 'Bail mobilité' && ((chemin === 'gestion.depot' && Number(v.valeur) > 0) || (chemin === 'gestion.bailType' && Number(ctx.dossier.gestion?.depot) > 0))) {
       const msg = 'aucun dépôt de garantie ne peut être demandé dans un bail mobilité';
@@ -149,7 +149,7 @@ export default {
     delete refus[chemin];
     let valeur = v.valeur;
     if (NOMBRES.has(chemin) && valeur === '') valeur = null;
-    // L'adresse du locataire tapée ici pendant cette visite est connue du bailleur : pas de question à l'envoi (D-5).
+    // L'adresse du locataire tapée ici pendant cette visite est connue du bailleur : pas de question à l'envoi.
     if (chemin === 'gestion.locMail' && ctx.store && ctx.store.destinataire) ctx.store.destinataire.saisi = valeur || null;
     ctx.modifier(chemin, valeur);
     return true;

@@ -1,7 +1,7 @@
 // Catégories du journal. Chacune est rattachée à une ligne du compte de résultat (2033-B).
 // plafond39C : la charge entre dans les « charges afférentes au bien » (art. 39 C II du CGI).
 // reintegree : la charge est comptée en comptabilité puis réintégrée au résultat fiscal.
-// Reprise du classeur v3 audité (décembre 2026).
+// Reprise du classeur d'origine.
 
 export const CATEGORIES = [
   { id: 'loyers', label: 'Loyers (hors charges)', type: 'produit', ligne: 218, plafond39C: false, reintegree: false, aide: 'Loyer du mois, hors provision ou forfait de charges.' },
