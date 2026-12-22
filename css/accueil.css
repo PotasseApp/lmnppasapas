@@ -32,9 +32,9 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-etapes { list-style: none; margin: 0; padding: 0; }
 .a-etapes > li { display: contents; }
 .a-halte, .a-mot { position: absolute; z-index: 4; margin: 0; pointer-events: none; color: #fff; }
-.a-halte { width: 228px; transform: translateY(-58%); }
-.a-halte.g { right: calc(100% + 6px); text-align: right; }
-.a-halte.d { left: calc(100% + 6px); }
+.a-halte { top: var(--c); width: 41%; transform: translateY(-50%); }
+.a-halte.g { left: auto; right: 2.5%; text-align: right; }
+.a-halte.d { right: auto; left: 2.5%; text-align: left; }
 .a-halte small { display: block; font: 500 16px/1 'Outfit', system-ui, sans-serif; color: var(--brume); }
 .a-halte h2 { margin: 5px 0 7px; font-size: 25px; line-height: 1.12; text-wrap: balance; }
 .a-halte p { margin: 0; color: var(--brume); font-size: 16.5px; }
@@ -45,38 +45,38 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-anime .a-halte.la > *, .a-anime .a-mot.la { opacity: 1; transform: none; }
 .a-anime .a-halte.la > p { transition-delay: .25s; }
 .a-anime .a-halte.la > .a-clin { transition-delay: 1.5s; }
-.a-e1 { top: 10.88%; --c: 8.2%; }
+.a-e1 { top: 14.21%; --c: 10.708%; }
 .a-p1 { left: 0.433%; top: 0%; }
-.a-m11 { top: 14.52%; right: 64.86%; --c: 22.147%; --k: 0; margin-top: 32px; }
-.a-m12 { top: 17.85%; right: 57.5%; --c: 22.147%; --k: 1; }
-.a-m13 { top: 21.18%; right: 50.14%; --c: 22.147%; --k: 2; }
-.a-e2 { top: 24.83%; --c: 22.147%; }
-.a-p2 { left: 55.356%; top: 13.947%; }
-.a-m21 { top: 28.47%; left: 64.86%; --c: 36.093%; --k: 0; margin-top: 32px; }
-.a-m22 { top: 31.8%; left: 57.5%; --c: 36.093%; --k: 1; }
-.a-m23 { top: 35.13%; left: 50.14%; --c: 36.093%; --k: 2; }
-.a-e3 { top: 38.77%; --c: 36.093%; }
-.a-p3 { left: 0.433%; top: 27.893%; }
-.a-m31 { top: 42.42%; right: 64.86%; --c: 50.04%; --k: 0; margin-top: 32px; }
-.a-m32 { top: 45.75%; right: 57.5%; --c: 50.04%; --k: 1; }
-.a-m33 { top: 49.08%; right: 50.14%; --c: 50.04%; --k: 2; }
-.a-e4 { top: 52.72%; --c: 50.04%; }
-.a-p4 { left: 55.356%; top: 41.84%; }
-.a-m41 { top: 56.36%; left: 64.86%; --c: 63.987%; --k: 0; margin-top: 32px; }
-.a-m42 { top: 59.69%; left: 57.5%; --c: 63.987%; --k: 1; }
-.a-m43 { top: 63.02%; left: 50.14%; --c: 63.987%; --k: 2; }
-.a-e5 { top: 66.67%; --c: 63.987%; }
-.a-p5 { left: 0.433%; top: 55.787%; }
-.a-m51 { top: 70.31%; right: 64.86%; --c: 77.934%; --k: 0; margin-top: 32px; }
-.a-m52 { top: 73.64%; right: 57.5%; --c: 77.934%; --k: 1; }
-.a-m53 { top: 76.97%; right: 50.14%; --c: 77.934%; --k: 2; }
-.a-e6 { top: 80.61%; --c: 77.934%; }
-.a-p6 { left: 55.356%; top: 69.734%; }
-.a-m61 { top: 84.26%; left: 64.86%; --c: 91.88%; --k: 0; margin-top: 32px; }
-.a-m62 { top: 87.59%; left: 57.5%; --c: 91.88%; --k: 1; }
-.a-m63 { top: 90.92%; left: 50.14%; --c: 91.88%; --k: 2; }
-.a-e7 { top: 94.56%; --c: 91.88%; }
-.a-p7 { left: 0.433%; top: 83.68%; }
+.a-m11 { top: 17.63%; right: 64.86%; --c: 23.823%; --k: 0; margin-top: 32px; }
+.a-m12 { top: 20.76%; right: 57.5%; --c: 23.823%; --k: 1; }
+.a-m13 { top: 23.89%; right: 50.14%; --c: 23.823%; --k: 2; }
+.a-e2 { top: 27.32%; --c: 23.823%; }
+.a-p2 { left: 55.356%; top: 13.116%; }
+.a-m21 { top: 30.75%; left: 64.86%; --c: 36.93%; --k: 0; margin-top: 32px; }
+.a-m22 { top: 33.88%; left: 57.5%; --c: 36.93%; --k: 1; }
+.a-m23 { top: 37.01%; left: 50.14%; --c: 36.93%; --k: 2; }
+.a-e3 { top: 40.43%; --c: 36.93%; }
+.a-p3 { left: 0.433%; top: 26.222%; }
+.a-m31 { top: 43.86%; right: 64.86%; --c: 50.045%; --k: 0; margin-top: 32px; }
+.a-m32 { top: 46.99%; right: 57.5%; --c: 50.045%; --k: 1; }
+.a-m33 { top: 50.12%; right: 50.14%; --c: 50.045%; --k: 2; }
+.a-e4 { top: 53.54%; --c: 50.045%; }
+.a-p4 { left: 55.356%; top: 39.338%; }
+.a-m41 { top: 56.97%; left: 64.86%; --c: 63.161%; --k: 0; margin-top: 32px; }
+.a-m42 { top: 60.1%; left: 57.5%; --c: 63.161%; --k: 1; }
+.a-m43 { top: 63.23%; left: 50.14%; --c: 63.161%; --k: 2; }
+.a-e5 { top: 66.66%; --c: 63.161%; }
+.a-p5 { left: 0.433%; top: 52.453%; }
+.a-m51 { top: 70.08%; right: 64.86%; --c: 76.267%; --k: 0; margin-top: 32px; }
+.a-m52 { top: 73.21%; right: 57.5%; --c: 76.267%; --k: 1; }
+.a-m53 { top: 76.34%; right: 50.14%; --c: 76.267%; --k: 2; }
+.a-e6 { top: 79.77%; --c: 76.267%; }
+.a-p6 { left: 55.356%; top: 65.559%; }
+.a-m61 { top: 83.2%; left: 64.86%; --c: 89.383%; --k: 0; margin-top: 32px; }
+.a-m62 { top: 86.33%; left: 57.5%; --c: 89.383%; --k: 1; }
+.a-m63 { top: 89.46%; left: 50.14%; --c: 89.383%; --k: 2; }
+.a-e7 { top: 92.88%; --c: 89.383%; }
+.a-p7 { left: 0.433%; top: 78.675%; }
 
 /* ---- fin du chemin : ce que fait l'appli, et le formulaire */
 .a-fin { background: var(--brume); color: var(--encre); }
@@ -106,9 +106,7 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
   .a-intro { position: static; width: auto; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; }
   .a-route { padding: 0 0 20px; }
   .a-carte { width: min(760px, 100%); }
-  .a-halte { top: var(--c); width: 41%; transform: translateY(-50%); }
-  .a-halte.g { left: auto; right: 2.5%; text-align: right; }
-  .a-halte.d { right: auto; left: 2.5%; text-align: left; }
+  .a-halte { transform: translateY(-62%); }
   .a-halte small { font-size: 14px; }
   .a-halte h2 { margin: 4px 0; font-size: clamp(17px, 3.7vw, 25px); }
   .a-halte p { font-size: clamp(14px, 2.8vw, 16.5px); line-height: 1.3; }
