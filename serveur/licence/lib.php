@@ -9,6 +9,8 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_c
 
 mb_internal_encoding('UTF-8');
 ini_set('display_errors', '0');
+date_default_timezone_set('Europe/Paris');
+require_once __DIR__ . '/courrier.php';
 
 const ALPHABET_REF = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ESSAI = 'essai';
@@ -42,7 +44,11 @@ function config(): array {
         if (($c['prestataire'] ?? '') === 'simule') $manque[] = 'prestataire (le paiement simulé est interdit en production)';
         if (!str_starts_with((string)($c['site'] ?? ''), 'https://')) $manque[] = 'site (https obligatoire)';
         if (!preg_match('#^https://[a-z0-9.-]+(/|$)#', (string)($c['prestataire_reglages']['page_paiement'] ?? ''))) $manque[] = 'prestataire_reglages.page_paiement (adresse https de la page de paiement : sans elle, le navigateur bloque la redirection)';
-        foreach (['cgv', 'vendeur', 'alerte'] as $k) if (trim((string)($c[$k] ?? '')) === '') $manque[] = $k;
+        foreach (['cgv', 'vendeur', 'alerte', 'mediateur'] as $k) if (trim((string)($c[$k] ?? '')) === '') $manque[] = $k;
+        foreach (['hote', 'port', 'utilisateur', 'mot_de_passe'] as $k) if (empty($c['smtp'][$k]) || str_contains((string)$c['smtp'][$k], 'A_REMPLACER')) $manque[] = "smtp.$k";
+        // Les conditions jointes au mail doivent exister, et ne plus contenir de champ à compléter.
+        $trous = json_decode((string)@file_get_contents(($c['conditions'] ?? __DIR__) . '/conditions.json'), true)['a_completer'] ?? null;
+        if (!is_file(($c['conditions'] ?? __DIR__) . '/conditions.pdf') || $trous !== 0) $manque[] = 'conditions.pdf (à refaire avec scripts/conditions-pdf.mjs, sans champ à compléter)';
         // La clé privée et les données ne doivent pas être servies par le site.
         // En ligne de commande DOCUMENT_ROOT est vide : realpath('') donnerait le dossier courant, pas le site.
         $web = (string)($_SERVER['DOCUMENT_ROOT'] ?? '');
@@ -82,10 +88,10 @@ function page(string $titre, string $contenu, string $tete = ''): never {
     $bandeau = $c['mode'] === ESSAI ? '<p class="essai">Site d\'essai : aucun vrai paiement, aucun vrai code.</p>' : '';
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' . $tete . '<title>' . e($titre) . ' — LMNP pas à pas</title><style>'
        . 'body{margin:0;font:18px/1.5 system-ui,sans-serif;background:#F2F6F6;color:#12393D}main{box-sizing:border-box;max-width:620px;margin:32px auto;padding:32px;background:#fff;box-shadow:0 2px 10px rgba(10,66,71,.16)}'
-       . 'h1{color:#0F5C63;margin-top:0;font-size:28px;line-height:1.2}label{display:block;margin:16px 0}input[type=email],textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid #3D8A91;border-radius:8px;font:inherit}textarea{font:15px/1.5 ui-monospace,monospace;word-break:break-all}'
+       . 'h1{color:#0F5C63;margin-top:0;font-size:28px;line-height:1.2}label{display:block;margin:16px 0}input[type=email],input[type=text],textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid #3D8A91;border-radius:8px;font:inherit}textarea{font:15px/1.5 ui-monospace,monospace;word-break:break-all}'
        . 'input[type=checkbox]{accent-color:#0F5C63;width:22px;height:22px;vertical-align:middle;margin:0 8px 0 0}button,a.b{display:inline-block;padding:14px 24px;background:#F4D35E;color:#0F5C63;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}'
-       . '.choix{border:1px solid #DCEBEA;padding:14px 16px}ul{padding-left:20px}li{margin:8px 0}.prix{font-size:30px;font-weight:700;color:#0F5C63;margin:0}.erreur{background:#FBE6DF;color:#9C2B12;padding:12px 16px}.essai{background:#FFF6D6;color:#6B4E00;margin:0;padding:10px 16px;text-align:center}.petit{font-size:15px;color:#3D6B70}a{color:#0F5C63}'
-       . '@media(max-width:660px){main{margin:0;padding:22px}}</style></head><body>' . $bandeau . '<main><h1>' . e($titre) . '</h1>' . $contenu . '</main></body></html>';
+       . 'button.discret{background:#fff;border:1px solid #0F5C63}.choix{border:1px solid #DCEBEA;padding:14px 16px}ul{padding-left:20px}li{margin:8px 0}.prix{font-size:30px;font-weight:700;color:#0F5C63;margin:0}.erreur{background:#FBE6DF;color:#9C2B12;padding:12px 16px}.essai{background:#FFF6D6;color:#6B4E00;margin:0;padding:10px 16px;text-align:center}.petit{font-size:15px;color:#3D6B70}a{color:#0F5C63}'
+       . '@media(max-width:660px){main{margin:0;padding:22px}}</style></head><body>' . $bandeau . '<main><h1>' . e($titre) . '</h1>' . $contenu . (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'renoncer.php' ? '' : '<p class="petit"><a href="renoncer.php">Renoncer au contrat ici</a></p>') . '</main></body></html>';
     exit;
 }
 
@@ -197,7 +203,7 @@ function renvoyer_codes(array $commandes): string {
     $mail = $commandes[0]['mail'];
     $cle = strtolower($mail);
     if (!limite_ok('renvoi', 1, $cle)) return 'deja';
-    if (envoyer_mail($mail, 'Votre code LMNP pas à pas', texte_code($commandes))) return 'envoye';
+    if (envoyer_blocs($mail, 'Votre code LMNP pas à pas', blocs_code($commandes), conditions_acceptees($commandes))) return 'envoye';
     limite_rendre('renvoi', $cle);
     alerter('mail-' . date('Y-m-d'), 'Un mail de code n\'a pas pu partir. Vérifiez la messagerie du domaine.');
     return 'echec';
@@ -253,8 +259,8 @@ function produits_inconnus(mixed $v): bool {
     $d = is_string($v) ? explode(',', substr($v, 0, 200)) : (is_array($v) ? array_filter($v, 'is_string') : []);
     return array_diff(array_filter($d, fn($x) => $x !== ''), array_map('strval', array_keys(config()['produits']))) !== [];
 }
-/** Produits d'une commande. */
-function produits_de(array $c): array { return array_values(array_filter((array)($c['produits'] ?? []), 'is_string')); }
+/** Produits d'une commande encore valables : ce qui a été remboursé n'en fait plus partie. */
+function produits_de(array $c): array { return array_values(array_diff(array_filter((array)($c['produits'] ?? []), 'is_string'), (array)($c['rembourses'] ?? []))); }
 function noms_produits(array $produits): string { return implode(' + ', array_map(fn($k) => config()['produits'][$k]['nom'] ?? $k, $produits)); }
 function total(array $produits): int { return array_sum(array_map(fn($k) => config()['produits'][$k]['centimes'], $produits)); }
 function euros(int $centimes): string { return number_format($centimes / 100, $centimes % 100 ? 2 : 0, ',', ' ') . ' €'; }
@@ -297,6 +303,16 @@ function fabriquer_code(string $reference, int $annee, array $produits): string 
     return $message . '.' . b64url(der_vers_brut($der));
 }
 
+// ---------------------------------------------------------------- codes annulés
+
+function annulations(): array { return avec_fichier('annulations.json', fn(array $l) => $l); }
+/** Note l'identifiant d'un code remboursé. L'appli le refuse une fois la liste publiée (js/licence-cles.js, « annules »). */
+function annuler_code(string $code): void {
+    $i = json_decode((string)base64_decode(strtr(explode('.', $code)[1] ?? '', '-_', '+/')), true)['i'] ?? '';
+    if (!is_string($i) || !preg_match('/^[a-f0-9]{12}$/', $i)) throw new RuntimeException('identifiant du code illisible');
+    avec_fichier('annulations.json', function (array $l) use ($i) { $l[$i] ??= date('c'); return $l; });
+}
+
 // ---------------------------------------------------------------- prestataire de paiement
 
 /**
@@ -308,6 +324,7 @@ interface Prestataire {
     public function creer(string $commande, int $centimes, string $mail, string $retour): array;
     /**
      * Relit un paiement CHEZ le prestataire. ['etat' => 'paye'|'attente'|'refuse'|'rembourse'|'inconnu', 'centimes', 'devise', 'commande'].
+     * 'rembourse' : remboursé EN ENTIER. Remboursé en partie : rester sur 'paye' avec le montant d'origine (voir annuler.php).
      * 'inconnu' : le prestataire répond que ce paiement n'existe plus ou a expiré. Une panne, elle, lève une exception.
      */
     public function lire(string $id): array;
@@ -344,7 +361,7 @@ function traiter_commande(string $id): ?array {
     }
     if ($etat === 'rembourse' && ($c['etat'] ?? '') !== 'rembourse') {
         avec_fichier('commandes.json', function (array $l) use ($id) { if (isset($l[$id])) $l[$id]['etat'] = 'rembourse'; return $l; });
-        if (!empty($c['code'])) alerter("rembourse-$id", "Commande $id remboursée. Son code déjà délivré continue de fonctionner (il est vérifié hors ligne).");
+        if (!empty($c['code'])) { annuler_code($c['code']); alerter("rembourse-$id", "Commande $id remboursée. Pour que son code cesse de fonctionner : php annuler.php --liste, recopier la ligne dans js/licence-cles.js, puis publier l'appli."); }
         return commande($id);
     }
     if (in_array($etat, ['refuse', 'inconnu'], true) && ($c['etat'] ?? '') === 'attente') {
@@ -374,42 +391,44 @@ function envoyer_code(string $id): void {
         if (!empty($l[$id]['code']) && empty($l[$id]['mail_le'])) { $l[$id]['mail_le'] = date('c'); $a_moi = true; }
         return $l;
     });
-    if (!$a_moi || envoyer_mail($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", texte_code([$l[$id]]))) return;
+    if (!$a_moi || envoyer_blocs($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", blocs_code([$l[$id]]), conditions_acceptees([$l[$id]]))) return;
     avec_fichier('commandes.json', function (array $l) use ($id) { if (isset($l[$id])) $l[$id]['mail_le'] = null; return $l; });
     alerter('mail-' . date('Y-m-d'), "Le mail du code n'a pas pu partir (commande $id). Nouvel essai au prochain passage de la tâche planifiée.");
 }
 
-function texte_code(array $commandes): string {
+/** Mail du code : code, mode d'emploi, reçu, rappel de l'accord, rétractation, garanties. Les conditions acceptées sont jointes. */
+function blocs_code(array $commandes): array {
     $c = config();
-    $t = "Bonjour,\n\n";
+    $b = [['p', 'Bonjour,'], ['p', array_filter(array_column($commandes, 'accord_le')) ? 'Merci pour votre achat.' : 'Voici votre code.']];
     foreach ($commandes as $x) {
-        $t .= "Voici votre code LMNP {$x['annee']} : " . noms_produits(produits_de($x)) . " (référence " . afficher_reference($x['reference']) . ") :\n\n{$x['code']}\n\n";
+        $b[] = ['titre', "Votre code LMNP {$x['annee']}"];
+        $b[] = ['p', noms_produits(produits_de($x)) . ', référence ' . afficher_reference($x['reference']) . ' :'];
+        $b[] = ['code', $x['code']];
     }
-    $t .= "Dans l'appli, ouvrez votre dossier et collez le code dans « Votre code » (étape 7, ou écran Quittances).\n"
-        . "Il est ensuite gardé dans votre fichier .lmnp : vous n'aurez pas à le ressaisir.\n"
-        . "Vous pouvez corriger et réimprimer autant de fois que vous voulez.\n\n";
+    $b[] = ['p', 'Dans l\'appli, ouvrez votre dossier et collez le code dans « Votre code » (étape 7, ou écran Quittances). Enregistrez ensuite votre dossier : le code est gardé dans votre fichier .lmnp, vous n\'aurez pas à le ressaisir.'];
+    $b[] = ['p', 'Vous pouvez corriger et réimprimer autant de fois que vous voulez.'];
+    $b[] = ['lien', 'Ouvrir l\'appli', $c['appli']];
+    $vendu = array_filter($commandes, fn($x) => !empty($x['accord_le']) && !empty($x['prix']));
+    foreach ($vendu as $x) {
+        $l = ['Commande ' . ($x['numero'] ?? '') . ' du ' . date('d/m/Y', strtotime($x['cree_le']))];
+        $dus = array_intersect_key($x['prix'], array_flip(produits_de($x)));
+        foreach ($dus as $k => $n) $l[] = noms_produits([$k]) . " {$x['annee']} : " . euros($n) . ' TTC';
+        $l[] = 'Total payé : ' . euros(array_sum($dus)) . ' TTC';
+        $b[] = ['titre', 'Votre reçu'];
+        $b[] = ['liste', $l];
+    }
+    if ($vendu) $b[] = ['petit', 'Paiement unique par carte : rien n\'est renouvelé ni prélevé ensuite.'];
     foreach ($commandes as $x) if (!empty($x['accord_le'])) {
-        $t .= 'Le ' . date('d/m/Y', strtotime($x['accord_le'])) . ", vous avez demandé à recevoir ce code tout de suite, avant la fin du délai de rétractation de 14 jours, et reconnu perdre votre droit de rétractation dès sa fourniture." . (in_array('quittances', produits_de($x), true) ? ' L\'option Quittances reste remboursable sur simple demande pendant 14 jours.' : '') . "\n";
+        $b[] = ['titre', 'Votre droit de rétractation'];
+        $b[] = ['p', 'Le ' . date('d/m/Y', strtotime($x['accord_le'])) . ', vous avez demandé à recevoir ce code tout de suite, avant la fin du délai de rétractation de 14 jours, et reconnu perdre votre droit de rétractation dès sa fourniture.' . (in_array('quittances', produits_de($x), true) ? ' L\'option Quittances reste remboursable sur simple demande pendant 14 jours.' : '')];
+        $b[] = ['lien', 'Renoncer au contrat ici', $c['site'] . '/renoncer.php'];
     }
-    if (trim((string)($c['vendeur'] ?? '')) !== '') $t .= "\nVendeur : {$c['vendeur']}\n";
-    if (trim((string)($c['cgv'] ?? '')) !== '') $t .= "Conditions de vente : {$c['cgv']}\n";
-    return $t . "\nLMNP pas à pas\n";
-}
-
-/** Mail texte. Seule l'adresse du destinataire vient de l'extérieur, et elle est validée : rien d'autre n'entre dans les en-têtes. */
-function envoyer_mail(string $a, string $sujet, string $corps): bool {
-    if (!mail_valide($a)) return false;
-    $c = config();
-    if ($c['mode'] === ESSAI && !empty($c['mails_dans_un_dossier'])) {
-        $d = dossier_donnees() . '/mails';
-        if (!is_dir($d)) mkdir($d, 0700);
-        return file_put_contents($d . '/' . microtime(true) . '-' . bin2hex(random_bytes(3)) . '.txt', "À : $a\nSujet : $sujet\n\n$corps") !== false;
-    }
-    return mail($a, mb_encode_mimeheader($sujet, 'UTF-8', 'Q'), $corps, [
-        'From' => mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q') . ' <' . $c['expediteur'] . '>',
-        'Reply-To' => $c['expediteur'], 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding' => '8bit', 'X-Auto-Response-Suppress' => 'All',
-    ], '-f' . $c['expediteur']);
+    $fin = ['Une question, une erreur dans l\'appli ? Répondez à ce mail. Les garanties légales sont expliquées dans les conditions de vente' . (conditions_acceptees($commandes) ? ', jointes à ce mail.' : '.')];
+    if (trim((string)($c['mediateur'] ?? '')) !== '') $fin[] = 'Médiateur de la consommation, gratuit pour vous : ' . $c['mediateur'];
+    if (trim((string)($c['vendeur'] ?? '')) !== '') $fin[] = 'Vendeur : ' . $c['vendeur'];
+    if (trim((string)($c['cgv'] ?? '')) !== '') $fin[] = 'Conditions de vente : ' . $c['cgv'];
+    $b[] = ['petit', implode("\n", $fin)];
+    return $b;
 }
 
 /** Prévient le vendeur, une fois par sujet. */

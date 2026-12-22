@@ -10,6 +10,8 @@ export const VENTE = Object.freeze({
   ouverte: false,
   // 'p' : codes vendus. 'e' : codes d'essai (site d'essai seulement, jamais la version publique).
   mode: 'p',
+  // Codes remboursés, refusés par l'appli : ligne donnée par « php annuler.php --liste » sur le serveur de licence.
+  annules: Object.freeze([]),
   // Ce qui se vend. Un produit retiré de cette liste redevient gratuit dans l'appli. Les prix affichés ici sont repris
   // du serveur de licence (config.php, « produits ») : c'est lui qui fait payer, les deux doivent être identiques.
   produits: Object.freeze({

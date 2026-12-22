@@ -97,6 +97,8 @@ test('clé remplacée : l’ancienne n’est plus acceptée, deux clés peuvent 
   assert.equal((await verif(ancien, { vente: { ...vente, cles: [AUTRE.publique] } })).ok, false);
   assert.equal((await verif(ancien, { vente: { ...vente, cles: [AUTRE.publique, K.publique] } })).ok, true);
   assert.equal((await verif(ancien, { vente: { ...vente, cles: ['', 'xx', '!!'] } })).ok, false);
+  const id = JSON.parse(Buffer.from(ancien.split('.')[1], 'base64url')).i;
+  if (id) assert.match((await verif(ancien, { vente: { ...vente, annules: [id] } })).raison, /annulé/);
   // Signé par nous mais inutilisable ici (autre année, produit retiré de la vente) : reconnu, donc gardé dans le dossier.
   assert.equal((await verif(ancien, { vente: { ...vente, produits: { autre: { nom: 'x', prix: 1 } } } })).authentique, true);
   assert.equal((await verif(ancien, { annee: 2025 })).authentique, true);
@@ -114,6 +116,11 @@ test('version publiée : clés de production seulement, réglage complet si la v
   assert.equal(VENTE.mode, 'p', 'la version du dépôt ne doit jamais accepter les codes d’essai');
   if (VENTE.ouverte) assert.equal(venteActive(VENTE), true, 'vente ouverte mais réglage incomplet');
   assert.doesNotMatch(lire('js/licence-cles.js'), /PRIVATE KEY/);
+});
+
+test('liste des codes annulés : identifiants seulement, jamais une donnée d’acheteur', async () => {
+  const { VENTE } = await import('../js/licence-cles.js');
+  assert.ok(Array.isArray(VENTE.annules) && VENTE.annules.every((x) => /^[a-f0-9]{12}$/.test(x)));
 });
 
 test('un code ouvre ce qu’il porte, rien de plus ; un produit hors catalogue est gratuit', async () => {

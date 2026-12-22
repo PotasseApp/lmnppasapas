@@ -81,7 +81,7 @@ if ($envoi) {
                 $existante = (string)$k;
                 return $l;
             }
-            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'produits' => $produits, 'mail' => $mail, 'centimes' => total($produits), 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
+            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'produits' => $produits, 'mail' => $mail, 'centimes' => total($produits), 'prix' => array_combine($produits, array_map(fn($k) => config()['produits'][$k]['centimes'], $produits)), 'numero' => strtoupper(substr($id, 0, 8)), 'conditions' => archiver_conditions(), 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
             return $l;
         });
         if ($existante !== null) {

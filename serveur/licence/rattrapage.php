@@ -31,6 +31,8 @@ foreach (commandes() as $id => $c) {
     }
 }
 effacer_vieilles_copies();
+// Accusés de réception de rétractation qui n'étaient pas partis : la loi les veut sans retard.
+foreach (avec_fichier('retractations.json', fn(array $l) => $l) as $no => $r) if (empty($r['accuse_le']) && !envoyer_accuse((string)$no)) { $n['erreurs']++; alerter("accuse-$no", "L'accusé de réception de la rétractation $no ne part pas ({$r['mail']}). Envoyez-le à la main."); }
 // Renvois demandés sur « J'ai perdu mon code » quand l'hébergement ne permet pas de répondre avant de chercher.
 $file = [];
 avec_fichier('renvois.json', function (array $l) use (&$file) { $file = $l; return []; });

@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { reference, verifierCode } from '../js/licence.js';
+import { conditionsPdf, champsACompleter } from '../scripts/conditions-pdf.mjs';
 
 const DIR = fileURLToPath(new URL('../serveur/licence', import.meta.url));
 const php = spawnSync('php', ['-r', 'echo PHP_VERSION_ID >= 80100 && extension_loaded("openssl") && extension_loaded("mbstring") ? "ok" : "non";']);
@@ -367,6 +369,122 @@ test('refusé puis payé, session expirée, création interrompue, fichiers d’
   }
 });
 
+test('rétractation en ligne : relecture, accusé daté, vendeur prévenu, rien de révélé', o, async () => {
+  sansLimites();
+  const { p, id } = await commander('renonce@exemple.fr', 2017, S1, 'declaration,quittances');
+  etatPaiement(p, { etat: 'paye' }); await notifier(p);
+  assert.match(await (await get('/payer.php?r=' + await reference(S1, 2017) + '&a=2017')).text(), /<a href="renoncer.php">Renoncer au contrat ici/);
+  const champs = { nom: 'Camille Exemple', mail: 'renonce@exemple.fr', ref: 'ABCD', p: 'quittances' };
+  assert.match(await (await post('/renoncer.php', { ...champs, mail: 'x' })).text(), /Vérifiez l'adresse mail|Vérifiez l&#039;adresse mail/);
+  assert.match(await (await post('/renoncer.php', { ...champs, p: '' })).text(), /Cochez ce que vous voulez annuler/);
+  const relire = await (await post('/renoncer.php', { ...champs, etape: 'relire' })).text();
+  assert.match(relire, />Confirmer la rétractation</);
+  const f = path.join(T, 'donnees/retractations.json');
+  assert.equal(fs.existsSync(f), false, 'rien n’est enregistré avant la confirmation');
+  const fin = await (await post('/renoncer.php', { ...champs, etape: 'confirmer' })).text();
+  assert.match(fin, /enregistrée/); assert.match(fin, /\d\d\/\d\d\/\d{4} à \d\d:\d\d:\d\d \(heure de Paris\)/);
+  const [no, r] = Object.entries(JSON.parse(fs.readFileSync(f)))[0];
+  assert.deepEqual([r.nom, r.mail, r.produits, !!r.accuse_le], ['Camille Exemple', 'renonce@exemple.fr', ['quittances'], true]);
+  const accuse = mails().find((x) => x.startsWith('À : renonce@exemple.fr') && x.includes('Accusé de réception'));
+  assert.ok(accuse.includes(no) && accuse.includes('Option Quittances') && /heure de Paris/.test(accuse));
+  const vendeur = mails().find((x) => x.startsWith('À : alerte@exemple.fr') && x.includes(no));
+  assert.ok(vendeur.includes(id) && /MOINS de 14 jours/.test(vendeur) && vendeur.includes('php annuler.php'));
+  // Accusé qui n'était pas parti : renvoyé par la tâche planifiée, une seule fois.
+  { const l = JSON.parse(fs.readFileSync(f)); l[no].accuse_le = null; fs.writeFileSync(f, JSON.stringify(l)); }
+  const accuses = () => mails().filter((x) => x.startsWith('À : renonce@exemple.fr') && x.includes('Accusé de réception')).length;
+  assert.equal(accuses(), 1); cli('rattrapage.php'); cli('rattrapage.php'); assert.equal(accuses(), 2);
+  // Adresse inconnue : même page, au numéro et à l'heure près. Rien n'est remboursé tout seul.
+  const neutre = (h, mail) => h.replaceAll(mail, 'M').replace(/<strong>[0-9A-F]{8}<\/strong>/, 'N').replace(/\d\d:\d\d:\d\d/, 'H');
+  const inconnu = await (await post('/renoncer.php', { ...champs, mail: 'jamais@exemple.fr', etape: 'confirmer' })).text();
+  assert.equal(neutre(inconnu, 'jamais@exemple.fr'), neutre(fin, 'renonce@exemple.fr'));
+  assert.equal(commandes()[id].etat, 'paye');
+  // Origine étrangère, balises, retours à la ligne et avalanche : refusés ou neutralisés.
+  assert.equal((await post('/renoncer.php', { ...champs, etape: 'confirmer' }, { Origin: 'https://ailleurs.example' })).status, 403);
+  const piege = await (await post('/renoncer.php', { ...champs, nom: '<img src=x onerror=alert(1)>\r\nBcc: a@b.fr', etape: 'relire' })).text();
+  assert.doesNotMatch(piege, /<img/); assert.doesNotMatch(piege, /\nBcc/);
+  let dernier; for (let i = 0; i < 4; i++) dernier = await post('/renoncer.php', { ...champs, etape: 'confirmer' });
+  assert.equal(dernier.status, 429); assert.match(await dernier.text(), /pas enregistrée/);
+});
+
+test('remboursement : le code est annulé, le produit gardé reçoit un nouveau code', o, async () => {
+  const lire = (code, x = {}) => verifierCode(code, { siret: S1, annee: 2017, vente: { ...vente(), ...x } });
+  const [id, c] = Object.entries(commandes()).find(([, x]) => x.mail === 'renonce@exemple.fr');
+  assert.equal(cli('annuler.php', [id, 'inconnu']).status, 1);
+  assert.equal(cli('annuler.php', ['0'.repeat(32)]).status, 1);
+  const r = cli('annuler.php', [id, 'quittances']);
+  assert.equal(r.status, 0, r.stderr);
+  const annules = JSON.parse(r.stdout.match(/Object\.freeze\((\[.*\])\)/)[1].replaceAll("'", '"'));
+  const idDe = (code) => JSON.parse(Buffer.from(code.split('.')[1], 'base64url')).i;
+  assert.ok(annules.every((x) => /^[a-f0-9]{12}$/.test(x)) && annules.includes(idDe(c.code)));
+  const n = commandes()[id];
+  assert.equal((await lire(c.code)).ok, true, 'tant que la liste n’est pas publiée, l’ancien code marche encore');
+  const refus = await lire(c.code, { annules });
+  assert.match(refus.raison, /annulé après un remboursement/);
+  assert.deepEqual((await lire(n.code, { annules })).produits, ['declaration']);
+  assert.ok(mails().some((x) => x.startsWith('À : renonce@exemple.fr') && x.includes(n.code)), 'nouveau code envoyé');
+  assert.equal(cli('annuler.php', [id, 'quittances']).status, 1, 'pas deux fois');
+  // L'option remboursée peut être rachetée ; la déclaration reste payée.
+  sansLimites();
+  const base = { r: await reference(S1, 2017), a: 2017, cgv: 'on', accord: 'on', mail: 'renonce@exemple.fr' };
+  assert.match(await (await post('/payer.php', { ...base, p: 'declaration', t: 3900 })).text(), /déjà payé/);
+  assert.equal((await post('/payer.php', { ...base, p: 'quittances', t: 1200 })).status, 303);
+  // Commande entière : plus rien n'est renvoyé.
+  assert.equal(cli('annuler.php', [id]).status, 0);
+  assert.equal(commandes()[id].etat, 'rembourse');
+  assert.equal(cli('annuler.php', ['--liste']).stdout.match(/[a-f0-9]{12}/g).length, annules.length + 1);
+});
+
+test('mail de confirmation : code, reçu, accord, lien de rétractation, conditions acceptées jointes', o, async () => {
+  const { p, id } = await commander('complet@exemple.fr', 2016, S1, 'declaration,quittances');
+  etatPaiement(p, { etat: 'paye' }); await notifier(p);
+  const c = commandes()[id], txt = mails().find((x) => x.startsWith('À : complet@exemple.fr'));
+  for (const x of [c.code, c.numero, 'Déclaration 2016 : 39 € TTC', 'Total payé : 51 € TTC', '/renoncer.php', 'reconnu perdre votre droit', 'reste remboursable']) assert.ok(txt.includes(x), x);
+  const d = path.join(T, 'donnees/mails-complets');
+  const eml = fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'latin1')).find((x) => x.includes('To: complet@exemple.fr\r\n'));
+  const [entetes] = eml.split('\r\n\r\n');
+  assert.equal(entetes.match(/^To: /gm).length, 1); assert.ok(eml.split('\r\n').every((l) => l.length <= 998 && !l.includes('\n')));
+  const joint = Buffer.from(eml.split('filename="Conditions-LMNP-pas-a-pas.pdf"')[1].split('\r\n\r\n')[1].split('--')[0], 'base64');
+  assert.ok(joint.equals(fs.readFileSync(path.join(DIR, 'conditions.pdf'))), 'le PDF joint est celui des conditions');
+  const html = Buffer.from(eml.split('Content-Type: text/html')[1].split('\r\n\r\n')[1].split('--')[0], 'base64').toString();
+  assert.ok(html.includes(c.code)); assert.doesNotMatch(html, /<script|<img|http-equiv/i);
+  assert.ok(fs.existsSync(path.join(T, 'donnees/conditions', c.conditions + '.pdf')), 'version acceptée archivée');
+});
+
+test('conditions.pdf correspond à conditions.html', () => {
+  const html = fs.readFileSync(new URL('../conditions.html', import.meta.url), 'utf8');
+  assert.ok(conditionsPdf(html).equals(fs.readFileSync(path.join(DIR, 'conditions.pdf'))), 'relancer : node scripts/conditions-pdf.mjs');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(DIR, 'conditions.json'))).a_completer, champsACompleter(html));
+});
+
+test('envoi par la messagerie : identifiant, points doublés, refus signalé sans dévoiler le mot de passe', o, async () => {
+  const recus = [], passe = crypto.randomBytes(9).toString('hex');
+  let refuser = false;
+  const srv = net.createServer((s) => {
+    let data = false, corps = '', n = 0;
+    s.write('220 pret\r\n');
+    s.on('error', () => {});
+    s.on('data', (b) => {
+      if (data) { corps += b; if (corps.endsWith('\r\n.\r\n')) { data = false; recus.push(corps); s.write('250 ok\r\n'); } return; }
+      for (const l of String(b).split('\r\n').filter(Boolean)) {
+        recus.push(l);
+        if (/^EHLO/.test(l)) s.write('250-bonjour\r\n250 AUTH LOGIN\r\n');
+        else if (l === 'AUTH LOGIN') { n = 1; s.write('334 x\r\n'); } else if (n === 1) { n = 2; s.write('334 x\r\n'); } else if (n === 2) { n = 0; s.write(refuser ? '535 non\r\n' : '235 ok\r\n'); }
+        else if (l === 'DATA') { data = true; s.write('354 go\r\n'); } else if (l === 'QUIT') s.end(); else s.write('250 ok\r\n');
+      }
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const c = reglages('smtp.php', { mails_dans_un_dossier: false, smtp: { hote: '127.0.0.1', port: srv.address().port, utilisateur: 'boite@exemple.fr', mot_de_passe: passe, sans_chiffrement: true } });
+  const envoyer = () => new Promise((fin) => { const q = spawn('php', ['-r', `$_SERVER['SCRIPT_FILENAME']='x'; require ${JSON.stringify(path.join(DIR, 'lib.php'))}; echo envoyer_mail('client@exemple.fr', "Été\r\nBcc: x@y.fr", ".ligne\r\nfin") ? 'oui' : 'non';`], { env: { ...process.env, LMNP_LICENCE_CONFIG: c } }); let out = ''; q.stdout.on('data', (b) => { out += b; }); q.stderr.on('data', (b) => { out += b; }); q.on('close', () => fin(out)); });
+  assert.match(await envoyer(), /oui$/);
+  assert.ok(recus.includes(Buffer.from('boite@exemple.fr').toString('base64')) && recus.includes('RCPT TO:<client@exemple.fr>'));
+  assert.doesNotMatch(recus.at(-2), /^Bcc:/m);
+  refuser = true;
+  const refus = await envoyer();
+  assert.match(refus, /non$/); assert.match(refus, /535/); assert.ok(!refus.includes(passe) && !refus.includes(Buffer.from(passe).toString('base64')));
+  srv.close();
+});
+
 test('sans clé utilisable, rien n’est vendu', o, async () => {
   const f = path.join(T, 'donnees/cle.pem');
   fs.renameSync(f, f + '.x');
@@ -379,12 +497,17 @@ test('sans clé utilisable, rien n’est vendu', o, async () => {
 });
 
 test('production : réglages dangereux ou incomplets refusés', o, () => {
-  const prod = { mode: 'production', prestataire: 'reel', site: 'https://licence.exemple.fr', prestataire_reglages: { page_paiement: 'https://payer.exemple.fr/' } };
+  const conditions = path.join(T, 'conditions-finies');
+  fs.mkdirSync(conditions);
+  fs.writeFileSync(path.join(conditions, 'conditions.pdf'), '%PDF-1.4');
+  fs.writeFileSync(path.join(conditions, 'conditions.json'), '{"a_completer":0}');
+  const smtp = { hote: 'mail.exemple.fr', port: 465, utilisateur: 'licence@exemple.fr', mot_de_passe: crypto.randomUUID() };
+  const prod = { mode: 'production', prestataire: 'reel', site: 'https://licence.exemple.fr', prestataire_reglages: { page_paiement: 'https://payer.exemple.fr/' }, mediateur: 'Médiateur', smtp, conditions };
   // Une tâche planifiée part souvent du dossier personnel, qui contient à la fois le site et les données.
   for (const cwd of [T, '/']) { const r = spawnSync('php', [path.join(DIR, 'rattrapage.php')], { cwd, env: { ...process.env, LMNP_LICENCE_CONFIG: reglages('prod.php', { ...prod, donnees: path.join(T, 'prod-vide') }) }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); }
   for (const [x, re] of [
     [{ ...prod, prestataire: 'simule' }, /simulé/], [{ ...prod, site: 'http://licence.exemple.fr' }, /https/], [{ ...prod, cgv: '' }, /cgv/], [{ ...prod, prestataire_reglages: [] }, /page_paiement/],
-    [{ ...prod, vendeur: '' }, /vendeur/], [{ ...prod, cle_privee: path.join(DIR, 'cle.pem') }, /en dehors/], [{ secret: 'court' }, /secret/], [{ produits: { declaration: { nom: 'x', centimes: 0 } } }, /produits/], [{ produits: {} }, /produits/], [{ produits: { 'A<b>': { nom: 'x', centimes: 500 } } }, /produits/],
+    [{ ...prod, vendeur: '' }, /vendeur/], [{ ...prod, mediateur: '' }, /mediateur/], [{ ...prod, smtp: { ...smtp, mot_de_passe: ['A', 'REMPLACER'].join('_') } }, /smtp\.mot_de_passe/], [{ ...prod, conditions: '/nulle/part' }, /conditions\.pdf/], [{ ...prod, cle_privee: path.join(DIR, 'cle.pem') }, /en dehors/], [{ secret: 'court' }, /secret/], [{ produits: { declaration: { nom: 'x', centimes: 0 } } }, /produits/], [{ produits: {} }, /produits/], [{ produits: { 'A<b>': { nom: 'x', centimes: 500 } } }, /produits/],
   ]) { const r = cli('cles.php', [], reglages('mauvais.php', x)); assert.equal(r.status, 1); assert.match(r.stderr, re); }
   assert.equal(fs.existsSync(path.join(DIR, 'cle.pem')), false);
 });

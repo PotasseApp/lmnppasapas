@@ -1,6 +1,6 @@
 # Service de licence (paiement et code de déblocage)
 
-Quatre pages PHP, sans base de données ni dépendance. Le service connaît une adresse mail, un paiement, une référence
+Cinq pages PHP, sans base de données ni dépendance. Le service connaît une adresse mail, un paiement, une référence
 de déclaration et une année. Il ne reçoit **jamais** le SIRET, le nom, les montants ni le fichier `.lmnp`.
 
 ## Le parcours
@@ -26,6 +26,10 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 | Fichier | Rôle |
 |---|---|
 | `payer.php`, `retour.php`, `notification.php`, `perdu.php` | les pages publiques |
+| `renoncer.php` | « Renoncer au contrat ici » : rétractation en ligne, avec accusé de réception daté |
+| `annuler.php` | après un remboursement : annule le code, renvoie un code pour ce qui reste payé |
+| `courrier.php` | mails (texte, mise en page, pièce jointe) et envoi par une boîte du domaine |
+| `conditions.pdf` | conditions jointes au mail, fabriquées par `scripts/conditions-pdf.mjs` |
 | `simulateur.php`, `prestataires/simule.php` | faux paiement, pour les essais ; refusé en production |
 | `prestataires/<nom>.php` | **le seul fichier à écrire** pour brancher un vrai prestataire (interface `Prestataire` de `lib.php`) |
 | `cles.php` | crée la clé, affiche la clé publique à copier dans `js/licence-cles.js` |
@@ -44,7 +48,8 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 1. Écrire `prestataires/<nom>.php`, indiquer `page_paiement` dans `prestataire_reglages` (sinon le navigateur bloque la
    redirection vers la banque), puis refaire les essais avec le mode test du prestataire.
 2. Nouveau site, nouveau `secret`, **nouvelle clé** : rien n'est commun avec la version d'essai.
-3. `config.php` : `mode` `production`, `cgv`, `vendeur`, `alerte`. Le service refuse de démarrer s'il en manque un.
+3. `config.php` : `mode` `production`, `cgv`, `vendeur`, `mediateur`, `alerte`, `smtp`. Le service refuse de démarrer s'il en manque un,
+   ou si les conditions jointes contiennent encore un champ à compléter (`node scripts/conditions-pdf.mjs` après chaque changement).
 4. Dans `js/licence-cles.js` : la clé publique, l'adresse, `ouverte: true`. Monter la version et publier.
 5. Payer une fois avec sa propre carte, vérifier le mail, puis se rembourser.
 
@@ -59,7 +64,7 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 - Clé privée hors du site et hors de GitHub (`*.pem` est ignoré). En garder une copie hors ligne : sans elle, plus de vente.
 - Clé volée : la remplacer (`cles.php` après avoir déplacé l'ancienne), publier l'appli avec la nouvelle clé seulement,
   puis `reemettre.php --envoyer`. Les anciens codes ne marchent plus pour débloquer.
-- Limites connues : un code remboursé continue de fonctionner (il est vérifié hors ligne) ; quelqu'un qui modifie le
+- Limites connues : un code remboursé fonctionne jusqu'à ce que l'acheteur rouvre l'appli en ligne avec la liste à jour ; hors connexion, il marche encore ; quelqu'un qui modifie le
   code de l'appli peut contourner le verrou. Un SIRET est un numéro public : la référence ne le montre pas, mais on peut
   la recalculer à partir de lui. Elle se traite donc comme une donnée personnelle.
 
@@ -83,3 +88,18 @@ Regardez le paiement chez le prestataire, puis choisissez :
 
 - rembourser depuis le compte du prestataire : l'acheteur peut alors recommencer ;
 - ou donner le code : `php offrir.php REFERENCE ANNEE adresse@mail "montant vérifié" declaration`, avec la même adresse mail.
+
+## Mails
+Envoyés par une boîte du domaine, avec son mot de passe (`smtp` dans `config.php`). Chez Infomaniak : créer l'adresse, puis un mot
+de passe réservé à ce service ; serveur `mail.infomaniak.com`, port 465. La fonction `mail()` de PHP n'est pas utilisée : elle y
+est désactivée par défaut et limitée. Un mail qui ne part pas est réessayé par `rattrapage.php`, et le vendeur est prévenu.
+
+## Rétractation et remboursement
+1. L'acheteur passe par `renoncer.php`. Il reçoit l'accusé, le vendeur reçoit la demande avec l'achat concerné et son âge.
+2. Si le droit est ouvert : rembourser chez le prestataire, sous 14 jours.
+3. `php annuler.php COMMANDE quittances` (ou sans produit pour tout) : l'acheteur est prévenu, un nouveau code part pour ce qu'il garde.
+4. Recopier la ligne affichée dans `js/licence-cles.js` (`annules`), monter la version et publier : l'ancien code est refusé
+   dès que l'acheteur rouvre l'appli avec une connexion.
+
+Données ajoutées : `retractations.json` (nom, adresse mail, référence donnée, produits, dates), `annulations.json` (identifiants
+de codes, sans donnée personnelle), `conditions/` (versions acceptées).

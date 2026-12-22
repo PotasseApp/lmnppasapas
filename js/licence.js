@@ -101,6 +101,7 @@ export async function verifierCode(code, { siret, annee, vente }) {
   let contenu;
   try { contenu = JSON.parse(new TextDecoder().decode(deBase64url(m[1]))); } catch { contenu = null; }
   if (!contenu || typeof contenu !== 'object' || contenu.v !== 1) return ailleurs('Ce code vient d\'une version plus récente : mettez l\'appli à jour en rechargeant la page.');
+  if (Array.isArray(vente.annules) && vente.annules.includes(contenu.i)) return ailleurs("Ce code a été annulé après un remboursement. S'il vous reste un achat, un nouveau code vous a été envoyé par mail : collez-le ici.");
   if (contenu.m !== vente.mode) return non(contenu.m === 'e' ? "C'est un code d'essai : il ne fonctionne pas ici." : "Ce code n'est pas prévu pour ce site d'essai.");
   if (contenu.a !== Number(annee)) return ailleurs(`Ce code est pour la déclaration ${Number(contenu.a) || 'd\'une autre année'}. Le dossier ouvert est celui de ${Number(annee)}.`);
   const attendue = await reference(siret, annee);
@@ -116,6 +117,7 @@ export function adressePaiement(vente, ref, annee, produit = 'declaration') {
   return `${vente.adresse}/payer.php?r=${encodeURIComponent(ref)}&a=${encodeURIComponent(annee)}&p=${encodeURIComponent(produit)}`;
 }
 export const adresseCodePerdu = (vente) => `${vente.adresse}/perdu.php`;
+export const adresseRenoncer = (vente) => `${vente.adresse}/renoncer.php`;
 
 /** Ce produit se paie-t-il ? Absent de la liste ou vente fermée : non, il est ouvert à tous. */
 export const estPayant = (vente, produit) => venteActive(vente) && Object.prototype.hasOwnProperty.call(vente.produits, produit);

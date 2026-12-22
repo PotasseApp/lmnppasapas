@@ -22,6 +22,11 @@ return [
     'cgv'             => '',
     // Vendeur affiché sur la page de paiement et dans le mail (nom, adresse, SIRET).
     'vendeur'         => '',
+    // Médiateur de la consommation (nom, adresse, site). Obligatoire en production.
+    'mediateur'       => '',
+    // Boîte qui envoie les mails : une adresse du domaine, avec un mot de passe créé pour ce service.
+    // Chez Infomaniak : mail.infomaniak.com, port 465. L'expéditeur doit être cette même adresse.
+    'smtp'            => ['hote' => 'mail.infomaniak.com', 'port' => 465, 'utilisateur' => 'licence@lmnp-pas-a-pas.fr', 'mot_de_passe' => 'A_REMPLACER'],
     'expediteur'      => 'licence@lmnp-pas-a-pas.fr',
     'expediteur_nom'  => 'LMNP pas à pas',
     // Adresse prévenue en cas d'anomalie (paiement sans code, montant inattendu, remboursement).

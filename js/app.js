@@ -16,7 +16,7 @@ import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
-import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, venteActive, estPayant, MAX_CODES } from './licence.js';
+import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, adresseRenoncer, venteActive, estPayant, MAX_CODES } from './licence.js';
 import { VENTE } from './licence-cles.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
@@ -337,6 +337,7 @@ function blocDetailLogements() {
 // s'ouvrent avec un code lié au SIRET et à l'année. Le dossier, ses résultats et son enregistrement restent toujours
 // accessibles sans payer.
 const venteOuverte = venteActive(VENTE);
+if (venteOuverte) { const a = $('#lien-renoncer'); a.href = adresseRenoncer(VENTE); a.parentElement.hidden = false; }
 const construireAcces = (achetes, reste = {}) => ({
   ouvert: !estPayant(VENTE, 'declaration') || achetes.includes('declaration'),
   quittances: !estPayant(VENTE, 'quittances') || achetes.includes('quittances'),
