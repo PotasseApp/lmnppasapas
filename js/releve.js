@@ -12,7 +12,8 @@ import { trouverDate } from './emprunt-collage.js';
 import { CAT, CATEGORIES } from './categories.js';
 
 export const LIMITE_CARACTERES = 2000000;   // un relevé d'un an : quelques dizaines de Ko ; 2 Mo au plus
-export const LIMITE_OPERATIONS = 5000;
+export const LIMITE_OPERATIONS = 2500;
+export const LIMITE_COLONNES = 40;
 export const ECART_JOURS = 10;              // rapprochement : une ligne du journal à moins de 10 jours, même montant
 const c2 = (x) => Math.round(x * 100) / 100;
 const cts = (x) => Math.round(x * 100);
@@ -20,7 +21,18 @@ const eurosTxt = (n) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 
 const ESPACES = /[\u00a0\u202f\u2007\u2009]/g;
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const iso = (d) => `${d.a}-${String(d.m).padStart(2, '0')}-${String(d.j).padStart(2, '0')}`;
-const jours = (a, b) => Math.round((Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) - Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10))) / 86400000);
+// Numéro de jour d'une date AAAA-MM-JJ, gardé en mémoire (au plus quelques centaines de dates différentes).
+const NUM_JOUR = new Map();
+const numJour = (a) => {
+  let n = NUM_JOUR.get(a);
+  if (n === undefined) {
+    if (NUM_JOUR.size > 5000) NUM_JOUR.clear();
+    n = Math.round(Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) / 86400000);
+    NUM_JOUR.set(a, n);
+  }
+  return n;
+};
+const jours = (a, b) => numJour(a) - numJour(b);
 
 // ------------------------------------------------------------------ lecture
 /** Texte d'un fichier : UTF-8, sinon Windows-1252 (les exports CSV des banques françaises le sont souvent). */
@@ -122,6 +134,7 @@ export function lireReleve(texte, { roles = null } = {}) {
   if (!sep) return lireEspaces(lignes);
   const cel = lignes.map((l) => ({ ...l, c: decouperCSV(l.brut, sep) }));
   const nbCol = Math.max(...cel.map((l) => l.c.length));
+  if (nbCol > LIMITE_COLONNES) return { erreur: `Plus de ${LIMITE_COLONNES} colonnes : ce fichier n'est pas un relevé de compte.`, ops: [] };
   // Lignes de solde ou de total sans date (en tête ou en pied de relevé) : pas des opérations. Une ligne datée n'est
   // jamais sautée ici : « VIR REPORT LOYER » ou « PRLV TOTAL ENERGIES » sont de vraies opérations ; une ligne datée qui
   // commence par « Solde » est signalée dans le récapitulatif.
@@ -243,7 +256,7 @@ function lireEspaces(lignes) {
     const d = trouverDate(t);
     if (!d || !d.date.j || d.date.m > 12 || d.date.j > finDeMois(d.date.a, d.date.m)) continue;
     const reste = d.reste.replace(/€|eur\b/gi, ' ');
-    const montants = [...reste.matchAll(/(?<![\d.,])([+\-−]\s?)?\d{1,3}(?:[ .]\d{3})*,\d{2}(?![\d])/g)];
+    const montants = [...reste.matchAll(/(?<![\d.,])([+\-−]\s?)?\d{1,3}(?:[ .]\d{3}){0,3},\d{2}(?![\d])/g)];
     if (montants.length !== 1) { ops.push({ n: l.n, date: iso(d.date), libelle: reste.trim().slice(0, 200), montant: null, brut: l.brut.slice(0, 300), ambigu: montants.length > 1 }); continue; }
     const m = montants[0];
     const n = lireNombre(m[0].replace('−', '-').replace(/\s/g, '').replace(/^\+/, ''));
@@ -331,10 +344,13 @@ export function analyserReleve(lecture, dossier) {
   //    d'abord (sur tout le relevé), puis, à écart égal, celle de la catégorie que suggère le libellé. Une ligne du
   //    journal ne sert qu'une fois. Le fonds ALUR utilisé n'est pas un mouvement de banque.
   const journalBanque = journal.filter((l) => l.categorie !== 'alur_utilise');
+  const cleM = (l) => cts(l.montant) * signe(l);
+  const parMontant = new Map();
+  for (const l of journalBanque) { const k = cleM(l); if (!parMontant.has(k)) parMontant.set(k, []); parMontant.get(k).push(l); }
   const paires = [];
-  for (const o of aRapprocher) for (const l of journalBanque) {
+  for (const o of aRapprocher) for (const l of parMontant.get(cts(o.montant)) || []) {
     const dj = Math.abs(jours(l.date, o.date));
-    if (dj <= ECART_JOURS && cts(l.montant) * signe(l) === cts(o.montant)) paires.push({ o, l, dj, memeCat: o.prop?.categorie === l.categorie || (o.prop?.categorie === 'loyers+charges' && l.categorie === 'loyers') ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
+    if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: o.prop?.categorie === l.categorie || (o.prop?.categorie === 'loyers+charges' && l.categorie === 'loyers') ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
   }
   paires.sort((a, b) => a.dj - b.dj || a.memeCat - b.memeCat || a.sensNormal - b.sensNormal || a.o.n - b.o.n);
   for (const { o, l } of paires) {
@@ -356,12 +372,15 @@ export function analyserReleve(lecture, dossier) {
 
   // 3. Le reste : loyer + charges déjà saisis, échéance d'emprunt, ou nouvelle opération.
   const echPrises = new Set();
+  const loyersJournal = journalBanque.filter((l) => l.categorie === 'loyers'), chargesJournal = journalBanque.filter((l) => l.categorie === 'charges_refact');
   for (const o of aRapprocher) {
     if (o.statut) continue;
-    const candidats = journalBanque.filter((l) => !prises.has(l.id) && Math.abs(jours(l.date, o.date)) <= ECART_JOURS);
     if (o.montant > 0) {
-      const loy = candidats.filter((l) => l.categorie === 'loyers'), ch = candidats.filter((l) => l.categorie === 'charges_refact');
-      const paire = loy.flatMap((a) => ch.filter((b) => b.date === a.date && cts(a.montant) + cts(b.montant) === cts(o.montant)).map((b) => [a, b]))[0];
+      const proche = (l) => !prises.has(l.id) && Math.abs(jours(l.date, o.date)) <= ECART_JOURS;
+      const loy = loyersJournal.filter(proche), ch = loy.length ? chargesJournal.filter(proche) : [];
+      const chPar = new Map(ch.slice().reverse().map((b) => [`${b.date}|${cts(b.montant)}`, b]));
+      const a = loy.find((x) => chPar.has(`${x.date}|${cts(o.montant) - cts(x.montant)}`));
+      const paire = a && [a, chPar.get(`${a.date}|${cts(o.montant) - cts(a.montant)}`)];
       if (paire) { o.statut = 'deja'; o.rapprochee = paire.map((x) => x.id); o.note = `Déjà dans le journal : loyer et charges du ${paire[0].date.split('-').reverse().join('/')}.`; paire.forEach((x) => prises.add(x.id)); continue; }
     }
     // Échéance d'emprunt (étape 4, jamais dans le journal) : même montant qu'une échéance du même mois (± 1 mois),

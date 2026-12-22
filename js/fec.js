@@ -85,7 +85,8 @@ const montantFEC = (c) => (c === 0 ? '0,00' : `${Math.floor(c / 100)},${deux(c %
 // Libellés : un champ ne doit contenir ni le séparateur ni retour à la ligne (l'appli normalise déjà les textes).
 // Aussi : caractères de contrôle C1 (U+0085 est un saut de ligne pour beaucoup de lecteurs) et marques invisibles ou de
 // sens d'écriture (U+200B-U+200F, U+202A-U+202E, U+2060-U+206F, U+FEFF), qui feraient lire un libellé autrement.
-const propre = (s, max = 200) => String(s ?? '').replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const propre = (s, max = 200) => String(s ?? '').replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ')
+  .replace(/^[\s"'=+\-@\uff1d\uff0b\uff0d\uff20]+/, '').trim().slice(0, max);
 const vide = (x) => x === null || x === undefined || x === '';
 
 /**

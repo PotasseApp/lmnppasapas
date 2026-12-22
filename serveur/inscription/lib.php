@@ -5,6 +5,7 @@ declare(strict_types=1);
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_code(404); exit; }
 
 mb_internal_encoding('UTF-8');
+ini_set('display_errors', '0');
 
 function config(): array {
     static $c = null;
@@ -54,11 +55,14 @@ function avec_fichier(string $nom, callable $fn): array {
         flock($h, LOCK_EX);
         $brut = stream_get_contents($h);
         $donnees = $brut ? json_decode($brut, true) : [];
-        if (!is_array($donnees)) $donnees = [];
+        // Fichier illisible : on s'arrête, on n'écrase jamais la liste des inscrits par une liste vide.
+        // (limites.json, lui, ne contient que des compteurs d'une heure : il repart de zéro.)
+        if (!is_array($donnees)) { if ($nom !== 'limites.json') { error_log("$nom illisible"); http_response_code(503); exit; } $donnees = []; }
         $donnees = $fn($donnees);
+        $texte = json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
         ftruncate($h, 0);
         rewind($h);
-        fwrite($h, json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        fwrite($h, $texte);
         fflush($h);
         return $donnees;
     } finally {
@@ -67,9 +71,15 @@ function avec_fichier(string $nom, callable $fn): array {
     }
 }
 
+/** IPv6 : une connexion dispose de tout un /64, on limite donc par /64. */
+function prefixe_ip(string $ip): string {
+    $b = @inet_pton($ip);
+    return $b !== false && strlen($b) === 16 ? bin2hex(substr($b, 0, 8)) : $ip;
+}
+
 /** Empreinte de l'adresse IP (on ne garde jamais l'IP en clair). */
 function empreinte_ip(): string {
-    return substr(hash_hmac('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''), config()['secret']), 0, 32);
+    return substr(hash_hmac('sha256', prefixe_ip((string)($_SERVER['REMOTE_ADDR'] ?? '')), config()['secret']), 0, 32);
 }
 
 /** Limite de débit : renvoie false si la connexion a déjà fait trop de demandes dans l'heure. */
@@ -107,7 +117,8 @@ function texte_court(mixed $v, int $max): string {
 }
 
 function nom_valide(string $v): bool {
-    return $v !== '' && preg_match("/^\\p{L}[\\p{L}\\p{M}' ’.-]{0,59}$/u", $v) === 1;
+    // « impots-gouv.evil.example » : les messageries en feraient un lien dans le mail de bienvenue.
+    return $v !== '' && !preg_match('/\\.\\p{L}{2,}/u', $v) && preg_match("/^\\p{L}[\\p{L}\\p{M}' ’.-]{0,59}$/u", $v) === 1;
 }
 
 function mail_valide(string $v): bool {

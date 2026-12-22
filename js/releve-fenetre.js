@@ -13,6 +13,7 @@ const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null,
 const dlg = () => $('#dlg-releve');
 
 export function ouvrirReleve() {
+  if (etat.generation !== store.generation) { Object.assign(etat, { generation: store.generation, texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, logement: '' }); $('#rel-texte').value = ''; $('#rel-contenu').replaceChildren(); }
   $('#rel-erreur').textContent = '';
   $('#rel-fichier').value = '';
   montrer('saisie');
@@ -109,7 +110,7 @@ function valider() {
   if (!w.lignes.length) { dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }
   const ids = ajouterLignesJournal(w.lignes);
   if (!ids) { $('#rel-erreur-valider').textContent = 'L\'ajout a été refusé : rien n\'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.'; return; }
-  etat.choix = {}; etat.texte = ''; // une nouvelle lecture du même relevé repart de zéro
+  etat.choix = {}; etat.texte = ''; $('#rel-texte').value = ''; // une nouvelle lecture du même relevé repart de zéro
   dlg().close();
   const avoirs = w.lignes.filter((x) => x.sensContraire).length;
   toast(`${ids.length} ligne${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ''}.`, {

@@ -38,10 +38,10 @@ avec_fichier('inscrits.json', function (array $inscrits) use ($prenom, $nom, $ma
     $cle = hash('sha256', $mail);
     $r = $inscrits[$cle] ?? null;
     if ($r === null) {
-        $r = ['id' => bin2hex(random_bytes(16)), 'mail' => $mail, 'cree' => $maintenant, 'lettre' => 'non', 'dernier_mail' => null];
+        $r = ['id' => bin2hex(random_bytes(16)), 'mail' => $mail, 'cree' => $maintenant, 'lettre' => 'non', 'dernier_mail' => null,
+            // Nom fixé à la première inscription : connaître une adresse ne suffit pas pour le changer.
+            'prenom' => $prenom, 'nom' => $nom];
     }
-    $r['prenom'] = $prenom;
-    $r['nom'] = $nom;
     $r['cgu'] = $maintenant;
     // Lettre d'info : double accord (case cochée, puis clic dans le mail). Jamais de passage direct à « oui ».
     if ($lettre && $r['lettre'] !== 'oui') $r['lettre'] = 'a_confirmer';

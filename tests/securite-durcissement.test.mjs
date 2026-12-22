@@ -419,3 +419,33 @@ test('Aucun nouvel innerHTML sans relecture (liste des 13 écritures relues par 
     assert.ok(!/\beval\s*\(|new Function\s*\(|document\.write(ln)?\s*\(|insertAdjacentHTML|\.outerHTML\s*=|\bsrcdoc\b|setTimeout\(\s*['"`]|setInterval\(\s*['"`]/.test(js), `${f} : puits interdit`);
   }
 });
+
+// ---------------------------------------------------------------- Relevés piégés et FEC ouvert dans un tableur
+test('relevé hostile : lu ou refusé en moins de deux secondes', async () => {
+  const { lireReleve, analyserReleve, LIMITE_OPERATIONS } = await import('../js/releve.js');
+  const { dossierVide } = await import('../js/engine.js');
+  const chrono = (f) => { const t = performance.now(); f(); return performance.now() - t; };
+  assert.ok(chrono(() => lireReleve('05/01/2026 ' + '111 '.repeat(100000))) < 2000, 'suite de nombres');
+  assert.ok(chrono(() => assert.ok(lireReleve(';'.repeat(100000) + '\n05/01/2026;a;1,00').erreur)) < 2000, 'milliers de colonnes');
+  const d = dossierVide(2026);
+  for (let i = 0; i < 5000; i++) d.journal.push({ id: 'l' + i, date: '2026-01-05', libelle: 'x', categorie: i % 2 ? 'loyers' : 'charges_refact', montant: 1 });
+  const t = 'Date;Libellé;Montant\n' + Array.from({ length: LIMITE_OPERATIONS }, (_, i) => `05/01/2026;OP ${i};3,00`).join('\n');
+  assert.ok(chrono(() => analyserReleve(lireReleve(t), d)) < 6000, 'rapprochement');
+});
+
+test('FEC : aucun libellé ne commence par un caractère de formule de tableur', async () => {
+  const { genererFEC } = await import('../js/fec.js');
+  const { dossierVide } = await import('../js/engine.js');
+  const d = dossierVide(2026);
+  d.bien.siret = '12345678900011'; d.bien.courteDuree = 'non'; d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 0; d.optionSuperSimplifiee = false;
+  d.cloture.dispo = 0;
+  ['=HYPERLINK("https://exemple.invalid")', '+1+1', '-2+3', '@SUM(A1)', '"=1+1', '\uff1d1+1', '= = =1', '---'].forEach((libelle, i) => d.journal.push({ id: 'f' + i, date: '2026-02-0' + (i + 1), libelle, categorie: 'entretien', montant: 10, justificatif: '=cmd.pdf' }));
+  const f = genererFEC(d);
+  assert.equal(f.ok, true, f.erreurs.join(' / '));
+  for (const l of f.texte.replace(/\r\n$/, '').split('\r\n').slice(1)) {
+    const c = l.split('\t');
+    assert.equal(c.length, 18);
+    c.forEach((x) => assert.doesNotMatch(x, /^["'=+\-@\uff1d\uff0b\uff0d\uff20]/));
+    assert.ok(c[10].length > 0);
+  }
+});

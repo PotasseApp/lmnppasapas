@@ -64,7 +64,7 @@ export function avecReferencement(html, domaine, racine = RACINE) {
     `<meta property="og:image" content="${base}icons/partage-1200x630.png">`,
     `<script type="application/ld+json">${json}</script>`,
   ].join('\n');
-  return html.replace(marqueur, bloc);
+  return html.replace(marqueur, () => bloc);
 }
 
 const sha256 = (octets) => crypto.createHash('sha256').update(octets).digest('hex');
@@ -150,6 +150,8 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
   if (strict && avertissements.length) throw new Error('Publication incomplète (--strict) :\n  ' + avertissements.join('\n  '));
 
   // Écriture : dossier vidé, puis fichiers copiés tels quels.
+  // Seulement un dossier absent, vide, ou produit par ce script : jamais un dossier de l'utilisateur donné par erreur.
+  if (fs.existsSync(sortie) && fs.readdirSync(sortie).length && !fs.existsSync(path.join(sortie, 'SHA256SUMS'))) throw new Error(`Dossier de sortie non vide et non produit par ce script : ${sortie}`);
   fs.rmSync(sortie, { recursive: true, force: true });
   const fichiers = [];
   for (const chemin of [...aCopier.keys()].sort()) {

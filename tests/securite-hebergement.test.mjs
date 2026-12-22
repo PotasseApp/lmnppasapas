@@ -428,3 +428,14 @@ test('référencement : avec le domaine, adresse canonique, plan du site, robots
   assert.ok(!/name="robots"/.test(lire('index.html')));
   fs.rmSync(sortie, { recursive: true, force: true });
 });
+
+test('publication : refuse de vider un dossier qu\'elle n\'a pas produit', async () => {
+  const { publier } = await import('../scripts/publier.mjs');
+  const os = await import('node:os');
+  const { join } = await import('node:path');
+  const sortie = fs.mkdtempSync(join(os.tmpdir(), 'lmnp-autre-'));
+  fs.writeFileSync(join(sortie, 'photo.txt'), 'à garder');
+  assert.throws(() => publier({ sortie }), /non vide/);
+  assert.equal(fs.readFileSync(join(sortie, 'photo.txt'), 'utf8'), 'à garder');
+  fs.rmSync(sortie, { recursive: true });
+});

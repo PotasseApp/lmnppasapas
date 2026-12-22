@@ -16,6 +16,7 @@ const crdAttendu = () => {
 };
 
 export function ouvrirCollageEmprunt() {
+  if (etat.generation !== store.generation) { etat.generation = store.generation; etat.roles = etat.debut = etat.analyse = null; etat.texteLu = ''; $('#emp-texte').value = ''; $('#emp-contenu').replaceChildren(); }
   const d = store.dossier;
   dlg().querySelectorAll('[data-emp-annee]').forEach((x) => { x.textContent = String(d.annee); });
   dlg().querySelectorAll('[data-emp-annee-suivante]').forEach((x) => { x.textContent = String(d.annee + 1); });
@@ -130,10 +131,12 @@ function valider() {
     return;
   }
   dlg().close();
+  $('#emp-texte').value = ''; etat.texteLu = '';
+  const dossier = store.dossier;
   const retour = props.map((p) => ({ chemin: p.chemin, apres: p.avant }));
   toast(`Étape 4 remplie depuis le tableau collé (${a.mois.filter((x) => x.nb).length} mois${m === 'ajouter' ? ', ajoutés' : ''}).`, {
     duree: 12000,
-    action: { libelle: 'Annuler', fn: () => { if (modifierMontants(retour)) toast('Étape 4 remise comme avant.'); else toast("Impossible d'annuler : vérifiez l'étape 4."); } },
+    action: { libelle: 'Annuler', fn: () => { if (store.dossier !== dossier) return toast('Un autre dossier est ouvert : rien n\'a été changé.'); if (modifierMontants(retour)) toast('Étape 4 remise comme avant.'); else toast("Impossible d'annuler : vérifiez l'étape 4."); } },
   });
 }
 
