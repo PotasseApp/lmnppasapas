@@ -62,8 +62,6 @@ function demarrer(carte) {
   const econome = calme || !!navigator.connection?.saveData;
   const pion = carte.querySelector('.a-pion'), ombre = carte.querySelector('.a-ombre');
   const haltes = [...carte.querySelectorAll('.a-halte')];
-  const mots = [];   // rang de la marche → phrase
-  carte.querySelectorAll('.a-etapes > li').forEach((li, i) => li.querySelectorAll('.a-mot').forEach((m, k) => { mots[PALIERS[i] + 1 + k] = m; }));
   document.documentElement.classList.add('a-anime');   // les textes n'apparaissent un à un que si ce script tourne
 
   // ---- scènes
@@ -94,7 +92,7 @@ function demarrer(carte) {
       if (!rep.ok) throw new Error('scène : réponse ' + rep.status);
       if (Number(rep.headers.get('content-length')) > POIDS_MAX || /text\/html/i.test(rep.headers.get('content-type') || '')) throw new Error('scène : fichier inattendu');
       const images = decouper(await rep.arrayBuffer());
-      if (images.length < s.arrivee + s.clin + 1) throw new Error('scène : images manquantes');
+      if (images.length < Math.max(s.arrivee + 1, s.arrivee + s.clin)) throw new Error('scène : images manquantes');
       s.images = images;
       dessiner(s, 0);
     } catch (e) { console.warn(`Accueil : scène ${s.i + 1} remplacée par son image fixe (${e.message}).`); s.images = null; imageFixe(s); }
@@ -139,10 +137,6 @@ function demarrer(carte) {
     pion.style.transform = `translate(${px}px,${py - saut}px) translate(-50%,-79%)`;
     ombre.style.transform = `translate(${px + r.width * 0.007}px,${py}px) translate(-50%,-50%) scale(${1 - saut / r.width * 5})`;
     haltes.forEach((h, j) => h.classList.toggle('la', position >= PALIERS[j] - 0.35));
-    mots.forEach((m, j) => {
-      m.classList.toggle('la', position >= j - 0.35);
-      m.classList.toggle('passe', position >= PALIERS.find((n) => n > j) - 0.6);
-    });
     for (const s of scenes) {
       const q = s.toile.getBoundingClientRect();
       if (s.i === 0 || q.top < innerHeight * 1.6) charger(s);
@@ -151,7 +145,7 @@ function demarrer(carte) {
   }
   requestAnimationFrame(image);
 
-  $('#descendre').addEventListener('click', (e) => {
+  $('#descendre')?.addEventListener('click', (e) => {
     e.preventDefault();
     const r = carte.getBoundingClientRect();
     scrollTo({ top: scrollY + r.top + lesMarches()[PALIERS[1]][1] * r.height - innerHeight * 0.58, behavior: calme ? 'auto' : 'smooth' });
@@ -161,7 +155,7 @@ function demarrer(carte) {
 /** Le formulaire est unique : il vit en bas de la page et passe dans la fenêtre quand on clique sur « Créer mon accès ». */
 function fenetreAcces() {
   const dlg = document.getElementById('dlg-acces'), place = document.getElementById('place-acces');
-  const form = document.getElementById('form-acces'), flottant = document.querySelector('.a-flottant'), haut = document.getElementById('acces-haut');
+  const form = document.getElementById('form-acces'), flottant = document.querySelector('.a-flottant');
   if (typeof dlg.showModal !== 'function') return;   // les boutons restent des liens vers le formulaire
   let origine = null;
   document.querySelectorAll('[data-acces]').forEach((b) => b.addEventListener('click', (e) => {
@@ -177,15 +171,9 @@ function fenetreAcces() {
   let appui = null;
   dlg.addEventListener('pointerdown', (e) => { appui = e.target; });
   dlg.addEventListener('click', (e) => { if (e.target === dlg && appui === dlg) dlg.close(); });   // clic sur le fond, pas un texte sélectionné jusqu'au bord
-  if (typeof IntersectionObserver !== 'function') { flottant.classList.add('visible'); return; }   // sans observateur : bouton toujours là
-  const vus = new Map();
-  const fin = document.getElementById('fin');
-  const oeil = new IntersectionObserver((l) => {
-    l.forEach((x) => vus.set(x.target, x.isIntersecting));
-    flottant.classList.toggle('visible', ![...vus.values()].some(Boolean));
-  });
-  oeil.observe(haut);
-  oeil.observe(fin);
+  // Le bouton flottant est toujours là (même sans script), sauf quand le formulaire du bas est à l'écran.
+  if (typeof IntersectionObserver !== 'function') return;
+  new IntersectionObserver(([x]) => flottant.classList.toggle('cache', x.isIntersecting)).observe(document.getElementById('place-acces'));
 }
 
 if (typeof document !== 'undefined') {

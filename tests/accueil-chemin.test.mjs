@@ -70,3 +70,14 @@ test('Accueil : les scènes animées ne vont jamais dans le cache hors ligne, le
   const js = lire('js/chemin.js').toString();
   for (const m of js.matchAll(/(?:fetch\(|\.src = )`([^`]+)`/g)) assert.match(m[1], /^img\/accueil\//, 'le script ne demande que des fichiers du site');
 });
+
+test('Accueil : le script accepte toutes les vraies scènes (aucune ne bascule sur son image fixe)', () => {
+  const js = lire('js/chemin.js').toString();
+  const scenes = JSON.parse(js.match(/const SCENES = (\[.*\]);/)[1].replaceAll('Infinity', '0'));
+  const min = js.match(/images\.length < (Math\.max\(s\.arrivee \+ 1, s\.arrivee \+ s\.clin\))/);
+  assert.ok(min, 'contrôle du nombre d\'images introuvable');
+  scenes.forEach(([a, g], i) => {
+    const n = decouper(tampon(lire(`img/accueil/scene-${i + 1}.bin`))).length;
+    assert.ok(n >= Math.max(a + 1, a + g), `scène ${i + 1} : ${n} images pour ${Math.max(a + 1, a + g)} attendues`);
+  });
+});
