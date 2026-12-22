@@ -389,7 +389,7 @@ function texte_code(array $commandes): string {
         . "Il est ensuite gardé dans votre fichier .lmnp : vous n'aurez pas à le ressaisir.\n"
         . "Vous pouvez corriger et réimprimer autant de fois que vous voulez.\n\n";
     foreach ($commandes as $x) if (!empty($x['accord_le'])) {
-        $t .= 'Le ' . date('d/m/Y', strtotime($x['accord_le'])) . ", vous avez demandé à recevoir ce code tout de suite, avant la fin du délai de rétractation de 14 jours, et reconnu perdre votre droit de rétractation dès sa fourniture.\n";
+        $t .= 'Le ' . date('d/m/Y', strtotime($x['accord_le'])) . ", vous avez demandé à recevoir ce code tout de suite, avant la fin du délai de rétractation de 14 jours, et reconnu perdre votre droit de rétractation dès sa fourniture." . (in_array('quittances', produits_de($x), true) ? ' L\'option Quittances reste remboursable sur simple demande pendant 14 jours.' : '') . "\n";
     }
     if (trim((string)($c['vendeur'] ?? '')) !== '') $t .= "\nVendeur : {$c['vendeur']}\n";
     if (trim((string)($c['cgv'] ?? '')) !== '') $t .= "Conditions de vente : {$c['cgv']}\n";

@@ -77,6 +77,9 @@ export function relecture(d, { mois, loyer, charges, paiement }) {
     if (trop > duL * 0.1) alertes.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui des Réglages (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
     else if (trop > 0.005) notes.push(`Le montant reçu dépasse de ${f(trop)} celui des Réglages. Si le loyer ou les charges ont été révisés, mettez les Réglages à jour.`);
   }
+  // Une seule quittance par mois dans le dossier : la nouvelle remplace l'ancienne, et cela se dit avant.
+  const autre = (d.quittances || []).find((x) => x.mois === mois);
+  if (autre) alertes.push(`Une quittance de ${nomMois(mois)} existe déjà (${f((Number(autre.loyer) || 0) + (Number(autre.charges) || 0))}, payée le ${dateFr(autre.paiement)}). Si vous validez, la nouvelle la remplace dans votre dossier.`);
   if (avantLeBail(d, mois)) alertes.push(`Le bail indiqué dans les Réglages commence le ${dateFr(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
   if (/^\d{4}-\d{2}-\d{2}$/.test(paiement || '') && paiement > aujourdhuiLocal()) alertes.push('La date de paiement est dans le futur : une quittance se délivre une fois l\'argent reçu.');
   const lignes = lignesDuMois(d, mois);

@@ -182,3 +182,14 @@ test('changement de locataire : les anciens mois ne sont pas proposés, les quit
   const { moisAvantLeBail } = await import('../js/quittances.js');
   assert.equal(moisAvantLeBail({ ...d, quittances: [] }), 1);
 });
+
+test('deuxième quittance du même mois : le remplacement est annoncé avant de valider', async () => {
+  const { relecture } = await import('../js/quittances.js');
+  const { dossierVide } = await import('../js/engine.js');
+  const d = dossierVide(2026);
+  Object.assign(d.gestion, { locNom: 'Alex', loyerHC: 650 });
+  const s = { mois: '2026-03', loyer: 650, charges: 0, paiement: '2026-03-05' };
+  assert.equal(relecture(d, s).alertes.length, 0);
+  d.quittances = [{ id: 'q', ...s, lignes: [] }];
+  assert.match(relecture(d, s).alertes.join(' '), /quittance de mars 2026 existe déjà .*la nouvelle la remplace/);
+});

@@ -118,12 +118,14 @@ page('Payer ' . $prix,
     ($erreur !== '' ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
   . '<ul>' . $recap . '</ul>'
   . '<p class="prix">Total : ' . e($prix) . ' TTC</p>'
-  . '<p>Pour un SIRET et une année. Aucun renouvellement automatique.</p>'
+  . '<p>Pour un SIRET et une année. Paiement par carte, une seule fois. Aucun renouvellement automatique.</p>'
+  . '<p>Avant de payer, vérifiez que l\'appli gère votre situation : <a href="' . e(preg_replace('#/[^/]*$#', '/', $c['appli']) . 'conditions.html#limites') . '" target="_blank" rel="noopener">liste des cas non gérés</a>.</p>'
   . '<p>Référence : <strong>' . e(afficher_reference($reference)) . '</strong><br><span class="petit">Elle doit être identique à celle affichée dans l\'appli.</span></p>'
   . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="p" value="' . e(implode(',', $produits)) . '"><input type="hidden" name="t" value="' . e(total($produits)) . '">' . ($autre ? '<input type="hidden" name="autre" value="1">' : '')
   . '<label>Votre adresse mail, pour recevoir le code<input type="email" name="mail" required maxlength="254" autocomplete="email" value="' . e($mail) . '"></label>'
   . '<label><input type="checkbox" name="cgv" required>J\'ai lu et j\'accepte les ' . $cgv . '.</label>'
   . '<label><input type="checkbox" name="accord" required>Je demande à recevoir mon code tout de suite, avant la fin du délai de rétractation de 14 jours. Je reconnais que je perdrai mon droit de rétractation dès que le code m\'aura été fourni.</label>'
+  . (in_array('quittances', $produits, true) ? '<p class="petit">L\'option Quittances reste remboursable sur simple demande pendant 14 jours.</p>' : '')
   . '<p><button>Commander et payer ' . e($prix) . '</button></p></form>'
   . (count($catalogue) > 1 ? '<p><a href="payer.php?r=' . e($reference) . '&amp;a=' . e($annee) . '&amp;p=' . e(implode(',', $produits)) . '">Changer mon choix</a></p>' : '')
-  . '<p class="petit">Vos chiffres et votre SIRET ne sont pas transmis.' . (trim((string)$c['vendeur']) !== '' ? '<br>Vendeur : ' . e($c['vendeur']) : '') . '</p>');
+  . '<p class="petit">Vos chiffres ne sont pas transmis. Votre SIRET ne l\'est pas en clair : nous recevons une référence calculée à partir de lui.' . (trim((string)$c['vendeur']) !== '' ? '<br>Vendeur : ' . e($c['vendeur']) : '') . '</p>');
