@@ -17,6 +17,18 @@ const MARCHES = [
   [0.6643,  0.7977,  6], [0.5736,  0.832], [0.5,  0.8633], [0.4264,  0.8946],
   [0.3357,  0.9288,  7],
 ];
+// Ordinateur (dessin chemin-large.webp, même règle de largeur que css/accueil.css) : mêmes hauteurs, paliers aux deux bords.
+const MARCHES_LARGES = [
+  [0.2253,  0.1421,  1], [0.3626,  0.1763], [0.5,  0.2076], [0.6373,  0.2389],
+  [0.7747,  0.2732,  2], [0.6373,  0.3075], [0.5,  0.3388], [0.3626,  0.3701],
+  [0.2253,  0.4043,  3], [0.3626,  0.4386], [0.5,  0.4699], [0.6373,  0.5012],
+  [0.7747,  0.5354,  4], [0.6373,  0.5697], [0.5,  0.601], [0.3626,  0.6323],
+  [0.2253,  0.6666,  5], [0.3626,  0.7008], [0.5,  0.7321], [0.6373,  0.7634],
+  [0.7747,  0.7977,  6], [0.6373,  0.832], [0.5,  0.8633], [0.3626,  0.8946],
+  [0.2253,  0.9288,  7],
+];
+const LARGE = typeof matchMedia === 'function' ? matchMedia('(min-width: 1180px)') : { matches: false };
+const lesMarches = () => (LARGE.matches ? MARCHES_LARGES : MARCHES);
 const PALIERS = MARCHES.map((m, i) => (m[2] ? i : -1)).filter((i) => i >= 0);
 // pour chaque scène : images d'arrivée, images du clin d'œil, attente entre deux clins d'œil (ms)
 const SCENES = [[24, 0, Infinity], [28, 18, 1500], [28, 0, Infinity], [34, 14, 1800], [28, 22, 1500], [22, 18, 1700], [34, 24, 0]];
@@ -105,12 +117,13 @@ function demarrer(carte) {
     const r = carte.getBoundingClientRect();
     if (r.bottom < -200 || !r.height) return;   // chemin passé : plus rien à animer
     const y = (innerHeight * 0.6 - r.top) / r.height;
+    const M = lesMarches();
     let but = 0;
-    MARCHES.forEach((m, i) => { if (m[1] <= y) but = i; });
+    M.forEach((m, i) => { if (m[1] <= y) but = i; });
     if (scrollY < 40) but = 0;
     const reste = but - position, pas = ecart / 1000 * Math.max(3.6, Math.abs(reste) * 2.2);
     position = calme || Math.abs(reste) <= pas ? but : position + Math.sign(reste) * pas;
-    const i = Math.floor(position), f = position - i, a = MARCHES[i], b = MARCHES[Math.min(i + 1, derniere)], e = f * f * (3 - 2 * f);
+    const i = Math.floor(position), f = position - i, a = M[i], b = M[Math.min(i + 1, derniere)], e = f * f * (3 - 2 * f);
     const px = (a[0] + (b[0] - a[0]) * e) * r.width, py = (a[1] + (b[1] - a[1]) * e) * r.height;
     let saut = Math.sin(Math.PI * f) * r.width * 0.06;
     if (position === derniere && !calme) {
@@ -135,7 +148,7 @@ function demarrer(carte) {
   $('#descendre').addEventListener('click', (e) => {
     e.preventDefault();
     const r = carte.getBoundingClientRect();
-    scrollTo({ top: scrollY + r.top + MARCHES[PALIERS[1]][1] * r.height - innerHeight * 0.58, behavior: calme ? 'auto' : 'smooth' });
+    scrollTo({ top: scrollY + r.top + lesMarches()[PALIERS[1]][1] * r.height - innerHeight * 0.58, behavior: calme ? 'auto' : 'smooth' });
   });
 }
 

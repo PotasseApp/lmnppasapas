@@ -13,14 +13,14 @@
 .a-accueil .s-entete .s-entete-actions { margin-right: 0; flex-wrap: wrap; }
 
 /* ---- le chemin */
-.a-route { position: relative; overflow-x: clip; padding-top: 96px; }
+.a-route { position: relative; overflow-x: clip; }
 .a-carte { position: relative; width: min(860px, calc(100vw - 500px)); margin: 0 auto 24px; }
-.a-dessin { display: block; width: 100%; height: auto; }
+.a-carte picture, .a-dessin { display: block; width: 100%; height: auto; }
 .a-palier { position: absolute; width: 44.211%; aspect-ratio: 551 / 632; }
 .a-pion { position: absolute; left: 0; top: 0; width: 5.7%; height: auto; z-index: 3; pointer-events: none; transform: translate(560%, 480%); }
 .a-ombre { position: absolute; left: 0; top: 0; width: 4.4%; aspect-ratio: 2; border-radius: 50%; background: rgba(6, 40, 44, .36); filter: blur(3px); z-index: 2; }
 html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
-.a-intro { position: absolute; z-index: 4; left: calc(50% - min(430px, 50vw - 250px) + min(860px, 100vw - 500px) * .49); top: 18px; width: calc(min(860px, 100vw - 500px) * .51 + 230px); display: grid; gap: 16px; }
+.a-intro { position: relative; z-index: 4; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; display: grid; gap: 16px; }
 .a-intro #t-heros { margin: 0; color: #fff; font-size: clamp(31px, 3.5vw, 48px); line-height: 1.08; text-wrap: balance; top: 0; }
 .a-intro p { margin: 0; color: var(--brume); font-size: 18px; max-width: 31em; }
 .a-intro .s-arguments { gap: 10px; }
@@ -101,9 +101,50 @@ html:not(.a-anime) .a-pion, html:not(.a-anime) .a-ombre { visibility: hidden; }
 .a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
 .a-dlg .s-carte-tete { padding-right: 48px; }
 
-@media (min-width: 1180px) and (max-width: 1339px) { .a-route { padding-top: 190px; } }
+/* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers aux deux bords) */
+@media (min-width: 1180px) {
+  .a-intro { max-width: 1440px; padding: 8px 32px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; align-items: start; }
+  .a-intro #t-heros, .a-intro > p { grid-column: 1; }
+  .a-intro .s-arguments { grid-column: 2; grid-row: 1 / span 2; }
+  .a-intro .a-actions { grid-column: 1 / -1; justify-self: end; }
+  .a-suite { display: none; }
+  .a-carte { width: min(1440px, calc(100vw - 64px)); }
+  .a-palier { width: 29.704%; }
+  .a-pion { width: 3.829%; }
+  .a-ombre { width: 2.955%; }
+  .a-halte { width: 34%; }
+  .a-halte.g { right: 2%; }
+  .a-halte.d { left: 2%; }
+  .a-p1 { left: 0.27%; top: 0%; }
+  .a-p2 { left: 70.027%; top: 13.116%; }
+  .a-p3 { left: 0.27%; top: 26.222%; }
+  .a-p4 { left: 70.027%; top: 39.338%; }
+  .a-p5 { left: 0.27%; top: 52.453%; }
+  .a-p6 { left: 70.027%; top: 65.559%; }
+  .a-p7 { left: 0.27%; top: 78.675%; }
+  /* les petites phrases : centrées sous leur marche */
+  .a-carte .a-mot { width: 220px; margin-top: 58px; text-align: center; translate: -50% 0; }
+  .a-m11 { left: 36.26%; right: auto; }
+  .a-m12 { left: 50%; right: auto; }
+  .a-m13 { left: 63.73%; right: auto; }
+  .a-m21 { left: 63.73%; right: auto; }
+  .a-m22 { left: 50%; right: auto; }
+  .a-m23 { left: 36.26%; right: auto; }
+  .a-m31 { left: 36.26%; right: auto; }
+  .a-m32 { left: 50%; right: auto; }
+  .a-m33 { left: 63.73%; right: auto; }
+  .a-m41 { left: 63.73%; right: auto; }
+  .a-m42 { left: 50%; right: auto; }
+  .a-m43 { left: 36.26%; right: auto; }
+  .a-m51 { left: 36.26%; right: auto; }
+  .a-m52 { left: 50%; right: auto; }
+  .a-m53 { left: 63.73%; right: auto; }
+  .a-m61 { left: 63.73%; right: auto; }
+  .a-m62 { left: 50%; right: auto; }
+  .a-m63 { left: 36.26%; right: auto; }
+}
+
 @media (max-width: 1179px) {
-  .a-intro { position: static; width: auto; max-width: 760px; margin: 0 auto; padding: 12px 24px 20px; }
   .a-route { padding: 0 0 20px; }
   .a-carte { width: min(760px, 100%); }
   .a-halte { transform: translateY(-62%); }

@@ -21,6 +21,7 @@ const FICHIERS = [
   './css/accueil.css',
   './js/chemin.js',
   './img/accueil/chemin.webp',
+  './img/accueil/chemin-large.webp',
   './img/accueil/pion.webp',
   './js/site.js',
   './js/simulateur.js',
