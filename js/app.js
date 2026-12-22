@@ -370,7 +370,7 @@ function blocDeblocage(produit = 'declaration') {
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
   const texte = declaration
     ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.`
-    : `Préparer une quittance et enregistrer son PDF reste gratuit. Pour ${prix} €, l'option ajoute la liste des loyers à confirmer, l'envoi au locataire et le suivi des envois, pour toute l'année ${esc(d.annee)}.`;
+    : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
   const suite = !acces.reference
     ? (acces.raison ? '' : '<p>Le code est lié à votre SIRET : indiquez-le d\'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l\'étape 1</button></p>')
     : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>'

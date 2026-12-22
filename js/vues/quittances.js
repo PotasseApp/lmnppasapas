@@ -135,6 +135,10 @@ function apercuHtml(d, s) {
   ${relecture(d, s).notes.map((n) => `<p class="aide q-note">${esc(n)}</p>`).join('')}`;
 }
 
+// Option payante : sans elle, aucun accès aux quittances (ni préparation, ni PDF, ni envoi), même par un bouton resté à l'écran.
+const accessible = (ctx) => !ctx.acces || ctx.acces.quittances === true;
+const reserver = (actions) => Object.fromEntries(Object.entries(actions).map(([nom, f]) => [nom, (b, ctx, e) => (accessible(ctx) ? f(b, ctx, e) : ctx.rendre())]));
+
 const trouver = (b, ctx) => (ctx.dossier.quittances || []).find((x) => x.id === b.dataset.q);
 /** Après la validation, la page montre la carte d'envoi (et les lecteurs d'écran l'annoncent). */
 function montrerEnvoi() { setTimeout(() => { const t = document.getElementById('t-envoi'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true }); } }, 0); }
@@ -150,11 +154,16 @@ export default {
 
   rendre(ctx) {
     const d = ctx.dossier;
+    if (!accessible(ctx)) {
+      etat.saisie = null; etat.apercu = false; etat.envoi = ''; etat.message = null; etat.erreurs = [];
+      const n = (d.quittances || []).length;
+      return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis envoyez-la.")
+        + `<div class="m-quittances">${ctx.blocDeblocage('quittances')}${n ? `<div class="etat a_revoir" role="note"><span>${pl(n, 'quittance déjà validée reste', 'quittances déjà validées restent')} dans votre dossier. Vous y aurez de nouveau accès avec l'option.</span></div>` : ''}</div>`;
+    }
     const manque = manquants(d);
     const s = etat.saisie || (etat.saisie = saisieParDefaut(d));
     const qs = (d.quittances || []).filter((q) => q.mois.startsWith(String(d.annee)));
-    const option = !ctx.acces || ctx.acces.quittances;   // sans l'option : préparer, valider et enregistrer le PDF
-    const aEnvoyer = option && etat.envoi && qs.find((q) => q.id === etat.envoi);
+    const aEnvoyer = etat.envoi && qs.find((q) => q.id === etat.envoi);
     const optionsMois = Array.from({ length: 12 }, (_, i) => `${d.annee}-${String(i + 1).padStart(2, '0')}`)
       .map((m) => `<option value="${m}" ${m === s.mois ? 'selected' : ''}>${esc(nomMois(m))}${qs.some((q) => q.mois === m) ? ' (déjà émise)' : ''}</option>`).join('');
 
@@ -165,8 +174,7 @@ export default {
       ${etat.message ? `<div class="etat ${etat.message.ok ? 'pret' : 'a_revoir'}" role="status"><span>${esc(etat.message.texte)}</span></div>` : ''}
 
       ${aEnvoyer ? carteEnvoi(d, aEnvoyer) : ''}
-      ${option ? '' : ctx.blocDeblocage('quittances')}
-      ${etat.apercu || aEnvoyer || !option ? '' : carteLoyers(loyersSansQuittance(d, aujourdhui()), manque.length > 0, moisAvantLeBail(d))}
+      ${etat.apercu || aEnvoyer ? '' : carteLoyers(loyersSansQuittance(d, aujourdhui()), manque.length > 0, moisAvantLeBail(d))}
 
       ${aEnvoyer ? '' : `<section class="carte"><div class="carte-tete"><h2>${etat.apercu ? 'Vérifiez la quittance' : 'Nouvelle quittance'}</h2></div><div class="carte-corps">
       ${etat.apercu ? `${apercuHtml(d, s)}
@@ -187,9 +195,9 @@ export default {
 
       <section class="carte"><div class="carte-tete"><h2>Quittances ${esc(String(d.annee))}</h2></div><div class="carte-corps">
       ${qs.length ? `<table class="q-liste"><thead><tr><th scope="col">Mois</th><th scope="col" class="nombre">Montant</th><th scope="col">Payé le</th><th scope="col">Envoyée</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-        ${qs.map((q) => `<tr><td>${esc(nomMois(q.mois))}</td><td class="nombre">${euros(q.loyer + q.charges, 2)}</td><td>${esc(dateFr(q.paiement))}</td><td>${q.envoyee ? `Le ${esc(dateFr(q.envoyee))}` : (option ? 'À envoyer' : '—')}</td>
+        ${qs.map((q) => `<tr><td>${esc(nomMois(q.mois))}</td><td class="nombre">${euros(q.loyer + q.charges, 2)}</td><td>${esc(dateFr(q.paiement))}</td><td>${q.envoyee ? `Le ${esc(dateFr(q.envoyee))}` : 'À envoyer'}</td>
           <td class="q-boutons"><button type="button" class="bouton petit" data-action="q-pdf" data-q="${esc(q.id)}" aria-label="Télécharger la quittance de ${esc(nomMois(q.mois))}">PDF</button>
-          ${option ? `<button type="button" class="bouton petit" data-action="q-envoyer" data-q="${esc(q.id)}" aria-label="Envoyer la quittance de ${esc(nomMois(q.mois))}">Envoyer</button>` : ''}
+          <button type="button" class="bouton petit" data-action="q-envoyer" data-q="${esc(q.id)}" aria-label="Envoyer la quittance de ${esc(nomMois(q.mois))}">Envoyer</button>
           <button type="button" class="bouton petit q-danger" data-action="q-suppr" data-q="${esc(q.id)}" aria-label="Retirer la quittance de ${esc(nomMois(q.mois))}">Retirer</button></td></tr>`).join('')}
         </tbody></table>` : '<p class="note">Aucune quittance validée pour cette année.</p>'}
       </div></section>
@@ -205,6 +213,7 @@ export default {
 
   onSubmit(form, ctx) {
     if (form.id !== 'form-quittance') return false;
+    if (!accessible(ctx)) { ctx.rendre(); return true; }
     const s = {
       mois: form.elements.mois.value,
       loyer: lireNombre(form.elements.loyer.value),
@@ -228,7 +237,7 @@ export default {
     return true;
   },
 
-  actions: {
+  actions: reserver({
     'q-modifier': (b, ctx) => { etat.apercu = false; ctx.rendre(); },
     'q-valider': async (b, ctx) => {
       const d = ctx.dossier;
@@ -307,5 +316,5 @@ export default {
       etat.message = { ok: true, texte: `Quittance de ${nomMois(q.mois)} retirée de la liste.` };
       ctx.changer();
     },
-  },
+  }),
 };

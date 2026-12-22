@@ -43,7 +43,7 @@ try:
         assert pg.locator('.deblocage').count() == 0, 'toujours ouverte après rechargement'
         # option Quittances, achetée ensuite, ajoutée au même dossier
         pg.goto(U+'#vue-quittances'); pg.wait_for_timeout(300)
-        assert pg.locator('.deblocage').count() == 1 and pg.locator('[data-action=q-recu]').count() == 0; photo(pg, '6-option', full_page=True)
+        assert pg.locator('.deblocage').count() == 1 and pg.locator('[data-action^=q-], #form-quittance').count() == 0; photo(pg, '6-option', full_page=True)
         pg.fill('#licence-code', code); pg.click('#form-licence button'); pg.wait_for_timeout(300); assert 'déjà enregistré' in pg.locator('#licence-message').inner_text()
         with c.expect_page() as pop: pg.click('.deblocage a.plein')
         pay = pop.value; pay.wait_for_load_state(); pay.click('button'); assert 'Total : 12' in pay.inner_text('main')

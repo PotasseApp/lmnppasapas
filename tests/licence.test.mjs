@@ -149,7 +149,7 @@ test('dossier : les codes sont gardés dans le fichier, nettoyés à la lecture,
   for (const c of ['licences', 'licences.0', 'licences.length']) assert.equal(cheminModifiable(c), false);
 });
 
-test('écran Quittances : sans l’option, préparer et enregistrer le PDF restent possibles', async () => {
+test('écran Quittances : sans l’option, aucun accès ; avec elle, tout s’ouvre', async () => {
   const Q = (await import('../js/vues/quittances.js')).default;
   const { dossierVide } = await import('../js/engine.js');
   const d = dossierVide(2026);
@@ -160,9 +160,16 @@ test('écran Quittances : sans l’option, préparer et enregistrer le PDF reste
   const vue = (quittances) => { Q.reinitialiser(); return Q.rendre({ dossier: d, store: { destinataire: {} }, acces: { quittances }, blocDeblocage: (p) => `<!-- bloc ${p} -->` }); };
   const ferme = vue(false), ouvert = vue(true);
   assert.match(ferme, /bloc quittances/);
-  assert.match(ferme, /form-quittance/);
-  assert.match(ferme, /data-action="q-pdf"/);
-  assert.doesNotMatch(ferme, /q-recu|data-action="q-envoyer"/);
+  assert.doesNotMatch(ferme, /form-quittance|data-action=|EXEMPLE|Alex|650/, 'ni bouton, ni donnée');
+  assert.match(ferme, /1 quittance déjà validée reste dans votre dossier/);
+  // Un bouton resté à l'écran, ou un formulaire envoyé par script, ne fait rien de plus que réafficher la page.
+  const avant = JSON.stringify(d);
+  let rendus = 0;
+  const ctx = { dossier: d, store: { destinataire: {} }, acces: { quittances: false }, rendre: () => { rendus++; }, changer: () => assert.fail('rien à changer'), toast: () => assert.fail('rien à dire') };
+  for (const f of Object.values(Q.actions)) await f({ dataset: { q: 'q', mois: '2026-01' } }, ctx);
+  assert.equal(Q.onSubmit({ id: 'form-quittance' }, ctx), true);
+  assert.equal(rendus, Object.keys(Q.actions).length + 1);
+  assert.equal(JSON.stringify(d), avant);
   assert.doesNotMatch(ouvert, /bloc quittances/);
   assert.match(ouvert, /q-recu/);
   assert.match(ouvert, /data-action="q-envoyer"/);
