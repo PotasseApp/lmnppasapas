@@ -10,7 +10,7 @@ $ids = array_keys(array_filter(commandes(), fn($c) => !empty($c['code']) && $c['
 if ($mode === '--essai') { echo count($ids) . " code(s) à refaire.\n"; exit; }
 if ($mode !== '--envoyer') { fwrite(STDERR, "Usage : php reemettre.php --essai | --envoyer\n"); exit(1); }
 avec_fichier('commandes.json', function (array $l) use ($ids) {
-    foreach ($ids as $id) { $l[$id]['code'] = fabriquer_code($l[$id]['reference'], $l[$id]['annee'], produits_de($l[$id])); $l[$id]['mail_le'] = null; }
+    foreach ($ids as $id) { $l[$id]['code'] = fabriquer_code($l[$id]['reference'], $l[$id]['annee'], produits_de($l[$id])); $l[$id]['mail_le'] = $l[$id]['mail_res'] = null; }
     return $l;
 });
 foreach ($ids as $id) { envoyer_code((string)$id); usleep(300000); }

@@ -65,7 +65,7 @@ if ($envoi) {
     }
     if ($erreur === '' && !$autre) {
         // Un autre panier, avec un produit en commun, attend déjà son paiement : les deux pourraient être payés.
-        foreach (commandes() as $x) if ($meme($x) && $x['etat'] === 'attente' && !empty($x['url']) && strtotime($x['cree_le']) > time() - 1800 && array_intersect(produits_de($x), $produits) && (produits_de($x) !== $produits || $x['centimes'] !== total($produits))) {
+        foreach (commandes() as $x) if ($meme($x) && $x['etat'] === 'attente' && empty($x['renonce_le']) && !empty($x['url']) && strtotime($x['cree_le']) > time() - 1800 && array_intersect(produits_de($x), $produits) && (produits_de($x) !== $produits || $x['centimes'] !== total($produits))) {
             $erreur = 'Vous avez déjà ouvert un paiement de ' . euros($x['centimes']) . ' (' . noms_produits(produits_de($x)) . '). Ne payez pas les deux : fermez l\'ancienne page de paiement, puis validez ce nouveau total.';
             $autre = true;
             break;
@@ -76,7 +76,7 @@ if ($envoi) {
         $id = bin2hex(random_bytes(16));
         $existante = null;
         avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $produits, $meme, &$existante) {
-            foreach ($l as $k => $x) if ($meme($x) && produits_de($x) === $produits && $x['centimes'] === total($produits) && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
+            foreach ($l as $k => $x) if ($meme($x) && empty($x['renonce_le']) && produits_de($x) === $produits && $x['centimes'] === total($produits) && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
                 if (empty($x['url']) && strtotime($x['cree_le']) < time() - 60) { unset($l[$k]); continue; }   // création interrompue : on reprend
                 $existante = (string)$k;
                 return $l;

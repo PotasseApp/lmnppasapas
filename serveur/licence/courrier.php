@@ -61,6 +61,10 @@ function composer_mail(string $a, string $sujet, string $texte, string $html = '
         . 'Subject: ' . mb_encode_mimeheader(preg_replace('/[\r\n]+/', ' ', $sujet), 'UTF-8', 'Q', "\r\n", 9) . "\r\nMIME-Version: 1.0\r\nX-Auto-Response-Suppress: All\r\n" . $corps;
 }
 
+/** La messagerie refuse cette adresse pour de bon (réponse 5xx) : inutile de réessayer. */
+final class AdresseRefusee extends RuntimeException {}
+function adresse_refusee(?bool $v = null): bool { static $r = false; if ($v !== null) $r = $v; return $r; }
+
 /** Envoi par une boîte du domaine : connexion chiffrée, certificat vérifié, identifiant et mot de passe. Lève une erreur sinon. */
 function envoyer_smtp(array $s, string $a, string $message): void {
     $c = config();
@@ -70,10 +74,11 @@ function envoyer_smtp(array $s, string $a, string $message): void {
     $f = @stream_socket_client(($clair ? 'tcp' : 'ssl') . "://{$s['hote']}:{$s['port']}", $n, $err, 15, STREAM_CLIENT_CONNECT, $ctx);
     if (!$f) throw new RuntimeException("messagerie injoignable ($n)");
     stream_set_timeout($f, 20);
-    $dire = function (?string $ligne, int $attendu) use ($f): void {
+    $dire = function (?string $ligne, int $attendu, bool $adresse = false) use ($f): void {
         if ($ligne !== null && fwrite($f, $ligne . "\r\n") === false) throw new RuntimeException('messagerie : connexion coupée');
         do { $r = fgets($f, 2048); } while ($r !== false && ($r[3] ?? '') === '-');
         // Le message d'erreur ne reprend jamais la ligne envoyée : elle peut contenir le mot de passe.
+        if ($adresse && $r !== false && $r[0] === '5') throw new AdresseRefusee('messagerie : adresse refusée, réponse ' . substr($r, 0, 3));
         if ($r === false || (int)substr($r, 0, 3) !== $attendu) throw new RuntimeException('messagerie : réponse ' . ($r === false ? 'absente' : substr($r, 0, 3)) . " au lieu de $attendu");
     };
     try {
@@ -83,7 +88,7 @@ function envoyer_smtp(array $s, string $a, string $message): void {
         $dire(base64_encode((string)$s['utilisateur']), 334);
         $dire(base64_encode((string)$s['mot_de_passe']), 235);
         $dire('MAIL FROM:<' . $c['expediteur'] . '>', 250);
-        $dire('RCPT TO:<' . $a . '>', 250);
+        $dire('RCPT TO:<' . $a . '>', 250, true);
         $dire('DATA', 354);
         $lignes = preg_replace('/^\./m', '..', $message);
         for ($i = 0, $t = strlen($lignes); $i < $t; $i += $k) if (!($k = fwrite($f, substr($lignes, $i, 65536)))) throw new RuntimeException('messagerie : envoi interrompu');
@@ -96,6 +101,7 @@ function envoyer_smtp(array $s, string $a, string $message): void {
 function envoyer_mail(string $a, string $sujet, string $texte, string $html = '', array $pieces = []): bool {
     if (!mail_valide($a)) return false;
     $c = config();
+    adresse_refusee(false);
     try {
         $m = composer_mail($a, $sujet, $texte, $html, $pieces);
         if ($c['mode'] === ESSAI && !empty($c['mails_dans_un_dossier'])) {
@@ -106,7 +112,7 @@ function envoyer_mail(string $a, string $sujet, string $texte, string $html = ''
         }
         envoyer_smtp($c['smtp'], $a, $m);
         return true;
-    } catch (Throwable $x) { error_log('licence : mail non parti : ' . $x->getMessage()); return false; }
+    } catch (Throwable $x) { adresse_refusee($x instanceof AdresseRefusee); error_log('licence : mail non parti : ' . $x->getMessage()); return false; }
 }
 function envoyer_blocs(string $a, string $sujet, array $blocs, array $pieces = []): bool {
     return envoyer_mail($a, $sujet, mail_texte($blocs), mail_html($sujet, $blocs), $pieces);

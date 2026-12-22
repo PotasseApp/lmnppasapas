@@ -10,7 +10,8 @@ $c = config();
 $envoi = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $s = $envoi ? $_POST : $_GET;
 $propre = fn(string $x) => trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[\p{C}<>]/u', ' ', $x)));
-$nom = $propre(parametre($s, 'nom', 700));
+// Un point suivi d'une lettre ferait un lien dans le mail (« site.fr ») : une espace l'en empêche, sans refuser « J.Dupont ».
+$nom = (string)preg_replace('/\.(?=\p{L})/u', '. ', $propre(parametre($s, 'nom', 700)));
 $mail = trim(parametre($s, 'mail', 254));
 $ref = $propre(parametre($s, 'ref', 60));
 $produits = lire_produits($s['p'] ?? '');
@@ -19,8 +20,8 @@ $champs = '<input type="hidden" name="nom" value="' . e($nom) . '"><input type="
 $erreur = '';
 if ($envoi) {
     if (!origine_ok()) { http_response_code(403); page('Demande refusée', '<p>Rechargez la page et réessayez.</p>'); }
-    // Le nom et la référence sont repris dans un mail : ni adresse de site, ni message glissé dedans.
-    if (mb_strlen($nom) < 2 || mb_strlen($nom) > 160 || !preg_match("/^[\p{L}\p{M} .,'’()-]+$/u", $nom) || preg_match('/[\p{L}-]{2,}\.[\p{L}]{2,}/u', $nom)) $erreur = 'Indiquez seulement votre nom et votre prénom.';
+    // Le nom et la référence sont repris dans un mail : ni adresse de site, ni chiffre.
+    if (mb_strlen($nom) < 2 || mb_strlen($nom) > 160 || !preg_match("~^[\p{L}\p{M} .,'’()&/-]+$~u", $nom) || str_contains($nom, '//')) $erreur = 'Indiquez seulement votre nom et votre prénom.';
     elseif (!preg_match('/^[A-Za-z0-9 #:-]*$/', $ref)) $erreur = 'La référence contient seulement des lettres et des chiffres. Laissez vide si vous ne l\'avez pas.';
     elseif (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que part l\'accusé de réception.';
     elseif (!$produits) $erreur = 'Cochez ce que vous voulez annuler.';

@@ -402,7 +402,9 @@ test('rétractation en ligne : relecture, accusé daté, vendeur prévenu, rien 
   assert.equal((await post('/renoncer.php', { ...champs, etape: 'confirmer' }, { Origin: 'https://ailleurs.example' })).status, 403);
   const piege = await (await post('/renoncer.php', { ...champs, nom: '<img src=x onerror=alert(1)>\r\nBcc: a@b.fr', etape: 'relire' })).text();
   assert.doesNotMatch(piege, /<img/); assert.doesNotMatch(piege, /\nBcc/);
-  for (const nom of ['Payez sur https://pirate.example/x', 'allez sur pirate.example', 'www.pirate.fr', '4 rue']) assert.match(await (await post('/renoncer.php', { ...champs, nom, etape: 'confirmer' })).text(), /seulement votre nom/, nom);
+  for (const nom of ['allez sur pirate.example', 'www.pirate.fr/x', 't.co']) assert.doesNotMatch(await (await post('/renoncer.php', { ...champs, nom, etape: 'relire' })).text(), /pirate\.\w|>t\.co/, 'pas de lien fabriqué');
+  for (const nom of ['Jean.Dupont', 'J.P. Martin/Durand', 'Dupont & Fils', "Léa D’Été-N'Diaye"]) assert.match(await (await post('/renoncer.php', { ...champs, nom, etape: 'relire' })).text(), /Confirmer la rétractation/, nom);
+  for (const nom of ['Payez sur https://pirate.example/x', '4 rue', 'a//b']) assert.match(await (await post('/renoncer.php', { ...champs, nom, etape: 'confirmer' })).text(), /seulement votre nom/, nom);
   assert.match(await (await post('/renoncer.php', { ...champs, nom: 'É'.repeat(150), etape: 'relire' })).text(), /Confirmer la rétractation/);
   // La même demande renvoyée garde son numéro ; une avalanche ne coupe que la connexion qui la lance.
   sansLimites();
@@ -478,6 +480,35 @@ test('renoncé avant le code : pas de code délivré ; clé illisible : annuler 
   etatPaiement(z.p, { etat: 'paye' }); await notifier(z.p); etatPaiement(z.p, { etat: 'rembourse' }); await notifier(z.p); await notifier(z.p);
   assert.equal(commandes()[z.id].annules.length, 1);
   assert.equal(mails().filter((t) => t.startsWith('À : total@exemple.fr') && t.includes('Votre remboursement')).length, 1);
+});
+
+test('service coupé au milieu d’un envoi, ou longue panne : tout part ensuite, une seule fois', o, async () => {
+  sansLimites(); cli('rattrapage.php'); sansLimites();
+  const R = path.join(T, 'donnees/retractations.json'), C = path.join(T, 'donnees/commandes.json'), d = path.join(T, 'donnees/mails');
+  const changer = (f, k, x) => { const l = JSON.parse(fs.readFileSync(f)); Object.assign(l[k], x); fs.writeFileSync(f, JSON.stringify(l)); };
+  const de = (a, x) => mails().filter((t) => t.startsWith(`À : ${a}`) && t.includes(x)).length;
+  const panne = async (fn) => { fs.renameSync(d, d + '-ok'); fs.writeFileSync(d, ''); try { return await fn(); } finally { fs.rmSync(d); fs.renameSync(d + '-ok', d); } };
+  await post('/renoncer.php', { nom: 'Alex Coupe', mail: 'coupure@exemple.fr', p: 'declaration', etape: 'confirmer' });
+  const no = Object.entries(JSON.parse(fs.readFileSync(R))).find(([, x]) => x.mail === 'coupure@exemple.fr')[0];
+  const ilya = (min) => new Date(Date.now() - min * 6e4).toISOString();
+  changer(R, no, { accuse_le: null, accuse_res: ilya(2) }); cli('rattrapage.php'); assert.equal(de('coupure@exemple.fr', 'Accusé'), 1, 'envoi peut-être en cours : on attend');
+  changer(R, no, { accuse_res: ilya(20) }); cli('rattrapage.php'); cli('rattrapage.php'); assert.equal(de('coupure@exemple.fr', 'Accusé'), 2);
+  await panne(async () => { await post('/renoncer.php', { nom: 'Alex Long', mail: 'longue@exemple.fr', p: 'declaration', etape: 'confirmer' }); for (let i = 0; i < 12; i++) { sansLimites(); cli('rattrapage.php'); } });
+  sansLimites(); cli('rattrapage.php'); assert.equal(de('longue@exemple.fr', 'Accusé'), 1, 'jamais abandonné pour une panne');
+  // Remboursée avant que le mail du code soit parti : le code mort n'est pas envoyé, le remboursement est annoncé.
+  const z = await commander('mort@exemple.fr', 2014);
+  await panne(async () => { etatPaiement(z.p, { etat: 'paye' }); await notifier(z.p); etatPaiement(z.p, { etat: 'rembourse' }); await notifier(z.p); });
+  assert.ok(commandes()[z.id].code);
+  assert.match(cli('annuler.php', [z.id]).stdout, /Acheteur prévenu/); cli('rattrapage.php');
+  assert.equal(de('mort@exemple.fr', 'LMNP1.'), 0); assert.equal(de('mort@exemple.fr', 'Nous avons remboursé'), 1);
+  // Renoncer, puis changer d'avis : une nouvelle commande, pas l'ancienne.
+  const v = await commander('avis@exemple.fr', 2014);
+  await post('/renoncer.php', { nom: 'Alex Avis', mail: 'avis@exemple.fr', ref: commandes()[v.id].numero, p: 'declaration', etape: 'confirmer' });
+  assert.ok(commandes()[v.id].renonce_le);
+  const w = await commander('avis@exemple.fr', 2014); assert.notEqual(w.p, v.p);
+  etatPaiement(w.p, { etat: 'paye' }); await notifier(w.p);
+  const servie = Object.values(commandes()).find((x) => x.paiement === w.p); assert.match(servie.code, /^LMNP1/);
+  assert.ok(fs.existsSync(C));
 });
 
 test('mail de confirmation : code, reçu, accord, lien de rétractation, conditions acceptées jointes', o, async () => {

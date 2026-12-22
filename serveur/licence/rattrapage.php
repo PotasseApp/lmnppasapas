@@ -9,6 +9,7 @@ $n = ['relues' => 0, 'servies' => 0, 'erreurs' => 0, 'effacees' => 0];
 foreach (commandes() as $id => $c) {
     $id = (string)$id;
     try {
+        if (!empty($c['remb_produits']) && empty($c['remb_le'])) envoyer_remboursement($id);
         if (!empty($c['code'])) { if (empty($c['mail_le'])) envoyer_code($id); continue; }
         if (!in_array($c['etat'], ['attente', 'refuse'], true)) continue;
         $age = time() - strtotime($c['cree_le']);

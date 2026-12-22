@@ -4,11 +4,14 @@
 declare(strict_types=1);
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'retractations.php') { http_response_code(404); exit; }
 
-const ESSAIS_MAX = 10;
+const REFUS_MAX = 3;   // refus définitifs de l'adresse ; une messagerie en panne, elle, est réessayée sans limite
 function retractations(): array { return avec_fichier('retractations.json', fn(array $l) => $l); }
 function date_exacte(string $iso): string { return date('d/m/Y \à H:i:s', strtotime($iso)) . ' (heure de Paris)'; }
 /** Une même boîte sous plusieurs écritures (nom+1@, nom+2@) compte pour une seule. */
-function cle_boite(string $mail): string { return (string)preg_replace('/\+[^@]*@/', '@', strtolower($mail)); }
+function cle_boite(string $mail): string {
+    [$n, $d] = explode('@', (string)preg_replace('/\+[^@]*@/', '@', strtolower($mail)), 2) + ['', ''];
+    return (in_array($d, ['gmail.com', 'googlemail.com'], true) ? str_replace('.', '', $n) : $n) . '@' . $d;
+}
 
 function jour_ferie(DateTimeImmutable $d): bool {
     if (in_array($d->format('d/m'), ['01/01', '01/05', '08/05', '14/07', '15/08', '01/11', '11/11', '25/12'], true)) return true;
@@ -28,14 +31,14 @@ function dernier_jour(string $iso): DateTimeImmutable {
     return $d;
 }
 
-/** Enregistre la demande et renvoie [numéro, demande]. La même demande envoyée deux fois le même jour garde son numéro et son heure. */
+/** Enregistre la demande et renvoie [numéro, demande]. La même demande renvoyée dans les dix minutes garde son numéro et son heure. */
 function enregistrer_retractation(string $nom, string $mail, string $ref, array $produits): array {
     $no = '';
     $l = avec_fichier('retractations.json', function (array $l) use ($nom, $mail, $ref, $produits, &$no) {
-        foreach ($l as $k => $r) if ([$r['nom'], $r['mail'], $r['ref'], $r['produits']] === [$nom, $mail, $ref, $produits] && strtotime($r['le']) > time() - 86400) { $no = (string)$k; return $l; }
+        foreach ($l as $k => $r) if ([$r['nom'], $r['mail'], $r['ref'], $r['produits']] === [$nom, $mail, $ref, $produits] && strtotime($r['le']) > time() - 600) { $no = (string)$k; return $l; }
         do $no = strtoupper(bin2hex(random_bytes(4))); while (isset($l[$no]));
         // Clé en texte : un numéro fait de chiffres seulement deviendrait un nombre.
-        $l[$no = 'R' . $no] = ['le' => date('c'), 'nom' => $nom, 'mail' => $mail, 'ref' => $ref, 'produits' => $produits, 'accuse_le' => null, 'essais' => 0, 'vendeur_le' => null];
+        $l[$no = 'R' . $no] = ['le' => date('c'), 'nom' => $nom, 'mail' => $mail, 'ref' => $ref, 'produits' => $produits, 'accuse_le' => null, 'refus' => 0, 'vendeur_le' => null];
         return $l;
     });
     // Achat pas encore servi, désigné par sa référence ou son numéro : il ne donnera pas de code.
@@ -47,17 +50,16 @@ function enregistrer_retractation(string $nom, string $mail, string $ref, array 
     return [$no, $l[$no]];
 }
 
-/** Accusés dus à une adresse, dans un seul mail : contenu, date et heure de chaque demande. */
+/** Accusés dus à une adresse, dans un seul mail : contenu, date et heure de chaque demande. Vrai si plus aucun n'est en attente. */
 function envoyer_accuses(string $mail): bool {
     $c = config();
-    if (!array_filter(retractations(), fn($r) => $r['mail'] === $mail && empty($r['accuse_le']) && $r['essais'] < ESSAIS_MAX)) return true;
+    $du = fn(array $r) => $r['mail'] === $mail && $r['refus'] < REFUS_MAX && mail_du($r, 'accuse');
+    $tous = fn() => !array_filter(retractations(), fn($r) => $r['mail'] === $mail && empty($r['accuse_le']));
+    if (!array_filter(retractations(), $du)) return $tous();
     if (!limite_ok('accuse', 3, cle_boite($mail)) || !limite_ok('accuse-total', 100, 'tous')) return false;   // partira au prochain passage
     $dus = [];
-    avec_fichier('retractations.json', function (array $l) use ($mail, &$dus) {
-        foreach ($l as $no => $r) if ($r['mail'] === $mail && empty($r['accuse_le']) && $r['essais'] < ESSAIS_MAX) { $dus[$no] = $r; $l[$no]['accuse_le'] = date('c'); $l[$no]['essais']++; }
-        return $l;
-    });
-    if (!$dus) return true;
+    avec_fichier('retractations.json', function (array $l) use ($du, &$dus) { foreach ($l as $no => $r) if ($du($r)) { $dus[$no] = $r; $l[$no] = mail_reserve($r, 'accuse'); } return $l; });
+    if (!$dus) return $tous();
     $b = [['p', 'Bonjour ' . reset($dus)['nom'] . ',']];
     foreach ($dus as $no => $r) {
         $b[] = ['p', 'Nous avons bien reçu votre rétractation le ' . date_exacte($r['le']) . '.'];
@@ -66,20 +68,25 @@ function envoyer_accuses(string $mail): bool {
     $b[] = ['p', 'Si le remboursement est dû, il est fait au plus tard 14 jours après cette date, avec le moyen de paiement utilisé pour l\'achat. Le code correspondant est alors annulé.'];
     $b[] = ['p', 'Votre fichier et vos chiffres restent sur votre ordinateur.'];
     $b[] = ['petit', "Gardez ce mail : c'est votre preuve.\nVous n'avez rien demandé ? Ignorez-le : aucun code n'est annulé sans vérification de notre part." . (trim((string)$c['vendeur']) !== '' ? "\nVendeur : {$c['vendeur']}" : '')];
-    if (envoyer_blocs($mail, 'Accusé de réception de votre rétractation', $b)) return true;
+    $ok = envoyer_blocs($mail, 'Accusé de réception de votre rétractation', $b);
+    $refus = !$ok && adresse_refusee();
     $abandon = [];
-    avec_fichier('retractations.json', function (array $l) use ($dus, &$abandon) { foreach ($dus as $no => $_) if (isset($l[$no])) { $l[$no]['accuse_le'] = null; if ($l[$no]['essais'] >= ESSAIS_MAX) $abandon[] = $no; } return $l; });
-    foreach ($abandon as $no) alerter("accuse-$no", "L'accusé de réception de la rétractation $no n'a pas pu partir après " . ESSAIS_MAX . ' essais. Voir retractations.json et répondre autrement.');
-    return false;
+    avec_fichier('retractations.json', function (array $l) use ($dus, $ok, $refus, &$abandon) {
+        foreach ($dus as $no => $_) if (isset($l[$no])) { $l[$no] = mail_fini($l[$no], 'accuse', $ok); if ($refus && ++$l[$no]['refus'] >= REFUS_MAX) $abandon[] = $no; }
+        return $l;
+    });
+    foreach ($abandon as $no) alerter("accuse-$no", "L'accusé de réception de la rétractation $no est refusé par la messagerie du client (adresse inexistante ?). Voir retractations.json et répondre autrement.");
+    return $ok;
 }
 
 /** Tout ce qui attend le vendeur part dans un seul mail, au plus 6 fois par heure. Rejoué tant qu'il n'est pas parti. */
 function prevenir_vendeur(): bool {
     $a = (string)(config()['alerte'] ?? '');
-    if (!mail_valide($a) || !array_filter(retractations(), fn($r) => empty($r['vendeur_le']))) return true;
+    if (!mail_valide($a) || !array_filter(retractations(), fn($r) => mail_du($r, 'vendeur'))) return true;
     if (!limite_ok('vendeur', 6, 'tous')) return false;
     $dues = [];
-    avec_fichier('retractations.json', function (array $l) use (&$dues) { foreach ($l as $no => $r) if (empty($r['vendeur_le'])) { $dues[$no] = $r; $l[$no]['vendeur_le'] = date('c'); } return $l; });
+    avec_fichier('retractations.json', function (array $l) use (&$dues) { foreach ($l as $no => $r) if (mail_du($r, 'vendeur')) { $dues[$no] = $r; $l[$no] = mail_reserve($r, 'vendeur'); } return $l; });
+    if (!$dues) return true;
     $t = '';
     foreach ($dues as $no => $r) {
         $t .= "Rétractation $no, reçue le " . date_exacte($r['le']) . "\nNom : {$r['nom']}\nMail : {$r['mail']}\nRéférence donnée : " . ($r['ref'] ?: 'aucune') . "\nRenonce à : " . noms_produits($r['produits']) . "\n";
@@ -97,7 +104,7 @@ function prevenir_vendeur(): bool {
         }
         $t .= 'Achats de cette adresse :' . ($achats ?: " aucun trouvé. Répondre à la personne.\n") . "\n";
     }
-    if (envoyer_mail($a, count($dues) > 1 ? count($dues) . ' rétractations à traiter' : 'Rétractation à traiter', $t . "Un remboursement dû se fait sous 14 jours après la demande.\n")) return true;
-    avec_fichier('retractations.json', function (array $l) use ($dues) { foreach ($dues as $no => $_) if (isset($l[$no])) $l[$no]['vendeur_le'] = null; return $l; });
-    return false;
+    $ok = envoyer_mail($a, count($dues) > 1 ? count($dues) . ' rétractations à traiter' : 'Rétractation à traiter', $t . "Un remboursement dû se fait sous 14 jours après la demande.\n");
+    avec_fichier('retractations.json', function (array $l) use ($dues, $ok) { foreach ($dues as $no => $_) if (isset($l[$no])) $l[$no] = mail_fini($l[$no], 'vendeur', $ok); return $l; });
+    return $ok;
 }

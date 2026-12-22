@@ -313,11 +313,25 @@ function id_du_code(string $code): string {
     if (!is_string($i) || !preg_match('/^[a-f0-9]{12}$/', $i)) throw new RuntimeException('identifiant du code illisible');
     return $i;
 }
-/** Mail envoyé à l'acheteur quand un remboursement est fait. $reste : produits gardés, pour lesquels un nouveau code part. */
-function mail_remboursement(array $c, array $produits, array $reste = []): bool {
-    return envoyer_blocs($c['mail'], empty($c['offert']) ? 'Votre remboursement' : 'Votre code LMNP pas à pas', [['p', 'Bonjour,'],
-        ['p', empty($c['offert']) ? 'Nous avons remboursé : ' . noms_produits($produits) . " {$c['annee']}. Selon votre banque, la somme arrive sous quelques jours." : 'Nous avons annulé votre code offert : ' . noms_produits($produits) . " {$c['annee']}."],
+/** Note dans la commande le mail de remboursement à envoyer. Un premier mail pas encore parti est complété, pas remplacé. */
+function noter_remboursement(array $x, array $produits, array $reste): array {
+    $avant = empty($x['remb_le']) ? (array)($x['remb_produits'] ?? []) : [];
+    return ['remb_produits' => array_values(array_unique([...$avant, ...$produits])), 'remb_reste' => $reste, 'remb_le' => null, 'remb_res' => null] + $x;
+}
+function envoyer_remboursement(string $id): bool {
+    $a_moi = false;
+    $l = avec_fichier('commandes.json', function (array $l) use ($id, &$a_moi) {
+        if (!empty($l[$id]['remb_produits']) && mail_du($l[$id], 'remb')) { $l[$id] = mail_reserve($l[$id], 'remb'); $a_moi = true; }
+        return $l;
+    });
+    $c = $l[$id] ?? [];
+    if (!$a_moi) return !empty($c['remb_le']);
+    $offert = !empty($c['offert']); $noms = noms_produits($c['remb_produits']); $reste = $c['remb_reste'];
+    $ok = envoyer_blocs($c['mail'], $offert ? 'Votre code LMNP pas à pas' : 'Votre remboursement', [['p', 'Bonjour,'],
+        ['p', $offert ? "Nous avons annulé votre code offert : $noms {$c['annee']}." : "Nous avons remboursé : $noms {$c['annee']}. Selon votre banque, la somme arrive sous quelques jours."],
         ['p', (empty($c['code']) ? '' : 'Le code correspondant est annulé.') . ($reste ? ' Vous recevez un nouveau code pour ce que vous gardez (' . noms_produits($reste) . ') : collez-le dans l\'appli, il remplace l\'ancien.' : '') . ' Votre fichier et vos chiffres restent à vous.']]);
+    avec_fichier('commandes.json', function (array $l) use ($id, $ok) { if (isset($l[$id])) $l[$id] = mail_fini($l[$id], 'remb', $ok); return $l; });
+    return $ok;
 }
 
 // ---------------------------------------------------------------- prestataire de paiement
@@ -367,14 +381,14 @@ function traiter_commande(string $id): ?array {
         return commande($id);
     }
     if ($etat === 'rembourse' && ($c['etat'] ?? '') !== 'rembourse') {
-        $rendus = produits_de($c);
         avec_fichier('commandes.json', function (array $l) use ($id) {
             if (!isset($l[$id])) return $l;
+            if ($rendus = produits_de($l[$id])) $l[$id] = noter_remboursement($l[$id], $rendus, []);
             $l[$id]['etat'] = 'rembourse';
             if (!empty($l[$id]['code'])) $l[$id]['annules'] = array_values(array_unique([...($l[$id]['annules'] ?? []), id_du_code($l[$id]['code'])]));
             return $l;
         });
-        if ($rendus) mail_remboursement($c, $rendus);
+        envoyer_remboursement($id);
         if (!empty($c['code'])) alerter("rembourse-$id", "Commande $id remboursée. Pour que son code cesse de fonctionner : php annuler.php --liste, recopier la ligne dans js/licence-cles.js, puis publier l'appli.");
         return commande($id);
     }
@@ -404,16 +418,27 @@ function traiter_commande(string $id): ?array {
     return commande($id);
 }
 
-/** Envoie le code une seule fois (la place est réservée sous verrou avant l'envoi, puis rendue si l'envoi échoue). */
+/**
+ * Un mail est réservé sous verrou avant l'envoi (« …_res »), et noté parti (« …_le ») seulement quand la messagerie l'a
+ * accepté. Service coupé au milieu : la réservation tombe au bout de 15 minutes et rattrapage.php le renvoie.
+ */
+function mail_du(array $x, string $champ): bool {
+    return empty($x[$champ . '_le']) && (empty($x[$champ . '_res']) || strtotime($x[$champ . '_res']) < time() - 900);
+}
+function mail_reserve(array $x, string $champ): array { $x[$champ . '_res'] = date('c'); return $x; }
+function mail_fini(array $x, string $champ, bool $ok): array { $x[$champ . '_res'] = null; if ($ok) $x[$champ . '_le'] = date('c'); return $x; }
+
+/** Envoie le code d'une commande, une seule fois. Une commande remboursée n'en reçoit plus. */
 function envoyer_code(string $id): void {
     $a_moi = false;
     $l = avec_fichier('commandes.json', function (array $l) use ($id, &$a_moi) {
-        if (!empty($l[$id]['code']) && empty($l[$id]['mail_le'])) { $l[$id]['mail_le'] = date('c'); $a_moi = true; }
+        if (!empty($l[$id]['code']) && $l[$id]['etat'] !== 'rembourse' && mail_du($l[$id], 'mail')) { $l[$id] = mail_reserve($l[$id], 'mail'); $a_moi = true; }
         return $l;
     });
-    if (!$a_moi || envoyer_blocs($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", blocs_code([$l[$id]]), conditions_acceptees([$l[$id]]))) return;
-    avec_fichier('commandes.json', function (array $l) use ($id) { if (isset($l[$id])) $l[$id]['mail_le'] = null; return $l; });
-    alerter('mail-' . date('Y-m-d'), "Le mail du code n'a pas pu partir (commande $id). Nouvel essai au prochain passage de la tâche planifiée.");
+    if (!$a_moi) return;
+    $ok = envoyer_blocs($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", blocs_code([$l[$id]]), conditions_acceptees([$l[$id]]));
+    avec_fichier('commandes.json', function (array $l) use ($id, $ok) { if (isset($l[$id])) $l[$id] = mail_fini($l[$id], 'mail', $ok); return $l; });
+    if (!$ok) alerter('mail-' . date('Y-m-d'), "Le mail du code n'a pas pu partir (commande $id). Nouvel essai au prochain passage de la tâche planifiée.");
 }
 
 /** Mail du code : code, mode d'emploi, reçu, rappel de l'accord, rétractation, garanties. Les conditions acceptées sont jointes. */
@@ -461,10 +486,10 @@ function envoyer_alertes(): void {
     $a = (string)(config()['alerte'] ?? '');
     if (!mail_valide($a)) return;
     $dues = [];
-    // La place est prise sous verrou avant l'envoi, puis rendue s'il échoue : ni doublon, ni oubli.
-    avec_fichier('alertes.json', function (array $l) use (&$dues) { foreach ($l as $k => $x) if (array_key_exists('mail_le', (array)$x) && $x['mail_le'] === null) { $dues[$k] = $x['texte']; $l[$k]['mail_le'] = date('c'); } return $l; });
-    if (!$dues || envoyer_mail($a, count($dues) > 1 ? 'Licence : ' . count($dues) . ' points à regarder' : 'Licence : point à regarder', implode("\n\n", $dues) . "\n")) return;
-    avec_fichier('alertes.json', function (array $l) use ($dues) { foreach ($dues as $k => $_) if (isset($l[$k])) $l[$k]['mail_le'] = null; return $l; });
+    avec_fichier('alertes.json', function (array $l) use (&$dues) { foreach ($l as $k => $x) if (array_key_exists('mail_le', (array)$x) && mail_du($x, 'mail')) { $dues[$k] = $x['texte']; $l[$k] = mail_reserve($x, 'mail'); } return $l; });
+    if (!$dues) return;
+    $ok = envoyer_mail($a, count($dues) > 1 ? 'Licence : ' . count($dues) . ' points à regarder' : 'Licence : point à regarder', implode("\n\n", $dues) . "\n");
+    avec_fichier('alertes.json', function (array $l) use ($dues, $ok) { foreach ($dues as $k => $_) if (isset($l[$k])) $l[$k] = mail_fini($l[$k], 'mail', $ok); return $l; });
 }
 
 function en_ligne_de_commande(): void { if (PHP_SAPI !== 'cli') { http_response_code(404); exit; } }
