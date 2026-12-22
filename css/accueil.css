@@ -80,6 +80,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 
 /* ---- bouton qui suit la lecture, et fenêtre du formulaire */
 .a-flottant { position: fixed; right: 24px; bottom: 24px; z-index: 20; min-height: 56px; padding: 0 26px; font-size: 18px; box-shadow: 0 10px 28px rgba(4, 30, 33, .5); transition: opacity .25s, transform .25s, visibility .25s; }
+.a-depart { position: absolute; z-index: 5; top: 0; right: 2.5%; min-height: 52px; padding: 0 22px; font-size: 17px; }
 .a-flottant.cache { opacity: 0; visibility: hidden; transform: translateY(16px); }
 .a-dlg { border: 0; padding: 0; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: none; }
 .a-dlg::backdrop { background: rgba(6, 40, 44, .72); }
@@ -96,6 +97,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro > p { font-size: 20px; align-self: end; }
   .a-intro .s-arguments { justify-content: space-between; }
   .a-flottant { right: 32px; bottom: 32px; min-height: 72px; padding: 0 34px; font-size: 20px; }
+  .a-depart { top: 0; right: 0; min-height: 79px; min-width: 220px; padding: 0 30px; font-size: 20px; }
   /* le formulaire du bas sur une seule ligne (dans la fenêtre, il reprend sa forme habituelle) */
   .a-fin-dedans { max-width: 1440px; padding: 56px 64px; }
   .a-place > #form-acces { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 16px 24px; align-items: end; }

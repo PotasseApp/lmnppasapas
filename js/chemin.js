@@ -171,9 +171,15 @@ function fenetreAcces() {
   let appui = null;
   dlg.addEventListener('pointerdown', (e) => { appui = e.target; });
   dlg.addEventListener('click', (e) => { if (e.target === dlg && appui === dlg) dlg.close(); });   // clic sur le fond, pas un texte sélectionné jusqu'au bord
-  // Le bouton flottant est toujours là (même sans script), sauf quand le formulaire du bas est à l'écran.
+  // Le bouton flottant est toujours là (même sans script), sauf quand le bouton du début du chemin ou le formulaire du bas est à l'écran.
   if (typeof IntersectionObserver !== 'function') return;
-  new IntersectionObserver(([x]) => flottant.classList.toggle('cache', x.isIntersecting)).observe(document.getElementById('place-acces'));
+  const vus = new Map();
+  const oeil = new IntersectionObserver((l) => {
+    l.forEach((x) => vus.set(x.target, x.isIntersecting));
+    flottant.classList.toggle('cache', [...vus.values()].some(Boolean));
+  });
+  oeil.observe(document.getElementById('acces-haut'));
+  oeil.observe(document.getElementById('place-acces'));
 }
 
 if (typeof document !== 'undefined') {
