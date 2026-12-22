@@ -57,6 +57,18 @@ try:
         photo(pg, '5-autre-siret')
         pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900011'))"); pg.wait_for_timeout(500)
         assert pg.locator('.deblocage').count() == 0, 'SIRET corrigé : rouverte sans rien ressaisir'
+        # mail entier collé : les deux codes d'un coup ; code d'une autre année gardé, pas effacé
+        L = "import('./js/store.js').then(m=>m.store.dossier.licences)"
+        deux = pg.evaluate(L); pg.evaluate("import('./js/store.js').then(m=>{m.store.dossier.licences=[];m.modifier('bien.nom','EXEMPLE C')})"); pg.wait_for_timeout(400)
+        pg.fill('#licence-code', 'Bonjour, code 1 : ' + deux[0] + ' code 2 : ' + deux[1] + ' Merci'); pg.click('#form-licence button'); pg.wait_for_timeout(500)
+        assert sorted(pg.evaluate(L)) == sorted(deux), 'les deux codes du mail sont pris'
+        siret = lambda x: (pg.evaluate("x=>import('./js/store.js').then(m=>m.modifier('bien.siret',x))", x), pg.wait_for_timeout(500))
+        ref2 = pg.evaluate("import('./js/licence.js').then(m=>m.reference('12345678900029',2026))")
+        code2 = re.search(r'LMNP1\.[\w.-]+', subprocess.run(['php', 'offrir.php', ref2, '2026', 'autre@exemple.fr', 'declaration'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True).stdout)
+        assert code2, 'code offert'
+        siret('12345678900029'); pg.fill('#licence-code', code2.group(0)); pg.click('#form-licence button'); pg.wait_for_timeout(500)
+        assert pg.locator('.deblocage').count() == 0 and len(pg.evaluate(L)) == 3, 'autre SIRET débloqué, anciens codes gardés'
+        siret('12345678900011'); assert pg.locator('.deblocage').count() == 0, 'retour au premier SIRET : toujours ouvert'
         b.close()
     assert not errs and not csp, (errs, csp)
     print('OK : achat, code, déblocage, rechargement et changement de SIRET.')

@@ -16,6 +16,7 @@ if (!empty($c['code']) && $c['etat'] !== 'rembourse') {
       . '<p class="petit">' . e(noms_produits(produits_de($c))) . ', année ' . e($c['annee']) . ', référence ' . e(afficher_reference($c['reference'])) . '.</p>');
 }
 if ($c['etat'] === 'rembourse') page('Commande remboursée', '<p>Cette commande a été remboursée.</p>');
+if ($c['etat'] === 'a_verifier') page_a_verifier($c['mail']);
 if ($c['etat'] === 'refuse') page('Le paiement n\'a pas abouti', '<p>Rien n\'a été débité.</p><p><a class="b" href="payer.php?r=' . e($c['reference']) . '&amp;a=' . e($c['annee']) . '&amp;p=' . e(implode(',', produits_de($c))) . '">Réessayer</a></p>');
 $n = min(20, max(0, (int)parametre($_GET, 'n', 2)));
 $suite = 'retour.php?c=' . $id . '&s=' . signer_lien($id) . '&n=' . ($n + 1);

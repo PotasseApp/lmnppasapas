@@ -89,6 +89,11 @@ function page(string $titre, string $contenu, string $tete = ''): never {
     exit;
 }
 
+/** Paiement reçu avec un montant inattendu : aucun code n'est donné, le vendeur est prévenu, l'acheteur aussi. */
+function page_a_verifier(string $mail): never {
+    page('Votre paiement est en cours de vérification', '<p><strong>Ne payez pas de nouveau.</strong> La banque a bien un paiement à votre nom, mais son montant n\'est pas celui attendu. Nous sommes prévenus et nous vous répondrons à <strong>' . e($mail) . '</strong>.</p><p>Pour nous écrire : ' . e(config()['expediteur'] ?? '') . '</p>');
+}
+
 // ---------------------------------------------------------------- données
 
 function dossier_donnees(): string {
@@ -242,6 +247,11 @@ function mail_valide(string $v): bool {
 function lire_produits(mixed $v): array {
     $d = is_string($v) ? explode(',', substr($v, 0, 200)) : (is_array($v) ? $v : []);
     return array_values(array_filter(array_keys(config()['produits']), fn($k) => in_array($k, $d, true)));
+}
+/** Vrai si la demande cite un produit absent du catalogue (option retirée de la vente, adresse recopiée de travers). */
+function produits_inconnus(mixed $v): bool {
+    $d = is_string($v) ? explode(',', substr($v, 0, 200)) : (is_array($v) ? array_filter($v, 'is_string') : []);
+    return array_diff(array_filter($d, fn($x) => $x !== ''), array_map('strval', array_keys(config()['produits']))) !== [];
 }
 /** Produits d'une commande. */
 function produits_de(array $c): array { return array_values(array_filter((array)($c['produits'] ?? []), 'is_string')); }

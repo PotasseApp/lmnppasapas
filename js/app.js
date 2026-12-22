@@ -16,7 +16,7 @@ import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
-import { reference, afficherReference, verifierCode, nettoyerCode, adressePaiement, adresseCodePerdu, venteActive, estPayant, MAX_CODES } from './licence.js';
+import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, venteActive, estPayant, MAX_CODES } from './licence.js';
 import { VENTE } from './licence-cles.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
@@ -353,7 +353,7 @@ function majAcces() {
   acces = construireAcces([]);
   Promise.all([reference(bien.siret, annee), ...licences.map((c) => verifierCode(c, { siret: bien.siret, annee, vente: VENTE }))]).then(([ref, ...codes]) => {
     if (cle !== cleAcces) return;   // autre dossier, ou SIRET corrigé entre-temps
-    acces = construireAcces(codes.flatMap((v) => (v.ok ? v.produits : [])), { reference: ref, raison: codes.find((v) => !v.ok)?.raison || '' });
+    acces = construireAcces(codes.flatMap((v) => (v.ok ? v.produits : [])), { reference: ref, raison: codes.some((v) => v.ok) ? '' : codes.at(-1)?.raison || '' });
     rendre();
   }, () => {
     if (cle !== cleAcces) return;
@@ -389,26 +389,33 @@ function blocDeblocage(produit = 'declaration') {
 document.addEventListener('submit', async (e) => {
   if (e.target.id !== 'form-licence') return;
   e.preventDefault();
-  const code = nettoyerCode($('#licence-code').value);
+  const colles = lireCodes($('#licence-code').value);
   const { bien, annee } = store.dossier;
   const generation = store.generation;
-  const v = await verifierCode(code, { siret: bien.siret, annee, vente: VENTE });
+  const verifier = (c) => verifierCode(c, { siret: bien.siret, annee, vente: VENTE });
+  const [lus, gardes] = await Promise.all([Promise.all(colles.map(verifier)), Promise.all(store.dossier.licences.map(async (c) => [c, await verifier(c)]))]);
   if (generation !== store.generation || bien.siret !== store.dossier.bien.siret || annee !== store.dossier.annee) return;
+  // La liste est relue ici, après les vérifications : un autre code a pu être ajouté entre-temps.
   const L = store.dossier.licences;
-  const refus = !v.ok ? v.raison : L.includes(code) ? 'Ce code est déjà enregistré dans votre dossier.' : '';
-  if (refus) {
+  const bons = colles.filter((_, i) => lus[i].ok), nouveaux = bons.filter((c) => !L.includes(c));
+  if (!nouveaux.length) {
     // Un code refusé n'est pas gardé dans le dossier, et ne remplace pas un code déjà enregistré.
     const m = $('#licence-message');
-    if (m) m.textContent = refus;
+    if (m) m.textContent = bons.length ? 'Ce code est déjà enregistré dans votre dossier.' : lus[0].raison;
     $('#licence-code')?.setAttribute('aria-invalid', 'true');
     return;
   }
-  // Codes devenus inutilisables (autre SIRET, clé remplacée) : retirés seulement quand un code valable arrive.
-  const etats = await Promise.all(L.map((c) => verifierCode(c, { siret: bien.siret, annee, vente: VENTE })));
-  if (generation !== store.generation) return;
-  store.dossier.licences = [...L.filter((_, i) => etats[i].ok), code].slice(-MAX_CODES);
+  // Seuls partent les codes non reconnus (clé remplacée). Un code d'une autre année ou d'un autre SIRET reste : il
+  // resservira si l'année ou le SIRET revient. Au-delà de la limite, ceux-là partent en premier.
+  const etat = new Map(gardes);
+  const valables = L.filter((c) => { const v = etat.get(c); return !v || v.ok || v.authentique; });
+  const utiles = valables.filter((c) => etat.get(c)?.ok !== false), autres = valables.filter((c) => !utiles.includes(c));
+  const place = Math.max(0, MAX_CODES - utiles.length - nouveaux.length);
+  store.dossier.licences = [...(place ? autres.slice(-place) : []), ...utiles, ...nouveaux].slice(-MAX_CODES);
   changer();
-  toast(`Débloqué pour ${annee} : ${v.produits.map((p) => VENTE.produits[p].nom).join(', ')}. Le code est gardé dans votre dossier : enregistrez-le.`, { duree: 6000 });
+  const ouverts = [...new Set(lus.filter((v, i) => nouveaux.includes(colles[i])).flatMap((v) => v.produits))];
+  const reste = colles.length - bons.length;
+  toast(`Débloqué pour ${annee} : ${ouverts.map((p) => VENTE.produits[p].nom).join(', ')}. ${nouveaux.length > 1 ? 'Les codes sont gardés' : 'Le code est gardé'} dans votre dossier : enregistrez-le.${reste ? ` ${reste > 1 ? `${reste} autres codes collés ne sont` : 'Un autre code collé n\'est'} pas pour ce dossier : à coller dans le dossier de son année et de son SIRET.` : ''}`, { duree: reste ? 10000 : 6000 });
 });
 
 // ---- étape 7

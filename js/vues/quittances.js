@@ -73,7 +73,7 @@ const PERDU = "Cette quittance date d'avant le bail actuel, et le nom de l'ancie
 function carteEnvoi(d, q) {
   const qui = destinataire(d, q);
   if (qui.perdu) return `<section class="carte q-envoi" aria-labelledby="t-envoi"><div class="carte-tete"><h2 id="t-envoi" tabindex="-1">Quittance de ${esc(nomMois(q.mois))}</h2></div><div class="carte-corps">
-    <p>${esc(PERDU)}</p><div class="q-actions"><button type="button" class="bouton" data-action="q-plus-tard">Fermer</button></div></div></section>`;
+    <p>${esc(PERDU)} Si c'est toujours le même locataire, cliquez d'abord sur « PDF » dans la liste : l'appli vous demandera de le confirmer.</p><div class="q-actions"><button type="button" class="bouton" data-action="q-plus-tard">Fermer</button></div></div></section>`;
   const m = messageQuittance(d, q), mail = destinataire(d, q).mail, ok = MAIL.test(mail);
   const f = fichierDe(d, q), partage = partagePossible(f), id = esc(q.id);
   return `<section class="carte q-envoi" aria-labelledby="t-envoi"><div class="carte-tete"><h2 id="t-envoi" tabindex="-1">Envoyer la quittance de ${esc(nomMois(q.mois))}</h2></div><div class="carte-corps">
@@ -261,7 +261,13 @@ export default {
     'q-pdf': (b, ctx) => {
       const q = (ctx.dossier.quittances || []).find((x) => x.id === b.dataset.q);
       if (!q) return;
-      if (destinataire(ctx.dossier, q).perdu) return ctx.toast(PERDU, { duree: 9000 });
+      if (destinataire(ctx.dossier, q).perdu) {
+        // Même locataire avec un nouveau bail, ou date corrigée : le bailleur le sait, l'appli non. Sa réponse est notée.
+        const nom = uneLigne(ctx.dossier.gestion?.locNom);
+        if (!nom || !confirm(`Cette quittance de ${nomMois(q.mois)} date d'avant le début du bail actuel, et le nom du locataire n'y est pas noté.\n\nCe locataire était-il déjà ${nom} ?\n\nOK : oui, le PDF est établi à ce nom.\nAnnuler : non, c'était quelqu'un d'autre.`)) return ctx.toast(PERDU, { duree: 9000 });
+        q.pour = { nom, mail: String(ctx.dossier.gestion?.locMail || '').trim(), adresse: uneLigne(ctx.dossier.bien?.adresse) };
+        ctx.changer();
+      }
       telecharger(fichierDe(ctx.dossier, q));
     },
     'q-envoyer': (b, ctx) => {

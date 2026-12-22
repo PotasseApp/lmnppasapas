@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { reference, lireReference, afficherReference, nettoyerCode, verifierCode, venteActive, estPayant, adressePaiement, LONGUEUR_MAX_CODE } from '../js/licence.js';
+import { reference, lireReference, afficherReference, nettoyerCode, lireCodes, MAX_CODES, verifierCode, venteActive, estPayant, adressePaiement, LONGUEUR_MAX_CODE } from '../js/licence.js';
 import { VENTE } from '../js/licence-cles.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -46,6 +46,13 @@ test('code valable : accepté, même recopié avec des retours à la ligne et de
   assert.equal((await verif(c)).ok, true);
   assert.equal((await verif(` ${c.slice(0, 60)}\r\n${c.slice(60)} \n`)).ok, true);
   for (const x of [`Votre code : ${c}`, `${c}.`, `« ${c} »\n\nMerci`, `<${c}>`]) assert.equal((await verif(x)).ok, true, x.slice(0, 20));
+});
+
+test('mail entier collé : tous les codes sont lus, une seule fois chacun', () => {
+  const c = (x) => `LMNP1.${x.repeat(40)}.${x.repeat(86)}`;
+  assert.deepEqual(lireCodes(`Bonjour,\n\nVoici votre code LMNP 2026 : Déclaration :\n\n${c('a')}\n\nVoici votre code LMNP 2026 : Option Quittances :\n\n${c('b')}\n\n${c('a')}\nMerci`), [c('a'), c('b')]);
+  assert.deepEqual(lireCodes('bonjour'), ['bonjour']);
+  assert.equal(lireCodes(null)[0], '');
 });
 
 test('codes refusés, chacun avec sa raison', async () => {
@@ -132,7 +139,7 @@ test('dossier : les codes sont gardés dans le fichier, nettoyés à la lecture,
   const relu = (licences) => normaliser({ ...JSON.parse(JSON.stringify(d)), licences }).licences;
   assert.deepEqual(relu([a, b, a]), [a, b]);
   for (const x of [null, 1, {}, a, ['LMNP1.<b>'], ['LMNP1.' + 'a'.repeat(700)], ['autre', 3, null, {}]]) assert.deepEqual(relu(x), []);
-  assert.equal(relu(Array.from({ length: 50 }, (_, i) => 'LMNP1.a' + i)).length, 10);
+  assert.equal(relu(Array.from({ length: 50 }, (_, i) => 'LMNP1.a' + i)).length, MAX_CODES);
   d.licences = [a];
   assert.deepEqual(construireAnneeSuivante(d).licences, []);
   for (const c of ['licences', 'licences.0', 'licences.length']) assert.equal(cheminModifiable(c), false);

@@ -13,7 +13,7 @@ const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const DONNEES = 14;             // 14 caractères = 70 bits
 const MODULE = 1021;            // premier inférieur à 32² : toute lettre fausse ou inversion de deux voisines est vue
 export const LONGUEUR_MAX_CODE = 600;
-export const MAX_CODES = 10;             // codes gardés dans un dossier : une déclaration, puis ses options
+export const MAX_CODES = 20;             // codes gardés dans un dossier : une déclaration, puis ses options
 
 const octets = (s) => new TextEncoder().encode(s);
 
@@ -62,10 +62,13 @@ export function lireReference(texte) {
 export const afficherReference = (r) => (r.match(/.{1,4}/g) || []).join('-');
 
 /** Retrouve le code dans ce qui a été collé : « Votre code : LMNP1… », retours à la ligne et guillemets du mail compris. */
-export function nettoyerCode(texte) {
-  const s = String(texte ?? '').slice(0, 5000).replace(/[^A-Za-z0-9._-]/g, '');
-  const m = s.match(/LMNP1\.[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{86}/);
-  return m ? m[0] : s.slice(0, LONGUEUR_MAX_CODE);
+export const nettoyerCode = (texte) => lireCodes(texte)[0];
+
+/** Tous les codes d'un texte collé (le mail « code perdu » en contient plusieurs). Sans code complet : le texte tel quel. */
+export function lireCodes(texte) {
+  const s = String(texte ?? '').slice(0, 30000).replace(/[^A-Za-z0-9._-]/g, '');
+  const m = s.match(/LMNP1\.[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{86}/g);
+  return m ? [...new Set(m)].slice(0, MAX_CODES) : [s.slice(0, LONGUEUR_MAX_CODE)];
 }
 
 async function signatureValable(cle, message, signature) {
@@ -79,7 +82,7 @@ async function signatureValable(cle, message, signature) {
 
 /**
  * Vérifie un code pour un dossier. Renvoie { ok: true, contenu } ou { ok: false, raison } ; la raison est une phrase
- * à montrer telle quelle, qui dit quoi faire. La signature est vérifiée avant de croire quoi que ce soit du contenu.
+ * à montrer telle quelle, qui dit quoi faire. « authentique » : code signé par nous, mais pour un autre dossier. La signature est vérifiée avant de croire quoi que ce soit du contenu.
  */
 export async function verifierCode(code, { siret, annee, vente }) {
   const non = (raison) => ({ ok: false, raison });
@@ -94,14 +97,15 @@ export async function verifierCode(code, { siret, annee, vente }) {
   let reconnu = false;
   for (const cle of vente.cles) if (await signatureValable(cle, message, signature)) { reconnu = true; break; }
   if (!reconnu) return non("Ce code n'est pas reconnu. Copiez-le de nouveau depuis le mail, ou demandez-en un autre avec « J'ai perdu mon code ».");
+  const ailleurs = (raison) => ({ ...non(raison), authentique: true });
   let contenu;
   try { contenu = JSON.parse(new TextDecoder().decode(deBase64url(m[1]))); } catch { contenu = null; }
   if (!contenu || typeof contenu !== 'object' || contenu.v !== 1) return non('Ce code vient d\'une version plus récente : mettez l\'appli à jour en rechargeant la page.');
   if (contenu.m !== vente.mode) return non(contenu.m === 'e' ? "C'est un code d'essai : il ne fonctionne pas ici." : "Ce code n'est pas prévu pour ce site d'essai.");
-  if (contenu.a !== Number(annee)) return non(`Ce code est pour la déclaration ${Number(contenu.a) || 'd\'une autre année'}. Le dossier ouvert est celui de ${Number(annee)}.`);
+  if (contenu.a !== Number(annee)) return ailleurs(`Ce code est pour la déclaration ${Number(contenu.a) || 'd\'une autre année'}. Le dossier ouvert est celui de ${Number(annee)}.`);
   const attendue = await reference(siret, annee);
-  if (!attendue) return non("Indiquez d'abord votre SIRET à l'étape 1 : le code est lié à ce numéro.");
-  if (contenu.e !== attendue) return non("Ce code correspond à un autre SIRET. Vérifiez le SIRET à l'étape 1. Si vous l'avez corrigé après l'achat, écrivez-nous : le nouveau code est gratuit.");
+  if (!attendue) return ailleurs("Indiquez d'abord votre SIRET à l'étape 1 : le code est lié à ce numéro.");
+  if (contenu.e !== attendue) return ailleurs("Ce code correspond à un autre SIRET. Vérifiez le SIRET à l'étape 1. Si vous l'avez corrigé après l'achat, écrivez-nous : le nouveau code est gratuit.");
   const produits = Array.isArray(contenu.p) ? contenu.p.filter((x) => typeof x === 'string' && Object.prototype.hasOwnProperty.call(vente.produits, x)) : [];
   if (!produits.length) return non("Ce code n'ouvre rien dans cette version : mettez l'appli à jour en rechargeant la page.");
   return { ok: true, contenu, produits };

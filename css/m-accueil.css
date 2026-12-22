@@ -123,9 +123,11 @@
 @media (max-width: 520px) {
   .m-accueil .heros:not(.fil) { padding: 22px; gap: 18px; }
   .m-accueil .heros:not(.fil) h1 { font-size: 30px; }
-  .m-accueil .heros-droite .heros-suite { flex-wrap: nowrap; white-space: nowrap; padding: 0 14px; font-size: 15px; }
-  .m-accueil .heros-droite .heros-suite-lib { flex-basis: auto; font-size: 15px; }
+  /* « Prochaine étape » au-dessus, numéro et nom de l'étape dessous : le nom le plus long tient dans le cadre. */
+  .m-accueil .heros-droite .heros-suite { flex-wrap: wrap; justify-content: center; white-space: normal; height: auto; row-gap: 6px; padding: 10px 14px 12px; font-size: 16px; }
+  .m-accueil .heros-droite .heros-suite-lib { flex-basis: 100%; text-align: center; font-size: 14px; }
   .m-accueil .heros-texte .marches-grandes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .m-accueil .heros-droite .heros-tuile p { white-space: normal; }
   .m-accueil .heros-droite .heros-tile, .m-accueil .heros-droite .heros-tuile { padding: 14px 16px; }
 }
 

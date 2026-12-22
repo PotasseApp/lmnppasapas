@@ -15,28 +15,32 @@ if ($reference === '' || !annee_ok($annee)) {
 }
 $catalogue = $c['produits'];
 $produits = lire_produits($source['p'] ?? '');
+$hors_vente = produits_inconnus($source['p'] ?? '') ? 'Une ligne demandée n\'est pas en vente pour le moment. Elle n\'est pas comptée ici.' : '';
 // Premier écran : le choix, avec les prix. Il est sauté quand il n'y a qu'un seul produit en vente.
 if (!$envoi && count($catalogue) > 1 && (!$produits || !isset($_GET['total']))) {
     $lignes = '';
     foreach ($catalogue as $k => $x) $lignes .= '<label class="choix"><input type="checkbox" name="p[]" value="' . e($k) . '"' . (in_array($k, $produits, true) ? ' checked' : '') . '><strong>' . e($x['nom']) . ' ' . e($annee) . ' : ' . e(euros($x['centimes'])) . '</strong><br><span class="petit">' . e($x['detail'] ?? '') . '</span></label>';
-    page('Votre choix', (isset($_GET['total']) ? '<p class="erreur" role="alert">Cochez au moins une ligne.</p>' : '')
+    page('Votre choix', ($hors_vente !== '' ? '<p class="erreur" role="alert">' . e($hors_vente) . '</p>' : '') . (isset($_GET['total']) ? '<p class="erreur" role="alert">Cochez au moins une ligne.</p>' : '')
         . '<form method="get" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="total" value="1">'
         . $lignes . '<p><button>Voir le total</button></p></form><p class="petit">Référence : ' . e(afficher_reference($reference)) . '. Elle doit être identique à celle affichée dans l\'appli.</p>');
 }
 if (!$produits) $produits = [array_key_first($catalogue)];
 $mail = trim(parametre($source, 'mail', 254));
-$erreur = '';
+$erreur = $envoi ? '' : $hors_vente;
+$autre = isset($_POST['autre']);   // l'acheteur a été prévenu qu'un autre paiement est déjà ouvert
 
 if ($envoi) {
     if (!origine_ok()) { http_response_code(403); page('Demande refusée', '<p>Repartez de l\'appli, étape 7.</p>'); }
-    if (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que le code est envoyé.';
+    // Le total débité est celui qui était affiché : si le prix ou la liste a changé entre-temps, on le montre d'abord.
+    if (parametre($_POST, 't', 9) !== (string)total($produits) || $hors_vente !== '') $erreur = 'Le total a changé depuis l\'ouverture de cette page. Le voici à jour : relisez-le avant de payer.';
+    elseif (!mail_valide($mail)) $erreur = 'Vérifiez l\'adresse mail : c\'est là que le code est envoyé.';
     elseif (!isset($_POST['cgv'], $_POST['accord'])) $erreur = 'Cochez les deux cases pour continuer.';
     elseif (!limite_ok('payer', 10)) { http_response_code(429); $erreur = 'Trop de demandes depuis cette connexion. Réessayez dans une heure.'; }
     if ($erreur === '') {
         try { cle_de_signature(); } catch (Throwable $x) { alerter('cle-' . date('Y-m-d'), 'Vente arrêtée : ' . $x->getMessage()); indisponible($x->getMessage()); }
         $meme = fn(array $x) => $x['reference'] === $reference && $x['annee'] === $annee && strcasecmp($x['mail'], $mail) === 0;
         // Paiement déjà commencé, même refusé une première fois : il est relu, car la notification a pu ne pas arriver encore.
-        foreach (commandes() as $k => $x) if ($meme($x) && empty($x['code']) && in_array($x['etat'], ['attente', 'refuse'], true) && !empty($x['paiement'])) {
+        foreach (commandes() as $k => $x) if ($meme($x) && empty($x['code']) && in_array($x['etat'], ['attente', 'refuse', 'a_verifier'], true) && !empty($x['paiement'])) {
             try { traiter_commande((string)$k); } catch (Throwable $t) {
                 error_log('licence : relecture avant paiement : ' . $t->getMessage());
                 http_response_code(503);
@@ -47,6 +51,8 @@ if ($envoi) {
         $deja = array_values(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && $meme($x)));
         $payes = $deja ? array_merge(...array_map('produits_de', $deja)) : [];
         $restants = array_values(array_diff($produits, $payes));
+        // Argent reçu mais montant inattendu : le vendeur vérifie, l'acheteur ne doit surtout pas repayer.
+        foreach (commandes() as $x) if ($meme($x) && $x['etat'] === 'a_verifier' && empty($x['code']) && array_intersect(produits_de($x), $restants)) page_a_verifier($mail);
         if ($restants && count($restants) < count($produits)) {
             $erreur = 'Déjà payé avec cette adresse, donc retiré : ' . noms_produits(array_values(array_intersect($produits, $payes))) . '. Voici le nouveau total.';
             $produits = $restants;
@@ -57,12 +63,20 @@ if ($envoi) {
             page('Déjà payée', '<p>Vous avez déjà payé cela avec cette adresse : ' . e(noms_produits($produits)) . '. ' . e($suite) . ' Rien de plus n\'a été débité.</p><p><a href="perdu.php">J\'ai perdu mon code</a></p>');
         }
     }
+    if ($erreur === '' && !$autre) {
+        // Un autre panier, avec un produit en commun, attend déjà son paiement : les deux pourraient être payés.
+        foreach (commandes() as $x) if ($meme($x) && $x['etat'] === 'attente' && !empty($x['url']) && strtotime($x['cree_le']) > time() - 1800 && array_intersect(produits_de($x), $produits) && (produits_de($x) !== $produits || $x['centimes'] !== total($produits))) {
+            $erreur = 'Vous avez déjà ouvert un paiement de ' . euros($x['centimes']) . ' (' . noms_produits(produits_de($x)) . '). Ne payez pas les deux : fermez l\'ancienne page de paiement, puis validez ce nouveau total.';
+            $autre = true;
+            break;
+        }
+    }
     if ($erreur === '') {
         // La place est réservée sous verrou avant d'appeler le prestataire : un double clic retombe sur le même paiement.
         $id = bin2hex(random_bytes(16));
         $existante = null;
         avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $produits, $meme, &$existante) {
-            foreach ($l as $k => $x) if ($meme($x) && produits_de($x) === $produits && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
+            foreach ($l as $k => $x) if ($meme($x) && produits_de($x) === $produits && $x['centimes'] === total($produits) && $x['etat'] === 'attente' && empty($x['code']) && strtotime($x['cree_le']) > time() - 1800) {
                 if (empty($x['url']) && strtotime($x['cree_le']) < time() - 60) { unset($l[$k]); continue; }   // création interrompue : on reprend
                 $existante = (string)$k;
                 return $l;
@@ -82,7 +96,13 @@ if ($envoi) {
                 avec_fichier('commandes.json', function (array $l) use ($id) { unset($l[$id]); return $l; });
                 indisponible('création du paiement : ' . $x->getMessage());
             }
-            avec_fichier('commandes.json', function (array $l) use ($id, $p) { $l[$id]['paiement'] = $p['id']; $l[$id]['url'] = $p['url']; return $l; });
+            $gardee = false;
+            avec_fichier('commandes.json', function (array $l) use ($id, $p, &$gardee) {
+                if (!isset($l[$id])) return $l;   // réponse arrivée après plus d'une minute : un second clic a pris la place
+                $l[$id]['paiement'] = $p['id']; $l[$id]['url'] = $p['url']; $gardee = true;
+                return $l;
+            });
+            if (!$gardee) indisponible('création du paiement trop lente, commande déjà remplacée');
             $url = $p['url'];
         }
         header('Location: ' . $url, true, 303);
@@ -100,7 +120,7 @@ page('Payer ' . $prix,
   . '<p class="prix">Total : ' . e($prix) . '</p>'
   . '<p>Pour un SIRET et une année. Aucun renouvellement automatique.</p>'
   . '<p>Référence : <strong>' . e(afficher_reference($reference)) . '</strong><br><span class="petit">Elle doit être identique à celle affichée dans l\'appli.</span></p>'
-  . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="p" value="' . e(implode(',', $produits)) . '">'
+  . '<form method="post" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="p" value="' . e(implode(',', $produits)) . '"><input type="hidden" name="t" value="' . e(total($produits)) . '">' . ($autre ? '<input type="hidden" name="autre" value="1">' : '')
   . '<label>Votre adresse mail, pour recevoir le code<input type="email" name="mail" required maxlength="254" autocomplete="email" value="' . e($mail) . '"></label>'
   . '<label><input type="checkbox" name="cgv" required>J\'accepte les ' . $cgv . '.</label>'
   . '<label><input type="checkbox" name="accord" required>Je veux recevoir mon code tout de suite et je renonce à mon droit de rétractation de 14 jours.</label>'
