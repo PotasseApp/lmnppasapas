@@ -1,4 +1,4 @@
-/* site/css/app.css */
+/* ../essai-paiement/site/css/app.css */
 @font-face {
   font-family: "Outfit";
   font-weight: 500;
@@ -2700,7 +2700,7 @@ table.journal td.justif .bouton {
   margin: 8px 0 0;
 }
 
-/* site/css/m-accueil.css */
+/* ../essai-paiement/site/css/m-accueil.css */
 .m-accueil {
   display: flex;
   flex-direction: column;
@@ -3380,7 +3380,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* site/css/m-recurrences.css */
+/* ../essai-paiement/site/css/m-recurrences.css */
 .m-recurrences {
   display: flex;
   flex-direction: column;
@@ -3539,7 +3539,7 @@ table.journal td.justif .bouton {
   color: var(--canard);
 }
 
-/* site/css/m-reglages.css */
+/* ../essai-paiement/site/css/m-reglages.css */
 .m-reglages {
   display: flex;
   flex-direction: column;
@@ -3618,7 +3618,7 @@ table.journal td.justif .bouton {
   color: var(--alerte);
 }
 
-/* site/css/m-quittances.css */
+/* ../essai-paiement/site/css/m-quittances.css */
 .m-quittances {
   display: grid;
   gap: 18px;
@@ -3799,7 +3799,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* site/css/m-justificatifs.css */
+/* ../essai-paiement/site/css/m-justificatifs.css */
 .m-justificatifs {
   display: flex;
   flex-direction: column;
@@ -4028,7 +4028,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* site/css/m-formulaires.css */
+/* ../essai-paiement/site/css/m-formulaires.css */
 .m-formulaires {
   display: flex;
   flex-direction: column;
@@ -4374,7 +4374,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* site/css/m-annee.css */
+/* ../essai-paiement/site/css/m-annee.css */
 .m-annee {
   display: flex;
   flex-direction: column;
@@ -4467,7 +4467,7 @@ table.journal td.justif .bouton {
   white-space: nowrap;
 }
 
-/* site/css/m-categories.css */
+/* ../essai-paiement/site/css/m-categories.css */
 .m-categories {
   display: flex;
   flex-direction: column;
@@ -4549,7 +4549,7 @@ table.journal td.justif .bouton {
   min-height: 44px;
 }
 
-/* src/essai.css */
+/* ../essai-paiement/src/essai.css */
 .ess-bandeau {
   position: relative;
   background: #FFF6D6;
@@ -4670,4 +4670,4 @@ table.journal td.justif .bouton {
   }
 }
 
-/* site/tout.css */
+/* ../essai-paiement/site/tout.css */

@@ -1,7 +1,7 @@
 // <define:__DOSSIER__>
 var define_DOSSIER_default = { format: "lmnp-pas-a-pas", version: 1, annee: 2026, bien: { nom: "EXEMPLE Camille", prenom: "Camille", siret: "123 456 789 00012", adresse: "12 rue des Lilas, 69003 Lyon", domicile: "8 avenue des Tilleuls, 69006 Lyon", sie: "SIE de Lyon 3e", activite: "Location meublée non professionnelle", debutActivite: "2024-01-01", courteDuree: "non" }, logements: [{ id: "L1", adresse: "12 rue des Lilas, 69003 Lyon" }], optionSuperSimplifiee: true, gestion: { mailGestion: "", locNom: "MARTIN Alex", locMail: "alex.martin@exemple.fr", bailDebut: "2025-09-01", bailType: "meuble", loyerHC: 650, charges: 40, chargesMode: "provision", jourPaiement: 5, depot: 1300, irl: "" }, reprise: { brut: 145e3, amort: 7e3, capitaux: 98e3, emprunt: 4e4, ard: 0, deficit: 0, alur: 0, pv: 0 }, foyer: { autresRevenus: 28e3, rembN1: 3700, seuilLMP: 23e3, seuilAlerte: 2e4, seuilImmo: 500 }, journal: [{ id: "j1", date: "2026-01-05", libelle: "Loyer de janvier", categorie: "loyers", montant: 650, justificatif: "quittance-01.pdf", remarque: "", logement: "L1" }, { id: "j2", date: "2026-02-05", libelle: "Loyer de février", categorie: "loyers", montant: 650, justificatif: "quittance-02.pdf", remarque: "", logement: "L1" }, { id: "j3", date: "2026-03-05", libelle: "Loyer de mars", categorie: "loyers", montant: 650, justificatif: "quittance-03.pdf", remarque: "", logement: "L1" }, { id: "j4", date: "2026-04-05", libelle: "Loyer de avril", categorie: "loyers", montant: 650, justificatif: "quittance-04.pdf", remarque: "", logement: "L1" }, { id: "j5", date: "2026-05-05", libelle: "Loyer de mai", categorie: "loyers", montant: 650, justificatif: "quittance-05.pdf", remarque: "", logement: "L1" }, { id: "j6", date: "2026-06-05", libelle: "Loyer de juin", categorie: "loyers", montant: 650, justificatif: "quittance-06.pdf", remarque: "", logement: "L1" }, { id: "j7", date: "2026-07-05", libelle: "Loyer de juillet", categorie: "loyers", montant: 650, justificatif: "quittance-07.pdf", remarque: "", logement: "L1" }, { id: "j8", date: "2026-08-05", libelle: "Loyer de août", categorie: "loyers", montant: 650, justificatif: "quittance-08.pdf", remarque: "", logement: "L1" }, { id: "j9", date: "2026-09-05", libelle: "Loyer de septembre", categorie: "loyers", montant: 650, justificatif: "quittance-09.pdf", remarque: "", logement: "L1" }, { id: "j10", date: "2026-10-05", libelle: "Loyer de octobre", categorie: "loyers", montant: 650, justificatif: "quittance-10.pdf", remarque: "", logement: "L1" }, { id: "j11", date: "2026-11-05", libelle: "Loyer de novembre", categorie: "loyers", montant: 650, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "j12", date: "2026-12-05", libelle: "Loyer de décembre", categorie: "loyers", montant: 650, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "j40", date: "2026-02-12", libelle: "Appel de fonds T1", categorie: "copro", montant: 312.4, justificatif: "syndic-T1.pdf", remarque: "", logement: "L1" }, { id: "j41", date: "2026-03-03", libelle: "Assurance PNO", categorie: "pno", montant: 148, justificatif: "attestation-pno.pdf", remarque: "", logement: "L1" }, { id: "j42", date: "2026-04-18", libelle: "Plombier — fuite évier", categorie: "entretien", montant: 96, justificatif: "facture-plombier.pdf", remarque: "", logement: "L1" }, { id: "j44", date: "2026-07-01", libelle: "Canapé convertible", categorie: "achat_amortissable", montant: 1200, justificatif: "facture-canape.pdf", remarque: "", logement: "L1" }, { id: "j45", date: "2026-10-02", libelle: "Taxe foncière 2026", categorie: "taxe_fonciere", montant: 812, justificatif: "avis-tf.pdf", remarque: "", logement: "L1" }, { id: "j46", date: "2026-11-14", libelle: "CFE 2026", categorie: "cfe", montant: 214, justificatif: "avis-cfe.pdf", remarque: "", logement: "L1" }, { id: "j47", date: "2026-02-01", libelle: "Abonnement LMNP pas à pas", categorie: "compta", montant: 39, justificatif: "facture.pdf", remarque: "", logement: "L1" }, { id: "c1", date: "2026-01-05", libelle: "Charges de janvier", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c2", date: "2026-02-05", libelle: "Charges de février", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c3", date: "2026-03-05", libelle: "Charges de mars", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c4", date: "2026-04-05", libelle: "Charges de avril", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c5", date: "2026-05-05", libelle: "Charges de mai", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c6", date: "2026-06-05", libelle: "Charges de juin", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c7", date: "2026-07-05", libelle: "Charges de juillet", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c8", date: "2026-08-05", libelle: "Charges de août", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c9", date: "2026-09-05", libelle: "Charges de septembre", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c10", date: "2026-10-05", libelle: "Charges de octobre", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c11", date: "2026-11-05", libelle: "Charges de novembre", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }, { id: "c12", date: "2026-12-05", libelle: "Charges de décembre", categorie: "charges_refact", montant: 40, justificatif: "exemple.pdf", remarque: "", logement: "L1" }], emprunt: { mois: [{ capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }, { capital: 300, interets: 100, assurance: 10 }], crdBanque: 36400 }, immos: [{ id: "t", designation: "Terrain", poste: "terrains", miseEnService: "2024-01-01", valeur: 3e4, duree: 0, cumulDebut: 0, logement: "L1" }, { id: "c", designation: "Gros œuvre", poste: "constructions", miseEnService: "2024-01-01", valeur: 1e5, duree: 50, cumulDebut: 4e3, logement: "L1" }, { id: "a", designation: "Aménagements intérieurs", poste: "constructions", miseEnService: "2024-01-01", valeur: 15e3, duree: 10, cumulDebut: 3e3, logement: "L1" }, { id: "k", designation: "Canapé convertible", poste: "autres", miseEnService: "2026-07-01", valeur: 1200, duree: 5, cumulDebut: 0, logement: "L1" }], quittances: [], cloture: { dispo: 0 } };
 
-// src/avant.js
+// ../essai-paiement/src/avant.js
 var CLE = "lmnp-essai-appli:brouillon";
 try {
   if (!localStorage.getItem(CLE)) localStorage.setItem(CLE, JSON.stringify(define_DOSSIER_default));
@@ -26,10 +26,10 @@ if (false) {
   }
 }
 
-// site/js/mots.js
+// ../essai-paiement/site/js/mots.js
 var pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 
-// site/js/categories.js
+// ../essai-paiement/site/js/categories.js
 var CATEGORIES = [
   { id: "loyers", label: "Loyers (hors charges)", type: "produit", ligne: 218, plafond39C: false, reintegree: false, aide: "Loyer du mois, hors provision ou forfait de charges." },
   { id: "charges_refact", label: "Charges refacturées au locataire", type: "produit", ligne: 218, plafond39C: false, reintegree: false, aide: "Forfait ou provisions de charges payés par le locataire." },
@@ -63,7 +63,7 @@ var POSTES = [
   { id: "autres", label: "Meubles et équipements", aide: "Mobilier, électroménager : 5 à 10 ans." }
 ];
 
-// site/js/ui.js
+// ../essai-paiement/site/js/ui.js
 var $ = (s) => document.querySelector(s);
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var euros = (n, dec = 0) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + " €";
@@ -129,7 +129,7 @@ var titreAvecAide = (titre, aide) => {
 };
 var entete = (surTitre, titre, chapo) => `<div>${surTitre ? `<p class="sur-titre">${esc(surTitre)}</p>` : ""}${titreAvecAide(titre, chapo)}</div>`;
 
-// site/js/recurrences.js
+// ../essai-paiement/site/js/recurrences.js
 var FREQUENCES = [
   ["mensuelle", "Mensuelle"],
   ["trimestrielle", "Trimestrielle"],
@@ -494,7 +494,7 @@ function recurrencesDuBail(dossier) {
   return { ok: faites.length > 0, crees, faites, raison };
 }
 
-// site/js/deficits.js
+// ../essai-paiement/site/js/deficits.js
 var DUREE_REPORT = 10;
 var cts = (x) => Math.round((Number(x) || 0) * 100);
 var eur = (c) => c / 100;
@@ -535,7 +535,7 @@ function imputerDeficits(liste3, annee, rf) {
   };
 }
 
-// site/js/logements.js
+// ../essai-paiement/site/js/logements.js
 var MAX_LOGEMENTS = 20;
 function libelleLogement(d, id) {
   const i = (d.logements || []).findIndex((l) => l.id === id);
@@ -577,7 +577,7 @@ function nonAttribues(d) {
   };
 }
 
-// site/js/millesimes/2026.js
+// ../essai-paiement/site/js/millesimes/2026.js
 var __default = {
   millesime: 2026,
   // ------------------------------------------------------------ seuils (en euros)
@@ -766,7 +766,7 @@ var __default = {
   }
 };
 
-// site/js/millesimes/index.js
+// ../essai-paiement/site/js/millesimes/index.js
 function gelerProfond(o) {
   if (o && typeof o === "object" && !Object.isFrozen(o)) {
     Object.freeze(o);
@@ -802,7 +802,7 @@ function regles(annee) {
   return r;
 }
 
-// site/js/engine.js
+// ../essai-paiement/site/js/engine.js
 var R2026 = regles(2026);
 var A2026 = R2026.cases["2033-A"];
 var POSTES_ACTIF = [
@@ -1404,7 +1404,7 @@ function liasse(dossier, v, RG) {
   return L;
 }
 
-// site/js/licence.js
+// ../essai-paiement/site/js/licence.js
 var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 var DONNEES = 14;
 var MODULE = 1021;
@@ -1492,6 +1492,7 @@ async function verifierCode(code, { siret, annee, vente }) {
     contenu = null;
   }
   if (!contenu || typeof contenu !== "object" || contenu.v !== 1) return ailleurs("Ce code vient d'une version plus récente : mettez l'appli à jour en rechargeant la page.");
+  if (Array.isArray(vente.annules) && vente.annules.includes(contenu.i)) return ailleurs("Ce code a été annulé après un remboursement. S'il vous reste un achat, un nouveau code vous a été envoyé par mail : collez-le ici.");
   if (contenu.m !== vente.mode) return non(contenu.m === "e" ? "C'est un code d'essai : il ne fonctionne pas ici." : "Ce code n'est pas prévu pour ce site d'essai.");
   if (contenu.a !== Number(annee)) return ailleurs(`Ce code est pour la déclaration ${Number(contenu.a) || "d'une autre année"}. Le dossier ouvert est celui de ${Number(annee)}.`);
   const attendue = await reference(siret, annee);
@@ -1505,12 +1506,13 @@ function adressePaiement(vente, ref, annee, produit = "declaration") {
   return `${vente.adresse}/payer.php?r=${encodeURIComponent(ref)}&a=${encodeURIComponent(annee)}&p=${encodeURIComponent(produit)}`;
 }
 var adresseCodePerdu = (vente) => `${vente.adresse}/perdu.php`;
+var adresseRenoncer = (vente) => `${vente.adresse}/renoncer.php`;
 var estPayant = (vente, produit) => venteActive(vente) && Object.prototype.hasOwnProperty.call(vente.produits, produit);
 function venteActive(vente) {
   return vente.ouverte === true && ["p", "e"].includes(vente.mode) && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === "string") && Array.isArray(vente.cles) && vente.cles.length > 0 && vente.cles.every((c) => /^[A-Za-z0-9_-]{87}$/.test(c)) && /^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d+$/.test(vente.adresse);
 }
 
-// site/js/store.js
+// ../essai-paiement/site/js/store.js
 var PREFIXE_STOCKAGE = "lmnp-essai-appli:";
 var CLE_BROUILLON = PREFIXE_STOCKAGE + "brouillon";
 var CLE_ETAT = PREFIXE_STOCKAGE + "etat";
@@ -2104,7 +2106,7 @@ function lireInscription() {
   }
 }
 
-// site/js/justificatifs.js
+// ../essai-paiement/site/js/justificatifs.js
 var SANS_JUSTIF2 = "Sans justificatif (récurrence)";
 var TAILLE_MAX = 10 * 1024 * 1024;
 var LONGUEUR_MAX_NOM = 100;
@@ -2314,7 +2316,7 @@ async function typeOuvrableSur(fichier) {
   return null;
 }
 
-// site/js/filtres.js
+// ../essai-paiement/site/js/filtres.js
 var FILTRES_VIDES = Object.freeze({ texte: "", type: "", mois: "", justif: "" });
 var TYPES = {
   recettes: ["produit"],
@@ -2352,7 +2354,7 @@ function filtrerJournal(lignes2, filtres2) {
 }
 var filtresActifs = (f) => Object.values(nettoyerFiltres(f)).some((v) => v !== "");
 
-// site/js/vues/accueil.js
+// ../essai-paiement/site/js/vues/accueil.js
 var ETAPES = [
   [1, "Votre bien"],
   [2, "Reprise de l'an dernier"],
@@ -2502,7 +2504,7 @@ var accueil_default = {
   }
 };
 
-// site/js/vues/recurrences.js
+// ../essai-paiement/site/js/vues/recurrences.js
 var limite = "";
 var ajoutOuvert = false;
 var erreurAjout = "";
@@ -2729,7 +2731,7 @@ var recurrences_default = {
   }
 };
 
-// site/js/vues/reglages.js
+// ../essai-paiement/site/js/vues/reglages.js
 var messageBail = null;
 var refus = {};
 var LIBELLES = {
@@ -2805,6 +2807,7 @@ var reglages_default = {
       <section class="carte"><div class="carte-tete"><h2>Le locataire</h2></div><div class="carte-corps champs">
         ${c("gestion.locNom")}
         ${c("gestion.locMail", { type: "email" })}
+        <p class="aide">Vous êtes responsable de ces informations. Dites à votre locataire que vous les utilisez pour ses quittances. Nous ne les recevons pas.</p>
       </div></section>
 
       <section class="carte"><div class="carte-tete"><h2>Le bail</h2></div><div class="carte-corps">
@@ -2881,7 +2884,7 @@ var reglages_default = {
   }
 };
 
-// site/js/securite.js
+// ../essai-paiement/site/js/securite.js
 var NB_ETAPES = 7;
 function etapeDuHash(hash) {
   const m = /^#etape-([1-9])$/.exec(String(hash ?? ""));
@@ -2905,7 +2908,7 @@ function lienExterne(s) {
   return { href: u.href, hote: u.hostname };
 }
 
-// site/js/vues/justificatifs.js
+// ../essai-paiement/site/js/vues/justificatifs.js
 var etat = {
   fichier: null,
   // File choisi
@@ -3303,7 +3306,7 @@ var justificatifs_default = {
   }
 };
 
-// site/js/vues/formulaires.js
+// ../essai-paiement/site/js/vues/formulaires.js
 var nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 var nf2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var num = (x) => typeof x === "number" ? x : Number(x);
@@ -3798,7 +3801,7 @@ var formulaires_default = {
   }
 };
 
-// site/js/annee.js
+// ../essai-paiement/site/js/annee.js
 var REPRISE = [
   { cle: "brut", source: "brut_fin", label: "Valeur des biens (brut)" },
   { cle: "amort", source: "amo_fin", label: "Amortissements cumulés" },
@@ -3915,7 +3918,7 @@ function nomFichier2(dossier) {
   return `LMNP-${n || "mon-meuble"}-${dossier.annee}.lmnp`;
 }
 
-// site/js/vues/annee.js
+// ../essai-paiement/site/js/vues/annee.js
 var cree = null;
 var maj = null;
 var message = null;
@@ -4132,7 +4135,7 @@ Créer quand même le dossier ${d.annee + 1} ?`)) return;
   }
 };
 
-// site/js/vues/categories.js
+// ../essai-paiement/site/js/vues/categories.js
 var TYPES3 = { produit: "Recette", charge: "Dépense", fiscal: "Fiscal", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" };
 var ouiNon = (b) => b ? '<span class="c-oui">Oui</span>' : '<span class="c-non">Non</span>';
 var categories_default = {
@@ -4177,7 +4180,7 @@ var categories_default = {
   }
 };
 
-// site/js/pdf.js
+// ../essai-paiement/site/js/pdf.js
 var WINANSI = { "€": 128, "‚": 130, "„": 132, "…": 133, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "œ": 156, "Œ": 140, " ": 160, " ": 32 };
 function winAnsi(texte) {
   const out = [];
@@ -4272,7 +4275,7 @@ ${xref}
   return new Uint8Array(octets2);
 }
 
-// site/js/quittances.js
+// ../essai-paiement/site/js/quittances.js
 var MAX_QUITTANCES = 600;
 var NOMS_MOIS2 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var arrondi2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -4328,6 +4331,8 @@ function relecture(d, { mois, loyer, charges, paiement }) {
     if (trop > duL * 0.1) alertes.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui des Réglages (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
     else if (trop > 5e-3) notes.push(`Le montant reçu dépasse de ${f(trop)} celui des Réglages. Si le loyer ou les charges ont été révisés, mettez les Réglages à jour.`);
   }
+  const autre = (d.quittances || []).find((x) => x.mois === mois);
+  if (autre) alertes.push(`Une quittance de ${nomMois(mois)} existe déjà (${f((Number(autre.loyer) || 0) + (Number(autre.charges) || 0))}, payée le ${dateFr3(autre.paiement)}). Si vous validez, la nouvelle la remplace dans votre dossier.`);
   if (avantLeBail(d, mois)) alertes.push(`Le bail indiqué dans les Réglages commence le ${dateFr3(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
   if (/^\d{4}-\d{2}-\d{2}$/.test(paiement || "") && paiement > aujourdhuiLocal()) alertes.push("La date de paiement est dans le futur : une quittance se délivre une fois l'argent reçu.");
   const lignes2 = lignesDuMois(d, mois);
@@ -4501,7 +4506,7 @@ function pdfQuittance(d, q) {
   return construirePdf(E, { titre: `Quittance de loyer ${nomMois(q.mois)}` });
 }
 
-// site/js/vues/quittances.js
+// ../essai-paiement/site/js/vues/quittances.js
 var etat2 = { saisie: null, apercu: false, message: null, erreurs: [], envoi: "" };
 var aujourdhui3 = () => {
   const n = /* @__PURE__ */ new Date();
@@ -4855,10 +4860,10 @@ Annuler : non, c'était quelqu'un d'autre.`)) return ctx2.toast(PERDU, { duree: 
   })
 };
 
-// site/js/vues/index.js
+// ../essai-paiement/site/js/vues/index.js
 var MODULES = [accueil_default, quittances_default, recurrences_default, reglages_default, justificatifs_default, formulaires_default, annee_default, categories_default];
 
-// site/js/loyers.js
+// ../essai-paiement/site/js/loyers.js
 var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var moisDuLoyer = (l, an2) => {
   if (l.categorie !== "loyers") return 0;
@@ -4890,7 +4895,7 @@ function moisACreer(d, debut = 1) {
   return n;
 }
 
-// site/js/nouvelle-ligne.js
+// ../essai-paiement/site/js/nouvelle-ligne.js
 var MOIS2 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 var TUILES = {
   depense: [
@@ -5169,7 +5174,7 @@ function ouvrirNouvelleLigne(ctx2) {
   focusPas(dlg3);
 }
 
-// site/js/emprunt-collage.js
+// ../essai-paiement/site/js/emprunt-collage.js
 var ROLES = ["capital", "interets", "assurance", "echeance", "crd", "autre", "mixte", "horsass"];
 var LIBELLE_ROLE = {
   capital: "Capital remboursé",
@@ -5999,7 +6004,7 @@ function propositions(analyse, dossier, mode2 = "remplacer") {
 }
 var dejaSaisi = (dossier) => dossier.emprunt.mois.some((m) => ["capital", "interets", "assurance"].some((k2) => Number(m[k2])));
 
-// site/js/emprunt-fenetre.js
+// ../essai-paiement/site/js/emprunt-fenetre.js
 var etat4 = { roles: null, debut: null, analyse: null, texteLu: "" };
 var dlg = () => $("#dlg-emprunt");
 var mode = () => (dlg().querySelector('input[name="emp-mode"]:checked') || {}).value || "remplacer";
@@ -6168,7 +6173,7 @@ dlg().addEventListener("change", (e) => {
 });
 $("#emp-texte").addEventListener("paste", () => setTimeout(lire3, 0));
 
-// site/js/fec.js
+// ../essai-paiement/site/js/fec.js
 var cle2 = (d) => d.a * 1e4 + d.m * 100 + d.j;
 var COLONNES = [
   "JournalCode",
@@ -6474,7 +6479,7 @@ function controleFEC(soldes, v, { nImmos = 3 } = {}) {
   return ecarts;
 }
 
-// site/js/depot.js
+// ../essai-paiement/site/js/depot.js
 var montant4 = (x) => typeof x === "number" ? new Intl.NumberFormat("fr-FR").format(x) + " €" : esc(x);
 var DATES2 = {
   2026: "au plus tard le <strong>4 mai 2027</strong>. L'administration accorde 15 jours de plus aux dépôts en ligne, soit le 19 mai 2027 d'après notre calcul. Vérifiez la date sur impots.gouv.fr."
@@ -6546,7 +6551,7 @@ function guideDepot(dossier, resultat2, { masque = false } = {}) {
     </div></section>`;
 }
 
-// site/js/licence-cles.js
+// ../essai-paiement/site/js/licence-cles.js
 var MEMOIRE = "lmnp-essai:cle";
 var k = null;
 try {
@@ -6565,7 +6570,7 @@ if (!k?.jwk || !k?.pub) {
 var CLE_ESSAI = k.jwk;
 var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 39 }, "quittances": { "nom": "Option Quittances", "prix": 12 } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
 
-// site/js/releve.js
+// ../essai-paiement/site/js/releve.js
 var LIMITE_CARACTERES2 = 2e6;
 var LIMITE_OPERATIONS = 2500;
 var LIMITE_COLONNES = 40;
@@ -7040,7 +7045,7 @@ function lignesAEcrire(analyse, choix2, dossier, logement) {
   return { ok: !erreurs.length, erreurs, lignes: out };
 }
 
-// site/js/releve-fenetre.js
+// ../essai-paiement/site/js/releve-fenetre.js
 var TAILLE_MAX2 = 2 * 1024 * 1024;
 var etat5 = { texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {} };
 var dlg2 = () => $("#dlg-releve");
@@ -7217,7 +7222,7 @@ function lireCollage() {
 }
 $("#rel-texte").addEventListener("paste", () => setTimeout(lireCollage, 0));
 
-// site/js/app.js
+// ../essai-paiement/site/js/app.js
 var encadree = true;
 try {
   encadree = window.self !== window.top;
@@ -7508,6 +7513,11 @@ function blocDetailLogements() {
     <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
 var venteOuverte = venteActive(VENTE);
+if (venteOuverte) {
+  const a = $("#lien-renoncer");
+  a.href = adresseRenoncer(VENTE);
+  a.parentElement.hidden = false;
+}
 var construireAcces = (achetes, reste = {}) => ({
   ouvert: !estPayant(VENTE, "declaration") || achetes.includes("declaration"),
   quittances: !estPayant(VENTE, "quittances") || achetes.includes("quittances"),
@@ -7542,7 +7552,7 @@ function blocDeblocage(produit = "declaration") {
   const texte = declaration ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.` : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
   const suite = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>' : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence et l'année, jamais votre SIRET ni vos chiffres.${declaration && estPayant(VENTE, "quittances") && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ""}</p>`;
+      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ""}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte}</p>
     ${suite}
@@ -8536,7 +8546,7 @@ $("#dlg-zero").addEventListener("click", (e) => {
   }
 });
 
-// src/essai.js
+// ../essai-paiement/src/essai.js
 var ACHATS = "lmnp-essai:achats";
 var lire5 = () => {
   try {
@@ -8609,9 +8619,9 @@ function recap(c, erreur) {
     p("Pour un SIRET et une année. Aucun renouvellement automatique."),
     p(`Référence : ${afficherReference(c.ref)}`, "petit"),
     el("label", {}, "Votre adresse mail, pour recevoir le code", mail),
-    el("label", {}, cgv, "J'accepte les conditions de vente."),
-    el("label", {}, accord, "Je veux recevoir mon code tout de suite et je renonce à mon droit de rétractation de 14 jours."),
-    el("p", {}, el("button", { className: "p", textContent: `Payer ${total(c.produits)} €`, onclick: () => {
+    el("label", {}, cgv, "J'ai lu et j'accepte les conditions de vente."),
+    el("label", {}, accord, "Je demande à recevoir mon code tout de suite, avant la fin du délai de rétractation de 14 jours. Je reconnais que je perdrai mon droit de rétractation dès que le code m'aura été fourni."),
+    el("p", {}, el("button", { className: "p", textContent: `Commander et payer ${total(c.produits)} €`, onclick: () => {
       const d = { ...c, mail: mail.value.trim() };
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.mail)) return recap(d, "Vérifiez l'adresse mail : c'est là que le code est envoyé.");
       if (!cgv.checked || !accord.checked) return recap(d, "Cochez les deux cases pour continuer.");
@@ -8687,6 +8697,7 @@ document.addEventListener("click", (e) => {
   retour = a;
   if (!h.startsWith(VENTE.adresse + "/")) return page("Cette page n'est pas dans l'essai", p("L'essai ne contient que l'appli et le paiement."));
   if (h.includes("/perdu.php")) return perdu();
+  if (h.includes("/renoncer.php")) return page("Renoncer au contrat", p("En vrai, cette page demande votre nom, votre adresse mail et la référence de l'achat, puis vous envoie un accusé de réception. Elle n'est pas dans l'essai."));
   const q = new URL(h).searchParams;
   choix({ ref: lireReference(q.get("r")), annee: Number(q.get("a")), produits: [q.get("p")].filter((k2) => k2 in VENTE.produits) });
 }, true);
