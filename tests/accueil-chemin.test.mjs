@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decouper } from '../js/chemin.js';
+import { listeBlanche } from '../scripts/publier.mjs';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url));
 const tampon = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -101,19 +102,26 @@ test('première page : l\'étape 1 prend la place du titre quand on descend ; sa
   assert.ok(!/\.a-(intro|flottant)[^{]*\{[^}]*animation:/.test(css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, '')), 'aucune entrée animée hors de « no-preference »');
 });
 
-test('vidéo de présentation : deux formats publiés, jamais dans le cache hors ligne, rien de téléchargé avant le clic', () => {
+test('vidéos de l\'accueil : trois vidéos, deux formats publiés, jamais dans le cache hors ligne, rien de téléchargé avant le clic', () => {
   const html = lire('index.html').toString(), js = lire('js/site.js').toString(), sw = lire('sw.js').toString();
-  assert.match(html, /<video id="video-presentation" controls playsinline preload="none"><track kind="captions" srclang="fr" label="Français" src="video\/presentation\.vtt\?v=[\d.]+"><\/video>/);
-  assert.match(html, /<h2 id="t-presentation">[^<]*<small>\(voix : elevenlabs\.io\)<\/small>/);   // voix de l'offre gratuite : ElevenLabs doit être cité dans le titre
-  assert.match(html, /id="ouvrir-presentation" href="video\/presentation-large\.mp4\?v=[\d.]+"/);   // sans script, le lien ouvre la vidéo
+  assert.match(html, /<video id="video-site" controls playsinline preload="none"><track kind="captions" srclang="fr" label="Français" src="video\/presentation\.vtt\?v=[\d.]+"><\/video>/);
+  assert.match(html, /<h2 id="t-video">.*<small>\(voix : elevenlabs\.io\)<\/small><\/h2>/);   // voix de l'offre gratuite : ElevenLabs doit être cité dans le titre
   assert.ok(!/video\/[^']*\.mp4'/.test(sw), 'aucune vidéo dans sw.js');
   assert.match(sw, /endsWith\('\.mp4'\)\) return;/);
-  assert.match(js, /video\/presentation-\$\{format\}\.mp4\$\{version\}`/);   // adresse différente à chaque version
-  for (const f of ['large', 'vertical']) {
-    const v = lire(`video/presentation-${f}.mp4`);
-    assert.equal(v.subarray(4, 8).toString('latin1'), 'ftyp', `${f} : fichier MP4`);
-    assert.ok(v.length < 12e6, `${f} : moins de 12 Mo`);
-    assert.ok(v.indexOf('moov') < v.indexOf('mdat'), `${f} : lecture possible avant la fin du téléchargement`);
-    lire(`video/presentation-${f}.webp`);
+  assert.match(js, /video\.src = `\$\{fichier\}\.mp4\$\{version\}`/);   // adresse différente à chaque version
+  assert.deepEqual([...html.matchAll(/data-video="([^"]+)"/g)].map((m) => m[1]), ['presentation', 'reel', 'faux-pas']);
+  const publies = listeBlanche();
+  for (const nom of ['presentation', 'reel', 'faux-pas']) {
+    assert.match(html, new RegExp(`data-video="${nom}" href="video/${nom}-large\\.mp4\\?v=[\\d.]+"`));   // sans script, le lien ouvre la vidéo
+    assert.match(lire(`video/${nom}.vtt`).toString(), /^WEBVTT\n/);
+    assert.ok(publies.includes(`video/${nom}.vtt`), `${nom} : sous-titres publiés`);
+    for (const f of ['large', 'vertical']) {
+      const v = lire(`video/${nom}-${f}.mp4`);
+      assert.equal(v.subarray(4, 8).toString('latin1'), 'ftyp', `${nom} ${f} : fichier MP4`);
+      assert.ok(v.length < 12e6, `${nom} ${f} : moins de 12 Mo`);
+      assert.ok(v.indexOf('moov') < v.indexOf('mdat'), `${nom} ${f} : lecture possible avant la fin du téléchargement`);
+      lire(`video/${nom}-${f}.webp`);
+      assert.ok(publies.includes(`video/${nom}-${f}.mp4`) && publies.includes(`video/${nom}-${f}.webp`), `${nom} ${f} : publié`);
+    }
   }
 });

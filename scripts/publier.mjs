@@ -25,14 +25,12 @@ export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 export const EN_PLUS = [
   'sw.js',
   'icons/icone-masquable-512.png',          // cité par manifest.webmanifest
-  'fonts/OFL-Atkinson-Hyperlegible.txt',    // licences des polices : à publier avec elles (SIL OFL)
-  'fonts/OFL-Outfit.txt',
+  'fonts/OFL-Outfit.txt',                   // licence de la police : à publier avec elle (SIL OFL)
   'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
   // Scènes animées de l'accueil (js/chemin.js) : publiées, jamais mises en cache hors ligne (3,4 Mo) ; leurs images fixes, elles, sont dans sw.js.
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `img/accueil/scene-${n}.bin`),
-  // Vidéo de présentation (js/site.js) : publiée, jamais mise en cache hors ligne (14 Mo).
-  ...['large', 'vertical'].flatMap((f) => [`video/presentation-${f}.mp4`, `video/presentation-${f}.webp`]),
-  'video/presentation.vtt',
+  // Vidéos de l'accueil (js/site.js) : publiées, jamais mises en cache hors ligne (une quarantaine de Mo).
+  ...['presentation', 'reel', 'faux-pas'].flatMap((v) => [`video/${v}.vtt`, ...['large', 'vertical'].flatMap((f) => [`video/${v}-${f}.mp4`, `video/${v}-${f}.webp`])]),
 ];
 /** Fichiers propres à l'hébergement : [source dans le dépôt, adresse publiée]. */
 export const HEBERGEMENT = [

@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.27.0
+## État : v0.28.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -107,7 +107,7 @@ js/app.js             écrans pas à pas
 js/securite.js        garde-fous purs (étape de l'adresse, liens externes)
 js/anti-cadrage.js    refus d'affichage dans le cadre d'une autre page
 sw.js                 cache hors ligne
-fonts/                Outfit et Atkinson Hyperlegible (licence SIL OFL)
+fonts/                Outfit (licence SIL OFL)
 tests/                tests du moteur et de la sécurité (données fictives)
 scripts/              publier.mjs (dossier de publication), version.mjs (numéro de version)
 deploiement/          modèle de .htaccess, page 404, robots.txt

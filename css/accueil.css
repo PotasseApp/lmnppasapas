@@ -86,7 +86,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-flottant { position: fixed; right: 24px; bottom: 24px; z-index: 20; min-height: 56px; padding: 0 26px; font-size: 18px; box-shadow: 0 10px 28px rgba(4, 30, 33, .5); transition: opacity .25s, transform .25s, visibility .25s; }
 .a-flottant { flex-direction: column; gap: 2px; }
 .a-flottant strong { font: 700 21px/1.15 'Outfit', system-ui, sans-serif; white-space: nowrap; }
-.a-flottant span { font: 400 14.5px/1.25 'Atkinson Hyperlegible', system-ui, sans-serif; white-space: nowrap; max-height: 20px; overflow: hidden; transition: max-height .3s, opacity .2s; }
+.a-flottant span { font: 400 14.5px/1.25 'Outfit', system-ui, sans-serif; white-space: nowrap; max-height: 20px; overflow: hidden; transition: max-height .3s, opacity .2s; }
 .a-flottant.compact span { max-height: 0; opacity: 0; }
 .a-flottant.cache { opacity: 0; visibility: hidden; transform: translateY(16px); }
 .a-dlg { border: 0; padding: 0; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: none; }
@@ -98,18 +98,19 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .s-liste-videos .s-video-prete { padding: 0; overflow: hidden; }
 .s-video-prete a { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; color: #fff; text-decoration: none; }
 .s-video-prete img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.s-video-prete a::before { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(180deg, transparent, var(--canard-fonce) 70%); z-index: 1; }
+.s-video-prete a::before { content: ''; position: absolute; inset: 74% 0 0; background: linear-gradient(180deg, transparent, var(--canard-fonce) 60%); z-index: 1; }
 .s-video-prete .s-duree, .s-video-prete .s-lecture, .s-video-prete strong { z-index: 2; }
-.s-video-prete strong { position: relative; }
-.s-video-prete .s-lecture { opacity: 1; width: 72px; height: 72px; box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
-.s-video-prete .s-lecture::after { left: 28px; top: 23px; border-left-width: 20px; border-top-width: 13px; border-bottom-width: 13px; }
+/* bouton et durée en bas : la couverture reste lisible en entier */
+.s-video-prete strong { position: relative; padding-right: 64px; }
+.s-video-prete .s-duree { position: relative; top: auto; right: auto; align-self: flex-start; margin-bottom: 6px; }
+.s-video-prete .s-lecture { opacity: 1; left: auto; top: auto; right: 12px; bottom: 12px; transform: none; width: 56px; height: 56px; box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
 .s-video-prete a:hover .s-lecture { background: #FFE07A; }
 .s-video-prete a:focus-visible { outline: 3px solid var(--citron); outline-offset: -3px; }
 .a-dlg-video { width: min(1280px, 94vw, calc((100vh - 130px) * 16 / 9)); max-width: none; max-height: none; box-sizing: border-box; margin: auto; padding: 0; border: 0; background: transparent; color: #fff; }
 .a-dlg-video::backdrop { background: rgba(10, 40, 44, .88); }
 .a-dlg-video-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; }
 .a-dlg-video-haut h2 { margin: 0; color: #fff; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.25; }
-.a-dlg-video-haut small { font: 400 14px 'Atkinson Hyperlegible', system-ui, sans-serif; color: var(--brume); }
+.a-dlg-video-haut small { font: 400 14px 'Outfit', system-ui, sans-serif; color: var(--brume); }
 .a-dlg-video .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
 .a-dlg-video .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
 .a-dlg-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--canard-fonce); box-shadow: 0 10px 40px rgba(4, 30, 33, .5); }

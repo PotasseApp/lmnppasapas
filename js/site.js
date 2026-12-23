@@ -105,27 +105,33 @@ form.addEventListener('submit', async (e) => {
   window.addEventListener('resize', majFleches);
 })();
 
-// ---- vidéo de présentation : format large sur ordinateur, vertical sur téléphone. Rien n'est téléchargé avant le clic.
+// ---- vidéos prêtes : format large sur ordinateur, vertical sur téléphone. Rien n'est téléchargé avant le clic.
 (() => {
-  const dlg = document.getElementById('dlg-presentation');
-  const ouvrir = document.getElementById('ouvrir-presentation');
-  const video = document.getElementById('video-presentation');
-  if (!dlg || !ouvrir || !video || typeof dlg.showModal !== 'function') return; // le lien ouvre alors la vidéo directement
+  const dlg = document.getElementById('dlg-video');
+  const video = document.getElementById('video-site');
+  const liens = document.querySelectorAll('a[data-video]');
+  if (!dlg || !video || !liens.length || typeof dlg.showModal !== 'function') return; // le lien ouvre alors la vidéo directement
   const version = new URL(import.meta.url).search;   // « ?v=… » de ce script : une vidéo remplacée n'est jamais relue dans la mémoire du téléphone
   const vertical = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
-  ouvrir.addEventListener('click', (e) => {
-    e.preventDefault();
-    const format = vertical.matches ? 'vertical' : 'large';
-    if (video.dataset.format !== format) {
-      video.dataset.format = format;
-      video.poster = `video/presentation-${format}.webp${version}`;
-      video.src = `video/presentation-${format}.mp4${version}`;
-    }
-    dlg.showModal();
-    video.focus();
-    video.play().catch(() => { /* lecture refusée par le navigateur : le bouton de lecture reste là */ });
-  });
-  dlg.addEventListener('close', () => { video.pause(); ouvrir.focus({ preventScroll: true }); });
-  document.getElementById('fermer-presentation').addEventListener('click', () => dlg.close());
+  let origine = null;
+  for (const lien of liens) {
+    lien.addEventListener('click', (e) => {
+      e.preventDefault();
+      origine = lien;
+      const fichier = `video/${lien.dataset.video}-${vertical.matches ? 'vertical' : 'large'}`;
+      if (video.dataset.fichier !== fichier) {
+        video.dataset.fichier = fichier;
+        document.getElementById('titre-video').textContent = lien.querySelector('strong').textContent;
+        video.querySelector('track').src = `video/${lien.dataset.video}.vtt${version}`;
+        video.poster = `${fichier}.webp${version}`;
+        video.src = `${fichier}.mp4${version}`;
+      }
+      dlg.showModal();
+      video.focus();
+      video.play().catch(() => { /* lecture refusée par le navigateur : le bouton de lecture reste là */ });
+    });
+  }
+  dlg.addEventListener('close', () => { video.pause(); origine?.focus({ preventScroll: true }); });
+  document.getElementById('fermer-video').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond sombre
 })();
