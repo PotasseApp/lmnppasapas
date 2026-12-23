@@ -24,7 +24,7 @@ envoie le mail de bienvenue et gère la lettre d'info. Il ne reçoit **jamais** 
 - `.htaccess` bloque l'accès direct à `lib.php`, `config.php`, `smtp.php`, `nettoyer.php`, `envoyer-lettre.php` et aux fichiers de données.
 
 ## Installation (une fois le domaine chez Infomaniak)
-1. Créer une adresse d'envoi sur le domaine (ex. `bonjour@lmnp-pas-a-pas.fr`) et activer SPF/DKIM dans le Manager.
+1. Créer une adresse d'envoi sur le domaine (ex. `bonjour@lmnp-pas-a-pas.fr`) et la boîte `contact@lmnp-pas-a-pas.fr`, qui reçoit les messages de « Nous écrire », et activer SPF/DKIM dans le Manager.
 2. Copier le dossier `inscription/` à la racine du site (à côté de `index.html`).
 3. Copier `config.exemple.php` en `config.php`, le remplir (dont `smtp`, avec un mot de passe créé pour ce service), et générer le secret :
    `php -r "echo bin2hex(random_bytes(32));"`

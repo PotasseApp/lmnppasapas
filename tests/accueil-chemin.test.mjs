@@ -91,7 +91,8 @@ test('chemin : le texte d\'une étape paraît une marche avant, la phrase en gra
   assert.ok(avance >= 1 && avance < 1.5, 'une marche, pas deux');
   assert.match(js, /toggle\('la', position >= PALIERS\[j\] - AVANCE\)/);
   assert.match(js, /toggle\('arrive', position >= PALIERS\[j\] - 0\.35\)/);
-  assert.match(css, /\.a-halte\.la > :not\(\.a-clin\), \.a-anime \.a-halte\.arrive > \.a-clin \{ opacity: 1;/);
+  assert.match(css, /\.a-halte\.la > :not\(\.a-clin, \.a-video\), \.a-anime \.a-halte\.arrive > :is\(\.a-clin, \.a-video\) \{ opacity: 1;/);
+  assert.match(css, /\.a-anime \.a-halte > \.a-video \{ visibility: hidden;/, 'un lien vidéo pas encore affiché ne reçoit ni clic ni clavier');
 });
 
 test('première page : l\'étape 1 prend la place du titre quand on descend ; sans script, le titre reste', () => {
@@ -109,7 +110,10 @@ test('vidéos de l\'accueil : trois vidéos, deux formats publiés, jamais dans 
   assert.ok(!/video\/[^']*\.mp4'/.test(sw), 'aucune vidéo dans sw.js');
   assert.match(sw, /endsWith\('\.mp4'\)\) return;/);
   assert.match(js, /video\.src = `\$\{fichier\}\.mp4\$\{version\}`/);   // adresse différente à chaque version
-  assert.deepEqual([...html.matchAll(/data-video="([^"]+)"/g)].map((m) => m[1]), ['presentation', 'reel', 'faux-pas']);
+  const liens = (cl) => [...html.matchAll(new RegExp(`<a${cl} data-video="([^"]+)"`, 'g'))].map((m) => m[1]);
+  assert.deepEqual(liens(''), ['presentation', 'reel', 'faux-pas'], 'fenêtre des vidéos');
+  assert.deepEqual(liens(' class="a-video"'), ['presentation', 'reel', 'faux-pas'], 'le long du chemin');
+  assert.deepEqual([1, 3, 6].map((n) => new RegExp(`a-e${n}">(?:(?!</div>).)*class="a-video" data-video="([^"]+)"`).exec(html)?.[1]), ['presentation', 'reel', 'faux-pas'], 'étapes 1, 3 et 6');
   const publies = listeBlanche();
   for (const nom of ['presentation', 'reel', 'faux-pas']) {
     assert.match(html, new RegExp(`data-video="${nom}" href="video/${nom}-large\\.mp4\\?v=[\\d.]+"`));   // sans script, le lien ouvre la vidéo

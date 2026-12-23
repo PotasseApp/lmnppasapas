@@ -48,11 +48,21 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-halte h2 { margin: 4px 0 8px; font-size: 25px; line-height: 1.12; text-wrap: balance; }
 .a-halte p { margin: 0; color: var(--brume); font-size: 16.5px; }
 .a-halte .a-clin { margin-top: 10px; color: #fff; font-weight: 700; }
+/* vidéo proposée sous le texte de l'étape : elle arrive en dernier, une fois la petite scène jouée */
+.a-video { display: inline-flex; align-items: center; gap: 12px; margin-top: 16px; padding: 8px 18px 8px 8px; box-sizing: border-box; max-width: 100%; border: 1.5px solid var(--citron); border-radius: 8px; background: var(--canard); color: #fff; text-align: left; text-decoration: none; pointer-events: auto; }
+.a-video:hover { background: var(--canard-fonce); }
+.a-video:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.a-video strong { display: block; font: 700 17px/1.2 'Outfit', system-ui, sans-serif; }
+.a-halte .a-video small { margin-top: 3px; font-size: 13.5px; }
+.a-video-logo { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--citron); }
+.a-video-logo::after { content: ''; position: absolute; left: 17px; top: 13px; border-style: solid; border-width: 9px 0 9px 14px; border-color: transparent transparent transparent var(--canard); }
 /* le texte arrive une marche avant l'étape (.la) ; la phrase en gras attend la scène (.arrive) */
 .a-anime .a-halte > * { opacity: 0; transform: translateY(14px); transition: opacity .45s, transform .45s; }
-.a-anime .a-halte.la > :not(.a-clin), .a-anime .a-halte.arrive > .a-clin { opacity: 1; transform: none; }
+.a-anime .a-halte.la > :not(.a-clin, .a-video), .a-anime .a-halte.arrive > :is(.a-clin, .a-video) { opacity: 1; transform: none; }
 .a-anime .a-halte.la > p { transition-delay: .25s; }
 .a-anime .a-halte.arrive > .a-clin { transition-delay: 1.5s; }
+.a-anime .a-halte > .a-video { visibility: hidden; transition: opacity .45s 1.9s, transform .45s 1.9s, visibility 0s 1.9s; }
+.a-anime .a-halte.arrive > .a-video { visibility: visible; }
 .a-e1 { top: 14.21%; --c: 10.708%; }
 .a-p1 { left: 0.433%; top: 0%; }
 .a-e2 { top: 27.32%; --c: 23.823%; }
@@ -224,3 +234,17 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 @keyframes a-monte { from { opacity: 0; transform: translateY(18px); } }
 @keyframes a-pose { from { opacity: 0; transform: translateY(40px); } }
 @media (prefers-reduced-motion: reduce) { .a-accueil *, .a-accueil *::before { transition: none !important; } }
+
+@media (max-width: 760px) {
+  /* téléphone : le logo seul, sous le texte, sans le déplacer (le nom et la durée restent lus par les lecteurs d'écran) */
+  .a-video { position: absolute; top: 100%; margin-top: 7px; padding: 0; border: 0; border-radius: 50%; background: none; }
+  .a-video:hover { background: none; }
+  .a-halte.g .a-video { right: 0; }
+  .a-halte.d .a-video { left: 0; }
+  .a-video::after { content: ''; position: absolute; inset: -5px; }   /* cible de 44 px */
+  .a-video > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .a-video-logo { width: 34px; height: 34px; box-shadow: 0 4px 12px rgba(4, 30, 33, .35); }
+  .a-video-logo::after { left: 13px; top: 10px; border-width: 7px 0 7px 11px; }
+  .s-btn-videos-nom > span { display: block; }
+  .s-btn-videos-nom { text-align: left; line-height: 1.1; font-size: 14px; }
+}
