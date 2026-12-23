@@ -27,6 +27,8 @@ export const EN_PLUS = [
   'icons/icone-masquable-512.png',          // cité par manifest.webmanifest
   'fonts/OFL-Outfit.txt',                   // licence de la police : à publier avec elle (SIL OFL)
   'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
+  // Lecteur de PDF de Mozilla (js/pdf-tableau.js, étape 4) et sa licence : publiés, mis en cache à la première utilisation.
+  'lib/pdfjs/pdf.min.js', 'lib/pdfjs/pdf.worker.min.js', 'lib/pdfjs/LICENSE.txt',
   // Scènes animées de l'accueil (js/chemin.js) : publiées, jamais mises en cache hors ligne (3,4 Mo) ; leurs images fixes, elles, sont dans sw.js.
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `img/accueil/scene-${n}.bin`),
   // Vidéos de l'accueil (js/site.js) : publiées, jamais mises en cache hors ligne (une quarantaine de Mo).

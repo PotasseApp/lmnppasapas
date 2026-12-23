@@ -278,14 +278,14 @@ function vueEmprunt() {
     const c = (k, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS[i]}" data-nombre data-bind="emprunt.mois.${i}.${k}" value="${esc(nombrePourSaisie(m[k]))}"></td>`;
     return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${c('assurance', 'Assurance emprunteur')}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join('');
-  return entete("L'emprunt", "Recopiez une fois, pour toute l'année, le tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
+  return entete("L'emprunt", "Le tableau d'amortissement de votre banque suffit : ajoutez le fichier, l'appli le lit. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   ${questionPret()}
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
     <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
-  <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce">Copiez le tableau de votre banque (Excel, site ou PDF) et collez-le. L'appli vous montre ce qu'elle a lu, puis remplit les 12 mois, le capital restant dû au 31/12 et le capital à rembourser l'an prochain. À la main : pas de capital remboursé un mois ? Écrivez 0.</p>
+  <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
+  <p class="aide carte-corps emp-astuce">Choisissez le PDF ou le CSV de votre banque : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0.</p>
   <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">

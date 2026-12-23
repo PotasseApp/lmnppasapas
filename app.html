@@ -146,26 +146,28 @@
   </div>
 </dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
-  <div class="dlg-tete"><h2 id="t-emprunt">Coller le tableau d'amortissement</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
+  <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
-    <ol class="emp-conseils">
-      <li>Ouvrez le tableau d'amortissement de votre banque (Excel, espace client ou PDF).</li>
-      <li>Sélectionnez le tableau, <strong>titres des colonnes compris</strong>, au moins de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span>. Prendre tout le tableau convient aussi.</li>
-      <li>Copiez (Ctrl+C), puis collez ici (Ctrl+V). Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
-    </ol>
-    <label class="emp-etiquette" for="emp-texte">Tableau collé</label>
-    <textarea id="emp-texte" rows="12" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Collez ici votre tableau d'amortissement"></textarea>
+    <p class="dlg-intro">C'est le « tableau d'amortissement », dans votre espace client ou joint à l'offre de prêt. L'appli le lit et vous montre ce qu'elle a compris avant de remplir quoi que ce soit.</p>
+    <label class="emp-depot" id="emp-depot" for="emp-fichier"><strong>Choisir le fichier</strong><span id="emp-depot-texte">PDF ou CSV. Vous pouvez aussi le glisser ici.</span><input type="file" id="emp-fichier" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain"></label>
+    <p class="nl-erreur" id="emp-erreur" role="alert"></p>
+    <p class="note emp-prive">Le fichier reste sur votre ordinateur, rien n'est envoyé.</p>
+    <details class="emp-coller" id="emp-coller"><summary>Pas de fichier ? Copier-coller le tableau</summary>
+      <p class="aide">Sélectionnez le tableau avec ses titres, de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span> au moins. Copiez (Ctrl+C), puis collez ici (Ctrl+V).</p>
+      <label class="sr-only" for="emp-texte">Texte du tableau</label>
+      <textarea id="emp-texte" rows="9" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Collez ici"></textarea>
+      <button type="button" class="bouton" id="emp-lire">Lire ce texte</button>
+    </details>
     <fieldset class="emp-mode" id="emp-mode" hidden>
       <legend>Des montants sont déjà saisis à l'étape 4</legend>
       <label><input type="radio" name="emp-mode" value="remplacer" checked> Remplacer les 12 mois par ce tableau</label>
       <label><input type="radio" name="emp-mode" value="ajouter"> Ajouter à ce qui est saisi (deuxième prêt)</label>
     </fieldset>
-    <p class="nl-erreur" id="emp-erreur" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-emprunt">Annuler</button><button type="button" class="bouton plein" id="emp-lire">Lire le tableau</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-emprunt">Annuler</button></div>
   </div>
   <div id="emp-recap" hidden>
     <div id="emp-contenu" aria-live="polite"></div>
-    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Revenir au texte collé</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Retour</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
   </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">

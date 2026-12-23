@@ -63,6 +63,7 @@ const FICHIERS = [
   './js/biens.js',
   './js/emprunt-collage.js',
   './js/emprunt-fenetre.js',
+  './js/pdf-tableau.js',
   './js/fec.js',
   './js/chiffre.js',
   './js/licence.js',
@@ -95,7 +96,9 @@ const FICHIERS = [
   './js/vues/reglages.js',
 ];
 // Adresses (sans « ?… ») des fichiers de l'appli : les seules que ce service worker met en cache.
-const CONNUS = new Set(FICHIERS.map((f) => new URL(f, self.location).pathname));
+// Lecteur de PDF (2 Mo) : gardé seulement après sa première utilisation, il ne sert qu'à l'étape 4.
+const A_LA_DEMANDE = ['./lib/pdfjs/pdf.min.js', './lib/pdfjs/pdf.worker.min.js'];
+const CONNUS = new Set([...FICHIERS, ...A_LA_DEMANDE].map((f) => new URL(f, self.location).pathname));
 const cleDe = (url) => url.origin + url.pathname;
 
 self.addEventListener('install', (e) => {

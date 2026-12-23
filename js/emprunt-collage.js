@@ -96,7 +96,7 @@ const rolesLigneEntete = (texte) => [lire(MOTS_ENTETE, texte), lire(MOTS_ENTETE_
 const ROLES_UNIQUES = ['capital', 'interets', 'assurance', 'echeance', 'crd', 'mixte', 'horsass'];
 const aDesDoublons = (roles) => ROLES_UNIQUES.some((r) => roles.filter((x) => x === r).length > 1);
 
-// ------------------------------------------------------------------ découpage du texte collé
+// ------------------------------------------------------------------ découpage du texte lu
 const ESPACES = /[    ]/g;
 const PIED_DE_PAGE = /\bpage\s*\d+\s*(?:\/|sur|of)\s*\d+\b/gi;
 // Montant dans du texte séparé par des espaces. Les milliers séparés par une espace ne sont reconnus que suivis des
@@ -420,7 +420,7 @@ function choisirFormatDates(L, dire) {
     dire('avertissement', 'Les dates sont écrites mois/jour (format américain) : elles ont été lues ainsi. Vérifiez les mois ci-dessous.');
     return;
   }
-  if (invalides.length) dire('erreur', `Date impossible (mois supérieur à 12) : ${lignes(invalides.map((l) => l.n))}. Corrigez la date dans le texte collé.`);
+  if (invalides.length) dire('erreur', `Date impossible (mois supérieur à 12) : ${lignes(invalides.map((l) => l.n))}. Corrigez la date dans le texte lu.`);
 }
 
 // ------------------------------------------------------------------ analyse complète
@@ -437,9 +437,9 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   const res = { constats, colonnes: [], roles: [], lignes: [], ignorees: [], mois: null, crdFin: null, rembN1: null, crdDebut: null, ok: false, besoinDebut: false, sourceRoles: null };
   const fin = () => { res.ok = !constats.some((c) => c.niveau === 'erreur') && !!res.mois; return res; };
   const t = String(texte ?? '').replace(/\r\n?/g, '\n');
-  if (!t.trim()) { dire('erreur', 'Rien n’a été collé.'); return fin(); }
-  if (t.length > LIMITE_CARACTERES) { dire('erreur', `Le texte collé est trop long (plus de ${LIMITE_CARACTERES.toLocaleString('fr-FR')} caractères). Copiez seulement le tableau d’amortissement.`); return fin(); }
-  if (t.split('\n').length > LIMITE_LIGNES) { dire('erreur', `Le texte collé a plus de ${LIMITE_LIGNES} lignes. Copiez seulement le tableau d’amortissement.`); return fin(); }
+  if (!t.trim()) { dire('erreur', 'Rien à lire : le texte est vide.'); return fin(); }
+  if (t.length > LIMITE_CARACTERES) { dire('erreur', `Le texte lu est trop long (plus de ${LIMITE_CARACTERES.toLocaleString('fr-FR')} caractères). Copiez seulement le tableau d’amortissement.`); return fin(); }
+  if (t.split('\n').length > LIMITE_LIGNES) { dire('erreur', `Le texte lu a plus de ${LIMITE_LIGNES} lignes. Copiez seulement le tableau d’amortissement.`); return fin(); }
   if (!Number.isInteger(annee)) { dire('erreur', 'Année du dossier inconnue.'); return fin(); }
 
   const table = construireTable(t);
@@ -452,7 +452,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     return fin();
   }
   const K = table.colonnes.length;
-  if (K > MAX_COLONNES) { dire('erreur', `Le texte collé a ${K} colonnes de nombres (${MAX_COLONNES} au plus) : copiez seulement le tableau d’amortissement.`); return fin(); }
+  if (K > MAX_COLONNES) { dire('erreur', `Le texte lu a ${K} colonnes de nombres (${MAX_COLONNES} au plus) : copiez seulement le tableau d’amortissement.`); return fin(); }
   if (table.mode === 'espaces' || table.mode === 'une-par-ligne') {
     dire('info', table.mode === 'espaces'
       ? 'Colonnes séparées par des espaces (copie d’un PDF ou d’une page) : la lecture est vérifiée par les calculs ci-dessous.'
@@ -494,7 +494,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   }
   if (constats.some((c) => c.niveau === 'erreur')) return fin();
   const peutVerifier = kc('echeance') >= 0 || kc('crd') >= 0;
-  if (!peutVerifier) dire('avertissement', 'Ni « échéance » ni « capital restant dû » dans le tableau collé : les colonnes ne peuvent pas être vérifiées par le calcul. Vérifiez sur les lignes ci-dessous que capital, intérêts et assurance sont dans la bonne colonne.');
+  if (!peutVerifier) dire('avertissement', 'Ni « échéance » ni « capital restant dû » dans ce tableau : les colonnes ne peuvent pas être vérifiées par le calcul. Vérifiez sur les lignes ci-dessous que capital, intérêts et assurance sont dans la bonne colonne.');
   const faiblesUtiles = faibles.filter((k) => ['capital', 'interets', 'assurance', 'autre'].includes(roles[k]));
   if (faiblesUtiles.length) {
     dire('avertissement', `Sans titres de colonnes, ${faiblesUtiles.map((k) => `« ${LIBELLE_ROLE[roles[k]]} » (colonne ${k + 1})`).join(', ')} : déduit de l’évolution des montants, sans calcul qui le prouve. Vérifiez (une colonne de taux, par exemple, ressemble à une assurance).`);
@@ -511,7 +511,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   if (!table.avecDates) {
     res.besoinDebut = true;
     if (!debut || !(debut.a >= 1990 && debut.a <= 2100 && debut.m >= 1 && debut.m <= 12)) {
-      dire('erreur', 'Le tableau n’a pas de dates. Indiquez le mois de la première ligne collée (échéances mensuelles).');
+      dire('erreur', 'Le tableau n’a pas de dates. Indiquez le mois de la première ligne (échéances mensuelles).');
       return fin();
     }
     L.forEach((l, i) => { const m0 = debut.m - 1 + i; l.date = { j: null, m: (m0 % 12) + 1, a: debut.a + Math.floor(m0 / 12) }; });
@@ -524,7 +524,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     const sansDate = L.filter((l) => !l.date);
     const dedans = sansDate.filter((l) => l.n > nMin && l.n < nMax);
     const dehors = sansDate.filter((l) => !dedans.includes(l));
-    if (dedans.length) dire('erreur', `${pluriel(dedans.length, 'ligne')} de montants sans date lisible au milieu du tableau (${lignes(dedans.map((l) => l.n))}). Corrigez la date ou retirez ces lignes du texte collé.`);
+    if (dedans.length) dire('erreur', `${pluriel(dedans.length, 'ligne')} de montants sans date lisible au milieu du tableau (${lignes(dedans.map((l) => l.n))}). Corrigez la date ou retirez ces lignes du texte lu.`);
     if (dehors.length) dire('avertissement', `${pluriel(dehors.length, 'ligne')} avec autant de montants qu’une échéance mais sans date lisible, juste avant ou après le tableau, non comptée${dehors.length > 1 ? 's' : ''} (${lignes(dehors.map((l) => l.n))}). Échéance dont la date est mal copiée ? Vérifiez.`);
     L = datees;
     choisirFormatDates(L, dire);
@@ -562,7 +562,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     const k = `${l.date.a}-${l.date.m}-${l.date.j}|${l.montants.join('|')}`;
     if (vus.has(k)) doublons.push(l.n); else vus.set(k, l.n);
   }
-  if (doublons.length) dire('erreur', `Ligne collée deux fois : ${lignes(doublons)}. Retirez le doublon : il serait compté deux fois.`);
+  if (doublons.length) dire('erreur', `Ligne en double : ${lignes(doublons)}. Retirez le doublon : il serait compté deux fois.`);
   if (!lisibles.length) return fin();
 
   // ---- Contrôle 1 : échéance = capital + intérêts + assurance (+ frais).
@@ -605,7 +605,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     if (totaux.length > 1 && egal(tot, partiel, 0.05)) { dire('ok', `Ligne ${tl.n} : le total de la banque correspond aux lignes qu’il couvre (capital ${eurosTxt(tot)}).`); continue; }
     const somme = c2(lisibles.reduce((s, l) => s + v(l, 'capital'), 0));
     if (egal(tot, somme, 0.05)) dire('ok', `La ligne de total de la banque correspond à la somme des lignes (capital ${eurosTxt(somme)}).`);
-    else dire('avertissement', `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes collées fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
+    else dire('avertissement', `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
   }
 
   // ---- Échéances de l'année déclarée.
@@ -615,7 +615,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   const apres = L.filter((l) => l.date.a > annee + 1);
   if (!L.some((l) => l.date.a === annee)) {
     const as = [...new Set(L.map((l) => l.date.a))].sort();
-    dire('erreur', `Aucune échéance en ${annee} dans le tableau collé (années trouvées : ${as.join(', ') || 'aucune'}). Copiez la partie du tableau qui couvre ${annee}.`);
+    dire('erreur', `Aucune échéance en ${annee} dans ce tableau (années trouvées : ${as.join(', ') || 'aucune'}). Copiez la partie du tableau qui couvre ${annee}.`);
     return fin();
   }
   if (!N.length) return fin();
@@ -705,15 +705,15 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     };
   };
   const cN = couverture(annee);
-  if (cN.trous.length) dire('avertissement', `Pas d’échéance en ${cN.trous.map(nomIdx).join(', ')}, alors qu’il y en a avant et après. Ligne oubliée au copier-coller ?`);
+  if (cN.trous.length) dire('avertissement', `Pas d’échéance en ${cN.trous.map(nomIdx).join(', ')}, alors qu’il y en a avant et après. Ligne oubliée ?`);
   if (cN.avantDebut.length) {
-    if (crdRepris > 0 && mode === 'remplacer') dire('avertissement', `Le tableau collé commence en ${nomIdx(premiereIdx)}, mais l’étape 2 indique un emprunt en cours au 1er janvier : les échéances d’avant manquent. Copiez le tableau depuis le début de ${annee}.`);
+    if (crdRepris > 0 && mode === 'remplacer') dire('avertissement', `Ce tableau commence en ${nomIdx(premiereIdx)}, mais l’étape 2 indique un emprunt en cours au 1er janvier : les échéances d’avant manquent. Copiez le tableau depuis le début de ${annee}.`);
     else if (kc('crd') < 0 && crdAttendu > 0) dire('avertissement', `Première échéance en ${nomIdx(premiereIdx)}. Sans colonne « capital restant dû », rien ne prouve qu’il n’en manque pas avant : vérifiez que c’est bien la première échéance du prêt.`);
     else dire('info', `Première échéance en ${nomIdx(premiereIdx)} : les mois précédents restent à zéro (prêt débloqué en cours d’année).`);
   }
   if (cN.apresFin.length) {
     if (finDuPret) dire('info', `Dernière échéance en ${nomIdx(derniereIdx)} : le prêt est remboursé.`);
-    else dire('avertissement', `Le tableau collé s’arrête en ${nomIdx(derniereIdx)}. Copiez aussi la fin de ${annee} et l’année ${annee + 1}.`);
+    else dire('avertissement', `Ce tableau s’arrête en ${nomIdx(derniereIdx)}. Copiez aussi la fin de ${annee} et l’année ${annee + 1}.`);
   }
 
   // ---- Capital restant dû au 1er janvier (contrôle avec l'étape 2) et au 31/12.
@@ -734,7 +734,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   if (N1douteuses) dire('avertissement', `Montant illisible dans les échéances de ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli.`);
   else if (finDuPret && derniereIdx < (annee + 1) * 12) { res.rembN1 = 0; dire('ok', `Rien à rembourser en ${annee + 1} : le prêt se termine en ${annee}.`); }
   else if (c1.trous.length) dire('avertissement', `Échéance${c1.trous.length > 1 ? 's' : ''} manquante${c1.trous.length > 1 ? 's' : ''} en ${c1.trous.map(nomIdx).join(', ')} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Vérifiez le texte collé.`);
-  else if (c1.apresFin.length && !finDuPret) dire('avertissement', `Le tableau collé ne couvre pas toute l’année ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Copiez aussi les échéances jusqu’en décembre ${annee + 1}, ou saisissez-le à la main.`);
+  else if (c1.apresFin.length && !finDuPret) dire('avertissement', `Ce tableau ne couvre pas toute l’année ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Copiez aussi les échéances jusqu’en décembre ${annee + 1}, ou saisissez-le à la main.`);
   else {
     res.rembN1 = c2(N1.reduce((s, l) => s + v(l, 'capital'), 0));
     dire('ok', `Capital à rembourser en ${annee + 1} : ${eurosTxt(res.rembN1)} (${pluriel(N1.length, 'échéance')}${finDuPret ? ', fin du prêt' : ''}).`);
@@ -762,7 +762,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   if (dateesSans.length) {
     const nMin = Math.min(...L.map((l) => l.n)), nMax = Math.max(...L.map((l) => l.n));
     const dansN = dateesSans.filter((x) => { const d = trouverDate(x.texte); return x.n > nMin && x.n < nMax && d && (d.date.a === annee || d.date.a === annee + 1); });
-    if (dansN.length) dire('erreur', `${lignes(dansN.map((x) => x.n))} : une date de ${annee} ou ${annee + 1} sans montants lisibles. Ligne coupée au copier-coller ?`);
+    if (dansN.length) dire('erreur', `${lignes(dansN.map((x) => x.n))} : une date de ${annee} ou ${annee + 1} sans montants lisibles. Ligne coupée ?`);
   }
   if (apres.length) dire('info', `${pluriel(apres.length, 'échéance')} après ${annee + 1} non utilisée${apres.length > 1 ? 's' : ''}.`);
   if (avant.length) dire('info', `${pluriel(avant.length, 'échéance')} avant ${annee} non utilisée${avant.length > 1 ? 's' : ''} (sauf pour le contrôle du 1er janvier).`);

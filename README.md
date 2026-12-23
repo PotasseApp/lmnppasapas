@@ -13,7 +13,7 @@ Le parcours en 7 étapes fonctionne de bout en bout :
 1. **Votre bien** : identité, année, option super-simplifiée, revenus du foyer (test LMP).
 2. **Reprise de l'an dernier** : soldes de la liasse N−1, avec contrôle de l'équilibre du bilan d'ouverture.
 3. **Biens amortis** : amortissement linéaire au prorata (jours sur 360), par composant.
-4. **L'emprunt** : tableau d'amortissement mois par mois (à coller depuis la banque), contrôle du capital restant dû.
+4. **L'emprunt** : tableau d'amortissement mois par mois (lu dans le PDF ou le CSV de la banque, ou collé), contrôle du capital restant dû.
 5. **Recettes et dépenses** : journal par catégorie, 12 loyers créés d'un coup, import d'un relevé bancaire (CSV, OFX).
 6. **Vérifications** : contrôle du dossier avant de déclarer.
 7. **Liasse à recopier** : cases 2033-A, B, C, D à G, 2031, 2031 bis et 2042-C-PRO, à cocher au fur et à mesure ; guide de dépôt ; fichier des écritures comptables (FEC).
@@ -88,7 +88,7 @@ Le numéro de version a une seule source, `package.json` ; `node scripts/version
 node --test tests/*.test.mjs
 ```
 
-Aucune dépendance n'est nécessaire pour les tests ni pour l'appli. `npm ci --ignore-scripts && npm run lint` installe et lance ESLint (outil de développement, contrôles de sécurité statiques).
+Aucun paquet à installer pour les tests ni pour l'appli. Seul code extérieur : `lib/pdfjs/`, le lecteur de PDF de Mozilla (pdf.js 6.5.438, copié tel quel, voir SECURITY.md). `npm ci --ignore-scripts && npm run lint` installe et lance ESLint (outil de développement, contrôles de sécurité statiques).
 
 ## Organisation
 

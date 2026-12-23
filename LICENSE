@@ -4,5 +4,7 @@ Ce logiciel, son code, ses textes, sa charte graphique et ses éléments visuels
 Aucune licence n'est accordée : toute reproduction, modification, distribution ou exploitation, totale ou partielle,
 est interdite sans l'autorisation écrite préalable de l'auteur.
 
-Exception : la police Outfit (dossier fonts/) est distribuée sous la licence
+Exceptions : la police Outfit (dossier fonts/) est distribuée sous la licence
 SIL Open Font License 1.1, dont le texte l'accompagne.
+Le lecteur de PDF pdf.js (dossier lib/pdfjs/) est distribué par la fondation Mozilla
+sous la licence Apache 2.0, dont le texte l'accompagne.

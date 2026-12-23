@@ -12,7 +12,8 @@ const navigateur = {
 };
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'essai/**'] },
+  // lib/ : code de Mozilla, copié tel quel (empreinte vérifiée par tests/pdf-tableau.test.mjs)
+  { ignores: ['dist/**', 'node_modules/**', 'essai/**', 'lib/**'] },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: navigateur },

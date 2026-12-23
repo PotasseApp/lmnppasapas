@@ -1,11 +1,13 @@
-// Étape 4 : fenêtre « Coller le tableau d'amortissement ».
-// 1. On colle. 2. Un récapitulatif montre ce qui a été lu, les contrôles et ce qui sera écrit.
+// Étape 4 : fenêtre « Ajouter le tableau de votre prêt ».
+// 1. On choisit le fichier de la banque (PDF, CSV), ou on colle le tableau. 2. Un récapitulatif montre ce qui a été lu, les contrôles et ce qui sera écrit.
 // 3. Validation : tout est écrit d'un coup (ou rien), avec un bouton Annuler juste après.
-// Tout le texte collé est affiché par esc() : il peut contenir n'importe quoi.
+// Tout le texte lu est affiché par esc() : il peut contenir n'importe quoi.
 
 import { store, modifierMontants } from './store.js';
 import { $, esc, euros, toast } from './ui.js';
 import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
+import { decoderFichier } from './releve.js';
+import { lirePdf, PDF_MAX_OCTETS } from './pdf-tableau.js';
 
 const etat = { roles: null, debut: null, analyse: null, texteLu: '' };
 const dlg = () => $('#dlg-emprunt');
@@ -22,9 +24,11 @@ export function ouvrirCollageEmprunt() {
   dlg().querySelectorAll('[data-emp-annee-suivante]').forEach((x) => { x.textContent = String(d.annee + 1); });
   $('#emp-mode').hidden = !dejaSaisi(d);
   $('#emp-erreur').textContent = '';
+  $('#emp-fichier').value = '';
+  attente('');
   montrer('collage');
   dlg().showModal();
-  $('#emp-texte').focus();
+  $('#emp-fichier').focus();
 }
 
 function montrer(vue) {
@@ -32,11 +36,45 @@ function montrer(vue) {
   $('#emp-recap').hidden = vue !== 'recap';
 }
 
+// ---- fichier de la banque
+let lectureEnCours = 0;   // une lecture finie après la fermeture, ou après le choix d'un autre fichier, ne compte plus
+function attente(texte) {
+  $('#emp-depot').classList.toggle('occupe', !!texte);
+  $('#emp-depot-texte').textContent = texte || 'PDF ou CSV. Vous pouvez aussi le glisser ici.';
+}
+const debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
+async function lireFichier(f) {
+  const moi = ++lectureEnCours, dossier = store.dossier;
+  $('#emp-erreur').textContent = '';
+  attente(`Lecture de ${f.name.slice(0, 80)}…`);
+  try {
+    if (f.size > PDF_MAX_OCTETS) throw new Error('Ce fichier est trop lourd (plus de 15 Mo).');
+    const octets = new Uint8Array(await f.arrayBuffer());
+    if (debute(octets, 0x50, 0x4b, 3, 4) || debute(octets, 0xd0, 0xcf, 0x11, 0xe0)) throw new Error('C\'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.');
+    if (/^(image|video|audio)\//.test(f.type)) throw new Error('Une photo ne peut pas être lue. Il faut le PDF ou le CSV de la banque.');
+    const estPdf = String.fromCharCode(...octets.subarray(0, 1024)).includes('%PDF-');
+    const lectures = estPdf ? await lirePdf(octets) : [decoderFichier(octets)];
+    if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
+    // Plusieurs lectures du même PDF : celle que les calculs confirment le mieux.
+    const notes = lectures.map((t) => { const a = analyser(t, null, null), nb = (n) => a.constats.filter((c) => c.niveau === n).length; return (a.ok && a.mois ? 0 : 1000) + (a.colonnes.length ? 0 : 1000) + nb('erreur') * 20 + nb('avertissement'); });
+    const meilleure = lectures[notes.indexOf(Math.min(...notes))];
+    if (!analyser(meilleure, null, null).colonnes.length) throw new Error('Aucun tableau de prêt trouvé dans ce fichier. Il doit montrer, mois par mois, le capital et les intérêts. Vous pouvez aussi copier-coller le tableau ci-dessous.');
+    $('#emp-texte').value = meilleure;
+    lire();
+  } catch (e) {
+    if (moi !== lectureEnCours) return;
+    $('#emp-erreur').textContent = e instanceof Error && e.message ? e.message : 'Ce fichier est illisible.';
+  } finally {
+    if (moi === lectureEnCours) { attente(''); $('#emp-fichier').value = ''; }
+  }
+}
+
+const analyser = (texte, roles, debut) => analyserCollage(texte, { annee: store.dossier.annee, crdAttendu: crdAttendu(), crdRepris: Number(store.dossier.reprise.emprunt) || 0, roles, debut, mode: mode() });
 function lire() {
   const texte = $('#emp-texte').value;
   if (texte !== etat.texteLu) { etat.roles = null; etat.debut = null; }
   etat.texteLu = texte;
-  etat.analyse = analyserCollage(texte, { annee: store.dossier.annee, crdAttendu: crdAttendu(), crdRepris: Number(store.dossier.reprise.emprunt) || 0, roles: etat.roles, debut: etat.debut, mode: mode() });
+  etat.analyse = analyser(texte, etat.roles, etat.debut);
   const a = etat.analyse;
   // Rien de lisible : on reste sur le collage, avec le message.
   if (!a.colonnes.length) { $('#emp-erreur').textContent = (a.constats.find((c) => c.niveau === 'erreur') || {}).texte || ''; return; }
@@ -96,7 +134,7 @@ function dessinerRecap() {
     ${props.length ? '' : '<p class="encart">L\'étape 4 contient déjà exactement ces montants : rien ne changera.</p>'}`;
   }
   const lu = a.ok && nb('avertissement') ? `<label class="emp-lu"><input type="checkbox" id="emp-lu"> J'ai lu les points « À vérifier » et contrôlé sur le tableau de la banque.</label>` : '';
-  const pourquoi = !a.ok ? `<p class="nl-erreur">Corrigez les points « À corriger » (texte collé ou colonnes) : rien ne sera écrit tant qu'il en reste.</p>` : '';
+  const pourquoi = !a.ok ? `<p class="nl-erreur">Corrigez les points « À corriger » (texte ou colonnes) : rien ne sera écrit tant qu'il en reste.</p>` : '';
 
   $('#emp-contenu').innerHTML = `
     <p class="emp-resume">${a.ok ? (nb('avertissement') ? `Tableau lu, avec ${nb('avertissement')} point${nb('avertissement') > 1 ? 's' : ''} à vérifier.` : 'Tableau lu, tous les contrôles sont bons.') : `Tableau lu, mais ${nb('erreur')} point${nb('erreur') > 1 ? 's' : ''} à corriger avant de pouvoir valider.`}</p>
@@ -134,7 +172,7 @@ function valider() {
   $('#emp-texte').value = ''; etat.texteLu = '';
   const dossier = store.dossier;
   const retour = props.map((p) => ({ chemin: p.chemin, apres: p.avant }));
-  toast(`Étape 4 remplie depuis le tableau collé (${a.mois.filter((x) => x.nb).length} mois${m === 'ajouter' ? ', ajoutés' : ''}).`, {
+  toast(`Étape 4 remplie depuis le tableau de la banque (${a.mois.filter((x) => x.nb).length} mois${m === 'ajouter' ? ', ajoutés' : ''}).`, {
     duree: 12000,
     action: { libelle: 'Annuler', fn: () => { if (store.dossier !== dossier) return toast('Un autre dossier est ouvert : rien n\'a été changé.'); if (modifierMontants(retour)) toast('Étape 4 remise comme avant.'); else toast("Impossible d'annuler : vérifiez l'étape 4."); } },
   });
@@ -145,11 +183,12 @@ dlg().addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.id === 'emp-lire') lire();
-  if (b.id === 'emp-retour') { montrer('collage'); $('#emp-texte').focus(); }
+  if (b.id === 'emp-retour') { montrer('collage'); $('#emp-coller').open = true; $('#emp-texte').focus(); }   // le texte lu reste là, pour le corriger
   if (b.id === 'emp-valider') valider();
 });
 dlg().addEventListener('change', (e) => {
   const t = e.target;
+  if (t.id === 'emp-fichier') { if (t.files[0]) lireFichier(t.files[0]); return; }
   if (t.id === 'emp-lu') return majValider();
   if (t.name === 'emp-mode') { if (!$('#emp-recap').hidden) lire(); return; }
   if (t.dataset.empRole !== undefined) {
@@ -164,3 +203,11 @@ dlg().addEventListener('change', (e) => {
 });
 // Coller dans la zone lance la lecture aussitôt.
 $('#emp-texte').addEventListener('paste', () => setTimeout(lire, 0));
+// Glisser le fichier : partout dans la fenêtre, pour qu'un dépôt à côté n'ouvre pas le PDF à la place de l'appli.
+for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) dlg().addEventListener(ev, (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault();
+  $('#emp-depot').classList.toggle('survol', ev === 'dragenter' || ev === 'dragover');
+  if (ev === 'drop' && e.dataTransfer.files[0] && !$('#emp-collage').hidden) lireFichier(e.dataTransfer.files[0]);
+});
+dlg().addEventListener('close', () => { lectureEnCours++; attente(''); });
