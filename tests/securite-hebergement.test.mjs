@@ -418,7 +418,7 @@ test('référencement : avec le domaine, adresse canonique, plan du site, robots
   assert.match(enLigne[0][1], /type="application\/ld\+json"/);
   assert.ok(!enLigne[0][2].includes('<'));
   const ld = JSON.parse(enLigne[0][2]);
-  assert.ok(ld['@graph'].some((x) => x['@type'] === 'WebApplication' && x.offers.price === '39.00'));
+  assert.ok(ld['@graph'].some((x) => x['@type'] === 'WebApplication' && ['39.00', '45.00'].includes(x.offers.price) && (x.offers.price === '45.00' || x.offers.priceValidUntil === '2027-03-31')));
   assert.ok(!JSON.stringify(ld).includes('__DOMAINE__'));
   const robots = fs.readFileSync(join(sortie, 'robots.txt'), 'utf8');
   assert.match(robots, /^Sitemap: https:\/\/exemple\.fr\/sitemap\.xml$/m);

@@ -17,6 +17,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { VENTE } from '../js/licence-cles.js';
+import { enLancement, prixDuJour } from '../js/prix.js';
 
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -64,6 +65,10 @@ export function avecReferencement(html, domaine, racine = RACINE) {
   if (!marqueur.test(html)) throw new Error('index.html : marqueur « lmnp:domaine » introuvable.');
   const base = `https://${domaine}/`;
   const ld = JSON.parse(fs.readFileSync(path.join(racine, 'deploiement/jsonld.modele.json'), 'utf8').replaceAll('__DOMAINE__', domaine));
+  // Prix lu dans js/licence-cles.js, jamais recopié à la main.
+  const D = VENTE.produits.declaration, offre = ld['@graph'].find((x) => x.offers).offers;
+  offre.price = prixDuJour(D).toFixed(2);
+  if (enLancement(D)) offre.priceValidUntil = D.lancement.jusquau;
   const json = JSON.stringify(ld).replace(/</g, '\\u003c');
   const bloc = [
     `<link rel="canonical" href="${base}">`,
@@ -182,6 +187,8 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
     if (expire < Date.now()) throw new Error('.well-known/security.txt : la date Expires est dépassée.');
     aCopier.set('.well-known/security.txt', Buffer.from(sec));
   }
+
+  if (!enLancement(VENTE.produits.declaration)) for (const [c, o] of aCopier) if (c.endsWith('.html') && /offre de lancement/i.test(o.toString('utf8'))) avertissements.push(`${c} parle encore de l'offre de lancement, qui est terminée : à retirer.`);
 
   // Mentions légales : la publication signale ce qui reste à compléter (elle n'y touche pas).
   const mentions = aCopier.get('mentions-legales.html').toString('utf8');

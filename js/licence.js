@@ -8,10 +8,13 @@
 //   { v: 1, m: 'p' ou 'e', a: année, e: référence sans tirets, p: [produits achetés], d: date d'émission, i: identifiant }
 // Signature : ECDSA P-256 / SHA-256 sur « LMNP1.<contenu> » (r et s sur 32 octets chacun).
 
+import { lancementValide } from './prix.js';
+
 // Sans I, L, O ni U : une référence se lit et se dicte sans confusion.
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const DONNEES = 14;             // 14 caractères = 70 bits
 const MODULE = 1021;            // premier inférieur à 32² : toute lettre fausse ou inversion de deux voisines est vue
+
 export const LONGUEUR_MAX_CODE = 600;
 export const MAX_CODES = 20;             // codes gardés dans un dossier : une déclaration, puis ses options
 
@@ -128,7 +131,7 @@ export const enVente = (vente, produit, annee) => { const a = vente.produits?.[p
 /** La vente est-elle utilisable ? Un réglage incomplet ne verrouille jamais la liasse de personne. */
 export function venteActive(vente) {
   return vente.ouverte === true && ['p', 'e'].includes(vente.mode)
-    && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === 'string')
+    && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === 'string' && (x.lancement === undefined || lancementValide(x)))
     && Array.isArray(vente.cles) && vente.cles.length > 0
     && vente.cles.every((c) => /^[A-Za-z0-9_-]{87}$/.test(c)) && /^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d+$/.test(vente.adresse);
 }

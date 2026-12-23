@@ -5,7 +5,7 @@ de déclaration et une année ; un nom et une adresse seulement si l'acheteur de
 SIRET, les chiffres de la déclaration ni le fichier `.lmnp`.
 
 ## Le parcours
-1. À l'étape 7 ou dans l'écran Quittances, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre
+1. À l'étape 7, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre
    `payer.php`.
 2. L'acheteur choisit ses produits, voit le total, donne son adresse mail et paie sur la page du prestataire.
 3. Le prestataire prévient `notification.php`. Le service **relit le paiement chez le prestataire**, puis signe un code.
@@ -18,10 +18,12 @@ garder plusieurs codes (la déclaration, puis une option achetée plus tard).
 
 ## Produits et options
 Le catalogue est dans `config.php` (`produits`) et, à l'identique, dans `js/licence-cles.js` : un test compare les deux.
-- Changer un prix : les deux fichiers.
-- Rendre une option gratuite : la retirer des deux. L'appli l'ouvre alors à tout le monde.
+- Changer un prix : les deux fichiers, puis les pages qui le citent (`index.html`, `faq.html`, `en-savoir-plus.html`, `conditions.html`) : un test les compare.
+- Offre de lancement (`lancement`) : prix réduit jusqu'au soir de la date, heure de Paris. Le passage au prix normal est automatique, sur le
+  serveur, dans l'appli et sur l'accueil. Une commande commencée avant minuit garde son prix. Ensuite, retirer la phrase des pages.
+- Rendre une option gratuite : la retirer des deux. L'appli l'ouvre alors à tout le monde. C'est le cas des quittances.
 - Ouvrir une nouvelle année : ajouter l'année dans `annees` de la déclaration, dans les deux, **après** avoir vérifié les
-  formulaires officiels dans l'appli. Avant cela, `payer.php` refuse la vente ; l'option Quittances, elle, reste ouverte.
+  formulaires officiels dans l'appli. Avant cela, `payer.php` refuse la vente. Une option sans `annees` reste ouverte.
 - Ajouter une option : une ligne dans chacun, puis `estPayant()` et `construireAcces()` dans l'appli.
 
 Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.

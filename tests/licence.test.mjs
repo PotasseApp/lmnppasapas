@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { reference, lireReference, afficherReference, nettoyerCode, lireCodes, MAX_CODES, verifierCode, venteActive, estPayant, adressePaiement, LONGUEUR_MAX_CODE } from '../js/licence.js';
+import { prixDuJour, phraseLancement, dateLongue } from '../js/prix.js';
 import { VENTE } from '../js/licence-cles.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -134,10 +135,36 @@ test('un code ouvre ce qu’il porte, rien de plus ; un produit hors catalogue e
   assert.equal(estPayant({ ...vente, ouverte: false }, 'declaration'), false);
 });
 
-test('mêmes produits et mêmes prix dans l’appli et dans les réglages du serveur', () => {
+test('mêmes produits, mêmes prix et même offre de lancement dans l’appli et dans les réglages du serveur', () => {
   const php = lire('serveur/licence/config.exemple.php');
-  const serveur = Object.fromEntries([...php.matchAll(/^ {8}'([a-z]+)'\s+=> \['nom' => '([^']+)', 'centimes' => (\d+)(?:, 'annees' => (\[[\d, ]+\]))?/gm)].map((m) => [m[1], { nom: m[2], prix: Number(m[3]) / 100, ...(m[4] ? { annees: JSON.parse(m[4]) } : {}) }]));
+  const serveur = Object.fromEntries([...php.matchAll(/^ {8}'([a-z]+)'\s+=> \['nom' => '([^']+)', 'centimes' => (\d+)(?:, 'lancement' => \['centimes' => (\d+), 'jusquau' => '([\d-]+)'\])?(?:, 'annees' => (\[[\d, ]+\]))?/gm)]
+    .map((m) => [m[1], { nom: m[2], prix: Number(m[3]) / 100, ...(m[4] ? { lancement: { prix: Number(m[4]) / 100, jusquau: m[5] } } : {}), ...(m[6] ? { annees: JSON.parse(m[6]) } : {}) }]));
   assert.deepEqual(serveur, JSON.parse(JSON.stringify(VENTE.produits)));
+});
+
+test('offre de lancement : jusqu’au soir de la date, heure de Paris, puis le prix normal', () => {
+  const P = { nom: 'D', prix: 45, lancement: { prix: 39, jusquau: '2027-03-31' } };
+  assert.equal(prixDuJour(P, new Date('2027-03-31T21:59:59Z')), 39);   // 23 h 59 à Paris
+  assert.equal(prixDuJour(P, new Date('2027-03-31T22:00:00Z')), 45);   // minuit
+  assert.equal(phraseLancement(P, new Date('2027-01-01T12:00:00Z')), "Offre de lancement jusqu'au 31 mars 2027, puis 45 €.");
+  assert.equal(phraseLancement(P, new Date('2027-04-01T12:00:00Z')), '');
+  assert.equal(prixDuJour({ nom: 'D', prix: 45 }), 45);
+  // Réglage illisible : jamais un prix inventé, et la vente ne s'ouvre pas.
+  for (const lancement of [{}, { prix: 39 }, { prix: 50, jusquau: '2027-03-31' }, { prix: 0, jusquau: '2027-03-31' }, { prix: 39, jusquau: '31/03/2027' }, null]) {
+    assert.equal(prixDuJour({ ...P, lancement }, new Date('2027-01-01T12:00:00Z')), 45, JSON.stringify(lancement));
+    assert.equal(venteActive({ ...vente, produits: { declaration: { ...P, lancement } } }), false, JSON.stringify(lancement));
+  }
+  assert.equal(venteActive({ ...vente, produits: { declaration: P } }), true);
+});
+
+test('les pages du site citent les prix et la date de js/licence-cles.js, sans prix barré', () => {
+  const D = VENTE.produits.declaration, fin = dateLongue(D.lancement.jusquau);
+  for (const f of ['index.html', 'faq.html', 'en-savoir-plus.html', 'conditions.html']) {
+    const t = lire(f).replace(/&nbsp;/g, ' ');
+    for (const x of [`${D.prix} €`, `${D.lancement.prix} €`, fin]) assert.ok(t.includes(x), `${f} : ${x}`);
+    assert.ok(!/<(s|del|strike)\b|12 €|option quittances/i.test(t), f);
+  }
+  assert.match(lire('index.html'), new RegExp(`data-apres="${D.prix} €">${D.lancement.prix} €<`));
 });
 
 test('dossier : les codes sont gardés dans le fichier, nettoyés à la lecture, retirés l’année suivante', async () => {

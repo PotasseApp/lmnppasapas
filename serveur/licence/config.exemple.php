@@ -9,12 +9,12 @@ return [
     // page_paiement : début de l'adresse où le prestataire fait payer (ex. 'https://payer.prestataire.fr/').
     // Obligatoire en production : le navigateur n'accepte la redirection que vers cette adresse.
     'prestataire_reglages' => ['page_paiement' => ''],
-    // Ce qui se vend, prix en centimes (39 € = 3900). Le montant payé est relu à chaque notification : un autre montant
+    // Ce qui se vend, prix en centimes (45 € = 4500). Le montant payé est relu à chaque notification : un autre montant
     // ne donne pas de code. Ajouter une option = ajouter une ligne ici ET dans js/licence-cles.js (même nom, même prix).
     // annees : années en vente, quand les formulaires officiels sont parus et vérifiés. Sans « annees » : toutes les années.
+    // lancement : prix réduit jusqu'au soir de cette date (heure de Paris), puis le prix normal. Facultatif.
     'produits'        => [
-        'declaration' => ['nom' => 'Déclaration', 'centimes' => 3900, 'annees' => [2026], 'detail' => 'Toutes les cases, les formulaires PDF et le FEC de l\'année. Corrections comprises.'],
-        'quittances'  => ['nom' => 'Option Quittances', 'centimes' => 1200, 'detail' => 'Loyers à confirmer, quittances en PDF, envoi au locataire et suivi, pour toute l\'année.'],
+        'declaration' => ['nom' => 'Déclaration', 'centimes' => 4500, 'lancement' => ['centimes' => 3900, 'jusquau' => '2027-03-31'], 'annees' => [2026], 'detail' => 'Toutes les cases, les formulaires PDF et le FEC de l\'année. Corrections comprises.'],
     ],
     // Adresse de ce service, sans « / » final.
     'site'            => 'https://licence.lmnp-pas-a-pas.fr',

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 R = pathlib.Path(__file__).resolve().parent.parent
 T = pathlib.Path(tempfile.mkdtemp(prefix='nav-licence-')); PL, PA = 18471, 18472
 cap = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
-conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], produits=dict(declaration=dict(nom='Déclaration',centimes=3900,annees=[2026],detail='Toutes les cases, les formulaires PDF et le FEC.'),quittances=dict(nom='Option Quittances',centimes=1200,detail='Loyers à confirmer, envoi et suivi.')), site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
+conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], produits=dict(declaration=dict(nom='Déclaration',centimes=4500,lancement=dict(centimes=3900,jusquau='2099-12-31'),annees=[2026],detail='Toutes les cases, les formulaires PDF et le FEC.')), site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
 (T/'c.json').write_text(json.dumps(conf)); (T/'c.php').write_text(f"<?php return json_decode(file_get_contents('{T}/c.json'), true);")
 env = {**os.environ, 'LMNP_LICENCE_CONFIG': str(T/'c.php')}
 cle = subprocess.run(['php', 'cles.php'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True, check=True).stdout.strip()
@@ -32,7 +32,7 @@ try:
         with c.expect_page() as pop: pg.click('.deblocage a.plein')
         pay = pop.value; pay.on('console', lambda m: csp.append(m.text) if 'Content Security' in m.text else None); pay.wait_for_load_state()
         assert pg.locator('.ref-licence').inner_text() in pay.inner_text('main'), 'même référence des deux côtés'
-        photo(pay, '2-choix'); pay.click('button'); assert 'Total : 39' in pay.inner_text('main'); photo(pay, '2-payer')
+        assert 'Total : 39' in pay.inner_text('main') and 'puis 45' in pay.inner_text('main'); photo(pay, '2-payer')
         pay.fill('input[name=mail]', 'camille@exemple.fr'); pay.check('input[name=cgv]'); pay.check('input[name=accord]'); pay.click('button')
         pay.click('button[value=payer]'); pay.wait_for_selector('textarea'); photo(pay, '3-code')
         code = pay.input_value('textarea'); assert re.match(r'^LMNP1\.', code), code[:20]
@@ -41,25 +41,21 @@ try:
         photo(pg, '4-debloque')
         pg.reload(); pg.wait_for_timeout(600); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
         assert pg.locator('.deblocage').count() == 0, 'toujours ouverte après rechargement'
-        # option Quittances, achetée ensuite, ajoutée au même dossier
+        # quittances gratuites : ouvertes sans rien acheter
         pg.goto(U+'#vue-quittances'); pg.wait_for_timeout(300)
-        assert pg.locator('.deblocage').count() == 1 and pg.locator('[data-action^=q-], #form-quittance').count() == 0; photo(pg, '6-option', full_page=True)
-        pg.fill('#licence-code', code); pg.click('#form-licence button'); pg.wait_for_timeout(300); assert 'déjà enregistré' in pg.locator('#licence-message').inner_text()
-        with c.expect_page() as pop: pg.click('.deblocage a.plein')
-        pay = pop.value; pay.wait_for_load_state(); pay.click('button'); assert 'Total : 12' in pay.inner_text('main')
-        pay.fill('input[name=mail]', 'camille@exemple.fr'); pay.check('input[name=cgv]'); pay.check('input[name=accord]'); pay.click('button'); pay.click('button[value=payer]'); pay.wait_for_selector('textarea')
-        pg.fill('#licence-code', pay.input_value('textarea')); pg.click('#form-licence button'); pg.wait_for_timeout(500)
-        assert pg.locator('.deblocage').count() == 0 and pg.locator('[data-action=q-recu]').count() > 0, 'option ouverte'
-        assert pg.evaluate("import('./js/store.js').then(m=>m.store.dossier.licences.length)") == 2, 'les deux codes sont gardés'
+        assert pg.locator('.deblocage').count() == 0 and pg.locator('[data-action=q-recu]').count() > 0, 'quittances ouvertes'; photo(pg, '6-quittances', full_page=True)
+        pg.goto(U+'#etape-7'); pg.wait_for_timeout(300)
         pg.goto(U+'#vue-formulaires'); pg.wait_for_timeout(300); assert pg.locator('.filigrane.apercu').count() == 0
         pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900029'))"); pg.wait_for_timeout(500)
         assert 'autre SIRET' in pg.locator('.deblocage').inner_text() and pg.locator('.filigrane.apercu').count() > 0, 'autre SIRET : refermée'
         photo(pg, '5-autre-siret')
         pg.evaluate("import('./js/store.js').then(m=>m.modifier('bien.siret','12345678900011'))"); pg.wait_for_timeout(500)
         assert pg.locator('.deblocage').count() == 0, 'SIRET corrigé : rouverte sans rien ressaisir'
-        # mail entier collé : les deux codes d'un coup ; code d'une autre année gardé, pas effacé
+        # mail entier collé : un code déjà donné et un code offert, pris d'un coup
         L = "import('./js/store.js').then(m=>m.store.dossier.licences)"
-        deux = pg.evaluate(L); pg.evaluate("import('./js/store.js').then(m=>{m.store.dossier.licences=[];m.modifier('bien.nom','EXEMPLE C')})"); pg.wait_for_timeout(400)
+        ref1 = pg.evaluate("import('./js/licence.js').then(m=>m.reference('12345678900011',2026))")
+        offert = lambda ref, m: re.search(r'LMNP1\.[\w.-]+', subprocess.run(['php', 'offrir.php', ref, '2026', m, 'declaration'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True).stdout).group(0)
+        deux = pg.evaluate(L) + [offert(ref1, 'encore@exemple.fr')]; pg.evaluate("import('./js/store.js').then(m=>{m.store.dossier.licences=[];m.modifier('bien.nom','EXEMPLE C')})"); pg.goto(U+'#etape-7'); pg.wait_for_timeout(500)
         pg.fill('#licence-code', 'Bonjour, code 1 : ' + deux[0] + ' code 2 : ' + deux[1] + ' Merci'); pg.click('#form-licence button'); pg.wait_for_timeout(500)
         assert sorted(pg.evaluate(L)) == sorted(deux), 'les deux codes du mail sont pris'
         siret = lambda x: (pg.evaluate("x=>import('./js/store.js').then(m=>m.modifier('bien.siret',x))", x), pg.wait_for_timeout(500))

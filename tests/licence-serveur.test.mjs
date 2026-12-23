@@ -59,7 +59,7 @@ before(async () => {
   const r = cli('cles.php');
   assert.equal(r.status, 0, r.stderr);
   cle = r.stdout.trim();
-  serveur = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', DIR], { env: { ...process.env, LMNP_LICENCE_CONFIG: CONFIG, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
+  serveur = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${PORT}`, '-t', DIR], { env: { ...process.env, LMNP_LICENCE_CONFIG: CONFIG, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await get('/perdu.php'); return; } catch { await new Promise((s) => setTimeout(s, 100)); } }
   throw new Error('serveur PHP non démarré');
 });
@@ -602,6 +602,28 @@ test('année dont les formulaires ne sont pas parus : pas de vente de la déclar
   assert.equal(Object.keys(commandes()).length, avant);
   await commander('option27@exemple.fr', 2009, S1, 'quittances');
   assert.match(cli('cles.php', [], reglages('sans-annees.php', { produits: { declaration: { nom: 'D', centimes: 3900 } } })).stderr, /annees/);
+});
+
+test('offre de lancement : prix du jour sur la page et sur la commande, prix normal ensuite, commande en cours honorée', o, async () => {
+  const jour = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + n * 864e5));
+  const avec = (nom, jusquau, centimes = 3900) => reglages(nom, { produits: { declaration: { nom: 'Déclaration', centimes: 4500, annees: ANNEES, detail: 'd', lancement: { centimes, jusquau } } } });
+  const ref = await reference(S1, 2018), champs = { r: ref, a: 2018, p: 'declaration', mail: 'lancement@exemple.fr', cgv: 'on', accord: 'on' };
+  const mienne = () => Object.values(commandes()).filter((c) => c.mail === 'lancement@exemple.fr');
+  try {
+    sansLimites(); avec('config.php', jour(1));   // la page est ouverte directement : un seul produit en vente
+    const page = await (await get(`/payer.php?r=${ref}&a=2018&p=declaration`)).text();
+    assert.match(page, /Total : 39 € TTC/); assert.match(page, /Offre de lancement jusqu(&#039;|')au \d\d\/\d\d\/20\d\d, puis 45 €/); assert.ok(!/<(s|del)\b/.test(page), 'pas de prix barré');
+    assert.equal((await post('/payer.php', { ...champs, t: 3900 })).status, 303);
+    assert.equal(mienne()[0].centimes, 3900); assert.deepEqual(mienne()[0].prix, { declaration: 3900 });
+    avec('config.php', jour(-1));                 // l'offre est finie
+    const apres = await (await get(`/payer.php?r=${ref}&a=2018&p=declaration`)).text();
+    assert.match(apres, /Total : 45 € TTC/); assert.ok(!apres.includes('lancement'));
+    const vieux = await post('/payer.php', { ...champs, mail: 'tard@exemple.fr', t: 3900 });
+    assert.equal(vieux.status, 200); assert.match(await vieux.text(), /Le total a changé/, 'une page restée ouverte ne fait payer ni 39 ni 45 € sans le dire');
+    etatPaiement(mienne()[0].paiement, { etat: 'paye' }); await notifier(mienne()[0].paiement);
+    assert.match(mienne()[0].code, /^LMNP1\./, 'commande passée pendant l’offre : son prix est gardé');
+    for (const [j, c] of [['31/03/2027', 3900], ['2027-02-30', 3900], [jour(1), 4500], [jour(1), 0], [null, 3900]]) assert.match(cli('cles.php', [], avec('mauvais.php', j, c)).stderr, /lancement/, `${j} ${c}`);
+  } finally { reglages('config.php'); }
 });
 
 test('effacement : ventes de plus de dix ans, alertes, limites et copies ; le reste est gardé', o, () => {

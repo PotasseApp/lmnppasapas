@@ -35,7 +35,7 @@
       "operatingSystem": "Navigateur web récent (Windows, macOS, Linux, Android, iOS)",
       "browserRequirements": "JavaScript activé",
       "inLanguage": "fr-FR",
-      "description": "Faites vous-même la comptabilité et la déclaration de votre location meublée au réel (LMNP), en sept étapes. Tous les calculs se font dans votre navigateur : vos chiffres ne quittent jamais votre ordinateur. Essai gratuit ; 39 € par déclaration pour accéder à la liasse.",
+      "description": "Faites vous-même la comptabilité et la déclaration de votre location meublée au réel (LMNP), en sept étapes. Tous les calculs se font dans votre navigateur : vos chiffres ne quittent jamais votre ordinateur. Essai gratuit, puis un paiement par déclaration pour accéder à la liasse.",
       "featureList": [
         "Amortissement du logement par composants, des meubles et des travaux",
         "Intérêts et assurance d'emprunt d'après le tableau d'amortissement de la banque",
@@ -47,7 +47,7 @@
       ],
       "offers": {
         "@type": "Offer",
-        "price": "39.00",
+        "price": "0.00",
         "priceCurrency": "EUR",
         "description": "Prix par déclaration annuelle",
         "url": "https://__DOMAINE__/"

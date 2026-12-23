@@ -19,7 +19,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Length 3992 >>
+<< /Length 3987 >>
 stream
 BT /F2 18 Tf 56.00 757.16 Td (Conditions d'utilisation et de vente) Tj ET
 BT /F1 10 Tf 56.00 731.36 Td (Version du [date de publication]. La partie 1 concerne l'utilisation de l'appli, m\352me gratuite. La partie 2) Tj ET
@@ -47,7 +47,7 @@ BT /F1 10 Tf 66.00 325.83 Td (\225 un logement que vous occupez aussi une partie
 BT /F1 10 Tf 66.00 309.03 Td (\225 la location avec TVA ou avec des services de type h\364telier ;) Tj ET
 BT /F1 10 Tf 66.00 292.23 Td (\225 la location de courte dur\351e soumise aux cotisations sociales ;) Tj ET
 BT /F1 10 Tf 66.00 275.43 Td (\225 un compte bancaire de la location \340 d\351couvert au 31 d\351cembre ;) Tj ET
-BT /F1 10 Tf 66.00 258.63 Td (\225 pour l'option Quittances : un deuxi\350me logement, plusieurs locataires pour le m\352me mois, un mois) Tj ET
+BT /F1 10 Tf 66.00 258.63 Td (\225 pour les quittances : un deuxi\350me logement, plusieurs locataires pour le m\352me mois, un mois) Tj ET
 BT /F1 10 Tf 66.00 244.83 Td (incomplet et les re\347us de paiement partiel.) Tj ET
 BT /F2 11.5 Tf 56.00 216.96 Td (Ce qu'il vous faut) Tj ET
 BT /F1 10 Tf 56.00 199.16 Td (Un ordinateur ou un t\351l\351phone avec une version r\351cente de Chrome, Edge, Firefox ou Safari. Une connexion) Tj ET
@@ -64,7 +64,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
 endobj
 9 0 obj
-<< /Length 4354 >>
+<< /Length 4257 >>
 stream
 BT /F1 10 Tf 66.00 768.20 Td (\225 Enregistrer votre fichier .lmnp et en garder une copie. Vos chiffres ne sont que chez vous : si vous) Tj ET
 BT /F1 10 Tf 66.00 754.40 Td (perdez ce fichier, nous ne pouvons pas le retrouver.) Tj ET
@@ -73,7 +73,7 @@ BT /F1 10 Tf 66.00 723.80 Td (Confidentialit\351\).) Tj ET
 BT /F2 11.5 Tf 56.00 695.93 Td (Essai gratuit) Tj ET
 BT /F1 10 Tf 56.00 678.13 Td (Vous pouvez tout saisir, voir votre r\351sultat et lancer les v\351rifications sans payer. Avant l'achat, les) Tj ET
 BT /F1 10 Tf 56.00 664.33 Td (montants des formulaires sont cach\351s, sauf le 2033-C donn\351 en exemple, et l'impression, le PDF et le fichier) Tj ET
-BT /F1 10 Tf 56.00 650.53 Td (des \351critures comptables ne sont pas disponibles. Les quittances demandent leur option.) Tj ET
+BT /F1 10 Tf 56.00 650.53 Td (des \351critures comptables ne sont pas disponibles. Les quittances de loyer sont gratuites.) Tj ET
 BT /F2 11.5 Tf 56.00 619.66 Td (Droits sur l'appli) Tj ET
 BT /F1 10 Tf 56.00 601.86 Td (L'appli, ses textes et son apparence sont prot\351g\351s par le droit d'auteur. Vous pouvez l'utiliser pour vos) Tj ET
 BT /F1 10 Tf 56.00 588.06 Td (propres d\351clarations. Vous ne pouvez pas la copier, la revendre ni contourner le syst\350me de code. Vos) Tj ET
@@ -83,28 +83,27 @@ BT /F2 11.5 Tf 56.00 504.07 Td (Le vendeur) Tj ET
 BT /F1 10 Tf 56.00 486.27 Td ([D\351nomination, forme juridique et capital de la coop\351rative], [adresse du si\350ge], [RCS, SIRET et TVA].) Tj ET
 BT /F1 10 Tf 56.00 472.47 Td (Contact : [adresse mail], [t\351l\351phone].) Tj ET
 BT /F2 11.5 Tf 56.00 441.60 Td (Ce que vous achetez) Tj ET
-BT /F1 10 Tf 66.00 423.80 Td (\225 D\351claration, 39 \200 TTC : pour un SIRET et une ann\351e, toutes les cases des formulaires, les PDF et le) Tj ET
+BT /F1 10 Tf 66.00 423.80 Td (\225 D\351claration, 45 \200 TTC : pour un SIRET et une ann\351e, toutes les cases des formulaires, les PDF et le) Tj ET
 BT /F1 10 Tf 66.00 410.00 Td (fichier des \351critures comptables \(FEC\). Un dossier peut contenir plusieurs logements.) Tj ET
-BT /F1 10 Tf 66.00 393.20 Td (\225 Option Quittances, 12 \200 TTC : pour le m\352me SIRET et la m\352me ann\351e, les loyers \340 confirmer, les) Tj ET
-BT /F1 10 Tf 66.00 379.40 Td (quittances en PDF, leur envoi depuis votre messagerie \(vous joignez parfois le PDF vous-m\352me\) et le) Tj ET
-BT /F1 10 Tf 66.00 365.60 Td (suivi des envois.) Tj ET
-BT /F1 10 Tf 56.00 348.80 Td (Vous payez une seule fois. Il n'y a pas d'abonnement ni de renouvellement automatique. L'ann\351e suivante,) Tj ET
-BT /F1 10 Tf 56.00 335.00 Td (vous rachetez seulement si vous le voulez.) Tj ET
-BT /F2 11.5 Tf 56.00 304.13 Td (Comment se passe la commande) Tj ET
-BT /F1 10 Tf 66.00 286.33 Td (1. Dans l'appli, vous choisissez \253 Payer \273. La page de paiement re\347oit une r\351f\351rence calcul\351e \340 partir de) Tj ET
-BT /F1 10 Tf 66.00 272.53 Td (votre SIRET et de l'ann\351e, pas vos chiffres.) Tj ET
-BT /F1 10 Tf 66.00 255.73 Td (2. Vous cochez ce que vous achetez et vous voyez le total. Vous pouvez encore changer votre choix.) Tj ET
-BT /F1 10 Tf 66.00 238.93 Td (3. Vous donnez votre adresse mail et vous acceptez ces conditions.) Tj ET
-BT /F1 10 Tf 66.00 222.13 Td (4. Le bouton \253 Commander et payer \273 vous engage. Vous payez par carte sur la page s\351curis\351e de) Tj ET
-BT /F1 10 Tf 66.00 208.33 Td ([prestataire de paiement]. Nous ne voyons jamais votre num\351ro de carte.) Tj ET
-BT /F1 10 Tf 66.00 191.53 Td (5. Vous recevez une confirmation par mail, avec ces conditions, votre code et votre re\347u. Un lien dans ce) Tj ET
-BT /F1 10 Tf 66.00 177.73 Td (mail permet de demander une facture.) Tj ET
-BT /F1 10 Tf 56.00 160.93 Td (Le contrat est conclu en fran\347ais.) Tj ET
-BT /F2 11.5 Tf 56.00 130.06 Td (Votre code) Tj ET
-BT /F1 10 Tf 66.00 112.26 Td (\225 Il s'affiche d\350s que le paiement est confirm\351, en g\351n\351ral en moins d'une minute, et part aussi par mail.) Tj ET
-BT /F1 10 Tf 66.00 98.46 Td (La page affiche le code pendant 24 heures. Si vous n'avez rien re\347u sous 24 heures, \351crivez-nous.) Tj ET
-BT /F1 10 Tf 66.00 81.66 Td (\225 Vous le collez dans l'appli une seule fois. Il est gard\351 dans votre fichier .lmnp : ouvrez ce fichier sur un) Tj ET
-BT /F1 10 Tf 66.00 67.86 Td (autre ordinateur, tout y est d\351bloqu\351.) Tj ET
+BT /F1 10 Tf 66.00 393.20 Td (\225 Offre de lancement, 39 \200 TTC : ce prix s'applique \340 toute d\351claration command\351e au plus tard le 31 mars) Tj ET
+BT /F1 10 Tf 66.00 379.40 Td (2027, heure de Paris. Ensuite, elle co\373te 45 \200 TTC.) Tj ET
+BT /F1 10 Tf 56.00 362.60 Td (Vous payez une seule fois. Il n'y a pas d'abonnement ni de renouvellement automatique. L'ann\351e suivante,) Tj ET
+BT /F1 10 Tf 56.00 348.80 Td (vous rachetez seulement si vous le voulez.) Tj ET
+BT /F2 11.5 Tf 56.00 317.93 Td (Comment se passe la commande) Tj ET
+BT /F1 10 Tf 66.00 300.13 Td (1. Dans l'appli, vous choisissez \253 Payer \273. La page de paiement re\347oit une r\351f\351rence calcul\351e \340 partir de) Tj ET
+BT /F1 10 Tf 66.00 286.33 Td (votre SIRET et de l'ann\351e, pas vos chiffres.) Tj ET
+BT /F1 10 Tf 66.00 269.53 Td (2. Vous voyez ce que vous achetez et le total. Vous pouvez encore renoncer en fermant la page.) Tj ET
+BT /F1 10 Tf 66.00 252.73 Td (3. Vous donnez votre adresse mail et vous acceptez ces conditions.) Tj ET
+BT /F1 10 Tf 66.00 235.93 Td (4. Le bouton \253 Commander et payer \273 vous engage. Vous payez par carte sur la page s\351curis\351e de) Tj ET
+BT /F1 10 Tf 66.00 222.13 Td ([prestataire de paiement]. Nous ne voyons jamais votre num\351ro de carte.) Tj ET
+BT /F1 10 Tf 66.00 205.33 Td (5. Vous recevez une confirmation par mail, avec ces conditions, votre code et votre re\347u. Un lien dans ce) Tj ET
+BT /F1 10 Tf 66.00 191.53 Td (mail permet de demander une facture.) Tj ET
+BT /F1 10 Tf 56.00 174.73 Td (Le contrat est conclu en fran\347ais.) Tj ET
+BT /F2 11.5 Tf 56.00 143.86 Td (Votre code) Tj ET
+BT /F1 10 Tf 66.00 126.06 Td (\225 Il s'affiche d\350s que le paiement est confirm\351, en g\351n\351ral en moins d'une minute, et part aussi par mail.) Tj ET
+BT /F1 10 Tf 66.00 112.26 Td (La page affiche le code pendant 24 heures. Si vous n'avez rien re\347u sous 24 heures, \351crivez-nous.) Tj ET
+BT /F1 10 Tf 66.00 95.46 Td (\225 Vous le collez dans l'appli une seule fois. Il est gard\351 dans votre fichier .lmnp : ouvrez ce fichier sur un) Tj ET
+BT /F1 10 Tf 66.00 81.66 Td (autre ordinateur, tout y est d\351bloqu\351.) Tj ET
 BT /F1 8 Tf 385.13 30 Td (LMNP pas \340 pas - Conditions - page 2 sur 5) Tj ET
 endstream
 endobj
@@ -112,7 +111,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
 endobj
 11 0 obj
-<< /Length 5362 >>
+<< /Length 5596 >>
 stream
 BT /F1 10 Tf 66.00 768.20 Td (\225 Il n'a pas de date de fin. Si nous devons le remplacer pour une raison de s\351curit\351, le nouveau est) Tj ET
 BT /F1 10 Tf 66.00 754.40 Td (gratuit. Vous pouvez corriger et r\351imprimer la d\351claration achet\351e autant de fois que vous voulez.) Tj ET
@@ -130,38 +129,42 @@ BT /F1 10 Tf 56.00 557.46 Td (code de la consommation\).) Tj ET
 BT /F1 10 Tf 66.00 537.66 Td (\225 D\351claration : au moment de payer, une case vous demande cet accord. Votre droit de r\351tractation prend) Tj ET
 BT /F1 10 Tf 66.00 523.86 Td (fin quand le code vous est fourni, si vous avez donn\351 cet accord et re\347u sa confirmation par mail. Sinon,) Tj ET
 BT /F1 10 Tf 66.00 510.06 Td (vous gardez vos 14 jours.) Tj ET
-BT /F1 10 Tf 66.00 493.26 Td (\225 Option Quittances : nous vous la remboursons sur simple demande pendant 14 jours apr\350s l'achat,) Tj ET
-BT /F1 10 Tf 66.00 479.46 Td (m\352me si vous avez re\347u le code.) Tj ET
-BT /F1 10 Tf 66.00 462.66 Td (\225 Pas encore de code ? Vous pouvez renoncer \340 votre achat \340 tout moment avant de l'avoir re\347u.) Tj ET
-BT /F1 10 Tf 56.00 445.86 Td (Pour vous r\351tracter, utilisez le lien \253 Renoncer au contrat ici \273, en bas de l'appli, de la page de paiement et) Tj ET
-BT /F1 10 Tf 56.00 432.06 Td (dans le mail de confirmation. Vous pouvez aussi nous \351crire ou nous envoyer le formulaire ci-dessous.) Tj ET
-BT /F1 10 Tf 56.00 418.26 Td (Vous recevez aussit\364t un accus\351 de r\351ception par mail. Nous remboursons au plus tard 14 jours apr\350s) Tj ET
-BT /F1 10 Tf 56.00 404.46 Td (votre demande, avec le moyen de paiement utilis\351 pour l'achat. Le code rembours\351 est annul\351 : il cesse de) Tj ET
-BT /F1 10 Tf 56.00 390.66 Td (fonctionner quand l'appli se met \340 jour.) Tj ET
-BT /F2 11.5 Tf 56.00 359.79 Td (Si l'appli se trompe) Tj ET
-BT /F1 10 Tf 56.00 341.99 Td (Si une erreur vient de l'appli, dites-le-nous : nous la corrigeons gratuitement. Nous r\351pondons du pr\351judice) Tj ET
-BT /F1 10 Tf 56.00 328.19 Td (pr\351visible que notre erreur vous a caus\351, dans les conditions pr\351vues par la loi.) Tj ET
-BT /F1 10 Tf 56.00 308.39 Td (Nous ne r\351pondons pas des cons\351quences d'une information inexacte ou oubli\351e dans votre saisie, d'une) Tj ET
-BT /F1 10 Tf 56.00 294.59 Td (situation que l'appli ne g\350re pas \(liste ci-dessus\), ni d'un d\351p\364t tardif qui ne vient pas de nous. L'imp\364t que) Tj ET
-BT /F1 10 Tf 56.00 280.79 Td (vous deviez de toute fa\347on reste \340 votre charge.) Tj ET
-BT /F1 10 Tf 56.00 260.99 Td (Rien dans ces conditions ne r\351duit vos droits l\351gaux.) Tj ET
-BT /F2 11.5 Tf 56.00 230.12 Td (Garanties l\351gales) Tj ET
-BT /F1 10 Tf 56.00 212.32 Td (Vous b\351n\351ficiez de ces garanties sans rien payer de plus. Pour les faire jouer, \351crivez \340 [adresse mail]. Le) Tj ET
-BT /F1 10 Tf 56.00 198.52 Td (texte ci-dessous est celui pr\351vu par le code de la consommation.) Tj ET
-1.2 w 56 173.72 m 56 192.52 l S
-BT /F1 10 Tf 68.00 178.72 Td (Le consommateur dispose d'un d\351lai de deux ans \340 compter de la fourniture du contenu num\351rique ou) Tj ET
-1.2 w 56 159.92 m 56 178.72 l S
-BT /F1 10 Tf 68.00 164.92 Td (du service num\351rique pour obtenir la mise en \234uvre de la garantie l\351gale de conformit\351 en cas) Tj ET
-1.2 w 56 146.12 m 56 164.92 l S
-BT /F1 10 Tf 68.00 151.12 Td (d'apparition d'un d\351faut de conformit\351. Durant un d\351lai d'un an \340 compter de la date de fourniture, le) Tj ET
-1.2 w 56 132.32 m 56 151.12 l S
-BT /F1 10 Tf 68.00 137.32 Td (consommateur n'est tenu d'\351tablir que l'existence du d\351faut de conformit\351 et non la date d'apparition) Tj ET
-1.2 w 56 118.52 m 56 137.32 l S
-BT /F1 10 Tf 68.00 123.52 Td (de celui-ci.) Tj ET
-1.2 w 56 98.72 m 56 117.52 l S
-BT /F1 10 Tf 68.00 103.72 Td (La garantie l\351gale de conformit\351 emporte obligation de fournir toutes les mises \340 jour n\351cessaires au) Tj ET
-1.2 w 56 84.92 m 56 103.72 l S
-BT /F1 10 Tf 68.00 89.92 Td (maintien de la conformit\351 du contenu num\351rique ou du service num\351rique.) Tj ET
+BT /F1 10 Tf 66.00 493.26 Td (\225 Pas encore de code ? Vous pouvez renoncer \340 votre achat \340 tout moment avant de l'avoir re\347u.) Tj ET
+BT /F1 10 Tf 56.00 476.46 Td (Pour vous r\351tracter, utilisez le lien \253 Renoncer au contrat ici \273, en bas de l'appli, de la page de paiement et) Tj ET
+BT /F1 10 Tf 56.00 462.66 Td (dans le mail de confirmation. Vous pouvez aussi nous \351crire ou nous envoyer le formulaire ci-dessous.) Tj ET
+BT /F1 10 Tf 56.00 448.86 Td (Vous recevez aussit\364t un accus\351 de r\351ception par mail. Nous remboursons au plus tard 14 jours apr\350s) Tj ET
+BT /F1 10 Tf 56.00 435.06 Td (votre demande, avec le moyen de paiement utilis\351 pour l'achat. Le code rembours\351 est annul\351 : il cesse de) Tj ET
+BT /F1 10 Tf 56.00 421.26 Td (fonctionner quand l'appli se met \340 jour.) Tj ET
+BT /F2 11.5 Tf 56.00 390.39 Td (Si l'appli se trompe) Tj ET
+BT /F1 10 Tf 56.00 372.59 Td (Si une erreur vient de l'appli, dites-le-nous : nous la corrigeons gratuitement. Nous r\351pondons du pr\351judice) Tj ET
+BT /F1 10 Tf 56.00 358.79 Td (pr\351visible que notre erreur vous a caus\351, dans les conditions pr\351vues par la loi.) Tj ET
+BT /F1 10 Tf 56.00 338.99 Td (Nous ne r\351pondons pas des cons\351quences d'une information inexacte ou oubli\351e dans votre saisie, d'une) Tj ET
+BT /F1 10 Tf 56.00 325.19 Td (situation que l'appli ne g\350re pas \(liste ci-dessus\), ni d'un d\351p\364t tardif qui ne vient pas de nous. L'imp\364t que) Tj ET
+BT /F1 10 Tf 56.00 311.39 Td (vous deviez de toute fa\347on reste \340 votre charge.) Tj ET
+BT /F1 10 Tf 56.00 291.59 Td (Rien dans ces conditions ne r\351duit vos droits l\351gaux.) Tj ET
+BT /F2 11.5 Tf 56.00 260.72 Td (Garanties l\351gales) Tj ET
+BT /F1 10 Tf 56.00 242.92 Td (Vous b\351n\351ficiez de ces garanties sans rien payer de plus. Pour les faire jouer, \351crivez \340 [adresse mail]. Le) Tj ET
+BT /F1 10 Tf 56.00 229.12 Td (texte ci-dessous est celui pr\351vu par le code de la consommation.) Tj ET
+1.2 w 56 204.32 m 56 223.12 l S
+BT /F1 10 Tf 68.00 209.32 Td (Le consommateur dispose d'un d\351lai de deux ans \340 compter de la fourniture du contenu num\351rique ou) Tj ET
+1.2 w 56 190.52 m 56 209.32 l S
+BT /F1 10 Tf 68.00 195.52 Td (du service num\351rique pour obtenir la mise en \234uvre de la garantie l\351gale de conformit\351 en cas) Tj ET
+1.2 w 56 176.72 m 56 195.52 l S
+BT /F1 10 Tf 68.00 181.72 Td (d'apparition d'un d\351faut de conformit\351. Durant un d\351lai d'un an \340 compter de la date de fourniture, le) Tj ET
+1.2 w 56 162.92 m 56 181.72 l S
+BT /F1 10 Tf 68.00 167.92 Td (consommateur n'est tenu d'\351tablir que l'existence du d\351faut de conformit\351 et non la date d'apparition) Tj ET
+1.2 w 56 149.12 m 56 167.92 l S
+BT /F1 10 Tf 68.00 154.12 Td (de celui-ci.) Tj ET
+1.2 w 56 129.32 m 56 148.12 l S
+BT /F1 10 Tf 68.00 134.32 Td (La garantie l\351gale de conformit\351 emporte obligation de fournir toutes les mises \340 jour n\351cessaires au) Tj ET
+1.2 w 56 115.52 m 56 134.32 l S
+BT /F1 10 Tf 68.00 120.52 Td (maintien de la conformit\351 du contenu num\351rique ou du service num\351rique.) Tj ET
+1.2 w 56 95.72 m 56 114.52 l S
+BT /F1 10 Tf 68.00 100.72 Td (La garantie l\351gale de conformit\351 donne au consommateur droit \340 la mise en conformit\351 du contenu) Tj ET
+1.2 w 56 81.92 m 56 100.72 l S
+BT /F1 10 Tf 68.00 86.92 Td (num\351rique ou du service num\351rique sans retard injustifi\351 suivant sa demande, sans frais et sans) Tj ET
+1.2 w 56 68.12 m 56 86.92 l S
+BT /F1 10 Tf 68.00 73.12 Td (inconv\351nient majeur pour lui.) Tj ET
 BT /F1 8 Tf 385.13 30 Td (LMNP pas \340 pas - Conditions - page 3 sur 5) Tj ET
 endstream
 endobj
@@ -169,82 +172,76 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
 endobj
 13 0 obj
-<< /Length 6046 >>
+<< /Length 5593 >>
 stream
 1.2 w 56 763.20 m 56 782.00 l S
-BT /F1 10 Tf 68.00 768.20 Td (La garantie l\351gale de conformit\351 donne au consommateur droit \340 la mise en conformit\351 du contenu) Tj ET
+BT /F1 10 Tf 68.00 768.20 Td (Le consommateur peut obtenir une r\351duction du prix en conservant le contenu num\351rique ou le) Tj ET
 1.2 w 56 749.40 m 56 768.20 l S
-BT /F1 10 Tf 68.00 754.40 Td (num\351rique ou du service num\351rique sans retard injustifi\351 suivant sa demande, sans frais et sans) Tj ET
+BT /F1 10 Tf 68.00 754.40 Td (service num\351rique ou il peut mettre fin au contrat en se faisant rembourser int\351gralement contre) Tj ET
 1.2 w 56 735.60 m 56 754.40 l S
-BT /F1 10 Tf 68.00 740.60 Td (inconv\351nient majeur pour lui.) Tj ET
+BT /F1 10 Tf 68.00 740.60 Td (renoncement au contenu num\351rique ou au service num\351rique, si :) Tj ET
 1.2 w 56 715.80 m 56 734.60 l S
-BT /F1 10 Tf 68.00 720.80 Td (Le consommateur peut obtenir une r\351duction du prix en conservant le contenu num\351rique ou le) Tj ET
+BT /F1 10 Tf 68.00 720.80 Td (1\260 Le professionnel refuse de mettre le contenu num\351rique ou le service num\351rique en conformit\351 ;) Tj ET
 1.2 w 56 702.00 m 56 720.80 l S
-BT /F1 10 Tf 68.00 707.00 Td (service num\351rique ou il peut mettre fin au contrat en se faisant rembourser int\351gralement contre) Tj ET
+BT /F1 10 Tf 68.00 707.00 Td (2\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique est retard\351e de mani\350re) Tj ET
 1.2 w 56 688.20 m 56 707.00 l S
-BT /F1 10 Tf 68.00 693.20 Td (renoncement au contenu num\351rique ou au service num\351rique, si :) Tj ET
-1.2 w 56 668.40 m 56 687.20 l S
-BT /F1 10 Tf 68.00 673.40 Td (1\260 Le professionnel refuse de mettre le contenu num\351rique ou le service num\351rique en conformit\351 ;) Tj ET
-1.2 w 56 654.60 m 56 673.40 l S
-BT /F1 10 Tf 68.00 659.60 Td (2\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique est retard\351e de mani\350re) Tj ET
-1.2 w 56 640.80 m 56 659.60 l S
-BT /F1 10 Tf 68.00 645.80 Td (injustifi\351e ;) Tj ET
-1.2 w 56 627.00 m 56 645.80 l S
-BT /F1 10 Tf 68.00 632.00 Td (3\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique ne peut intervenir sans frais) Tj ET
-1.2 w 56 613.20 m 56 632.00 l S
-BT /F1 10 Tf 68.00 618.20 Td (impos\351s au consommateur ;) Tj ET
-1.2 w 56 599.40 m 56 618.20 l S
-BT /F1 10 Tf 68.00 604.40 Td (4\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique occasionne un) Tj ET
+BT /F1 10 Tf 68.00 693.20 Td (injustifi\351e ;) Tj ET
+1.2 w 56 674.40 m 56 693.20 l S
+BT /F1 10 Tf 68.00 679.40 Td (3\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique ne peut intervenir sans frais) Tj ET
+1.2 w 56 660.60 m 56 679.40 l S
+BT /F1 10 Tf 68.00 665.60 Td (impos\351s au consommateur ;) Tj ET
+1.2 w 56 646.80 m 56 665.60 l S
+BT /F1 10 Tf 68.00 651.80 Td (4\260 La mise en conformit\351 du contenu num\351rique ou du service num\351rique occasionne un) Tj ET
+1.2 w 56 633.00 m 56 651.80 l S
+BT /F1 10 Tf 68.00 638.00 Td (inconv\351nient majeur pour le consommateur ;) Tj ET
+1.2 w 56 619.20 m 56 638.00 l S
+BT /F1 10 Tf 68.00 624.20 Td (5\260 La non-conformit\351 du contenu num\351rique ou du service num\351rique persiste en d\351pit de la tentative) Tj ET
+1.2 w 56 605.40 m 56 624.20 l S
+BT /F1 10 Tf 68.00 610.40 Td (de mise en conformit\351 du professionnel rest\351e infructueuse.) Tj ET
 1.2 w 56 585.60 m 56 604.40 l S
-BT /F1 10 Tf 68.00 590.60 Td (inconv\351nient majeur pour le consommateur ;) Tj ET
+BT /F1 10 Tf 68.00 590.60 Td (Le consommateur a \351galement droit \340 une r\351duction du prix ou \340 la r\351solution du contrat lorsque le) Tj ET
 1.2 w 56 571.80 m 56 590.60 l S
-BT /F1 10 Tf 68.00 576.80 Td (5\260 La non-conformit\351 du contenu num\351rique ou du service num\351rique persiste en d\351pit de la tentative) Tj ET
+BT /F1 10 Tf 68.00 576.80 Td (d\351faut de conformit\351 est si grave qu'il justifie que la r\351duction du prix ou la r\351solution du contrat soit) Tj ET
 1.2 w 56 558.00 m 56 576.80 l S
-BT /F1 10 Tf 68.00 563.00 Td (de mise en conformit\351 du professionnel rest\351e infructueuse.) Tj ET
-1.2 w 56 538.20 m 56 557.00 l S
-BT /F1 10 Tf 68.00 543.20 Td (Le consommateur a \351galement droit \340 une r\351duction du prix ou \340 la r\351solution du contrat lorsque le) Tj ET
+BT /F1 10 Tf 68.00 563.00 Td (imm\351diate. Le consommateur n'est alors pas tenu de demander la mise en conformit\351 du contenu) Tj ET
+1.2 w 56 544.20 m 56 563.00 l S
+BT /F1 10 Tf 68.00 549.20 Td (num\351rique ou du service num\351rique au pr\351alable.) Tj ET
 1.2 w 56 524.40 m 56 543.20 l S
-BT /F1 10 Tf 68.00 529.40 Td (d\351faut de conformit\351 est si grave qu'il justifie que la r\351duction du prix ou la r\351solution du contrat soit) Tj ET
+BT /F1 10 Tf 68.00 529.40 Td (Dans les cas o\371 le d\351faut de conformit\351 est mineur, le consommateur n'a droit \340 l'annulation du contrat) Tj ET
 1.2 w 56 510.60 m 56 529.40 l S
-BT /F1 10 Tf 68.00 515.60 Td (imm\351diate. Le consommateur n'est alors pas tenu de demander la mise en conformit\351 du contenu) Tj ET
-1.2 w 56 496.80 m 56 515.60 l S
-BT /F1 10 Tf 68.00 501.80 Td (num\351rique ou du service num\351rique au pr\351alable.) Tj ET
+BT /F1 10 Tf 68.00 515.60 Td (que si le contrat ne pr\351voit pas le paiement d'un prix.) Tj ET
+1.2 w 56 490.80 m 56 509.60 l S
+BT /F1 10 Tf 68.00 495.80 Td (Toute p\351riode d'indisponibilit\351 du contenu num\351rique ou du service num\351rique en vue de sa remise en) Tj ET
 1.2 w 56 477.00 m 56 495.80 l S
-BT /F1 10 Tf 68.00 482.00 Td (Dans les cas o\371 le d\351faut de conformit\351 est mineur, le consommateur n'a droit \340 l'annulation du contrat) Tj ET
+BT /F1 10 Tf 68.00 482.00 Td (conformit\351 suspend la garantie qui restait \340 courir jusqu'\340 la fourniture du contenu num\351rique ou du) Tj ET
 1.2 w 56 463.20 m 56 482.00 l S
-BT /F1 10 Tf 68.00 468.20 Td (que si le contrat ne pr\351voit pas le paiement d'un prix.) Tj ET
+BT /F1 10 Tf 68.00 468.20 Td (service num\351rique de nouveau conforme.) Tj ET
 1.2 w 56 443.40 m 56 462.20 l S
-BT /F1 10 Tf 68.00 448.40 Td (Toute p\351riode d'indisponibilit\351 du contenu num\351rique ou du service num\351rique en vue de sa remise en) Tj ET
+BT /F1 10 Tf 68.00 448.40 Td (Ces droits r\351sultent de l'application des articles L. 224-25-1 \340 L. 224-25-31 du code de la) Tj ET
 1.2 w 56 429.60 m 56 448.40 l S
-BT /F1 10 Tf 68.00 434.60 Td (conformit\351 suspend la garantie qui restait \340 courir jusqu'\340 la fourniture du contenu num\351rique ou du) Tj ET
-1.2 w 56 415.80 m 56 434.60 l S
-BT /F1 10 Tf 68.00 420.80 Td (service num\351rique de nouveau conforme.) Tj ET
+BT /F1 10 Tf 68.00 434.60 Td (consommation.) Tj ET
+1.2 w 56 409.80 m 56 428.60 l S
+BT /F1 10 Tf 68.00 414.80 Td (Le professionnel qui fait obstacle de mauvaise foi \340 la mise en \234uvre de la garantie l\351gale de) Tj ET
 1.2 w 56 396.00 m 56 414.80 l S
-BT /F1 10 Tf 68.00 401.00 Td (Ces droits r\351sultent de l'application des articles L. 224-25-1 \340 L. 224-25-31 du code de la) Tj ET
+BT /F1 10 Tf 68.00 401.00 Td (conformit\351 encourt une amende civile d'un montant maximal de 300 000 euros, qui peut \352tre port\351) Tj ET
 1.2 w 56 382.20 m 56 401.00 l S
-BT /F1 10 Tf 68.00 387.20 Td (consommation.) Tj ET
+BT /F1 10 Tf 68.00 387.20 Td (jusqu'\340 10 % du chiffre d'affaires moyen annuel \(article L. 242-18-1 du code de la consommation\).) Tj ET
 1.2 w 56 362.40 m 56 381.20 l S
-BT /F1 10 Tf 68.00 367.40 Td (Le professionnel qui fait obstacle de mauvaise foi \340 la mise en \234uvre de la garantie l\351gale de) Tj ET
+BT /F1 10 Tf 68.00 367.40 Td (Le consommateur b\351n\351ficie, en outre, de la garantie l\351gale des vices cach\351s en application des) Tj ET
 1.2 w 56 348.60 m 56 367.40 l S
-BT /F1 10 Tf 68.00 353.60 Td (conformit\351 encourt une amende civile d'un montant maximal de 300 000 euros, qui peut \352tre port\351) Tj ET
+BT /F1 10 Tf 68.00 353.60 Td (articles 1641 \340 1649 du code civil, pendant une dur\351e de deux ans \340 compter de la d\351couverte du) Tj ET
 1.2 w 56 334.80 m 56 353.60 l S
-BT /F1 10 Tf 68.00 339.80 Td (jusqu'\340 10 % du chiffre d'affaires moyen annuel \(article L. 242-18-1 du code de la consommation\).) Tj ET
-1.2 w 56 315.00 m 56 333.80 l S
-BT /F1 10 Tf 68.00 320.00 Td (Le consommateur b\351n\351ficie, en outre, de la garantie l\351gale des vices cach\351s en application des) Tj ET
-1.2 w 56 301.20 m 56 320.00 l S
-BT /F1 10 Tf 68.00 306.20 Td (articles 1641 \340 1649 du code civil, pendant une dur\351e de deux ans \340 compter de la d\351couverte du) Tj ET
-1.2 w 56 287.40 m 56 306.20 l S
-BT /F1 10 Tf 68.00 292.40 Td (d\351faut. Cette garantie donne droit \340 une r\351duction de prix si le contenu num\351rique ou le service) Tj ET
-1.2 w 56 273.60 m 56 292.40 l S
-BT /F1 10 Tf 68.00 278.60 Td (num\351rique est conserv\351 ou \340 un remboursement int\351gral contre renoncement au contenu num\351rique) Tj ET
-1.2 w 56 259.80 m 56 278.60 l S
-BT /F1 10 Tf 68.00 264.80 Td (ou au service num\351rique.) Tj ET
-BT /F2 11.5 Tf 56.00 233.93 Td (En cas de d\351saccord) Tj ET
-BT /F1 10 Tf 56.00 216.13 Td (\311crivez-nous d'abord : [adresse mail et adresse postale pour les r\351clamations]. Si notre r\351ponse ne vous) Tj ET
-BT /F1 10 Tf 56.00 202.33 Td (convient pas, ou sans r\351ponse sous deux mois, vous pouvez saisir gratuitement le m\351diateur de la) Tj ET
-BT /F1 10 Tf 56.00 188.53 Td (consommation : [nom, adresse et site du m\351diateur, une fois l'adh\351sion faite].) Tj ET
-BT /F1 10 Tf 56.00 168.73 Td (Le droit fran\347ais s'applique. Vous pouvez aussi saisir le tribunal, notamment celui du lieu o\371 vous habitiez) Tj ET
-BT /F1 10 Tf 56.00 154.93 Td (au moment de l'achat.) Tj ET
+BT /F1 10 Tf 68.00 339.80 Td (d\351faut. Cette garantie donne droit \340 une r\351duction de prix si le contenu num\351rique ou le service) Tj ET
+1.2 w 56 321.00 m 56 339.80 l S
+BT /F1 10 Tf 68.00 326.00 Td (num\351rique est conserv\351 ou \340 un remboursement int\351gral contre renoncement au contenu num\351rique) Tj ET
+1.2 w 56 307.20 m 56 326.00 l S
+BT /F1 10 Tf 68.00 312.20 Td (ou au service num\351rique.) Tj ET
+BT /F2 11.5 Tf 56.00 281.33 Td (En cas de d\351saccord) Tj ET
+BT /F1 10 Tf 56.00 263.53 Td (\311crivez-nous d'abord : [adresse mail et adresse postale pour les r\351clamations]. Si notre r\351ponse ne vous) Tj ET
+BT /F1 10 Tf 56.00 249.73 Td (convient pas, ou sans r\351ponse sous deux mois, vous pouvez saisir gratuitement le m\351diateur de la) Tj ET
+BT /F1 10 Tf 56.00 235.93 Td (consommation : [nom, adresse et site du m\351diateur, une fois l'adh\351sion faite].) Tj ET
+BT /F1 10 Tf 56.00 216.13 Td (Le droit fran\347ais s'applique. Vous pouvez aussi saisir le tribunal, notamment celui du lieu o\371 vous habitiez) Tj ET
+BT /F1 10 Tf 56.00 202.33 Td (au moment de l'achat.) Tj ET
 BT /F1 8 Tf 385.13 30 Td (LMNP pas \340 pas - Conditions - page 4 sur 5) Tj ET
 endstream
 endobj
@@ -292,16 +289,16 @@ xref
 0000000361 00000 n 
 0000000455 00000 n 
 0000000591 00000 n 
-0000004634 00000 n 
-0000004770 00000 n 
-0000009175 00000 n 
-0000009313 00000 n 
-0000014727 00000 n 
-0000014865 00000 n 
-0000020963 00000 n 
-0000021101 00000 n 
+0000004629 00000 n 
+0000004765 00000 n 
+0000009073 00000 n 
+0000009211 00000 n 
+0000014859 00000 n 
+0000014997 00000 n 
+0000020642 00000 n 
+0000020780 00000 n 
 trailer
 << /Size 16 /Root 1 0 R /Info 5 0 R >>
 startxref
-22805
+22484
 %%EOF

@@ -388,3 +388,6 @@ html.cadre-inconnu body { display: none !important; }
 .s-infos a { color: var(--citron); }
 .s-infos strong { color: #fff; font-family: inherit; }
 .s-infos p, .s-infos li { color: var(--brume); }
+.s-prix { flex-wrap: wrap; }
+.s-prix small { flex-basis: 100%; font-size: 15px; }
+.s-prix small:empty { display: none; }

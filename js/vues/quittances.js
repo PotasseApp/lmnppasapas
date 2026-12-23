@@ -135,7 +135,7 @@ function apercuHtml(d, s) {
   ${relecture(d, s).notes.map((n) => `<p class="aide q-note">${esc(n)}</p>`).join('')}`;
 }
 
-// Option payante : sans elle, aucun accès aux quittances (ni préparation, ni PDF, ni envoi), même par un bouton resté à l'écran.
+// Gratuites aujourd'hui. Si elles redevenaient une option payante (js/licence-cles.js) : sans elle, aucun accès aux quittances (ni préparation, ni PDF, ni envoi), même par un bouton resté à l'écran.
 const accessible = (ctx) => !ctx.acces || ctx.acces.quittances === true;
 const reserver = (actions) => Object.fromEntries(Object.entries(actions).map(([nom, f]) => [nom, (b, ctx, e) => (accessible(ctx) ? f(b, ctx, e) : ctx.rendre())]));
 

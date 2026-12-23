@@ -20,6 +20,7 @@ import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
 import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, adresseRenoncer, venteActive, estPayant, MAX_CODES, enVente } from './licence.js';
 import { VENTE } from './licence-cles.js';
+import { prixDuJour, phraseLancement } from './prix.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
@@ -372,7 +373,7 @@ function blocDetailLogements() {
 }
 
 // ---- déblocage (js/licence.js)
-// Vente fermée (js/licence-cles.js) : tout est ouvert. Sinon la déclaration (liasse, PDF, FEC) et l'option Quittances
+// Vente fermée (js/licence-cles.js) : tout est ouvert. Sinon la déclaration (liasse, PDF, FEC) et chaque option
 // s'ouvrent avec un code lié au SIRET et à l'année. Le dossier, ses résultats et son enregistrement restent toujours
 // accessibles sans payer.
 const venteOuverte = venteActive(VENTE);
@@ -404,7 +405,7 @@ function majAcces() {
 
 /** Carte « Débloquer » : la même pour la déclaration (étape 7, formulaires) et pour l'option Quittances. */
 function blocDeblocage(produit = 'declaration') {
-  const d = store.dossier, P = VENTE.produits, prix = esc(P[produit].prix);
+  const d = store.dossier, P = VENTE.produits, prix = esc(prixDuJour(P[produit])), offre = phraseLancement(P[produit]);
   const declaration = produit === 'declaration';
   const pret = !declaration || etapeFaite(6, resultat);
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
@@ -417,7 +418,8 @@ function blocDeblocage(produit = 'declaration') {
     : !pret ? `<p>Pas encore terminé : ${esc(etapesOuvertes())}. Finissez avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>`
       : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, 'quittances') && enVente(VENTE, 'quittances', d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ''}</p>`;
+      ${offre ? `<p class="note">${esc(offre)}</p>` : ''}
+      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, 'quittances') && enVente(VENTE, 'quittances', d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(prixDuJour(P.quittances))} €).` : ''}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte}</p>
     ${suite}

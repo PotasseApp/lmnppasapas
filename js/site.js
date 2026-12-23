@@ -8,6 +8,12 @@
 // Le prénom et le nom sont confiés à l'appli par sessionStorage (même site, effacé à la fermeture de l'onglet),
 // jamais dans l'adresse de la page.
 
+import { VENTE } from './licence-cles.js';
+import { enLancement } from './prix.js';
+
+// Offre de lancement terminée : les prix écrits dans la page passent au prix normal, sans attendre une mise à jour du site.
+if (!enLancement(VENTE.produits.declaration)) for (const x of document.querySelectorAll('[data-apres]')) x.textContent = x.dataset.apres;
+
 const form = document.getElementById('form-acces');
 const champ = (id) => document.getElementById(id);
 const message = champ('s-message');

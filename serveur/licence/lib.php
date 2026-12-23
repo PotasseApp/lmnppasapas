@@ -47,6 +47,10 @@ function config(): array {
     if (strlen((string)($c['secret'] ?? '')) < 32 || str_contains((string)$c['secret'], 'A_REMPLACER')) $manque[] = 'secret';
     if (!is_array($c['produits'] ?? null) || !$c['produits']) $manque[] = 'produits';
     else foreach ($c['produits'] as $k => $x) if (!preg_match('/^[a-z]{2,20}$/', (string)$k) || !is_string($x['nom'] ?? null) || !is_int($x['centimes'] ?? null) || $x['centimes'] < 100) $manque[] = "produits ($k : nom et prix en centimes, 100 au moins)";
+    if (is_array($c['produits'] ?? null)) foreach ($c['produits'] as $k => $x) if (isset($x['lancement'])) {
+        $l = $x['lancement']; $j = is_array($l) && is_string($l['jusquau'] ?? null) ? DateTimeImmutable::createFromFormat('!Y-m-d', $l['jusquau']) : false;
+        if (!$j || $j->format('Y-m-d') !== $l['jusquau'] || !is_int($l['centimes'] ?? null) || $l['centimes'] < 100 || $l['centimes'] >= ($x['centimes'] ?? 0)) $manque[] = "produits ($k : lancement, un prix en centimes plus bas que le prix normal et une date AAAA-MM-JJ)";
+    }
     // Une déclaration sans liste d'années se vendrait pour des formulaires pas encore parus.
     if (isset($c['produits']['declaration']) && (!is_array($a = $c['produits']['declaration']['annees'] ?? null) || !$a || array_filter($a, fn($x) => !is_int($x)))) $manque[] = 'produits (declaration : annees, liste des années en vente, ex. [2026])';
     if (!preg_match('/^[a-z]{2,30}$/', (string)($c['prestataire'] ?? ''))) $manque[] = 'prestataire';
@@ -310,7 +314,12 @@ function produits_inconnus(mixed $v): bool {
 /** Produits d'une commande encore valables : ce qui a été remboursé n'en fait plus partie. */
 function produits_de(array $c): array { return array_values(array_diff(array_filter((array)($c['produits'] ?? []), 'is_string'), (array)($c['rembourses'] ?? []))); }
 function noms_produits(array $produits): string { return implode(' + ', array_map(fn($k) => config()['produits'][$k]['nom'] ?? $k, $produits)); }
-function total(array $produits): int { return array_sum(array_map(fn($k) => config()['produits'][$k]['centimes'], $produits)); }
+function total(array $produits): int { return array_sum(array_map('prix_de', $produits)); }
+/** L'offre de lancement d'un produit, si elle court encore. Le jour est lu une seule fois : un même écran ne change pas de prix à minuit. */
+function lancement_de(string $k): ?array { static $jour = null; $jour ??= date('Y-m-d'); $l = config()['produits'][$k]['lancement'] ?? null; return $l && $jour <= $l['jusquau'] ? $l : null; }
+/** Prix du jour, en centimes. Même règle que js/prix.js. */
+function prix_de(string $k): int { return lancement_de($k)['centimes'] ?? config()['produits'][$k]['centimes']; }
+function phrase_lancement(string $k): string { $l = lancement_de($k); return $l ? 'Offre de lancement jusqu\'au ' . date('d/m/Y', strtotime($l['jusquau'])) . ', puis ' . euros(config()['produits'][$k]['centimes']) . '.' : ''; }
 function euros(int $centimes): string { return number_format($centimes / 100, $centimes % 100 ? 2 : 0, ',', ' ') . ' €'; }
 
 // ---------------------------------------------------------------- codes
@@ -533,7 +542,7 @@ function blocs_code(array $commandes): array {
         $b[] = ['p', noms_produits(produits_de($x)) . ', référence ' . afficher_reference($x['reference']) . ' :'];
         $b[] = ['code', $x['code']];
     }
-    $b[] = ['p', 'Dans l\'appli, ouvrez votre dossier et collez le code dans « Votre code » (étape 7, ou écran Quittances). Enregistrez ensuite votre dossier : le code est gardé dans votre fichier .lmnp, vous n\'aurez pas à le ressaisir.'];
+    $b[] = ['p', 'Dans l\'appli, ouvrez votre dossier et collez le code dans « Votre code » (étape 7). Enregistrez ensuite votre dossier : le code est gardé dans votre fichier .lmnp, vous n\'aurez pas à le ressaisir.'];
     $b[] = ['p', 'Vous pouvez corriger et réimprimer autant de fois que vous voulez.'];
     $b[] = ['lien', 'Ouvrir l\'appli', $c['appli']];
     $vendu = array_filter($commandes, fn($x) => !empty($x['accord_le']) && !empty($x['prix']));

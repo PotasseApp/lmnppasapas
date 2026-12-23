@@ -24,7 +24,7 @@ $hors_vente = produits_inconnus($source['p'] ?? '') || count($produits) < count(
 // Premier écran : le choix, avec les prix. Il est sauté quand il n'y a qu'un seul produit en vente.
 if (!$envoi && count($catalogue) > 1 && (!$produits || !isset($_GET['total']))) {
     $lignes = '';
-    foreach ($catalogue as $k => $x) $lignes .= '<label class="choix"><input type="checkbox" name="p[]" value="' . e($k) . '"' . (in_array($k, $produits, true) ? ' checked' : '') . '><strong>' . e($x['nom']) . ' ' . e($annee) . ' : ' . e(euros($x['centimes'])) . '</strong><br><span class="petit">' . e($x['detail'] ?? '') . '</span></label>';
+    foreach ($catalogue as $k => $x) $lignes .= '<label class="choix"><input type="checkbox" name="p[]" value="' . e($k) . '"' . (in_array($k, $produits, true) ? ' checked' : '') . '><strong>' . e($x['nom']) . ' ' . e($annee) . ' : ' . e(euros(prix_de($k))) . '</strong><br><span class="petit">' . e(trim(phrase_lancement($k) . ' ' . ($x['detail'] ?? ''))) . '</span></label>';
     page('Votre choix', ($hors_vente !== '' ? '<p class="erreur" role="alert">' . e($hors_vente) . '</p>' : '') . (isset($_GET['total']) ? '<p class="erreur" role="alert">Cochez au moins une ligne.</p>' : '')
         . '<form method="get" action="payer.php"><input type="hidden" name="r" value="' . e($reference) . '"><input type="hidden" name="a" value="' . e($annee) . '"><input type="hidden" name="total" value="1">'
         . $lignes . '<p><button>Voir le total</button></p></form><p class="petit">Référence : ' . e(afficher_reference($reference)) . '. Elle doit être identique à celle affichée dans l\'appli.</p>');
@@ -86,7 +86,7 @@ if ($envoi) {
                 $existante = (string)$k;
                 return $l;
             }
-            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'produits' => $produits, 'mail' => $mail, 'centimes' => total($produits), 'prix' => array_combine($produits, array_map(fn($k) => config()['produits'][$k]['centimes'], $produits)), 'numero' => strtoupper(substr($id, 0, 8)), 'conditions' => archiver_conditions(), 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
+            $l[$id] = ['etat' => 'attente', 'reference' => $reference, 'annee' => $annee, 'produits' => $produits, 'mail' => $mail, 'centimes' => total($produits), 'prix' => array_combine($produits, array_map('prix_de', $produits)), 'numero' => strtoupper(substr($id, 0, 8)), 'conditions' => archiver_conditions(), 'paiement' => null, 'url' => null, 'cree_le' => date('c'), 'accord_le' => date('c'), 'code' => null, 'mail_le' => null];
             return $l;
         });
         if ($existante !== null) {
@@ -118,7 +118,7 @@ if ($envoi) {
 $cgv = trim((string)$c['cgv']) !== '' ? '<a href="' . e($c['cgv']) . '" target="_blank" rel="noopener">conditions de vente</a>' : 'conditions de vente';
 $prix = euros(total($produits));
 $recap = '';
-foreach ($produits as $k) $recap .= '<li>' . e($catalogue[$k]['nom']) . ' ' . e($annee) . ' : <strong>' . e(euros($catalogue[$k]['centimes'])) . '</strong><br><span class="petit">' . e($catalogue[$k]['detail'] ?? '') . '</span></li>';
+foreach ($produits as $k) $recap .= '<li>' . e($catalogue[$k]['nom']) . ' ' . e($annee) . ' : <strong>' . e(euros(prix_de($k))) . '</strong><br><span class="petit">' . e(trim(phrase_lancement($k) . ' ' . ($catalogue[$k]['detail'] ?? ''))) . '</span></li>';
 page('Payer ' . $prix,
     ($erreur !== '' ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
   . '<ul>' . $recap . '</ul>'

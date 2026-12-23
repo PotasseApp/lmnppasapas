@@ -2109,6 +2109,20 @@ function liasse(dossier, v, RG) {
   return L;
 }
 
+// site/js/prix.js
+var jourParis = (quand = /* @__PURE__ */ new Date()) => {
+  const p2 = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(quand).map((x) => [x.type, x.value]));
+  return `${p2.year}-${p2.month}-${p2.day}`;
+};
+var lancementValide = (produit) => {
+  const l = produit?.lancement;
+  return !!l && Number(l.prix) > 0 && Number(l.prix) < Number(produit.prix) && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(l.jusquau);
+};
+var enLancement = (produit, quand = /* @__PURE__ */ new Date()) => lancementValide(produit) && jourParis(quand) <= produit.lancement.jusquau;
+var prixDuJour = (produit, quand = /* @__PURE__ */ new Date()) => enLancement(produit, quand) ? produit.lancement.prix : produit.prix;
+var dateLongue = (jour) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(/* @__PURE__ */ new Date(`${jour}T12:00:00Z`));
+var phraseLancement = (produit, quand = /* @__PURE__ */ new Date()) => enLancement(produit, quand) ? `Offre de lancement jusqu'au ${dateLongue(produit.lancement.jusquau)}, puis ${produit.prix} €.` : "";
+
 // site/js/licence.js
 var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 var DONNEES = 14;
@@ -2218,7 +2232,7 @@ var enVente = (vente, produit, annee) => {
   return !Array.isArray(a) || a.includes(Number(annee));
 };
 function venteActive(vente) {
-  return vente.ouverte === true && ["p", "e"].includes(vente.mode) && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === "string") && Array.isArray(vente.cles) && vente.cles.length > 0 && vente.cles.every((c) => /^[A-Za-z0-9_-]{87}$/.test(c)) && /^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d+$/.test(vente.adresse);
+  return vente.ouverte === true && ["p", "e"].includes(vente.mode) && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === "string" && (x.lancement === void 0 || lancementValide(x))) && Array.isArray(vente.cles) && vente.cles.length > 0 && vente.cles.every((c) => /^[A-Za-z0-9_-]{87}$/.test(c)) && /^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d+$/.test(vente.adresse);
 }
 
 // site/js/chiffre.js
@@ -7508,7 +7522,7 @@ if (!k?.jwk || !k?.pub) {
   }
 }
 var CLE_ESSAI = k.jwk;
-var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 39, "annees": [2026] }, "quittances": { "nom": "Option Quittances", "prix": 12 } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
+var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 45, "lancement": { "prix": 39, "jusquau": "2027-03-31" }, "annees": [2026] } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
 
 // site/js/releve.js
 var LIMITE_CARACTERES2 = 2e6;
@@ -8509,14 +8523,15 @@ function majAcces() {
   });
 }
 function blocDeblocage(produit = "declaration") {
-  const d = store.dossier, P = VENTE.produits, prix = esc(P[produit].prix);
+  const d = store.dossier, P = VENTE.produits, prix = esc(prixDuJour(P[produit])), offre = phraseLancement(P[produit]);
   const declaration = produit === "declaration";
   const pret = !declaration || etapeFaite2(6, resultat);
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
   const texte = declaration ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.` : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
   const suite = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>` : !pret ? `<p>Pas encore terminé : ${esc(etapesOuvertes())}. Finissez avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>` : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && enVente(VENTE, "quittances", d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ""}</p>`;
+      ${offre ? `<p class="note">${esc(offre)}</p>` : ""}
+      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && enVente(VENTE, "quittances", d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(prixDuJour(P.quittances))} €).` : ""}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte}</p>
     ${suite}
@@ -9653,7 +9668,7 @@ var el = (t, x = {}, ...e) => {
 };
 var b64 = (o) => btoa(String.fromCharCode(...new Uint8Array(o))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 var zone = el("div", { id: "ess", hidden: true, role: "dialog", ariaModal: "true", ariaLabel: "Page de paiement (essai)" });
-var DETAIL = { declaration: "Toutes les cases, les formulaires PDF et le FEC de l'année. Corrections comprises.", quittances: "Loyers à confirmer, quittances en PDF, envoi au locataire et suivi, pour toute l'année." };
+var DETAIL = { declaration: "Toutes les cases, les formulaires PDF et le FEC de l'année. Corrections comprises." };
 async function fabriquer(annee, ref, produits) {
   const k2 = await crypto.subtle.importKey("jwk", CLE_ESSAI, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const te = new TextEncoder();
@@ -9676,10 +9691,10 @@ function fermer() {
   retour?.focus?.();
 }
 var p = (t, c = "") => el("p", { className: c, textContent: t });
-var total = (l) => l.reduce((s, k2) => s + VENTE.produits[k2].prix, 0);
+var total = (l) => l.reduce((s, k2) => s + prixDuJour(VENTE.produits[k2]), 0);
 var noms = (l) => l.map((k2) => VENTE.produits[k2].nom).join(" + ");
 function choix(c, erreur) {
-  const cases = Object.entries(VENTE.produits).map(([k2, x]) => el("label", { className: "choix" }, el("input", { type: "checkbox", value: k2, checked: c.produits.includes(k2) }), el("strong", { textContent: `${x.nom} ${c.annee} : ${x.prix} €` }), el("br"), el("span", { className: "petit", textContent: DETAIL[k2] || "" })));
+  const cases = Object.entries(VENTE.produits).map(([k2, x]) => el("label", { className: "choix" }, el("input", { type: "checkbox", value: k2, checked: c.produits.includes(k2) }), el("strong", { textContent: `${x.nom} ${c.annee} : ${prixDuJour(x)} €` }), el("br"), el("span", { className: "petit", textContent: DETAIL[k2] || "" })));
   page(
     "Votre choix",
     ...erreur ? [p(erreur, "erreur")] : [],
@@ -9698,7 +9713,8 @@ function recap(c, erreur) {
   page(
     `Payer ${total(c.produits)} €`,
     ...erreur ? [p(erreur, "erreur")] : [],
-    el("ul", {}, ...c.produits.map((k2) => el("li", {}, `${VENTE.produits[k2].nom} ${c.annee} : `, el("strong", { textContent: VENTE.produits[k2].prix + " €" })))),
+    el("ul", {}, ...c.produits.map((k2) => el("li", {}, `${VENTE.produits[k2].nom} ${c.annee} : `, el("strong", { textContent: prixDuJour(VENTE.produits[k2]) + " €" })))),
+    ...c.produits.map((k2) => phraseLancement(VENTE.produits[k2])).filter(Boolean).map((t) => p(t, "petit")),
     p(`Total : ${total(c.produits)} €`, "prix"),
     p("Pour un SIRET et une année. Aucun renouvellement automatique."),
     p(`Référence : ${afficherReference(c.ref)}`, "petit"),
@@ -9714,7 +9730,7 @@ function recap(c, erreur) {
       if (!reste.length) return page("Déjà payé", p(`Vous avez déjà payé cela avec cette adresse : ${noms(d.produits)}. Rien de plus n'a été débité.`), el("p", {}, el("button", { textContent: "J'ai perdu mon code", onclick: perdu })));
       if (reste.length < d.produits.length) return recap({ ...d, produits: reste }, `Déjà payé avec cette adresse, donc retiré : ${noms(d.produits.filter((k2) => payes.includes(k2)))}. Voici le nouveau total.`);
       banque(d);
-    } }), el("button", { textContent: "Changer mon choix", onclick: () => choix(c) }))
+    } }), ...Object.keys(VENTE.produits).length > 1 ? [el("button", { textContent: "Changer mon choix", onclick: () => choix(c) })] : [])
   );
 }
 function banque(c) {
@@ -9752,7 +9768,7 @@ function merci(c) {
       i.focus();
     }
   } });
-  page("Merci, voici votre code", p("Collez-le dans l'appli : étape 7 ou écran Quittances, « Votre code »."), t, el("p", {}, b), p(`En vrai, il serait aussi envoyé à ${c.mail}.`), p(`${noms(c.produits)}, année ${c.annee}, référence ${afficherReference(c.ref)}.`, "petit"));
+  page("Merci, voici votre code", p("Collez-le dans l'appli : étape 7, « Votre code »."), t, el("p", {}, b), p(`En vrai, il serait aussi envoyé à ${c.mail}.`), p(`${noms(c.produits)}, année ${c.annee}, référence ${afficherReference(c.ref)}.`, "petit"));
 }
 function perdu() {
   const l = lire5();
@@ -9783,7 +9799,7 @@ document.addEventListener("click", (e) => {
   if (h.includes("/perdu.php")) return perdu();
   if (h.includes("/renoncer.php")) return page("Renoncer au contrat", p("En vrai, cette page demande votre nom, votre adresse mail et la référence de l'achat, puis vous envoie un accusé de réception. Elle n'est pas dans l'essai."));
   const q = new URL(h).searchParams;
-  choix({ ref: lireReference(q.get("r")), annee: Number(q.get("a")), produits: [q.get("p")].filter((k2) => k2 in VENTE.produits) });
+  (Object.keys(VENTE.produits).length > 1 ? choix : recap)({ ref: lireReference(q.get("r")), annee: Number(q.get("a")), produits: [q.get("p")].filter((k2) => k2 in VENTE.produits) });
 }, true);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !zone.hidden) fermer();
