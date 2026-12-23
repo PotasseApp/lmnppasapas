@@ -47,9 +47,10 @@ ErrorDocument 404 /404.html
   AddType image/svg+xml .svg
   AddType image/webp .webp
   AddType video/mp4 .mp4
+  AddType text/vtt .vtt
   AddType application/octet-stream .bin
   AddType text/plain .txt
-  AddCharset utf-8 .html .css .js .mjs .json .webmanifest .svg .txt
+  AddCharset utf-8 .html .css .js .mjs .json .webmanifest .svg .txt .vtt
   # Empreintes SHA-256 des fichiers publiés (produites par scripts/publier.mjs) : du texte.
   <Files "SHA256SUMS">
     ForceType text/plain

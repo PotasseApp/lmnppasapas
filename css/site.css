@@ -306,7 +306,7 @@ a { color: var(--canard); }
 .s-dlg-videos .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
 .s-dlg-videos .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
 .s-dlg-videos .s-carrousel .s-liste-videos { gap: 24px; padding: 0 0 12px; }
-.s-dlg-videos .s-carrousel .s-liste-videos li { width: auto; flex: 0 0 min(340px, 82%); scroll-snap-align: center; font-size: 1.125rem; }
+.s-dlg-videos .s-carrousel .s-liste-videos li { width: auto; flex: 0 0 min(340px, 82%, max(150px, (100vh - 220px) * 9 / 16)); scroll-snap-align: center; font-size: 1.125rem; }
 .s-dlg-videos .s-liste-videos strong { white-space: normal; }
 .s-dlg-videos .s-fleches { justify-content: center; gap: 16px; }
 /* simulateur : aides en petit « ? » en exposant, bulle au survol ou quand on est dans le champ */

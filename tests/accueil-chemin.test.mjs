@@ -103,7 +103,8 @@ test('première page : l\'étape 1 prend la place du titre quand on descend ; sa
 
 test('vidéo de présentation : deux formats publiés, jamais dans le cache hors ligne, rien de téléchargé avant le clic', () => {
   const html = lire('index.html').toString(), js = lire('js/site.js').toString(), sw = lire('sw.js').toString();
-  assert.match(html, /<video id="video-presentation" controls playsinline preload="none"><\/video>/);
+  assert.match(html, /<video id="video-presentation" controls playsinline preload="none"><track kind="captions" srclang="fr" label="Français" src="video\/presentation\.vtt"><\/video>/);
+  assert.match(html, /<h2 id="t-presentation">[^<]*<small>\(voix : elevenlabs\.io\)<\/small>/);   // voix de l'offre gratuite : ElevenLabs doit être cité dans le titre
   assert.match(html, /id="ouvrir-presentation" href="video\/presentation-large\.mp4"/);   // sans script, le lien ouvre la vidéo
   assert.ok(!/video\/[^']*\.mp4'/.test(sw), 'aucune vidéo dans sw.js');
   assert.match(sw, /endsWith\('\.mp4'\)\) return;/);

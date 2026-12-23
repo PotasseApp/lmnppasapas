@@ -94,19 +94,22 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
 .a-dlg .s-carte-tete { padding-right: 48px; }
 
-/* ---- vidéo de présentation : la vignette sous les arguments, puis la fenêtre */
-.a-video { display: inline-flex; align-items: center; gap: 16px; justify-self: start; align-self: flex-start; padding: 8px 24px 8px 8px; background: #fff; color: var(--canard); text-decoration: none; box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
-.a-video:hover { background: var(--brume); }
-.a-video:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
-.a-video-image { position: relative; flex: none; display: block; width: 144px; }
-.a-video-image img { display: block; width: 100%; height: auto; }
-.a-video-image::before { content: ''; position: absolute; inset: 0; margin: auto; width: 38px; height: 38px; border-radius: 50%; background: var(--citron); }
-.a-video-image::after { content: ''; position: absolute; left: calc(50% - 5px); top: calc(50% - 8px); border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent var(--canard); }
-.a-video-texte strong { display: block; font: 700 19px/1.2 'Outfit', system-ui, sans-serif; }
-.a-video-texte span { font-size: 15.5px; }
+/* ---- vidéo de présentation : première vignette de la fenêtre « Vidéos », puis le lecteur */
+.s-liste-videos .s-video-prete { padding: 0; overflow: hidden; }
+.s-video-prete a { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; color: #fff; text-decoration: none; }
+.s-video-prete img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.s-video-prete a::before { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(180deg, transparent, var(--canard-fonce) 70%); z-index: 1; }
+.s-video-prete .s-duree, .s-video-prete .s-lecture, .s-video-prete strong { z-index: 2; }
+.s-video-prete strong { position: relative; }
+.s-video-prete .s-lecture { opacity: 1; width: 72px; height: 72px; box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
+.s-video-prete .s-lecture::after { left: 28px; top: 23px; border-left-width: 20px; border-top-width: 13px; border-bottom-width: 13px; }
+.s-video-prete a:hover .s-lecture { background: #FFE07A; }
+.s-video-prete a:focus-visible { outline: 3px solid var(--citron); outline-offset: -3px; }
 .a-dlg-video { width: min(1280px, 94vw, calc((100vh - 130px) * 16 / 9)); max-width: none; max-height: none; box-sizing: border-box; margin: auto; padding: 0; border: 0; background: transparent; color: #fff; }
 .a-dlg-video::backdrop { background: rgba(10, 40, 44, .88); }
-.a-dlg-video-haut { display: flex; justify-content: flex-end; padding: 0 0 12px; }
+.a-dlg-video-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; }
+.a-dlg-video-haut h2 { margin: 0; color: #fff; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.25; }
+.a-dlg-video-haut small { font: 400 14px 'Atkinson Hyperlegible', system-ui, sans-serif; color: var(--brume); }
 .a-dlg-video .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
 .a-dlg-video .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
 .a-dlg-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--canard-fonce); box-shadow: 0 10px 40px rgba(4, 30, 33, .5); }
@@ -129,7 +132,6 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro .s-arguments { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; margin-top: 8px; }
   .a-intro .s-arguments strong { font-size: 18px; line-height: 1.25; }
   .a-intro .s-arguments span { font-size: 15.5px; }
-  .a-video { align-self: flex-end; margin-top: 6px; }   /* à droite : ne touche pas la première marche */
   .a-intro.parti { opacity: 0; visibility: hidden; transform: translateY(-26px); }
   .a-flottant { right: 36px; bottom: 30px; min-height: 90px; padding: 12px 34px; transition: opacity .25s, transform .25s, visibility .25s, min-height .3s, padding .3s; }
   .a-flottant strong { font-size: 25px; }
@@ -204,9 +206,6 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro .s-arguments li { grid-template-columns: 24px 1fr; column-gap: 9px; align-items: center; }
   .a-intro .s-arguments li::before { width: 24px; height: 24px; grid-row: 1; }
   .a-flottant { left: 16px; bottom: 14px; }
-  .a-video { gap: 14px; padding-right: 18px; }
-  .a-video-image { width: 112px; }
-  .a-video-texte strong { font-size: 18px; }
   .a-flottant.compact { left: auto; min-height: 52px; }
 }
 @media (max-width: 499px) { .a-halte .a-clin { display: none; } }
@@ -214,7 +213,6 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 @media (prefers-reduced-motion: no-preference) {
   .a-intro > *, .a-intro .s-arguments li { animation: a-monte .6s cubic-bezier(.2, .7, .2, 1) backwards; }
   .a-intro > p { animation-delay: .12s; }
-  .a-intro > .a-video { animation-delay: .7s; }
   .a-intro .s-arguments li:nth-child(1) { animation-delay: .3s; }
   .a-intro .s-arguments li:nth-child(2) { animation-delay: .4s; }
   .a-intro .s-arguments li:nth-child(3) { animation-delay: .5s; }
