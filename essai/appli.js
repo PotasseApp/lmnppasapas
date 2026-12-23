@@ -1381,7 +1381,7 @@ function calculerImmos(dossier) {
     if (!v || !im.poste || !d) problemes.push("Ligne incomplète");
     else {
       if (statut === "futur") problemes.push("Mise en service après la fin de l'exercice");
-      if (im.poste === "terrains" && du > 0) problemes.push("Un terrain ne s'amortit pas");
+      if (im.poste === "terrains" && du > 0) problemes.push("Un terrain ne s'amortit pas : videz sa durée");
       if (im.poste !== "terrains" && du <= 0) problemes.push("Durée manquante");
       if (statut === "acquis" && f !== 0) problemes.push("Achat de l'année : le cumul au 1er janvier doit être vide");
       if (f > v) problemes.push("Cumul supérieur à la valeur");
@@ -1397,6 +1397,19 @@ function calculerImmos(dossier) {
     else if (s && cle(s) <= cle(fin) && !rebutOk) problemes.push(prix > 0 ? "Vendu cette année : l'appli ne gère pas encore ce cas, faites-vous accompagner pour cette déclaration" : "Sorti cette année avant d'être totalement amorti : l'appli ne gère pas encore ce cas, faites-vous accompagner");
     return { ...im, statut, dotation, cumulFin, valeurNette: v - cumulFin, problemes };
   });
+}
+var PLAFOND_2027 = Object.freeze({ etatAu: "23 décembre 2026", annee: Object.freeze({ taux: 0.025, plafond: 1e4 }), tourisme: Object.freeze({ taux: 0.015, plafond: 5e3 }) });
+function controlerPlafond2027(dossier, immos, add) {
+  if (!(dossier.annee >= 2026)) return;
+  const locaux = immos.filter((i) => i.poste === "constructions" && i.statut !== "futur");
+  const dotation = locaux.reduce((t, i) => t + i.dotation, 0);
+  if (!(dotation > 0)) return;
+  const base2 = locaux.reduce((t, i) => t + (Number(i.valeur) || 0), 0);
+  const L = dossier.bien?.courteDuree === "oui" ? PLAFOND_2027.tourisme : PLAFOND_2027.annee;
+  const limite2 = Math.min(L.plafond, base2 * L.taux);
+  const regle = `amortissement du logement limité à ${String(L.taux * 100).replace(".", ",")} % de sa valeur et à ${fmt(L.plafond)} par an et par foyer`;
+  if (arrondi(dotation) <= arrondi(limite2)) return add("ok", 3, "Budget 2027", `Règle votée, pas encore en vigueur : ${regle}. Votre amortissement du logement (${fmt(dotation)}) est en dessous.`);
+  add("verifier", 3, "Budget 2027", `Règle votée, pas encore en vigueur au ${PLAFOND_2027.etatAu} : ${regle}. Le vôtre est de ${fmt(dotation)} ; la limite serait d'environ ${fmt(limite2)}. ${dossier.annee === 2026 ? "On ne sait pas encore si 2026 est concernée." : "Elle est prévue pour 2027."} L'appli ne l'applique pas : attendez sa mise à jour avant de déposer.`);
 }
 function calculer(dossier) {
   const annee = dossier.annee;
@@ -1702,6 +1715,9 @@ function controler2(dossier, v, lignes2, immos, RG) {
   else add(immoKO.length ? "alerte" : "ok", 3, "Biens amortis", immoKO.length ? `${pl(immoKO.length, "bien", "biens")} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || "sans nom"} (${i.problemes[0]})`).join(" ; ")}.` : "Tous les biens sont complets.");
   if (immos.length && !immos.some((i) => i.poste === "constructions")) add("verifier", 3, "Logement absent des biens", "Vos biens ne comptent aucune construction : le logement n'est pas amorti. Normal seulement si vous n'en êtes pas propriétaire (sous-location).");
   else if (immos.length && !immos.some((i) => i.poste === "terrains")) add("verifier", 3, "Part du terrain", "Aucun terrain parmi vos biens. Le terrain ne s'amortit pas, même pour un appartement : retirez sa part du prix du logement et saisissez-la sur une ligne « Terrain ».");
+  const courtes = immos.filter((i) => i.poste === "constructions" && i.duree > 0 && i.duree < 10);
+  if (courtes.length) add("verifier", 3, "Durée d'un logement", `${courtes.slice(0, 3).map((i) => `« ${i.designation || "sans nom"} » : ${i.duree} ans`).join(" ; ")}. C'est très court pour un logement (souvent 20 à 50 ans selon la partie) : l'amortissement serait trop élevé.`);
+  controlerPlafond2027(dossier, immos, add);
   const B = dossier.bien || {};
   const da = lireDate(B.debutActivite);
   if (B.debutActivite && (!da || da.a > v.annee)) add("alerte", 1, "Début d'activité", "Date de début d'activité illisible ou postérieure à l'année du dossier.");
@@ -2032,8 +2048,83 @@ function adressePaiement(vente, ref, annee, produit = "declaration") {
 var adresseCodePerdu = (vente) => `${vente.adresse}/perdu.php`;
 var adresseRenoncer = (vente) => `${vente.adresse}/renoncer.php`;
 var estPayant = (vente, produit) => venteActive(vente) && Object.prototype.hasOwnProperty.call(vente.produits, produit);
+var enVente = (vente, produit, annee) => {
+  const a = vente.produits?.[produit]?.annees;
+  return !Array.isArray(a) || a.includes(Number(annee));
+};
 function venteActive(vente) {
   return vente.ouverte === true && ["p", "e"].includes(vente.mode) && !!vente.produits && Object.keys(vente.produits).length > 0 && Object.values(vente.produits).every((x) => Number(x?.prix) > 0 && typeof x.nom === "string") && Array.isArray(vente.cles) && vente.cles.length > 0 && vente.cles.every((c) => /^[A-Za-z0-9_-]{87}$/.test(c)) && /^https:\/\/[a-z0-9.-]+$|^http:\/\/127\.0\.0\.1:\d+$/.test(vente.adresse);
+}
+
+// ../essai-paiement/site/js/chiffre.js
+var FORMAT_PROTEGE = "lmnp-pas-a-pas-protege";
+var LONGUEUR_MIN = 10;
+var LONGUEUR_MAX = 200;
+var VERSION = 1;
+var TOURS = 6e5;
+var TOURS_MIN = 1e5;
+var TOURS_MAX = 2e6;
+var SEL = 16;
+var VECTEUR = 12;
+var MotDePasseRefuse = class extends Error {
+};
+var aleatoire = (n) => crypto.getRandomValues(new Uint8Array(n));
+function enBase64(octets2) {
+  let s = "";
+  for (let i = 0; i < octets2.length; i += 32768) s += String.fromCharCode(...octets2.subarray(i, i + 32768));
+  return btoa(s);
+}
+function deBase64(texte, taille2 = null) {
+  if (typeof texte !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(texte)) throw new Error("fichier protégé abîmé");
+  const octets2 = Uint8Array.from(atob(texte), (c) => c.charCodeAt(0));
+  if (taille2 !== null && octets2.length !== taille2) throw new Error("fichier protégé abîmé");
+  return octets2;
+}
+var enTete = (o) => new TextEncoder().encode([o.format, o.version, o.tours, o.sel, o.vecteur].join("|"));
+var chiffrementPossible = () => !!globalThis.crypto?.subtle;
+var estProtegeFichier = (o) => !!o && typeof o === "object" && o.format === FORMAT_PROTEGE;
+async function tirerCle(motDePasse, sel, tours) {
+  const base2 = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(motDePasse).normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: sel, iterations: tours }, base2, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+function critiquer(motDePasse, confirmation) {
+  const n = [...String(motDePasse || "")].length;
+  if (n < LONGUEUR_MIN) return `Au moins ${LONGUEUR_MIN} caractères : une phrase courte convient très bien.`;
+  if (n > LONGUEUR_MAX) return `${LONGUEUR_MAX} caractères au plus.`;
+  if ((/* @__PURE__ */ new Set([...motDePasse])).size < 4) return "Trop facile à deviner : variez les caractères.";
+  if (motDePasse !== confirmation) return "Les deux mots de passe ne sont pas les mêmes.";
+  return "";
+}
+async function creerCoffre(motDePasse) {
+  const sel = aleatoire(SEL);
+  return Object.freeze({ cle: await tirerCle(motDePasse, sel, TOURS), sel: enBase64(sel), tours: TOURS });
+}
+async function chiffrer(texte, coffre2) {
+  const o = { format: FORMAT_PROTEGE, version: VERSION, tours: coffre2.tours, sel: coffre2.sel, vecteur: enBase64(aleatoire(VECTEUR)) };
+  const b = await crypto.subtle.encrypt({ name: "AES-GCM", iv: deBase64(o.vecteur), additionalData: enTete(o) }, coffre2.cle, new TextEncoder().encode(texte));
+  return JSON.stringify({ ...o, donnees: enBase64(new Uint8Array(b)) }, null, 1);
+}
+async function dechiffrer(o, motDePasse) {
+  if (!estProtegeFichier(o)) throw new Error("Ce fichier n'est pas protégé par un mot de passe.");
+  if (!(Number.isInteger(o.version) && o.version >= 1)) throw new Error("Ce fichier protégé est abîmé.");
+  if (o.version > VERSION) throw new Error("Ce fichier a été protégé par une version plus récente de LMNP pas à pas : mettez l'appli à jour pour l'ouvrir.");
+  if (!(Number.isInteger(o.tours) && o.tours >= TOURS_MIN && o.tours <= TOURS_MAX)) throw new Error("Ce fichier protégé est abîmé.");
+  let sel, vecteur, donnees;
+  try {
+    sel = deBase64(o.sel, SEL);
+    vecteur = deBase64(o.vecteur, VECTEUR);
+    donnees = deBase64(o.donnees);
+  } catch {
+    throw new Error("Ce fichier protégé est abîmé.");
+  }
+  const cle3 = await tirerCle(motDePasse, sel, o.tours);
+  let clair;
+  try {
+    clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: vecteur, additionalData: enTete(o) }, cle3, donnees);
+  } catch {
+    throw new MotDePasseRefuse("Mot de passe refusé.");
+  }
+  return { texte: new TextDecoder().decode(clair), coffre: Object.freeze({ cle: cle3, sel: o.sel, tours: o.tours }) };
 }
 
 // ../essai-paiement/site/js/store.js
@@ -2043,7 +2134,25 @@ var CLE_ETAT = PREFIXE_STOCKAGE + "etat";
 var CLE_COPIE = PREFIXE_STOCKAGE + "copie-navigateur";
 var CLE_ONGLET = PREFIXE_STOCKAGE + "onglet";
 var CLE_EFFACE = PREFIXE_STOCKAGE + "efface";
+var coffre = null;
+var estProtege = () => coffre !== null;
+var coffreActuel = () => coffre;
+async function proteger(motDePasse) {
+  coffre = motDePasse === null ? null : await creerCoffre(motDePasse);
+  if (coffre) effacerBrouillon();
+  store.modifie = true;
+}
+var DossierTropGros = class extends Error {
+};
+async function texteFichier(dossier = store.dossier) {
+  const texte = JSON.stringify(dossier, null, 2);
+  if (!coffre) return texte;
+  const protege = await chiffrer(texte, coffre);
+  if (protege.length > TAILLE_MAX_DOSSIER) throw new DossierTropGros();
+  return protege;
+}
 function copieNavigateur() {
+  if (coffre) return false;
   try {
     return localStorage.getItem(CLE_COPIE) !== "non";
   } catch {
@@ -2269,6 +2378,13 @@ function chargerBrouillon() {
     return null;
   }
 }
+function effacerBrouillon() {
+  try {
+    localStorage.removeItem(CLE_BROUILLON);
+    localStorage.removeItem(CLE_ETAT);
+  } catch {
+  }
+}
 function magasin(nom) {
   try {
     return globalThis[nom] || null;
@@ -2399,6 +2515,7 @@ var CHEMINS_MODIFIABLES = [
   new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie)$`)
 ];
 var cheminModifiable = (chemin) => typeof chemin === "string" && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));
+var DUREE_MEUBLE = 5;
 function modifier(chemin, valeur2) {
   if (!cheminModifiable(chemin)) {
     console.warn("modifier() : chemin refusé (voir CHEMINS_MODIFIABLES dans js/store.js) :", String(chemin).slice(0, 80));
@@ -2431,6 +2548,10 @@ function modifier(chemin, valeur2) {
   }
   if (!rattachement && cible[cle3] !== null && typeof cible[cle3] === "object") return;
   cible[cle3] = valeur2;
+  if (/^immos#/.test(morceaux[0]) && cle3 === "poste") {
+    if (valeur2 === "terrains" || valeur2 === "constructions" && cible.duree === DUREE_MEUBLE) cible.duree = null;
+    else if (valeur2 === "autres" && !cible.duree) cible.duree = DUREE_MEUBLE;
+  }
   if (/^logements#/.test(morceaux[0]) && cle3 === "adresse" && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur2;
   if (chemin === "bien.adresse" && Array.isArray(store.dossier.logements) && store.dossier.logements[0]) store.dossier.logements[0].adresse = valeur2;
   if (!enLot) changer();
@@ -2503,7 +2624,7 @@ async function ecrireAuto() {
   try {
     const perm = store.fichier.queryPermission ? await store.fichier.queryPermission({ mode: "readwrite" }) : "granted";
     if (perm !== "granted") throw new Error("permission");
-    await ecrireFichier(store.fichier, JSON.stringify(store.dossier, null, 2));
+    await ecrireFichier(store.fichier, await texteFichier());
     store.erreurAuto = "";
     terminer();
   } catch {
@@ -2531,8 +2652,10 @@ async function activerAuto(handle) {
   store.erreurAuto = "";
   return store.auto;
 }
-function remplacer(dossier, { fichier = null, nomFichier: nomFichier3 = null, avis = [] } = {}) {
+function remplacer(dossier, { fichier = null, nomFichier: nomFichier3 = null, avis = [], protege = null } = {}) {
   store.dossier = dossier;
+  coffre = protege;
+  if (coffre) effacerBrouillon();
   store.generation += 1;
   store.destinataire = { saisi: null, confirme: null };
   store.avis = Array.isArray(avis) ? avis.slice(0, 20) : [];
@@ -2553,12 +2676,22 @@ function nomParDefaut() {
   const n = (store.dossier.bien.nom || "mon-meuble").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-");
   return `LMNP-${n || "mon-meuble"}-${store.dossier.annee}.lmnp`;
 }
-async function enregistrer({ sous = false, nom = null, lieu = null } = {}) {
-  const texte = JSON.stringify(store.dossier, null, 2);
+async function enregistrer(options2 = {}) {
+  try {
+    return await enregistrerFichier(options2);
+  } catch (e) {
+    if (!(e instanceof DossierTropGros)) throw e;
+    store.auto = false;
+    store.erreurAuto = "Dossier trop gros pour un fichier avec mot de passe : retirez le mot de passe dans la fenêtre « Enregistrer », puis recommencez. Rien n'a été enregistré.";
+    notifier();
+    return false;
+  }
+}
+async function enregistrerFichier({ sous = false, nom = null, lieu = null } = {}) {
   if (lieu === "telechargements") {
     store.fichier = null;
     store.auto = false;
-    return telecharger(texte, nom || store.nomFichier || nomParDefaut());
+    return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut());
   }
   if (lieu === "choisir") sous = true;
   if ("showSaveFilePicker" in window) {
@@ -2570,16 +2703,17 @@ async function enregistrer({ sous = false, nom = null, lieu = null } = {}) {
         });
         store.nomFichier = store.fichier.name;
       }
-      await ecrireFichier(store.fichier, texte);
+      await ecrireFichier(store.fichier, await texteFichier());
       store.auto = true;
       store.erreurAuto = "";
       return terminer();
     } catch (e) {
       if (e && e.name === "AbortError") return false;
+      if (e instanceof DossierTropGros) throw e;
       store.fichier = null;
     }
   }
-  return telecharger(texte, nom || store.nomFichier || nomParDefaut());
+  return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut());
 }
 var choixEmplacementPossible = () => typeof window !== "undefined" && "showSaveFilePicker" in window;
 function telecharger(texte, nom) {
@@ -2601,22 +2735,45 @@ function terminer() {
   notifier();
   return true;
 }
+var demanderMotDePasse = null;
+function surMotDePasse(fn) {
+  demanderMotDePasse = fn;
+}
+async function ouvrirCoffre(enveloppe) {
+  if (!demanderMotDePasse) throw new Error("Ce dossier est protégé par un mot de passe.");
+  for (let erreur = ""; ; ) {
+    const mdp = await demanderMotDePasse(erreur);
+    if (mdp === null) throw new Error("Ouverture annulée : le dossier est protégé par un mot de passe.");
+    try {
+      return await dechiffrer(enveloppe, mdp);
+    } catch (e) {
+      if (!(e instanceof MotDePasseRefuse)) throw e;
+      erreur = "Ce mot de passe n'ouvre pas le dossier. Vérifiez les majuscules et réessayez.";
+    }
+  }
+}
 async function lireFichierDossier(file) {
   if (!file || typeof file.text !== "function" || !(file.size <= TAILLE_MAX_DOSSIER)) throw new Error("Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).");
-  const texte = await file.text();
-  if (texte.length > TAILLE_MAX_DOSSIER) throw new Error("Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).");
-  let brut;
-  try {
-    brut = JSON.parse(texte);
-  } catch {
-    throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas.");
+  const lire6 = (t) => {
+    if (t.length > TAILLE_MAX_DOSSIER) throw new Error("Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).");
+    try {
+      return JSON.parse(t);
+    } catch {
+      throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas.");
+    }
+  };
+  let brut = lire6(await file.text()), protege = null;
+  if (estProtegeFichier(brut)) {
+    const r = await ouvrirCoffre(brut);
+    brut = lire6(r.texte);
+    protege = r.coffre;
   }
   const avis = [];
-  return { dossier: normaliser(brut, avis), avis };
+  return { dossier: normaliser(brut, avis), avis, protege };
 }
 async function ouvrirDepuisFichier(file, handle = null) {
-  const { dossier, avis } = await lireFichierDossier(file);
-  remplacer(dossier, { fichier: handle, nomFichier: file.name, avis });
+  const { dossier, avis, protege } = await lireFichierDossier(file);
+  remplacer(dossier, { fichier: handle, nomFichier: file.name, avis, protege });
 }
 {
   const b = chargerBrouillon();
@@ -4470,10 +4627,10 @@ function nomSuivant(ctx2, d1) {
   return nomFichier2(d1);
 }
 async function enregistrerNouveau(dossier, nom) {
-  const texte = JSON.stringify(dossier, null, 2);
   if ("showSaveFilePicker" in window) {
     try {
       const fichier = await window.showSaveFilePicker({ suggestedName: nom, types: TYPES2 });
+      const texte = await texteFichier(dossier);
       const w = await fichier.createWritable();
       await w.write(texte);
       await w.close();
@@ -4482,7 +4639,7 @@ async function enregistrerNouveau(dossier, nom) {
       if (e && e.name === "AbortError") return null;
     }
   }
-  const url = URL.createObjectURL(new Blob([texte], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([await texteFichier(dossier)], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = nom;
@@ -4606,7 +4763,7 @@ Créer quand même le dossier ${d.annee + 1} ?`)) return;
       const d1 = construireAnneeSuivante(d, { date: aujourdhui2(), resultat: r });
       const res = await enregistrerNouveau(d1, nomSuivant(ctx2, d1));
       if (!res) return;
-      cree = { dossier: d1, nom: res.nom, fichier: res.fichier, ecart: controleOuverture(d1) };
+      cree = { dossier: d1, nom: res.nom, fichier: res.fichier, protege: coffreActuel(), ecart: controleOuverture(d1) };
       message = null;
       ctx2.toast(`Dossier ${d1.annee} enregistré.`);
       ctx2.rendre();
@@ -4616,7 +4773,7 @@ Créer quand même le dossier ${d.annee + 1} ?`)) return;
       if (ctx2.store.modifie && !confirm(`Votre dossier ${ctx2.dossier.annee} a des modifications non enregistrées. Ouvrir le dossier ${cree.dossier.annee} quand même ?`)) return;
       const c = cree;
       cree = null;
-      ctx2.remplacer(c.dossier, { fichier: c.fichier, nomFichier: c.nom });
+      ctx2.remplacer(c.dossier, { fichier: c.fichier, nomFichier: c.nom, protege: c.protege });
       ctx2.toast(`Dossier ${c.dossier.annee} ouvert.`);
       ctx2.aller("accueil");
     },
@@ -7111,7 +7268,7 @@ if (!k?.jwk || !k?.pub) {
   }
 }
 var CLE_ESSAI = k.jwk;
-var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 39 }, "quittances": { "nom": "Option Quittances", "prix": 12 } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
+var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 39, "annees": [2026] }, "quittances": { "nom": "Option Quittances", "prix": 12 } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
 
 // ../essai-paiement/site/js/releve.js
 var LIMITE_CARACTERES2 = 2e6;
@@ -8020,7 +8177,7 @@ function vueImmos() {
       <td><select aria-label="Nature" data-bind="${p2}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p2}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur" data-nombre data-bind="${p2}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
-      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p2}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p2}.duree" value="${esc(nombrePourSaisie(im.duree))}"${im.poste === "terrains" && !im.duree ? ' disabled placeholder="—"' : ""}></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 1er janvier" data-nombre data-bind="${p2}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td class="num">${euros(im.dotation, 2)}</td><td class="num">${euros(im.valeurNette, 2)}</td>
       <td><input type="date" aria-label="Sorti le (jeté, donné ou vendu)" data-bind="${p2}.sortie" value="${esc(im.sortie || "")}"></td>
@@ -8033,6 +8190,7 @@ function vueImmos() {
     <div class="tuile"><p>Déduits cette année</p><strong>${euros(v.dot_ded)}</strong></div>
     <div class="tuile"><p>Mis de côté (39 C)</p><strong>${euros(v.r318)}</strong></div>
   </div>
+  ${encartBudget()}
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
@@ -8040,6 +8198,10 @@ function vueImmos() {
   <p class="aide"><strong>Bien acheté en ${d.annee} :</strong> ajoutez-le ici, puis notez l'achat à l'étape 5 (« Gros achat »). L'appli vérifie que les deux montants sont égaux.</p>
   <p class="aide">Si un bien est jeté, donné ou vendu, ne le supprimez pas. Indiquez sa date de sortie, et son prix s'il est vendu : la liasse doit montrer cette sortie (2033-C). L'appli ne gère pas encore les ventes.</p>` : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
+}
+function encartBudget() {
+  const c = resultat.controles.find((x) => x.titre === "Budget 2027" && x.niveau === "verifier");
+  return c ? `<div class="encart jaune"><h3>${esc(c.titre)}</h3><p>${esc(c.detail)}</p></div>` : "";
 }
 function boutonControle(c) {
   const ou = c.aller || c.etape;
@@ -8106,9 +8268,9 @@ function blocDeblocage(produit = "declaration") {
   const pret = !declaration || etatDossier(resultat.controles) !== "bloquant" && d.journal.length > 0;
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
   const texte = declaration ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.` : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
-  const suite = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>' : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
+  const suite = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>` : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>' : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ""}</p>`;
+      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && enVente(VENTE, "quittances", d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ""}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte}</p>
     ${suite}
@@ -8160,6 +8322,7 @@ function vueLiasse() {
   const val2 = (x) => masque ? "•••" : typeof x === "number" ? new Intl.NumberFormat("fr-FR").format(x) : esc(x);
   return entete2("Liasse à recopier", "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
   ${etat6 === "bloquant" ? `<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l'étape 6 avant de déclarer.</span></div>` : ""}
+  ${encartBudget()}
   ${changees.length ? `<div class="etat a_revoir" role="status"><span>${pl(changees.length, "case a changé", "cases ont changé")} depuis que vous ${changees.length > 1 ? "les avez recopiées" : "l'avez recopiée"} (${[...new Set(changees.map((l) => l.form))].map(esc).join(", ")}) : corrigez sur impots.gouv.fr, puis recochez.</span></div>` : ""}
   <div class="tuiles">
     <div class="tuile"><p>Résultat comptable</p><strong>${euros(v.r310)}</strong></div>
@@ -8381,6 +8544,11 @@ function jamaisEnregistreIci() {
 function majConfidentialite() {
   const garde = copieNavigateur();
   $("#etat-copie").textContent = garde ? "" : "Rien n'est gardé dans ce navigateur : enregistrez votre fichier avant de fermer.";
+  $("#btn-confid-mode").hidden = estProtege();
+  if (estProtege()) {
+    $("#confid-etat").textContent = "Votre dossier a un mot de passe : ce navigateur n'en garde aucune copie.";
+    return;
+  }
   $("#confid-etat").textContent = garde ? "Réglage actuel : ce navigateur garde une copie de travail." : "Réglage actuel : ce navigateur ne garde rien.";
   $("#btn-confid-mode").textContent = garde ? "Ne rien garder dans ce navigateur" : "Garder de nouveau une copie de travail";
 }
@@ -8450,15 +8618,15 @@ function rendre2() {
     }
   }
 }
+var hashEcran = () => vue ? "#vue-" + vue : "#etape-" + etape;
+if (!location.hash) history.replaceState({ ecran: true }, "", hashEcran());
 function allerA(n) {
-  if (typeof n === "string" && !/^\d$/.test(n)) {
-    vue = n;
-    history.replaceState(null, "", "#vue-" + n);
-  } else {
+  if (typeof n === "string" && !/^\d$/.test(n)) vue = n;
+  else {
     vue = null;
     etape = borneEtape(n);
-    history.replaceState(null, "", "#etape-" + etape);
   }
+  if (location.hash !== hashEcran()) history.pushState({ ecran: true }, "", hashEcran());
   rendre2();
   window.scrollTo({ top: 0 });
   $("#principal").focus({ preventScroll: true });
@@ -8629,7 +8797,7 @@ document.addEventListener("click", (e) => {
       poste: "autres",
       miseEnService: "",
       valeur: null,
-      duree: 5,
+      duree: DUREE_MEUBLE,
       cumulDebut: 0,
       sortie: "",
       prixSortie: null,
@@ -8668,10 +8836,27 @@ $("#btn-enregistrer").addEventListener("click", () => {
   f.elements.nom.disabled = lie;
   f.elements.copie.checked = copieNavigateur();
   f.elements.date.checked = false;
+  $("#enreg-mdp-label").hidden = !chiffrementPossible();
+  f.elements.protege.checked = estProtege();
+  montrerMotDePasse(false);
   $("#dlg-enreg").showModal();
 });
+function montrerMotDePasse(changer2) {
+  const f = $("#form-enreg"), oui = f.elements.protege.checked, saisir = oui && (changer2 || !estProtege());
+  $("#enreg-mdp").hidden = !oui;
+  $("#enreg-mdp-etat").hidden = saisir;
+  $("#enreg-mdp-champs").hidden = !saisir;
+  $("#enreg-mdp-erreur").textContent = "";
+  f.elements.mdp.value = "";
+  f.elements.mdp2.value = "";
+  f.elements.copie.disabled = oui;
+  f.elements.copie.checked = !oui && (estProtege() || copieNavigateur());
+  if (saisir && changer2) f.elements.mdp.focus();
+}
+$("#enreg-mdp-changer").addEventListener("click", () => montrerMotDePasse(true));
 $("#form-enreg").addEventListener("change", (e) => {
   const f = e.currentTarget;
+  if (e.target.name === "protege") montrerMotDePasse(e.target.checked && !estProtege());
   if (e.target.name === "lieu") f.elements.nom.disabled = f.elements.lieu.value === "meme";
 });
 $("#form-enreg").addEventListener("submit", async (e) => {
@@ -8679,7 +8864,20 @@ $("#form-enreg").addEventListener("submit", async (e) => {
   const f = e.currentTarget;
   const lieu = f.elements.lieu.value || "telechargements";
   const gardait = copieNavigateur();
-  choisirCopieNavigateur(f.elements.copie.checked);
+  const veut = f.elements.protege.checked, choisit = veut && !$("#enreg-mdp-champs").hidden;
+  if (choisit) {
+    const defaut = critiquer(f.elements.mdp.value, f.elements.mdp2.value);
+    $("#enreg-mdp-erreur").textContent = defaut;
+    if (defaut) {
+      f.elements.mdp.focus();
+      return;
+    }
+  }
+  if (choisit) await proteger(f.elements.mdp.value);
+  else if (!veut && estProtege()) await proteger(null);
+  f.elements.mdp.value = "";
+  f.elements.mdp2.value = "";
+  if (!estProtege()) choisirCopieNavigateur(f.elements.copie.checked);
   const nom = lieu === "meme" ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
   $("#dlg-enreg").close();
   if (await enregistrer({ lieu, nom })) {
@@ -8691,6 +8889,29 @@ $("#form-enreg").addEventListener("submit", async (e) => {
     if (gardait) await oublierTout();
     rendre2();
   }
+});
+surMotDePasse((erreur) => new Promise((repondre) => {
+  const dlg3 = $("#dlg-mdp"), champ2 = $("#mdp-ouvrir");
+  let reponse = null;
+  const envoyer = (e) => {
+    e.preventDefault();
+    if (!champ2.value) return;
+    reponse = champ2.value;
+    dlg3.close();
+  };
+  $("#form-mdp").addEventListener("submit", envoyer);
+  dlg3.addEventListener("close", () => {
+    $("#form-mdp").removeEventListener("submit", envoyer);
+    champ2.value = "";
+    repondre(reponse);
+  }, { once: true });
+  $("#mdp-erreur").textContent = erreur;
+  champ2.value = "";
+  dlg3.showModal();
+  champ2.focus();
+}));
+for (const [champ2, erreur] of [["#mdp-ouvrir", "#mdp-erreur"], ["#enreg-mdp-1", "#enreg-mdp-erreur"], ["#enreg-mdp-2", "#enreg-mdp-erreur"]]) $(champ2).addEventListener("input", () => {
+  $(erreur).textContent = "";
 });
 var OUTILS_BOITE = [
   ["quittances", "Quittances", "Préparer et envoyer"],
@@ -8785,7 +9006,7 @@ function tableBiensReprise() {
       <td><select aria-label="Nature" data-bind="${p2}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p2}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p2}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
-      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p2}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p2}.duree" value="${esc(nombrePourSaisie(im.duree))}"${im.poste === "terrains" && !im.duree ? ' disabled placeholder="—"' : ""}></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 31/12/${n}" data-nombre data-bind="${p2}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td><button type="button" class="bouton petit danger" data-suppr-immo="${esc(im.id)}" aria-label="Supprimer ${esc(im.designation || "ce bien")}">✕</button></td></tr>`;
   }).join("");
@@ -8973,6 +9194,17 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 window.addEventListener("hashchange", () => {
+  const fenetre = history.state?.ecran && [...document.querySelectorAll("dialog[open]")].pop();
+  if (fenetre) {
+    if (fenetre.dispatchEvent(new Event("cancel", { cancelable: true }))) fenetre.close();
+    if (location.hash !== hashEcran()) history.pushState({ ecran: true }, "", hashEcran());
+    return;
+  }
+  if (!location.hash) {
+    vue = "accueil";
+    history.replaceState({ ecran: true }, "", hashEcran());
+    return rendre2();
+  }
   const v = (location.hash.match(/vue-([a-z-]+)/) || [])[1];
   if (v && v !== vue && MODULES.some((m) => m.id === v)) return allerA(v);
   const n = etapeDuHash(location.hash);

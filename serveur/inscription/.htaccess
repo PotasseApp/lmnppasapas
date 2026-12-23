@@ -1,6 +1,6 @@
 # Service d'inscription : seules les 3 pages publiques sont accessibles.
 Options -Indexes
-<FilesMatch "^(lib|config|config\.exemple|envoyer-lettre)\.php$|\.(json|txt|md)$">
+<FilesMatch "^(lib|config|config\.exemple|envoyer-lettre|smtp|nettoyer)\.php$|\.(json|txt|md)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>

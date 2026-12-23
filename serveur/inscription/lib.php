@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_code(404); exit; }
 
+require_once __DIR__ . '/smtp.php';
+
 mb_internal_encoding('UTF-8');
 ini_set('display_errors', '0');
 
 function config(): array {
     static $c = null;
     if ($c !== null) return $c;
-    $f = __DIR__ . '/config.php';
+    // LMNP_INSCRIPTION_CONFIG : autre fichier de réglages, pour les essais automatiques (variable du serveur, jamais du visiteur).
+    $f = getenv('LMNP_INSCRIPTION_CONFIG') ?: __DIR__ . '/config.php';
     if (!is_file($f)) { http_response_code(503); exit; }
     $c = require $f;
     if (!is_array($c) || strlen((string)($c['secret'] ?? '')) < 32 || str_contains((string)$c['secret'], 'A_REMPLACER')) {
         http_response_code(503); exit;   // pas de secret : on refuse de tourner
     }
+    foreach (['hote', 'port', 'utilisateur', 'mot_de_passe'] as $k) if (empty($c['smtp'][$k]) || str_contains((string)$c['smtp'][$k], 'A_REMPLACER')) {
+        error_log("inscription : réglage smtp.$k manquant");   // sans messagerie, personne ne recevrait son accès
+        http_response_code(503); exit;
+    }
+    if (!mail_valide((string)($c['expediteur'] ?? ''))) { error_log('inscription : expediteur invalide'); http_response_code(503); exit; }
     return $c;
 }
 
@@ -126,26 +134,22 @@ function mail_valide(string $v): bool {
 }
 
 /**
- * Envoie un mail texte (UTF-8). Seule l'adresse du destinataire vient de l'extérieur, et elle est validée :
- * aucune donnée du formulaire n'entre dans les en-têtes (pas d'injection d'en-tête possible).
+ * Envoie un mail texte (UTF-8) par la boîte du domaine. Vrai seulement si la messagerie l'a accepté.
+ * Seule l'adresse du destinataire vient de l'extérieur, et elle est validée : aucune donnée du formulaire n'entre
+ * dans les en-têtes (pas d'injection d'en-tête possible).
  */
 function envoyer_mail(string $a, string $sujet, string $corps, ?string $lienDesinscription = null): bool {
     if (!mail_valide($a)) return false;
     $c = config();
     $de = $c['expediteur'];
-    $entetes = [
-        'From' => mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q') . ' <' . $de . '>',
-        'Reply-To' => $de,
-        'MIME-Version' => '1.0',
-        'Content-Type' => 'text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding' => '8bit',
-        'X-Auto-Response-Suppress' => 'All',
-    ];
-    if ($lienDesinscription) {
-        $entetes['List-Unsubscribe'] = '<' . $lienDesinscription . '>';
-        $entetes['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
-    }
-    return mail($a, mb_encode_mimeheader($sujet, 'UTF-8', 'Q'), $corps, $entetes, '-f' . $de);
+    $m = 'Date: ' . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(16)) . strrchr($de, '@') . ">\r\n"
+        . 'From: ' . mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q', "\r\n") . " <$de>\r\nReply-To: $de\r\nTo: $a\r\n"
+        . 'Subject: ' . mb_encode_mimeheader(preg_replace('/[\r\n]+/', ' ', $sujet), 'UTF-8', 'Q', "\r\n", 9) . "\r\nMIME-Version: 1.0\r\n"
+        . ($lienDesinscription ? "List-Unsubscribe: <$lienDesinscription>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n" : '')
+        . "X-Auto-Response-Suppress: All\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($corps), 76, "\r\n");
+    try { envoyer_smtp($c['smtp'], $de, $a, $m, ($c['essai_local'] ?? false) === true); return true; }
+    catch (Throwable $x) { error_log('inscription : mail non parti : ' . $x->getMessage()); return false; }
 }
 
 /** Page HTML minimale (confirmation, désinscription). Tous les textes variables sont échappés. */

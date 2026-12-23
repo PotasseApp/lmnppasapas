@@ -12,6 +12,9 @@
 .a-accueil .s-badge { border-radius: 0; }
 .a-accueil .s-entete .s-entete-actions { margin-right: 0; flex-wrap: wrap; }
 
+.a-deja-haut { color: var(--brume); font-size: 16px; white-space: nowrap; margin-left: 6px; }
+.a-deja-haut:hover { color: #fff; }
+
 /* ---- le chemin */
 .a-route { position: relative; overflow-x: clip; }
 .a-carte { position: relative; width: min(860px, calc(100vw - 500px)); margin: 0 auto 24px; }
@@ -81,7 +84,10 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 
 /* ---- bouton qui suit la lecture, et fenêtre du formulaire */
 .a-flottant { position: fixed; right: 24px; bottom: 24px; z-index: 20; min-height: 56px; padding: 0 26px; font-size: 18px; box-shadow: 0 10px 28px rgba(4, 30, 33, .5); transition: opacity .25s, transform .25s, visibility .25s; }
-.a-depart { position: absolute; z-index: 5; top: 0; right: 2.5%; min-height: 52px; padding: 0 22px; font-size: 17px; }
+.a-flottant { flex-direction: column; gap: 2px; }
+.a-flottant strong { font: 700 21px/1.15 'Outfit', system-ui, sans-serif; white-space: nowrap; }
+.a-flottant span { font: 400 14.5px/1.25 'Atkinson Hyperlegible', system-ui, sans-serif; white-space: nowrap; max-height: 20px; overflow: hidden; transition: max-height .3s, opacity .2s; }
+.a-flottant.compact span { max-height: 0; opacity: 0; }
 .a-flottant.cache { opacity: 0; visibility: hidden; transform: translateY(16px); }
 .a-dlg { border: 0; padding: 0; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: none; }
 .a-dlg::backdrop { background: rgba(6, 40, 44, .72); }
@@ -90,15 +96,23 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 
 /* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers écartés) */
 @media (min-width: 1180px) {
-  .a-accueil .s-entete { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: center; max-width: 1440px; min-height: 192px; padding: 0 64px; }
-  .a-accueil .s-entete .s-logo { zoom: 1.5; justify-self: start; }
-  .a-accueil .s-entete .s-entete-actions { justify-self: center; }
-  .a-intro { max-width: 1440px; padding: 0 64px 24px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; align-items: stretch; }
-  .a-intro #t-heros { align-self: start; margin-bottom: 16px; }
-  .a-intro > p { font-size: 20px; align-self: end; }
-  .a-intro .s-arguments { justify-content: space-between; }
-  .a-flottant { right: 32px; bottom: 32px; min-height: 72px; padding: 0 34px; font-size: 20px; }
-  .a-depart { top: 0; right: 0; min-height: 79px; min-width: 220px; padding: 0 30px; font-size: 20px; }
+  /* le titre est dans le dessin, à droite de l'immeuble ; --l : largeur du chemin */
+  .a-accueil { --l: min(1400px, 100vw - 24px); }
+  .a-accueil .s-entete { display: flex; justify-content: space-between; min-height: 112px; max-width: 1400px; padding: 0 44px; position: relative; z-index: 5; }
+  .a-accueil .s-entete .s-logo { zoom: 1.2; }
+  .a-intro { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 14px; padding: 0; margin: 0;
+    left: calc(50% - var(--l) * .062); width: min(640px, var(--l) * .52); top: 14px; transition: opacity .35s, transform .45s, visibility .45s; }
+  .a-intro #t-heros { font-size: clamp(42px, 3.65vw, 50px); margin: 0; }
+  .a-intro > p { font-size: 18.5px; align-self: auto; }
+  .a-intro .s-arguments { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; margin-top: 8px; }
+  .a-intro .s-arguments strong { font-size: 18px; line-height: 1.25; }
+  .a-intro .s-arguments span { font-size: 15.5px; }
+  .a-intro.parti { opacity: 0; visibility: hidden; transform: translateY(-26px); }
+  .a-flottant { right: 36px; bottom: 30px; min-height: 90px; padding: 12px 34px; transition: opacity .25s, transform .25s, visibility .25s, min-height .3s, padding .3s; }
+  .a-flottant strong { font-size: 25px; }
+  .a-flottant span { font-size: 15.5px; }
+  .a-flottant.compact { min-height: 66px; padding: 8px 28px; }
+  .a-flottant.compact strong { font-size: 21px; }
   /* le formulaire du bas sur une seule ligne (dans la fenêtre, il reprend sa forme habituelle) */
   .a-fin-dedans { max-width: 1440px; padding: 56px 64px; }
   .a-place > #form-acces { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 16px 24px; align-items: end; }
@@ -115,16 +129,17 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-place > #form-acces .a-lettre { grid-area: 3 / 3; }
   .a-place > #form-acces .a-deja { grid-area: 3 / 4; }
   .a-place > #form-acces .s-message { grid-area: 4 / 1 / 5 / -1; }
-  .a-intro #t-heros, .a-intro > p { grid-column: 1; }
-  .a-intro .s-arguments { grid-column: 2; grid-row: 1 / span 2; }
-  .a-carte { width: min(1150px, calc(100vw - 64px)); }
+  .a-carte { width: var(--l); margin-top: -56px; }
   .a-palier { width: 35.548%; }
   .a-pion { width: 4.582%; }
   .a-ombre { width: 3.537%; }
   .a-halte { width: 34%; }
   .a-halte.g { right: auto; left: 56%; text-align: left; }   /* contre l'escalier, au centre */
   .a-halte.d { left: auto; right: 56%; text-align: right; }
-  .a-halte.a-e1 { margin: -10px 0 0 10px; }
+  .a-halte.a-e1 { margin: -16px 0 0; left: 43.8%; }   /* à la place du titre */
+  .a-anime .a-halte.a-e1.la > :not(.a-clin) { transition-delay: .2s; }
+  .a-anime .a-halte.a-e1.arrive > .a-clin { transition-delay: .55s; }
+  html:not(.a-anime) .a-e1 { display: none; }   /* sans script, le titre reste */
   .a-p1 { left: 0.323%; top: 0%; }
   .a-p2 { left: 64.129%; top: 13.116%; }
   .a-p3 { left: 0.323%; top: 26.222%; }
@@ -145,7 +160,9 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-anime .a-halte.la > * { transition-delay: .25s; }
   .a-anime .a-halte.la > p { transition-delay: .45s; }
   .a-anime .a-halte.arrive > .a-clin { transition-delay: 1.5s; }
-  .a-flottant { right: 16px; bottom: 16px; min-height: 52px; padding: 0 20px; font-size: 17px; }
+  .a-flottant { right: 16px; bottom: 16px; min-height: 60px; padding: 8px 22px; }
+  .a-deja-haut { font-size: 15px; }
+  .a-intro .s-arguments { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
 }
 @media (max-width: 860px) {
   .a-fin-dedans { padding: 40px 16px; }
@@ -156,7 +173,27 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-accueil .s-entete .s-logo { flex: 0 0 100%; }
   .a-accueil .s-entete .s-entete-actions { flex-wrap: nowrap; }
   .a-long { display: none; }
-  .a-intro { padding: 8px 16px 14px; }
+  .a-intro { padding: 8px 16px 14px; gap: 12px; }
+  .a-intro p { font-size: 16.5px; }
+  .a-deja-haut { display: none; }
+  .a-intro .s-arguments strong { font-size: 15.5px; line-height: 1.25; }
+  .a-intro .s-arguments span { display: none; }
+  .a-intro .s-arguments li { grid-template-columns: 24px 1fr; column-gap: 9px; align-items: center; }
+  .a-intro .s-arguments li::before { width: 24px; height: 24px; grid-row: 1; }
+  .a-flottant { left: 16px; bottom: 14px; }
+  .a-flottant.compact { left: auto; min-height: 52px; }
 }
 @media (max-width: 499px) { .a-halte .a-clin { display: none; } }
+/* arrivée : le titre, puis les quatre points, puis le bouton. Rien ne reste caché si les animations sont coupées. */
+@media (prefers-reduced-motion: no-preference) {
+  .a-intro > *, .a-intro .s-arguments li { animation: a-monte .6s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .a-intro > p { animation-delay: .12s; }
+  .a-intro .s-arguments li:nth-child(1) { animation-delay: .3s; }
+  .a-intro .s-arguments li:nth-child(2) { animation-delay: .4s; }
+  .a-intro .s-arguments li:nth-child(3) { animation-delay: .5s; }
+  .a-intro .s-arguments li:nth-child(4) { animation-delay: .6s; }
+  .a-flottant { animation: a-pose .55s 1s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+}
+@keyframes a-monte { from { opacity: 0; transform: translateY(18px); } }
+@keyframes a-pose { from { opacity: 0; transform: translateY(40px); } }
 @media (prefers-reduced-motion: reduce) { .a-accueil *, .a-accueil *::before { transition: none !important; } }

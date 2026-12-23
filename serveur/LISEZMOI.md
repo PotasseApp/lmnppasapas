@@ -8,6 +8,8 @@ envoie le mail de bienvenue et gère la lettre d'info. Il ne reçoit **jamais** 
 - `confirmer.php` : confirmation de la lettre d'info (double accord : case cochée **et** clic dans le mail).
 - `desinscrire.php` : se désinscrire de la lettre, ou supprimer toutes ses données ; gère la désinscription
   « en un clic » des messageries (Gmail, Outlook…).
+- `nettoyer.php` : tâche planifiée, une fois par jour ; efface ce qui a dépassé sa durée (celles de `confidentialite.html`).
+- `smtp.php` : envoi des mails par la boîte du domaine (la fonction `mail()` de PHP n'est pas utilisée).
 - `envoyer-lettre.php` : envoi de la lettre d'info, **en ligne de commande seulement** (SSH).
 
 ## Sécurité
@@ -18,16 +20,17 @@ envoie le mail de bienvenue et gère la lettre d'info. Il ne reçoit **jamais** 
 - Même réponse que l'adresse soit déjà inscrite ou non (on ne révèle pas qui est inscrit).
 - Liens des mails signés (HMAC) : impossibles à deviner ; un clic est nécessaire pour confirmer ou se désinscrire.
 - Les IP ne sont jamais gardées en clair ; données dans un dossier **hors du site public**, fichiers en 0600.
-- `.htaccess` bloque l'accès direct à `lib.php`, `config.php`, `envoyer-lettre.php` et aux fichiers de données.
+- `.htaccess` bloque l'accès direct à `lib.php`, `config.php`, `smtp.php`, `nettoyer.php`, `envoyer-lettre.php` et aux fichiers de données.
 
 ## Installation (une fois le domaine chez Infomaniak)
 1. Créer une adresse d'envoi sur le domaine (ex. `bonjour@lmnp-pas-a-pas.fr`) et activer SPF/DKIM dans le Manager.
 2. Copier le dossier `inscription/` à la racine du site (à côté de `index.html`).
-3. Copier `config.exemple.php` en `config.php`, le remplir, et générer le secret :
+3. Copier `config.exemple.php` en `config.php`, le remplir (dont `smtp`, avec un mot de passe créé pour ce service), et générer le secret :
    `php -r "echo bin2hex(random_bytes(32));"`
 4. Créer le dossier des données **en dehors** du dossier web (chemin `donnees` de `config.php`).
 5. Dans `index.html`, mettre `<meta name="lmnp-inscription" content="/inscription/inscription.php">`.
-6. Tester : s'inscrire avec sa propre adresse, confirmer la lettre, se désinscrire.
+6. Planifier `php nettoyer.php` une fois par jour.
+7. Tester : s'inscrire avec sa propre adresse, confirmer la lettre, se désinscrire.
 
 ## Envoyer une lettre d'info
 Fichier texte : 1re ligne = sujet, une ligne vide, puis le texte (`{prenom}` est remplacé).

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 R = pathlib.Path(__file__).resolve().parent.parent
 T = pathlib.Path(tempfile.mkdtemp(prefix='nav-licence-')); PL, PA = 18471, 18472
 cap = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
-conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], produits=dict(declaration=dict(nom='Déclaration',centimes=3900,detail='Toutes les cases, les formulaires PDF et le FEC.'),quittances=dict(nom='Option Quittances',centimes=1200,detail='Loyers à confirmer, envoi et suivi.')), site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
+conf = dict(mode='essai', prestataire='simule', prestataire_reglages=[], produits=dict(declaration=dict(nom='Déclaration',centimes=3900,annees=[2026],detail='Toutes les cases, les formulaires PDF et le FEC.'),quittances=dict(nom='Option Quittances',centimes=1200,detail='Loyers à confirmer, envoi et suivi.')), site=f'http://127.0.0.1:{PL}', appli=f'http://127.0.0.1:{PA}/app.html', cgv='', vendeur='', expediteur='a@exemple.fr', expediteur_nom='Essai', alerte='', donnees=str(T/'d'), cle_privee=str(T/'d/cle.pem'), secret=secrets.token_hex(32), mails_dans_un_dossier=True)
 (T/'c.json').write_text(json.dumps(conf)); (T/'c.php').write_text(f"<?php return json_decode(file_get_contents('{T}/c.json'), true);")
 env = {**os.environ, 'LMNP_LICENCE_CONFIG': str(T/'c.php')}
 cle = subprocess.run(['php', 'cles.php'], cwd=R/'serveur/licence', env=env, capture_output=True, text=True, check=True).stdout.strip()

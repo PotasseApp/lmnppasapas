@@ -24,8 +24,9 @@ const SECRET = crypto.randomBytes(32).toString('hex');
 const S1 = '12345678900011';
 let serveur, cle;
 
+const ANNEES = Array.from({ length: 28 }, (_, i) => 2000 + i).filter((a) => a !== 2009);   // 2009 : année pas en vente
 function reglages(nom, x = {}) {
-  const c = { mode: 'essai', prestataire: 'simule', prestataire_reglages: [], produits: { declaration: { nom: 'Déclaration', centimes: 3900, detail: 'd' }, quittances: { nom: 'Option Quittances', centimes: 1200, detail: 'q' } }, site: SITE, appli: 'https://exemple.fr/app.html', cgv: 'https://exemple.fr/cgv', vendeur: 'Vendeur d\'essai', expediteur: 'licence@exemple.fr', expediteur_nom: 'Essai', alerte: 'alerte@exemple.fr', donnees: path.join(T, 'donnees'), cle_privee: path.join(T, 'donnees', 'cle.pem'), secret: SECRET, mails_dans_un_dossier: true, ...x };
+  const c = { mode: 'essai', prestataire: 'simule', prestataire_reglages: [], produits: { declaration: { nom: 'Déclaration', centimes: 3900, annees: ANNEES, detail: 'd' }, quittances: { nom: 'Option Quittances', centimes: 1200, detail: 'q' } }, site: SITE, appli: 'https://exemple.fr/app.html', cgv: 'https://exemple.fr/cgv', vendeur: 'Vendeur d\'essai', expediteur: 'licence@exemple.fr', expediteur_nom: 'Essai', alerte: 'alerte@exemple.fr', donnees: path.join(T, 'donnees'), cle_privee: path.join(T, 'donnees', 'cle.pem'), secret: SECRET, mails_dans_un_dossier: true, ...x };
   const f = path.join(T, nom);
   fs.writeFileSync(f, `<?php return json_decode(${JSON.stringify(JSON.stringify(c)).replace(/\$/g, '\\$')}, true);`);
   return f;
@@ -587,6 +588,36 @@ test('production : réglages dangereux ou incomplets refusés', o, () => {
     [{ ...prod, vendeur: '' }, /vendeur/], [{ ...prod, mediateur: '' }, /mediateur/], [{ ...prod, smtp: { ...smtp, mot_de_passe: ['A', 'REMPLACER'].join('_') } }, /smtp\.mot_de_passe/], [{ ...prod, conditions: '/nulle/part' }, /conditions\.pdf/], [{ ...prod, cle_privee: path.join(DIR, 'cle.pem') }, /en dehors/], [{ secret: 'court' }, /secret/], [{ produits: { declaration: { nom: 'x', centimes: 0 } } }, /produits/], [{ produits: {} }, /produits/], [{ produits: { 'A<b>': { nom: 'x', centimes: 500 } } }, /produits/],
   ]) { const r = cli('cles.php', [], reglages('mauvais.php', x)); assert.equal(r.status, 1); assert.match(r.stderr, re); }
   assert.equal(fs.existsSync(path.join(DIR, 'cle.pem')), false);
+});
+
+test('année dont les formulaires ne sont pas parus : pas de vente de la déclaration, l’option reste possible', o, async () => {
+  sansLimites();
+  const ref = await reference(S1, 2009), avant = Object.keys(commandes()).length;
+  let r = await get(`/payer.php?r=${ref}&a=2009&p=declaration`);
+  assert.equal(r.status, 404); assert.match(await r.text(), /Déclaration 2009.*rien n(&#039;|')a été débité/s);
+  r = await post('/payer.php', { r: ref, a: 2009, p: 'declaration', t: 3900, mail: 'x@exemple.fr', cgv: 'on', accord: 'on' });
+  assert.equal(r.status, 404);
+  r = await post('/payer.php', { r: ref, a: 2009, p: 'declaration,quittances', t: 5100, mail: 'x@exemple.fr', cgv: 'on', accord: 'on' });
+  assert.equal(r.status, 200); assert.match(await r.text(), /pas en vente pour le moment/, 'total refait, rien de débité');
+  assert.equal(Object.keys(commandes()).length, avant);
+  await commander('option27@exemple.fr', 2009, S1, 'quittances');
+  assert.match(cli('cles.php', [], reglages('sans-annees.php', { produits: { declaration: { nom: 'D', centimes: 3900 } } })).stderr, /annees/);
+});
+
+test('effacement : ventes de plus de dix ans, alertes, limites et copies ; le reste est gardé', o, () => {
+  const D = path.join(T, 'vieux'), c = reglages('vieux.php', { donnees: D, cle_privee: path.join(D, 'cle.pem') }), an = new Date().getFullYear();
+  fs.mkdirSync(path.join(D, 'copies'), { recursive: true });
+  const e = (n, x) => fs.writeFileSync(path.join(D, n), JSON.stringify(x)), l = (n) => JSON.parse(fs.readFileSync(path.join(D, n)));
+  const vente1 = (a) => ({ etat: 'paye', reference: 'x', annee: a, produits: ['declaration'], mail: a + '@exemple.fr', code: 'LMNP1.x', mail_le: `${a}-06-01`, cree_le: `${a}-06-01`, paye_le: `${a}-06-01`, paiement: 'p' });
+  e('commandes.json', { ['a'.repeat(32)]: vente1(an - 11), ['b'.repeat(32)]: vente1(an - 10) });
+  e('copies/commandes-2020-01-01.json', { vieille: 'ancienne@exemple.fr' });
+  e('alertes.json', { a: { le: '2020-01-01', texte: 't', mail_le: '2020-01-01' }, b: { le: '2020-01-01', texte: 't', mail_le: null } });
+  e('limites.json', { 'payer:x': [1], 'payer:y': [Math.floor(Date.now() / 1000)] });
+  const r = cli('rattrapage.php', [], c); assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(Object.values(l('commandes.json')).map((x) => x.annee), [an - 10]);
+  assert.deepEqual(Object.keys(l('limites.json')), ['payer:y']);
+  assert.ok(!l('alertes.json').a && l('alertes.json').b, 'une alerte jamais partie reste');
+  const copies = fs.readdirSync(path.join(D, 'copies')); assert.equal(copies.length, 1); assert.doesNotMatch(copies[0], /2020/);
 });
 
 test('code offert, et changement de clé après une fuite', o, async () => {

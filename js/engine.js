@@ -136,7 +136,7 @@ export function calculerImmos(dossier) {
     if (!v || !im.poste || !d) problemes.push('Ligne incomplète');
     else {
       if (statut === 'futur') problemes.push("Mise en service après la fin de l'exercice");
-      if (im.poste === 'terrains' && du > 0) problemes.push("Un terrain ne s'amortit pas");
+      if (im.poste === 'terrains' && du > 0) problemes.push("Un terrain ne s'amortit pas : videz sa durée");
       if (im.poste !== 'terrains' && du <= 0) problemes.push('Durée manquante');
       if (statut === 'acquis' && f !== 0) problemes.push("Achat de l'année : le cumul au 1er janvier doit être vide");
       if (f > v) problemes.push('Cumul supérieur à la valeur');
@@ -156,6 +156,28 @@ export function calculerImmos(dossier) {
     else if (s && cle(s) <= cle(fin) && !rebutOk) problemes.push(prix > 0 ? "Vendu cette année : l'appli ne gère pas encore ce cas, faites-vous accompagner pour cette déclaration" : "Sorti cette année avant d'être totalement amorti : l'appli ne gère pas encore ce cas, faites-vous accompagner");
     return { ...im, statut, dotation, cumulFin, valeurNette: v - cumulFin, problemes };
   });
+}
+
+// ---------------------------------------------------------------- budget 2027 : prévenir, sans rien calculer
+
+/**
+ * Plafond voté le 18/12/2026 (loi de finances pour 2027, art. 17, CGI art. 39 C), ni validé par le Conseil constitutionnel
+ * ni publié au 23/12/2026. Il n'entre PAS dans le calcul : l'appli prévient seulement si le dossier peut être concerné.
+ * À remplacer par une règle de millésime quand la loi est publiée.
+ */
+export const PLAFOND_2027 = Object.freeze({ etatAu: '23 décembre 2026', annee: Object.freeze({ taux: 0.025, plafond: 10000 }), tourisme: Object.freeze({ taux: 0.015, plafond: 5000 }) });
+
+function controlerPlafond2027(dossier, immos, add) {
+  if (!(dossier.annee >= 2026)) return;
+  const locaux = immos.filter((i) => i.poste === 'constructions' && i.statut !== 'futur');
+  const dotation = locaux.reduce((t, i) => t + i.dotation, 0);
+  if (!(dotation > 0)) return;
+  const base = locaux.reduce((t, i) => t + (Number(i.valeur) || 0), 0);
+  const L = dossier.bien?.courteDuree === 'oui' ? PLAFOND_2027.tourisme : PLAFOND_2027.annee;
+  const limite = Math.min(L.plafond, base * L.taux);
+  const regle = `amortissement du logement limité à ${String(L.taux * 100).replace('.', ',')} % de sa valeur et à ${fmt(L.plafond)} par an et par foyer`;
+  if (arrondi(dotation) <= arrondi(limite)) return add('ok', 3, 'Budget 2027', `Règle votée, pas encore en vigueur : ${regle}. Votre amortissement du logement (${fmt(dotation)}) est en dessous.`);
+  add('verifier', 3, 'Budget 2027', `Règle votée, pas encore en vigueur au ${PLAFOND_2027.etatAu} : ${regle}. Le vôtre est de ${fmt(dotation)} ; la limite serait d'environ ${fmt(limite)}. ${dossier.annee === 2026 ? "On ne sait pas encore si 2026 est concernée." : 'Elle est prévue pour 2027.'} L'appli ne l'applique pas : attendez sa mise à jour avant de déposer.`);
 }
 
 // ---------------------------------------------------------------- calcul principal
@@ -278,7 +300,7 @@ export function calculer(dossier) {
   const deficit = listeDef.filter((l) => utilisable(l.annee, annee)).reduce((s, l) => s + l.montant, 0);
   // Choix favorable assumé : les amortissements mis de côté (sans limite de durée, art. 39 C) ne sont utilisés que sur le
   // bénéfice qui reste après les déficits antérieurs (qui, eux, se perdent au bout de 10 ans). L'impôt de l'année est le
-  // même ; on préserve ce qui ne périme pas. Ils ne créent jamais de déficit et restent dans la limite de l'art. 39 C.
+  // même ; on préserve ce qui ne périme pas. (Budget 2027 : ce stock finirait au 31/12/2036 ; ordre à revoir une fois la loi publiée.) Ils ne créent jamais de déficit et restent dans la limite de l'art. 39 C.
   const ard_use = Math.min(ard, Math.max(0, plaf - c254), Math.max(0, avant_imp - deficit));
   const ard_fin = ard + r318 - ard_use;
   const d350 = ard_use + alur_use;
@@ -485,6 +507,9 @@ function controler(dossier, v, lignes, immos, RG) {
   // Oublis fréquents : seulement des meubles, ou un logement saisi au prix total, terrain compris.
   if (immos.length && !immos.some((i) => i.poste === 'constructions')) add('verifier', 3, 'Logement absent des biens', "Vos biens ne comptent aucune construction : le logement n'est pas amorti. Normal seulement si vous n'en êtes pas propriétaire (sous-location).");
   else if (immos.length && !immos.some((i) => i.poste === 'terrains')) add('verifier', 3, 'Part du terrain', "Aucun terrain parmi vos biens. Le terrain ne s'amortit pas, même pour un appartement : retirez sa part du prix du logement et saisissez-la sur une ligne « Terrain ».");
+  const courtes = immos.filter((i) => i.poste === 'constructions' && i.duree > 0 && i.duree < 10);
+  if (courtes.length) add('verifier', 3, "Durée d'un logement", `${courtes.slice(0, 3).map((i) => `« ${i.designation || 'sans nom'} » : ${i.duree} ans`).join(' ; ')}. C'est très court pour un logement (souvent 20 à 50 ans selon la partie) : l'amortissement serait trop élevé.`);
+  controlerPlafond2027(dossier, immos, add);
   const B = dossier.bien || {};
   const da = lireDate(B.debutActivite);
   if (B.debutActivite && (!da || da.a > v.annee)) add('alerte', 1, "Début d'activité", "Date de début d'activité illisible ou postérieure à l'année du dossier.");

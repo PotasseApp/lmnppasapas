@@ -31,7 +31,7 @@ foreach (commandes() as $id => $c) {
         alerter("rattrapage-$id-" . date('Y-m-d'), "Commande $id : " . $x->getMessage());
     }
 }
-effacer_vieilles_copies();
+effacer_perimes();
 // Rétractations : accusés et messages au vendeur qui n'étaient pas partis. Une demande est effacée après 5 ans.
 avec_fichier('retractations.json', fn(array $l) => array_filter($l, fn($r) => strtotime($r['le']) > strtotime('-5 years')));
 foreach (array_unique(array_column(array_filter(retractations(), fn($r) => empty($r['accuse_le'])), 'mail')) as $m) envoyer_accuses($m);

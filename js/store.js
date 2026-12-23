@@ -1,8 +1,10 @@
 // État du dossier, brouillon local et enregistrement dans un fichier sur l'ordinateur.
-// Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut.
+// Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut,
+// chiffré s'il a choisi un mot de passe (js/chiffre.js).
 
 import { pl } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
+import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -19,8 +21,30 @@ const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « non » si le bail
 const CLE_ONGLET = PREFIXE_STOCKAGE + 'onglet';          // signal de présence entre onglets : valeur éphémère, sans donnée du dossier
 const CLE_EFFACE = PREFIXE_STOCKAGE + 'efface';          // sessionStorage : « l'effacement vient d'avoir lieu » (message après rechargement)
 
-/** Le bailleur garde-t-il une copie de travail dans ce navigateur ? (oui par défaut) */
+// Clé du dossier ouvert quand son fichier a un mot de passe ; jamais le mot de passe, et rien dans le stockage.
+let coffre = null;
+export const estProtege = () => coffre !== null;
+export const coffreActuel = () => coffre;
+/** Met un mot de passe sur le dossier ouvert, ou le retire (null). Vaut à partir du prochain enregistrement. */
+export async function proteger(motDePasse) {
+  coffre = motDePasse === null ? null : await creerCoffre(motDePasse);
+  if (coffre) effacerBrouillon();
+  store.modifie = true;
+}
+class DossierTropGros extends Error {}
+/** Le contenu du fichier .lmnp : lisible, ou chiffré si le dossier a un mot de passe. */
+export async function texteFichier(dossier = store.dossier) {
+  const texte = JSON.stringify(dossier, null, 2);
+  if (!coffre) return texte;
+  const protege = await chiffrer(texte, coffre);
+  // Un fichier chiffré pèse un tiers de plus : ne jamais écrire un fichier que l'appli refuserait de rouvrir.
+  if (protege.length > TAILLE_MAX_DOSSIER) throw new DossierTropGros();
+  return protege;
+}
+
+/** Le bailleur garde-t-il une copie de travail dans ce navigateur ? (oui par défaut ; jamais pour un dossier protégé) */
 export function copieNavigateur() {
+  if (coffre) return false;   // une copie en clair à côté d'un fichier protégé ruinerait le mot de passe
   try { return localStorage.getItem(CLE_COPIE) !== 'non'; } catch { return true; }
 }
 export function choisirCopieNavigateur(oui) {
@@ -234,7 +258,7 @@ function chargerBrouillon() {
 
 /** Efface la copie de travail gardée par le navigateur (ordinateur partagé). Le fichier .lmnp n'est pas touché. */
 export function effacerBrouillon() {
-  try { localStorage.removeItem(CLE_BROUILLON); } catch { /* rien à effacer */ }
+  try { localStorage.removeItem(CLE_BROUILLON); localStorage.removeItem(CLE_ETAT); } catch { /* rien à effacer */ }
 }
 
 function magasin(nom) { try { return globalThis[nom] || null; } catch { return null; } }
@@ -347,6 +371,9 @@ const CHEMINS_MODIFIABLES = [
 export const cheminModifiable = (chemin) => typeof chemin === 'string' && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));
 
 /** Modifie une valeur du dossier. Chemin : "bien.nom", "emprunt.mois.3.capital", "journal#<id>.montant". */
+/** Durée proposée pour un nouveau bien : celle d'un meuble courant, modifiable. */
+export const DUREE_MEUBLE = 5;
+
 export function modifier(chemin, valeur) {
   if (!cheminModifiable(chemin)) { console.warn('modifier() : chemin refusé (voir CHEMINS_MODIFIABLES dans js/store.js) :', String(chemin).slice(0, 80)); return; }
   // Une case de formulaire donne un texte, un nombre, un booléen ou rien : jamais un objet ni une liste.
@@ -378,6 +405,11 @@ export function modifier(chemin, valeur) {
   // Un champ simple ne remplace jamais un objet ni une liste du dossier.
   if (!rattachement && cible[cle] !== null && typeof cible[cle] === 'object') return;
   cible[cle] = valeur;
+  // Nature d'un bien : un terrain n'a pas de durée, et les 5 ans proposés pour un meuble ne valent pas pour un logement.
+  if (/^immos#/.test(morceaux[0]) && cle === 'poste') {
+    if (valeur === 'terrains' || (valeur === 'constructions' && cible.duree === DUREE_MEUBLE)) cible.duree = null;
+    else if (valeur === 'autres' && !cible.duree) cible.duree = DUREE_MEUBLE;
+  }
   // L'adresse du premier logement et celle du bien sont la même (en-tête de liasse, quittances) : les deux suivent,
   // quel que soit l'écran qui la modifie (étape 1 ou Réglages).
   if (/^logements#/.test(morceaux[0]) && cle === 'adresse' && store.dossier.logements[0] === cible) store.dossier.bien.adresse = valeur;
@@ -465,7 +497,7 @@ async function ecrireAuto() {
   try {
     const perm = store.fichier.queryPermission ? await store.fichier.queryPermission({ mode: 'readwrite' }) : 'granted';
     if (perm !== 'granted') throw new Error('permission');
-    await ecrireFichier(store.fichier, JSON.stringify(store.dossier, null, 2));
+    await ecrireFichier(store.fichier, await texteFichier());
     store.erreurAuto = '';
     terminer();
   } catch {
@@ -495,8 +527,10 @@ export async function activerAuto(handle) {
   return store.auto;
 }
 
-export function remplacer(dossier, { fichier = null, nomFichier = null, avis = [] } = {}) {
+export function remplacer(dossier, { fichier = null, nomFichier = null, avis = [], protege = null } = {}) {
   store.dossier = dossier;
+  coffre = protege;
+  if (coffre) effacerBrouillon();
   store.generation += 1;
   store.destinataire = { saisi: null, confirme: null };
   store.avis = Array.isArray(avis) ? avis.slice(0, 20) : [];
@@ -522,10 +556,19 @@ export function nomParDefaut() {
 }
 
 /** Enregistre dans un fichier. Chrome et Edge écrivent directement dans le fichier choisi ; les autres téléchargent une copie. */
-export async function enregistrer({ sous = false, nom = null, lieu = null } = {}) {
-  const texte = JSON.stringify(store.dossier, null, 2);
+export async function enregistrer(options = {}) {
+  try { return await enregistrerFichier(options); } catch (e) {
+    if (!(e instanceof DossierTropGros)) throw e;
+    store.auto = false;
+    store.erreurAuto = 'Dossier trop gros pour un fichier avec mot de passe : retirez le mot de passe dans la fenêtre « Enregistrer », puis recommencez. Rien n\'a été enregistré.';
+    notifier();
+    return false;
+  }
+}
+
+async function enregistrerFichier({ sous = false, nom = null, lieu = null } = {}) {
   // lieu : 'meme' (le fichier déjà choisi), 'choisir' (l'utilisateur choisit l'emplacement), 'telechargements'
-  if (lieu === 'telechargements') { store.fichier = null; store.auto = false; return telecharger(texte, nom || store.nomFichier || nomParDefaut()); }
+  if (lieu === 'telechargements') { store.fichier = null; store.auto = false; return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut()); }
   if (lieu === 'choisir') sous = true;
   if ('showSaveFilePicker' in window) {
     try {
@@ -536,16 +579,17 @@ export async function enregistrer({ sous = false, nom = null, lieu = null } = {}
         });
         store.nomFichier = store.fichier.name;
       }
-      await ecrireFichier(store.fichier, texte);
+      await ecrireFichier(store.fichier, await texteFichier());
       store.auto = true;            // les prochaines modifications s'enregistrent toutes seules
       store.erreurAuto = '';
       return terminer();
     } catch (e) {
       if (e && e.name === 'AbortError') return false;
+      if (e instanceof DossierTropGros) throw e;
       store.fichier = null; // repli sur le téléchargement
     }
   }
-  return telecharger(texte, nom || store.nomFichier || nomParDefaut());
+  return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut());
 }
 
 export const choixEmplacementPossible = () => typeof window !== 'undefined' && 'showSaveFilePicker' in window;
@@ -571,25 +615,45 @@ function terminer() {
   return true;
 }
 
+let demanderMotDePasse = null;
+/** fn(erreur) → le mot de passe tapé, ou null si l'utilisateur renonce. */
+export function surMotDePasse(fn) { demanderMotDePasse = fn; }
+
+async function ouvrirCoffre(enveloppe) {
+  if (!demanderMotDePasse) throw new Error('Ce dossier est protégé par un mot de passe.');
+  for (let erreur = ''; ;) {
+    const mdp = await demanderMotDePasse(erreur);
+    if (mdp === null) throw new Error('Ouverture annulée : le dossier est protégé par un mot de passe.');
+    try { return await dechiffrer(enveloppe, mdp); } catch (e) { if (!(e instanceof MotDePasseRefuse)) throw e; erreur = 'Ce mot de passe n\'ouvre pas le dossier. Vérifiez les majuscules et réessayez.'; }
+  }
+}
+
 /**
  * Lit un fichier .lmnp choisi par l'utilisateur. SEUL point d'entrée des fichiers de dossier :
  * taille plafonnée AVANT toute lecture, JSON, puis lecture stricte (normaliser).
- * Renvoie { dossier, avis } ; avis = ce que la lecture a écarté ou corrigé, à montrer à l'utilisateur.
+ * Renvoie { dossier, avis, protege } ; avis = ce que la lecture a écarté ou corrigé, à montrer à l'utilisateur ;
+ * protege = la clé du fichier s'il a un mot de passe (demandé par la fenêtre de js/app.js), sinon null.
  */
 export async function lireFichierDossier(file) {
   if (!file || typeof file.text !== 'function' || !(file.size <= TAILLE_MAX_DOSSIER)) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
-  const texte = await file.text();
-  // file.size vient du système : le texte réellement lu est recontrôlé (un caractère pèse au moins un octet).
-  if (texte.length > TAILLE_MAX_DOSSIER) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
-  let brut;
-  try { brut = JSON.parse(texte); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }
+  const lire = (t) => {
+    // file.size vient du système : le texte réellement lu est recontrôlé (un caractère pèse au moins un octet).
+    if (t.length > TAILLE_MAX_DOSSIER) throw new Error('Ce fichier est trop gros pour être un dossier LMNP pas à pas (5 Mo au plus).');
+    try { return JSON.parse(t); } catch { throw new Error("Ce fichier est illisible : ce n'est pas un dossier LMNP pas à pas."); }
+  };
+  let brut = lire(await file.text()), protege = null;
+  if (estProtegeFichier(brut)) {
+    const r = await ouvrirCoffre(brut);
+    brut = lire(r.texte);
+    protege = r.coffre;
+  }
   const avis = [];
-  return { dossier: normaliser(brut, avis), avis };
+  return { dossier: normaliser(brut, avis), avis, protege };
 }
 
 export async function ouvrirDepuisFichier(file, handle = null) {
-  const { dossier, avis } = await lireFichierDossier(file);
-  remplacer(dossier, { fichier: handle, nomFichier: file.name, avis });
+  const { dossier, avis, protege } = await lireFichierDossier(file);
+  remplacer(dossier, { fichier: handle, nomFichier: file.name, avis, protege });
 }
 
 // Chargement de la copie de travail du navigateur, après la définition de toutes les règles de lecture.

@@ -338,6 +338,12 @@ body.vue-accueil .principal { flex-basis: 100%; }
 .enreg-champs .choix legend { font-weight: 700; margin-bottom: 4px; }
 .enreg-champs .choix label, .enreg-case { display: flex; align-items: center; gap: .6em; min-height: 44px; }
 .enreg-champs small { color: var(--gris); }
+.enreg-champs [hidden] { display: none; }
+.enreg-mdp, #enreg-mdp-champs { display: flex; flex-direction: column; gap: 12px; }
+.enreg-mdp p { margin: 0; }
+.enreg-mdp input, #dlg-mdp input { width: 100%; box-sizing: border-box; }
+.enreg-mdp-erreur { color: var(--alerte); font-weight: 700; }
+.enreg-mdp-erreur:empty { display: none; }
 .enreg-champs input[type="text"] { width: 100%; box-sizing: border-box; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
 

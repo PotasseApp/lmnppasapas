@@ -136,7 +136,7 @@ test('un code ouvre ce qu’il porte, rien de plus ; un produit hors catalogue e
 
 test('mêmes produits et mêmes prix dans l’appli et dans les réglages du serveur', () => {
   const php = lire('serveur/licence/config.exemple.php');
-  const serveur = Object.fromEntries([...php.matchAll(/^ {8}'([a-z]+)'\s+=> \['nom' => '([^']+)', 'centimes' => (\d+)/gm)].map((m) => [m[1], { nom: m[2], prix: Number(m[3]) / 100 }]));
+  const serveur = Object.fromEntries([...php.matchAll(/^ {8}'([a-z]+)'\s+=> \['nom' => '([^']+)', 'centimes' => (\d+)(?:, 'annees' => (\[[\d, ]+\]))?/gm)].map((m) => [m[1], { nom: m[2], prix: Number(m[3]) / 100, ...(m[4] ? { annees: JSON.parse(m[4]) } : {}) }]));
   assert.deepEqual(serveur, JSON.parse(JSON.stringify(VENTE.produits)));
 });
 

@@ -13,9 +13,14 @@ if ($reference === '' || !annee_ok($annee)) {
     http_response_code(400);
     page('Référence incomplète', '<p>Cette page s\'ouvre depuis l\'appli : étape 7, bouton « Payer ». Si vous avez copié l\'adresse, elle a été coupée.</p><p><a class="b" href="' . e($c['appli']) . '">Ouvrir l\'appli</a></p>');
 }
-$catalogue = $c['produits'];
-$produits = lire_produits($source['p'] ?? '');
-$hors_vente = produits_inconnus($source['p'] ?? '') ? 'Une ligne demandée n\'est pas en vente pour le moment. Elle n\'est pas comptée ici.' : '';
+$catalogue = catalogue_de($annee);
+$demandes = lire_produits($source['p'] ?? '');
+$produits = array_values(array_intersect($demandes, array_keys($catalogue)));
+if (!$catalogue || ($demandes && !$produits)) {
+    http_response_code(404);
+    page('Pas encore en vente', '<p><strong>' . e(noms_produits($demandes ?: array_keys($c['produits']))) . ' ' . e($annee) . '</strong> : rien n\'a été débité. Une déclaration est mise en vente quand les formulaires officiels de l\'année sont parus et vérifiés dans l\'appli.</p><p><a class="b" href="' . e($c['appli']) . '">Retour à l\'appli</a></p>');
+}
+$hors_vente = produits_inconnus($source['p'] ?? '') || count($produits) < count($demandes) ? 'Une ligne demandée n\'est pas en vente pour le moment. Elle n\'est pas comptée ici.' : '';
 // Premier écran : le choix, avec les prix. Il est sauté quand il n'y a qu'un seul produit en vente.
 if (!$envoi && count($catalogue) > 1 && (!$produits || !isset($_GET['total']))) {
     $lignes = '';

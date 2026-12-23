@@ -55,8 +55,27 @@
       </fieldset>
       <label class="enreg-case"><input type="checkbox" name="copie"> Garder aussi une copie dans ce navigateur</label>
       <label class="enreg-case"><input type="checkbox" name="date"> Ajouter la date au nom du fichier</label>
+      <label class="enreg-case" id="enreg-mdp-label"><input type="checkbox" name="protege" aria-controls="enreg-mdp"> Protéger ce fichier par un mot de passe</label>
+      <div class="enreg-mdp" id="enreg-mdp" hidden>
+        <p class="enreg-mdp-etat" id="enreg-mdp-etat" hidden>Ce fichier a déjà un mot de passe. <button type="button" class="bouton petit" id="enreg-mdp-changer">Le changer</button></p>
+        <div id="enreg-mdp-champs">
+          <div class="champ"><label for="enreg-mdp-1">Mot de passe (10 caractères au moins)</label><input id="enreg-mdp-1" name="mdp" type="password" maxlength="200" autocomplete="new-password" aria-describedby="enreg-mdp-note enreg-mdp-erreur"></div>
+          <div class="champ"><label for="enreg-mdp-2">Le même, une deuxième fois</label><input id="enreg-mdp-2" name="mdp2" type="password" maxlength="200" autocomplete="new-password"></div>
+          <p class="enreg-mdp-erreur" id="enreg-mdp-erreur" role="alert"></p>
+        </div>
+        <p class="note" id="enreg-mdp-note"><strong>Mot de passe oublié : dossier perdu.</strong> Personne ne peut le retrouver, nous non plus. Notez-le en lieu sûr. Ce navigateur ne gardera pas de copie de travail, et un ancien fichier sans mot de passe reste lisible : supprimez-le.</p>
+      </div>
     </div>
     <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-enreg">Annuler</button><button type="submit" class="bouton citron">Enregistrer</button></div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-enreg" id="dlg-mdp" aria-labelledby="t-mdp">
+  <form id="form-mdp" method="dialog" novalidate>
+    <div class="dlg-tete"><h2 id="t-mdp">Ce dossier a un mot de passe</h2><button type="button" class="dlg-fermer" data-fermer="dlg-mdp" aria-label="Fermer">✕</button></div>
+    <p class="dlg-intro">Tapez-le pour ouvrir le fichier. Le mot de passe n'est ni gardé, ni envoyé.</p>
+    <div class="champ"><label for="mdp-ouvrir">Mot de passe</label><input id="mdp-ouvrir" type="password" maxlength="200" autocomplete="current-password" aria-describedby="mdp-erreur"></div>
+    <p class="enreg-mdp-erreur" id="mdp-erreur" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-mdp">Annuler</button><button type="submit" class="bouton citron">Ouvrir</button></div>
   </form>
 </dialog>
 <dialog class="dlg dlg-enreg" id="dlg-confid" aria-labelledby="t-confid">
@@ -79,6 +98,7 @@
     <button type="button" class="carte-depart" data-depart="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Recopier ma liasse de l'an dernier</strong><span>L'an dernier, vous avez déclaré sans l'appli. On vous montre quels chiffres recopier, et où.</span></button>
     <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>L'an dernier, vous aviez déjà l'appli. Elle reprend vos soldes et prépare la nouvelle année.</span></button>
   </div>
+  <p class="note">En utilisant l'appli, vous acceptez les <a href="../conditions.html" target="_blank" rel="noopener noreferrer">conditions d'utilisation</a>. Vos chiffres restent sur votre ordinateur.</p>
   <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-depart">Plus tard, je regarde d'abord</button></div>
 </dialog>
 <dialog class="dlg dlg-depart" id="dlg-choix-reprise" aria-labelledby="t-choix-reprise">
@@ -200,7 +220,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.20.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.21.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

@@ -37,7 +37,7 @@ function dossier(annee) {
   d.journal.push({ id: 'pno', date: `${annee}-01-15`, libelle: 'PNO', categorie: 'pno', montant: 120, justificatif: 'x' });
   d.immos = [{ id: 'm', designation: 'Mobilier', poste: 'autres', miseEnService: `${annee}-01-01`, valeur: 3000, duree: 5, cumulDebut: 0 },
     { id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: `${annee - 1}-01-01`, valeur: 15000, duree: null, cumulDebut: 0 },
-    { id: 'b', designation: 'Logement', poste: 'constructions', miseEnService: `${annee - 1}-01-01`, valeur: 60000, duree: 30, cumulDebut: 2000 }];
+    { id: 'b', designation: 'Logement', poste: 'constructions', miseEnService: `${annee - 1}-01-01`, valeur: 60000, duree: 40, cumulDebut: 1500 }];
   d.reprise.premierReel = true;
   d.emprunt.aucun = true;
   d.saisieFinie = true;

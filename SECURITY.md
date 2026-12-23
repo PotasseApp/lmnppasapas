@@ -8,7 +8,7 @@ Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 
 | Où | Quoi | À savoir |
 | --- | --- | --- |
-| Fichier `.lmnp` choisi par l'utilisateur | Le dossier complet, en clair (JSON) | C'est la référence. Il n'est ni chiffré ni signé : qui modifie le fichier modifie les chiffres. |
+| Fichier `.lmnp` choisi par l'utilisateur | Le dossier complet, en clair (JSON), ou chiffré si l'utilisateur a choisi un mot de passe | C'est la référence. Sans mot de passe, il n'est ni chiffré ni signé : qui modifie le fichier modifie les chiffres. |
 | Stockage du navigateur (`localStorage`) | Une copie de travail du dossier, **en clair, par défaut** | Lisible par toute personne qui utilise ce navigateur, par une extension, et par toute autre page servie à la même adresse. Elle se coupe par « Ordinateur partagé ? », puis « Ne rien garder dans ce navigateur ». |
 | Stockage du navigateur (IndexedDB) | L'accès au dossier des justificatifs, s'il a été choisi (Chrome, Edge) | Pas les fichiers eux-mêmes. Non mémorisé en mode « ne rien garder ». |
 | Cache du service worker | Les fichiers de l'appli, pour le mode hors ligne | Jamais de donnée du dossier. |
@@ -20,6 +20,7 @@ Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 | --- | --- | --- |
 | Fuite des données vers Internet | Aucune requête réseau depuis l'appli et les mentions légales : politique de sécurité du contenu (CSP) `connect-src 'none'`, polices locales, aucune bibliothèque ni ressource externe. Le service worker ne met en cache que les fichiers de sa liste, sous son propre préfixe de cache. | La CSP ne bloque pas une sortie par navigation (lien, `mailto:`). « Quittances → Envoyer » ouvre la messagerie de l'utilisateur, à son initiative. |
 | Fichier `.lmnp` piégé (reçu par courriel, téléchargé, préparé par un tiers) | Un seul lecteur de fichier (`lireFichierDossier` dans `js/store.js`) : 5 Mo au plus, quel que soit l'écran ; version du format contrôlée ; chaque champ reconstruit selon le schéma (`normaliser`) ; retours à la ligne et caractères invisibles retirés ; dates réelles seulement ; clés `__proto__`, `constructor` et `prototype` rejetées ; listes plafonnées, le surplus étant annoncé. Les seuils légaux (23 000 €, 20 000 €, 500 €) viennent de l'appli, jamais du fichier. Les récurrences « dates choisies » ne peuvent plus figer le calcul. | Le fichier **est** la comptabilité : des montants faux mais plausibles ne sont pas détectables. L'appli signale ce qu'elle a écarté ou corrigé ; elle ne certifie pas l'origine du fichier. |
+| Fichier `.lmnp` lu par un tiers (ordinateur prêté, clé USB, sauvegarde en ligne) | Mot de passe facultatif (`js/chiffre.js`) : AES-256-GCM, clé tirée par PBKDF2-SHA-256 (600 000 tours, sel de 16 octets), vecteur neuf à chaque enregistrement, en-tête authentifié. Clé non exportable, en mémoire seulement. Aucune copie de travail dans le navigateur. | Mot de passe faible ou oublié ; anciens fichiers en clair ; justificatifs et PDF non chiffrés ; ordinateur infecté pendant l'utilisation. |
 | Injection de code HTML ou JavaScript (XSS) | Toute donnée du dossier passe par `esc()` avant d'entrer dans du HTML, identifiants compris. CSP sans script ni style en ligne (`script-src 'self'`, `style-src 'self'`). Chaque écriture `innerHTML` est relue et comptée ; un test échoue si une nouvelle apparaît, ESLint (`no-unsanitized`) l'interdit hors de ces fichiers. | Discipline manuelle : pas de Trusted Types (proposé, non appliqué). |
 | Écriture hors des champs prévus | `modifier()` n'écrit que dans les champs liés par l'interface (liste `CHEMINS_MODIFIABLES`), avec un texte, un nombre ou un booléen, et ne remplace jamais un objet du dossier. Le tableau des récurrences ne modifie que ses douze colonnes. | — |
 | Justificatif piégé (SVG, HTML renommé en .pdf) | SVG refusé à l'ajout. À l'ouverture, le type est déterminé par la signature du contenu (PDF, JPEG, PNG, GIF, WebP), jamais par le nom ; tout le reste est téléchargé, jamais affiché dans l'origine de l'appli. Chemins sans `..`. 10 Mo au plus. | La signature ne détecte pas un fichier polyglotte ; le type imposé empêche son exécution comme page. |
@@ -35,10 +36,10 @@ Ce document dit ce qui protège l'utilisateur, **et ce qui ne le protège pas**.
 
 ## Ce qui n'est pas fait (choix du propriétaire)
 
-- **Chiffrement de la copie de travail ou du fichier** par phrase secrète : non appliqué.
+- **Chiffrement de la copie de travail** : non appliqué. Un dossier protégé par un mot de passe n'a tout simplement pas de copie de travail.
 - **Copie de travail coupée par défaut** : elle reste active tant que l'utilisateur ne la coupe pas.
 - **Mise à jour proposée plutôt qu'immédiate** : le service worker prend la main dès qu'une nouvelle version est publiée (`skipWaiting`).
-- **Intégrité du fichier `.lmnp`** : ni empreinte ni signature.
+- **Intégrité du fichier `.lmnp` sans mot de passe** : ni empreinte ni signature.
 - **Accès payant** : un verrou écrit dans le code servi au navigateur serait contournable ; à décider avant toute mise en vente.
 
 ## Règles pour tout nouveau code

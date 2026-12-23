@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculer, dossierVide, etatDossier } from '../js/engine.js';
-import { normaliser, cheminModifiable } from '../js/store.js';
+import { cheminModifiable, modifier, normaliser, remplacer, store } from '../js/store.js';
 import { construireAnneeSuivante } from '../js/annee.js';
 import { caseChangee, caseFaite, cleLiasse, etapeFaite } from '../js/vues/accueil.js';
 
@@ -120,4 +120,31 @@ test('réponses gardées dans le fichier, remises à zéro l\'année suivante', 
   const n = construireAnneeSuivante(d);
   assert.deepEqual([n.emprunt.aucun, n.saisieFinie], [null, false]);
   assert.ok(cheminModifiable('emprunt.aucun') && cheminModifiable('saisieFinie'));
+});
+
+test('nature d\'un bien : un terrain perd sa durée, un logement ne garde pas les 5 ans d\'un meuble', () => {
+  const d = dossierVide(2026); d.immos = [bien({ poste: 'autres', duree: 5 })]; remplacer(d);
+  const passe = (poste) => { modifier('immos#b.poste', poste); return store.dossier.immos[0].duree; };
+  assert.deepEqual([passe('terrains'), passe('autres'), passe('constructions')], [null, 5, null]);
+  assert.match(calculer(store.dossier).immos[0].problemes.join(), /Durée manquante/);
+  modifier('immos#b.duree', 40); assert.equal(passe('constructions'), 40, 'une durée choisie reste');
+  modifier('immos#b.duree', 5);
+  assert.equal(c(store.dossier, "Durée d'un logement").niveau, 'verifier', 'logement amorti en 5 ans : signalé');
+});
+
+test('budget 2027 : prévenir sans rien calculer, seulement si le dossier peut être touché', () => {
+  const d = dossierVide(2026); d.immos = [bien({ valeur: 100000, duree: 20 })];   // 5 000 € par an, limite 2 500 €
+  const x = c(d, 'Budget 2027');
+  assert.equal(x.niveau, 'verifier'); assert.match(x.detail.replace(/\s/g, ' '), /5 000 €.*2 500 €.*si 2026 est concernée/);
+  assert.equal(calculer(d).valeurs.c254, 5000, 'aucun calcul changé');
+  d.immos[0].duree = 50; assert.equal(c(d, 'Budget 2027').niveau, 'ok');
+  Object.assign(d.immos[0], { valeur: 600000, duree: 40 }); assert.match(c(d, 'Budget 2027').detail.replace(/\s/g, ' '), /environ 10 000 €/, 'plafond de 10 000 €');
+  Object.assign(d.immos[0], { valeur: 100000, duree: 50 }); d.bien.courteDuree = 'oui'; assert.match(c(d, 'Budget 2027').detail.replace(/\s/g, ' '), /1,5 %.*1 500 €/, 'tourisme');
+  const v = dossierVide(2025); v.immos = [bien({ miseEnService: '2025-01-01', duree: 20 })]; assert.equal(c(v, 'Budget 2027'), undefined);
+});
+
+test('bouton retour : chaque écran entre dans l\'historique', async () => {
+  const app = (await import('node:fs')).readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const f = app.slice(app.indexOf('function allerA('), app.indexOf('// ---', app.indexOf('function allerA(')));
+  assert.match(f, /history\.pushState\(\{ ecran: true \}/); assert.doesNotMatch(f, /replaceState/);
 });

@@ -1491,6 +1491,30 @@ body.vue-accueil .principal {
 .enreg-champs small {
   color: var(--gris);
 }
+.enreg-champs [hidden] {
+  display: none;
+}
+.enreg-mdp,
+#enreg-mdp-champs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.enreg-mdp p {
+  margin: 0;
+}
+.enreg-mdp input,
+#dlg-mdp input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.enreg-mdp-erreur {
+  color: var(--alerte);
+  font-weight: 700;
+}
+.enreg-mdp-erreur:empty {
+  display: none;
+}
 .enreg-champs input[type=text] {
   width: 100%;
   box-sizing: border-box;

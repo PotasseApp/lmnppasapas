@@ -122,6 +122,9 @@ export const adresseRenoncer = (vente) => `${vente.adresse}/renoncer.php`;
 /** Ce produit se paie-t-il ? Absent de la liste ou vente fermée : non, il est ouvert à tous. */
 export const estPayant = (vente, produit) => venteActive(vente) && Object.prototype.hasOwnProperty.call(vente.produits, produit);
 
+/** Ce produit se vend-il pour cette année ? (« annees » absent : oui) */
+export const enVente = (vente, produit, annee) => { const a = vente.produits?.[produit]?.annees; return !Array.isArray(a) || a.includes(Number(annee)); };
+
 /** La vente est-elle utilisable ? Un réglage incomplet ne verrouille jamais la liasse de personne. */
 export function venteActive(vente) {
   return vente.ouverte === true && ['p', 'e'].includes(vente.mode)

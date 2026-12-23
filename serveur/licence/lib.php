@@ -39,6 +39,8 @@ function config(): array {
     if (strlen((string)($c['secret'] ?? '')) < 32 || str_contains((string)$c['secret'], 'A_REMPLACER')) $manque[] = 'secret';
     if (!is_array($c['produits'] ?? null) || !$c['produits']) $manque[] = 'produits';
     else foreach ($c['produits'] as $k => $x) if (!preg_match('/^[a-z]{2,20}$/', (string)$k) || !is_string($x['nom'] ?? null) || !is_int($x['centimes'] ?? null) || $x['centimes'] < 100) $manque[] = "produits ($k : nom et prix en centimes, 100 au moins)";
+    // Une déclaration sans liste d'années se vendrait pour des formulaires pas encore parus.
+    if (isset($c['produits']['declaration']) && (!is_array($a = $c['produits']['declaration']['annees'] ?? null) || !$a || array_filter($a, fn($x) => !is_int($x)))) $manque[] = 'produits (declaration : annees, liste des années en vente, ex. [2026])';
     if (!preg_match('/^[a-z]{2,30}$/', (string)($c['prestataire'] ?? ''))) $manque[] = 'prestataire';
     foreach (['donnees', 'cle_privee', 'site'] as $k) if (!is_string($c[$k] ?? null) || $c[$k] === '' || str_contains($c[$k], 'A_REMPLACER')) $manque[] = $k;
     if (($c['mode'] ?? '') === PRODUCTION) {
@@ -167,6 +169,23 @@ function copie_du_jour(string $chemin): void {
     effacer_vieilles_copies();
 }
 
+/**
+ * Ce qui n'a plus de raison d'être gardé (mêmes durées que confidentialite.html). Appelé par rattrapage.php.
+ * Ventes : 10 ans après la fin de l'année de la vente (pièces comptables). Commandes jamais payées : voir rattrapage.php.
+ */
+function effacer_perimes(): void {
+    $limite = (int)date('Y') - 10;
+    avec_fichier('commandes.json', fn(array $l) => array_filter($l, fn($c) => (int)date('Y', (int)strtotime((string)($c['paye_le'] ?? $c['cree_le'] ?? 'now'))) >= $limite));
+    // Copie de chaque jour, même sans vente : la plus récente ne garde donc jamais longtemps une adresse effacée.
+    if (is_file(dossier_donnees() . '/commandes.json')) copie_du_jour(dossier_donnees() . '/commandes.json');
+    effacer_vieilles_copies();
+    // Empreintes des connexions : une heure, même si personne ne revient.
+    avec_fichier('limites.json', fn(array $l) => array_filter(array_map(fn($t) => array_values(array_filter((array)$t, fn($x) => is_int($x) && $x > time() - 3600)), $l)));
+    // Alertes déjà envoyées au vendeur : un an. Fichiers d'appoint abîmés mis de côté : 14 jours.
+    avec_fichier('alertes.json', fn(array $l) => array_filter($l, fn($x) => empty($x['mail_le']) || strtotime($x['mail_le']) > strtotime('-1 year')));
+    foreach (glob(dossier_donnees() . '/*.abime') ?: [] as $f) if (filemtime($f) < time() - 14 * 86400) unlink($f);
+}
+
 function commandes(): array { return avec_fichier('commandes.json', fn(array $l) => $l); }
 function commande(string $id): ?array { return preg_match('/^[a-f0-9]{32}$/', $id) ? (commandes()[$id] ?? null) : null; }
 
@@ -250,6 +269,8 @@ function mail_valide(string $v): bool {
 
 // ---------------------------------------------------------------- produits
 
+/** Ce qui se vend pour une année : une déclaration attend que ses formulaires soient vérifiés dans l'appli (« annees », config.php). */
+function catalogue_de(int $annee): array { return array_filter(config()['produits'], fn($x) => !isset($x['annees']) || in_array($annee, $x['annees'], true)); }
 /** Produits demandés, limités au catalogue et rangés dans son ordre : « declaration,quittances » ou une liste de cases cochées. */
 function lire_produits(mixed $v): array {
     $d = is_string($v) ? explode(',', substr($v, 0, 200)) : (is_array($v) ? $v : []);

@@ -18,6 +18,8 @@ garder plusieurs codes (la déclaration, puis une option achetée plus tard).
 Le catalogue est dans `config.php` (`produits`) et, à l'identique, dans `js/licence-cles.js` : un test compare les deux.
 - Changer un prix : les deux fichiers.
 - Rendre une option gratuite : la retirer des deux. L'appli l'ouvre alors à tout le monde.
+- Ouvrir une nouvelle année : ajouter l'année dans `annees` de la déclaration, dans les deux, **après** avoir vérifié les
+  formulaires officiels dans l'appli. Avant cela, `payer.php` refuse la vente ; l'option Quittances, elle, reste ouverte.
 - Ajouter une option : une ligne dans chacun, puis `estPayant()` et `construireAcces()` dans l'appli.
 
 Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
@@ -73,11 +75,11 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
   faire payer deux fois passe avant. Dix essais par heure et par connexion.
 
 ## Données gardées
-`commandes.json` : adresse mail, référence, année, montant, dates, code. Une copie est gardée chaque jour dans
+`commandes.json` : adresse mail, référence, année, montant, dates, code. Une copie est faite chaque jour, même sans vente, dans
 `copies/` (effacée après 14 jours). Si le fichier est vide, abîmé ou absent, le service s'arrête au lieu de repartir de zéro : remettre
 la dernière copie. Prévoir aussi une sauvegarde hors de l'hébergement. Les commandes jamais payées sont effacées au
-bout de 30 jours ; celles dont le montant ne correspond pas restent, à l'état `a_verifier`. Durée de conservation des ventes : à fixer avec la coopérative (pièces comptables), puis à écrire dans
-la politique de confidentialité.
+bout de 30 jours ; celles dont le montant ne correspond pas restent, à l'état `a_verifier`. Les ventes sont
+effacées 10 ans après la fin de leur année (à confirmer avec la coopérative), les alertes envoyées au bout d'un an.
 
 ## Pas encore fait
 Le vrai prestataire (à voir avec Let's Co-Up), les factures, les conditions de vente.

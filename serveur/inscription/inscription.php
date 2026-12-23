@@ -44,7 +44,7 @@ avec_fichier('inscrits.json', function (array $inscrits) use ($prenom, $nom, $ma
     }
     $r['cgu'] = $maintenant;
     // Lettre d'info : double accord (case cochée, puis clic dans le mail). Jamais de passage direct à « oui ».
-    if ($lettre && $r['lettre'] !== 'oui') $r['lettre'] = 'a_confirmer';
+    if ($lettre && $r['lettre'] !== 'oui') { $r['lettre'] = 'a_confirmer'; $r['lettre_demandee'] = $maintenant; }
     // Un seul mail de bienvenue par adresse et par période : personne ne peut inonder une boîte.
     $dernier = $r['dernier_mail'] ? strtotime($r['dernier_mail']) : 0;
     if (time() - $dernier > 3600 * (int)$c['delai_mail_h']) { $aEnvoyer = true; $r['dernier_mail'] = $maintenant; }
@@ -64,7 +64,10 @@ if ($aEnvoyer) {
     $desinscrire = lien('desinscrire.php', 'desinscrire', $id);
     $corps .= "—\nLMNP pas à pas · " . $c['site'] . "\n"
         . "Vous n'êtes pas à l'origine de cette inscription ? Ignorez ce mail, ou supprimez vos données ici :\n$desinscrire\n";
-    envoyer_mail($mail, 'Bienvenue dans LMNP pas à pas', $corps, $desinscrire);
+    // Mail refusé par la messagerie : on oublie l'envoi, un nouvel essai est possible tout de suite.
+    if (!envoyer_mail($mail, 'Bienvenue dans LMNP pas à pas', $corps, $desinscrire)) {
+        avec_fichier('inscrits.json', function (array $l) use ($mail) { $k = hash('sha256', $mail); if (isset($l[$k])) $l[$k]['dernier_mail'] = null; return $l; });
+    }
 }
 
 // Même réponse que l'adresse soit nouvelle ou non : on ne révèle pas qui est inscrit.

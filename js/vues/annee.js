@@ -2,7 +2,7 @@
 // Reprend les fonctions « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture » du classeur.
 import { pl } from '../mots.js';
 import { entete, esc, euros, dateFr } from '../ui.js';
-import { lireFichierDossier } from '../store.js';
+import { coffreActuel, lireFichierDossier, texteFichier } from '../store.js';
 import { calculer, etatDossier } from '../engine.js';
 import {
   REPRISE, soldesCloture, avertissementsCreation, construireAnneeSuivante, controleOuverture,
@@ -24,10 +24,11 @@ function nomSuivant(ctx, d1) {
 }
 
 async function enregistrerNouveau(dossier, nom) {
-  const texte = JSON.stringify(dossier, null, 2);
+  // Même protection que le dossier ouvert : avec un mot de passe, le nouveau fichier garde le même.
   if ('showSaveFilePicker' in window) {
     try {
       const fichier = await window.showSaveFilePicker({ suggestedName: nom, types: TYPES });
+      const texte = await texteFichier(dossier);
       const w = await fichier.createWritable();
       await w.write(texte);
       await w.close();
@@ -37,7 +38,7 @@ async function enregistrerNouveau(dossier, nom) {
       // sinon : repli sur le téléchargement
     }
   }
-  const url = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([await texteFichier(dossier)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = nom;
@@ -165,7 +166,7 @@ export default {
       const d1 = construireAnneeSuivante(d, { date: aujourdhui(), resultat: r });
       const res = await enregistrerNouveau(d1, nomSuivant(ctx, d1));
       if (!res) return;
-      cree = { dossier: d1, nom: res.nom, fichier: res.fichier, ecart: controleOuverture(d1) };
+      cree = { dossier: d1, nom: res.nom, fichier: res.fichier, protege: coffreActuel(), ecart: controleOuverture(d1) };
       message = null;
       ctx.toast(`Dossier ${d1.annee} enregistré.`);
       ctx.rendre();
@@ -175,7 +176,7 @@ export default {
       if (ctx.store.modifie && !confirm(`Votre dossier ${ctx.dossier.annee} a des modifications non enregistrées. Ouvrir le dossier ${cree.dossier.annee} quand même ?`)) return;
       const c = cree;
       cree = null;
-      ctx.remplacer(c.dossier, { fichier: c.fichier, nomFichier: c.nom });
+      ctx.remplacer(c.dossier, { fichier: c.fichier, nomFichier: c.nom, protege: c.protege });
       ctx.toast(`Dossier ${c.dossier.annee} ouvert.`);
       ctx.aller('accueil');
     },

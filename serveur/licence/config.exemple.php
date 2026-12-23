@@ -11,8 +11,9 @@ return [
     'prestataire_reglages' => ['page_paiement' => ''],
     // Ce qui se vend, prix en centimes (39 € = 3900). Le montant payé est relu à chaque notification : un autre montant
     // ne donne pas de code. Ajouter une option = ajouter une ligne ici ET dans js/licence-cles.js (même nom, même prix).
+    // annees : années en vente, quand les formulaires officiels sont parus et vérifiés. Sans « annees » : toutes les années.
     'produits'        => [
-        'declaration' => ['nom' => 'Déclaration', 'centimes' => 3900, 'detail' => 'Toutes les cases, les formulaires PDF et le FEC de l\'année. Corrections comprises.'],
+        'declaration' => ['nom' => 'Déclaration', 'centimes' => 3900, 'annees' => [2026], 'detail' => 'Toutes les cases, les formulaires PDF et le FEC de l\'année. Corrections comprises.'],
         'quittances'  => ['nom' => 'Option Quittances', 'centimes' => 1200, 'detail' => 'Loyers à confirmer, quittances en PDF, envoi au locataire et suivi, pour toute l\'année.'],
     ],
     // Adresse de ce service, sans « / » final.

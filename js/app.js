@@ -5,7 +5,8 @@ import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
-import { lireInscription, store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, activerAuto, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie, effacerStockage, noterEffacement, effacementRecent, surveillerOnglets, oublierAutreOnglet } from './store.js';
+import { lireInscription, store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, DUREE_MEUBLE, activerAuto, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie, effacerStockage, noterEffacement, effacementRecent, surveillerOnglets, oublierAutreOnglet, estProtege, proteger, surMotDePasse } from './store.js';
+import { chiffrementPossible, critiquer } from './chiffre.js';
 import { oublierTout } from './justificatifs.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
@@ -17,7 +18,7 @@ import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
 import { guideDepot } from './depot.js';
-import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, adresseRenoncer, venteActive, estPayant, MAX_CODES } from './licence.js';
+import { reference, afficherReference, verifierCode, lireCodes, adressePaiement, adresseCodePerdu, adresseRenoncer, venteActive, estPayant, MAX_CODES, enVente } from './licence.js';
 import { VENTE } from './licence-cles.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
@@ -303,7 +304,7 @@ function vueImmos() {
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
-      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"${im.poste === 'terrains' && !im.duree ? ' disabled placeholder="—"' : ''}></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 1er janvier" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td class="num">${euros(im.dotation, 2)}</td><td class="num">${euros(im.valeurNette, 2)}</td>
       <td><input type="date" aria-label="Sorti le (jeté, donné ou vendu)" data-bind="${p}.sortie" value="${esc(im.sortie || '')}"></td>
@@ -316,6 +317,7 @@ function vueImmos() {
     <div class="tuile"><p>Déduits cette année</p><strong>${euros(v.dot_ded)}</strong></div>
     <div class="tuile"><p>Mis de côté (39 C)</p><strong>${euros(v.r318)}</strong></div>
   </div>
+  ${encartBudget()}
   <section class="carte"><div class="carte-tete"><h2>Vos biens</h2><button type="button" class="bouton plein" id="ajout-immo">+ Ajouter un bien</button></div>
   ${immos.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Désignation</th><th scope="col">Nature</th><th scope="col">Mise en service</th><th scope="col" class="num">Valeur</th><th scope="col" class="num">Durée (ans)</th><th scope="col" class="num">Cumul au 1er janv.</th><th scope="col" class="num">Dotation ${d.annee}</th><th scope="col" class="num">Valeur nette</th><th scope="col">Sorti le <span class="note">(jeté, donné, vendu)</span></th><th scope="col" class="num">Prix de vente</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
@@ -327,6 +329,12 @@ function vueImmos() {
 }
 
 // ---- étape 6
+/** Budget 2027 : le message de l'étape 6, repris en clair là où il compte (biens amortis, liasse). */
+function encartBudget() {
+  const c = resultat.controles.find((x) => x.titre === 'Budget 2027' && x.niveau === 'verifier');
+  return c ? `<div class="encart jaune"><h3>${esc(c.titre)}</h3><p>${esc(c.detail)}</p></div>` : '';
+}
+
 /** Bouton d'un point à corriger : son étape, ou l'écran où il se corrige (Réglages, Récurrences). */
 function boutonControle(c) {
   const ou = c.aller || c.etape;
@@ -401,10 +409,11 @@ function blocDeblocage(produit = 'declaration') {
     : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
   const suite = !acces.reference
     ? (acces.raison ? '' : '<p>Le code est lié à votre SIRET : indiquez-le d\'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l\'étape 1</button></p>')
+    : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>`
     : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>'
       : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
-      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, 'quittances') && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ''}</p>`;
+      <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, 'quittances') && enVente(VENTE, 'quittances', d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ''}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte}</p>
     ${suite}
@@ -460,6 +469,7 @@ function vueLiasse() {
   const val = (x) => (masque ? '•••' : typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
   return entete('Liasse à recopier', "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
   ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>' : ''}
+  ${encartBudget()}
   ${changees.length ? `<div class="etat a_revoir" role="status"><span>${pl(changees.length, 'case a changé', 'cases ont changé')} depuis que vous ${changees.length > 1 ? 'les avez recopiées' : "l'avez recopiée"} (${[...new Set(changees.map((l) => l.form))].map(esc).join(', ')}) : corrigez sur impots.gouv.fr, puis recochez.</span></div>` : ''}
   <div class="tuiles">
     <div class="tuile"><p>Résultat comptable</p><strong>${euros(v.r310)}</strong></div>
@@ -647,6 +657,8 @@ function jamaisEnregistreIci() {
 function majConfidentialite() {
   const garde = copieNavigateur();
   $('#etat-copie').textContent = garde ? '' : 'Rien n\'est gardé dans ce navigateur : enregistrez votre fichier avant de fermer.';
+  $('#btn-confid-mode').hidden = estProtege();
+  if (estProtege()) { $('#confid-etat').textContent = 'Votre dossier a un mot de passe : ce navigateur n\'en garde aucune copie.'; return; }
   $('#confid-etat').textContent = garde ? 'Réglage actuel : ce navigateur garde une copie de travail.' : 'Réglage actuel : ce navigateur ne garde rien.';
   $('#btn-confid-mode').textContent = garde ? 'Ne rien garder dans ce navigateur' : 'Garder de nouveau une copie de travail';
 }
@@ -732,9 +744,13 @@ function rendre() {
   }
 }
 
+const hashEcran = () => (vue ? '#vue-' + vue : '#etape-' + etape);
+if (!location.hash) history.replaceState({ ecran: true }, '', hashEcran());   // le premier écran a aussi son adresse : on peut y revenir
 function allerA(n) {
-  if (typeof n === 'string' && !/^\d$/.test(n)) { vue = n; history.replaceState(null, '', '#vue-' + n); }
-  else { vue = null; etape = borneEtape(n); history.replaceState(null, '', '#etape-' + etape); }
+  if (typeof n === 'string' && !/^\d$/.test(n)) vue = n;
+  else { vue = null; etape = borneEtape(n); }
+  // Chaque écran entre dans l'historique : le bouton retour du navigateur (ou du téléphone) revient à l'écran d'avant.
+  if (location.hash !== hashEcran()) history.pushState({ ecran: true }, '', hashEcran());
   rendre();
   window.scrollTo({ top: 0 });
   $('#principal').focus({ preventScroll: true });
@@ -890,7 +906,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'ajout-immo' || b.dataset.ajoutImmo !== undefined) {
     const id = uid();
     const Ls = store.dossier.logements;
-    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: 5, cumulDebut: 0, sortie: '', prixSortie: null,
+    store.dossier.immos.push({ id, designation: '', poste: 'autres', miseEnService: '', valeur: null, duree: DUREE_MEUBLE, cumulDebut: 0, sortie: '', prixSortie: null,
       logement: Ls.length > 1 ? (Ls.some((x) => x.id === logementActif) ? logementActif : '') : Ls[0].id });
     changer();
     const zone = $('#dlg-reprise').open ? $('#dlg-reprise') : document;
@@ -925,10 +941,28 @@ $('#btn-enregistrer').addEventListener('click', () => {
   f.elements.nom.disabled = lie;
   f.elements.copie.checked = copieNavigateur();
   f.elements.date.checked = false;
+  $('#enreg-mdp-label').hidden = !chiffrementPossible();
+  f.elements.protege.checked = estProtege();
+  montrerMotDePasse(false);
   $('#dlg-enreg').showModal();
 });
+/** Partie « mot de passe » de la fenêtre : les deux cases pour en choisir un, ou l'état s'il y en a déjà un. */
+function montrerMotDePasse(changer) {
+  const f = $('#form-enreg'), oui = f.elements.protege.checked, saisir = oui && (changer || !estProtege());
+  $('#enreg-mdp').hidden = !oui;
+  $('#enreg-mdp-etat').hidden = saisir;
+  $('#enreg-mdp-champs').hidden = !saisir;
+  $('#enreg-mdp-erreur').textContent = '';
+  f.elements.mdp.value = ''; f.elements.mdp2.value = '';
+  // Avec un mot de passe, aucune copie en clair dans le navigateur : la case suit.
+  f.elements.copie.disabled = oui;
+  f.elements.copie.checked = !oui && (estProtege() || copieNavigateur());
+  if (saisir && changer) f.elements.mdp.focus();
+}
+$('#enreg-mdp-changer').addEventListener('click', () => montrerMotDePasse(true));
 $('#form-enreg').addEventListener('change', (e) => {
   const f = e.currentTarget;
+  if (e.target.name === 'protege') montrerMotDePasse(e.target.checked && !estProtege());
   if (e.target.name === 'lieu') f.elements.nom.disabled = f.elements.lieu.value === 'meme';
 });
 $('#form-enreg').addEventListener('submit', async (e) => {
@@ -936,7 +970,16 @@ $('#form-enreg').addEventListener('submit', async (e) => {
   const f = e.currentTarget;
   const lieu = f.elements.lieu.value || 'telechargements';
   const gardait = copieNavigateur();
-  choisirCopieNavigateur(f.elements.copie.checked);
+  const veut = f.elements.protege.checked, choisit = veut && !$('#enreg-mdp-champs').hidden;
+  if (choisit) {
+    const defaut = critiquer(f.elements.mdp.value, f.elements.mdp2.value);
+    $('#enreg-mdp-erreur').textContent = defaut;
+    if (defaut) { f.elements.mdp.focus(); return; }
+  }
+  if (choisit) await proteger(f.elements.mdp.value);
+  else if (!veut && estProtege()) await proteger(null);
+  f.elements.mdp.value = ''; f.elements.mdp2.value = '';
+  if (!estProtege()) choisirCopieNavigateur(f.elements.copie.checked);
   const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
   $('#dlg-enreg').close();
   if (await enregistrer({ lieu, nom })) {
@@ -950,6 +993,21 @@ $('#form-enreg').addEventListener('submit', async (e) => {
     rendre();
   }
 });
+
+// ---- Fenêtre « Ce dossier a un mot de passe » : ouverte par la lecture d'un fichier protégé (js/store.js).
+surMotDePasse((erreur) => new Promise((repondre) => {
+  const dlg = $('#dlg-mdp'), champ = $('#mdp-ouvrir');
+  let reponse = null;
+  const envoyer = (e) => { e.preventDefault(); if (!champ.value) return; reponse = champ.value; dlg.close(); };
+  $('#form-mdp').addEventListener('submit', envoyer);
+  dlg.addEventListener('close', () => { $('#form-mdp').removeEventListener('submit', envoyer); champ.value = ''; repondre(reponse); }, { once: true });
+  $('#mdp-erreur').textContent = erreur;
+  champ.value = '';
+  dlg.showModal();
+  champ.focus();
+}));
+
+for (const [champ, erreur] of [['#mdp-ouvrir', '#mdp-erreur'], ['#enreg-mdp-1', '#enreg-mdp-erreur'], ['#enreg-mdp-2', '#enreg-mdp-erreur']]) $(champ).addEventListener('input', () => { $(erreur).textContent = ''; });
 
 // ---- Fenêtre « Ma boîte à outils » : les outils en cartes.
 const OUTILS_BOITE = [
@@ -1024,7 +1082,7 @@ function tableBiensReprise() {
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
       <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur d'origine" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
-      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"></td>
+      <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"${im.poste === 'terrains' && !im.duree ? ' disabled placeholder="—"' : ''}></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 31/12/${n}" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
       <td><button type="button" class="bouton petit danger" data-suppr-immo="${esc(im.id)}" aria-label="Supprimer ${esc(im.designation || 'ce bien')}">✕</button></td></tr>`;
   }).join('');
@@ -1167,6 +1225,15 @@ $('#btn-nouveau').addEventListener('click', () => {
 });
 window.addEventListener('beforeunload', (e) => { if (store.modifie) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', () => {
+  // Retour alors qu'une fenêtre est ouverte : il ferme la fenêtre, l'écran ne bouge pas.
+  // (Une adresse tapée ou un lien n'a pas la marque « ecran » : on y va.)
+  const fenetre = history.state?.ecran && [...document.querySelectorAll('dialog[open]')].pop();
+  if (fenetre) {
+    if (fenetre.dispatchEvent(new Event('cancel', { cancelable: true }))) fenetre.close();
+    if (location.hash !== hashEcran()) history.pushState({ ecran: true }, '', hashEcran());
+    return;
+  }
+  if (!location.hash) { vue = 'accueil'; history.replaceState({ ecran: true }, '', hashEcran()); return rendre(); }
   const v = (location.hash.match(/vue-([a-z-]+)/) || [])[1];
   if (v && v !== vue && MODULES.some((m) => m.id === v)) return allerA(v);
   const n = etapeDuHash(location.hash); if (n && (vue || n !== etape)) allerA(n);

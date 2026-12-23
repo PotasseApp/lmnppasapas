@@ -5,6 +5,9 @@ return [
     // Adresse d'envoi : une boîte de votre domaine créée chez Infomaniak (ex. bonjour@lmnp-pas-a-pas.fr)
     'expediteur'      => 'bonjour@lmnp-pas-a-pas.fr',
     'expediteur_nom'  => 'LMNP pas à pas',
+    // Boîte qui envoie les mails : la même adresse, avec un mot de passe créé pour ce service.
+    // Chez Infomaniak : mail.infomaniak.com, port 465.
+    'smtp'            => ['hote' => 'mail.infomaniak.com', 'port' => 465, 'utilisateur' => 'bonjour@lmnp-pas-a-pas.fr', 'mot_de_passe' => 'A_REMPLACER'],
     // Adresse du site (sans « / » final) : sert aux liens des mails
     'site'            => 'https://lmnp-pas-a-pas.fr',
     // Dossier des données, EN DEHORS du dossier web public (ex. /home/clients/xxxx/donnees-lmnp)

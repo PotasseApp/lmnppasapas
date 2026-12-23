@@ -21,7 +21,7 @@ $trouve = false;
 avec_fichier('inscrits.json', function (array $inscrits) use ($id, &$trouve) {
     foreach ($inscrits as $k => $r) {
         if (($r['id'] ?? '') === $id) {
-            if (($r['lettre'] ?? '') === 'a_confirmer' || ($r['lettre'] ?? '') === 'oui') { $inscrits[$k]['lettre'] = 'oui'; $inscrits[$k]['lettre_confirmee'] = gmdate('c'); $trouve = true; }
+            if (($r['lettre'] ?? '') === 'a_confirmer' || ($r['lettre'] ?? '') === 'oui') { $inscrits[$k]['lettre'] = 'oui'; $inscrits[$k]['lettre_confirmee'] = gmdate('c'); unset($inscrits[$k]['lettre_demandee']); $trouve = true; }
             break;
         }
     }

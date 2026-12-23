@@ -36,6 +36,8 @@ test('Accueil : sept étapes, un seul formulaire, les liens utiles sans script',
   assert.equal([...html.matchAll(/class="a-palier /g)].length, 7);
   assert.equal([...html.matchAll(/<form [^>]*id="form-acces"/g)].length, 1);
   assert.equal([...html.matchAll(/<h1/g)].length, 1);
+  assert.equal([...html.matchAll(/data-acces/g)].length, 1, 'un seul bouton « Créer mon accès » : le flottant, dès l\'arrivée');
+  assert.match(html, /<a class="a-btn a-fort a-flottant"/);
   for (const m of html.matchAll(/<a [^>]*data-acces[^>]*>/g)) assert.match(m[0], /href="#form-acces"/);
   const css = lire('css/accueil.css').toString();
   assert.match(css, /prefers-reduced-motion: reduce/);
@@ -89,4 +91,12 @@ test('chemin : le texte d\'une étape paraît une marche avant, la phrase en gra
   assert.match(js, /toggle\('la', position >= PALIERS\[j\] - AVANCE\)/);
   assert.match(js, /toggle\('arrive', position >= PALIERS\[j\] - 0\.35\)/);
   assert.match(css, /\.a-halte\.la > :not\(\.a-clin\), \.a-anime \.a-halte\.arrive > \.a-clin \{ opacity: 1;/);
+});
+
+test('première page : l\'étape 1 prend la place du titre quand on descend ; sans script, le titre reste', () => {
+  const js = lire('js/chemin.js').toString(), css = lire('css/accueil.css').toString();
+  assert.match(js, /classList\.toggle\('parti', LARGE\.matches && scrollY > seuil\)/);
+  assert.match(css, /\.a-intro\.parti \{ opacity: 0; visibility: hidden;/);
+  assert.match(css, /html:not\(\.a-anime\) \.a-e1 \{ display: none; \}/);
+  assert.ok(!/\.a-(intro|flottant)[^{]*\{[^}]*animation:/.test(css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, '')), 'aucune entrée animée hors de « no-preference »');
 });
