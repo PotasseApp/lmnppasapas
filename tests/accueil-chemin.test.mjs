@@ -81,3 +81,12 @@ test('Accueil : le script accepte toutes les vraies scènes (aucune ne bascule s
     assert.ok(n >= Math.max(a + 1, a + g), `scène ${i + 1} : ${n} images pour ${Math.max(a + 1, a + g)} attendues`);
   });
 });
+
+test('chemin : le texte d\'une étape paraît une marche avant, la phrase en gras attend la scène', () => {
+  const js = fs.readFileSync(new URL('../js/chemin.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/accueil.css', import.meta.url), 'utf8');
+  const avance = Number(js.match(/const AVANCE = ([\d.]+);/)[1]);
+  assert.ok(avance >= 1 && avance < 1.5, 'une marche, pas deux');
+  assert.match(js, /toggle\('la', position >= PALIERS\[j\] - AVANCE\)/);
+  assert.match(js, /toggle\('arrive', position >= PALIERS\[j\] - 0\.35\)/);
+  assert.match(css, /\.a-halte\.la > :not\(\.a-clin\), \.a-anime \.a-halte\.arrive > \.a-clin \{ opacity: 1;/);
+});

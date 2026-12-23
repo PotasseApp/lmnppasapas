@@ -33,6 +33,7 @@ const PALIERS = MARCHES.map((m, i) => (m[2] ? i : -1)).filter((i) => i >= 0);
 // pour chaque dessin (scene-1.bin, scene-2.bin…) : images d'arrivée, images du clin d'œil, attente entre deux clins d'œil (ms)
 const SCENES = [[24, 0, Infinity], [28, 18, 1500], [28, 0, Infinity], [34, 14, 1800], [28, 22, 1500], [22, 18, 1700], [34, 24, 0]];
 const IMAGES_PAR_SECONDE = 14;
+const AVANCE = 1.05;   // le texte d'une étape paraît quand le pion se pose sur la marche d'avant (l'étape 1, au départ, est déjà là)
 const LARGEUR = 551, HAUTEUR = 632;
 const POIDS_MAX = 2 * 1024 * 1024, IMAGES_MAX = 100;
 
@@ -137,7 +138,10 @@ function demarrer(carte) {
     } else joie = 0;
     pion.style.transform = `translate(${px}px,${py - saut}px) translate(-50%,-79%)`;
     ombre.style.transform = `translate(${px + r.width * 0.007}px,${py}px) translate(-50%,-50%) scale(${1 - saut / r.width * 5})`;
-    haltes.forEach((h, j) => h.classList.toggle('la', position >= PALIERS[j] - 0.35));
+    haltes.forEach((h, j) => {
+      h.classList.toggle('la', position >= PALIERS[j] - AVANCE);        // le texte : une marche avant l'étape
+      h.classList.toggle('arrive', position >= PALIERS[j] - 0.35);   // la phrase en gras : avec la scène
+    });
     for (const s of scenes) {
       const q = s.toile.getBoundingClientRect();
       if (s.i === 0 || q.top < innerHeight * 1.6) charger(s);
