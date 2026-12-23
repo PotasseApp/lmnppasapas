@@ -701,7 +701,7 @@ function controler(dossier, v, lignes, immos, RG) {
     if (D.perdusFinAnnee > 0) add('verifier', 6, 'Déficits perdus à la fin de l\'année', `${fmt(D.perdusFinAnnee)} de déficits arrivent à leurs 10 ans et ne pourront plus servir l'an prochain.`);
   }
   const G = dossier.gestion || {};
-  if (G.bailType === 'Bail mobilité') add(G.chargesMode === 'Provision' || Number(G.depot) > 0 ? 'verifier' : 'ok', 1, 'Bail mobilité', 'Bail mobilité : charges obligatoirement au forfait et dépôt de garantie interdit. Vérifiez les réglages.', 'reglages');
+  if (G.bailType === 'Bail mobilité') add(G.chargesMode === 'Provision' || Number(G.depot) > 0 ? 'verifier' : 'ok', 1, 'Bail mobilité', 'Bail mobilité : charges obligatoirement au forfait et dépôt de garantie interdit. Vérifiez dans Locataire et bail.', 'reglages');
   if (dossier.source && dossier.source.annee) add('ok', 2, 'Reprise à jour', `Soldes repris du dossier ${dossier.source.annee}${dossier.source.date ? ' le ' + String(dossier.source.date).split('-').reverse().join('/') : ''}. Si ce dossier a été corrigé depuis : écran Année suivante, « Mettre à jour les soldes d'ouverture ».`);
   add(autres === null ? 'verifier' : 'ok', 1, "Revenus d'activité du foyer", autres === null ? "À indiquer avant de déclarer : l'appli vérifie ainsi que vous restez loueur non professionnel." : 'Renseignés.');
   return out;

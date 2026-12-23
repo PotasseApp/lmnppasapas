@@ -1,5 +1,10 @@
 /* Styles du module reglages : préfixer chaque règle par .m-reglages */
-.m-reglages { display: flex; flex-direction: column; gap: 22px; }
+.m-reglages > summary { cursor: pointer; list-style: none; }
+.m-reglages > summary::-webkit-details-marker { display: none; }
+.m-reglages > summary .note { margin-left: auto; }
+.m-reglages > summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 14px; border: solid var(--canard); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.m-reglages[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.m-reglages .champs + .champs { margin-top: 18px; }
 .m-reglages .champ select { width: 100%; min-height: 46px; border: 1px solid #9CC3C1; border-radius: 8px; padding: 8px 12px; background: #fff; }
 .m-reglages .champ.en-erreur input, .m-reglages .champ.en-erreur select { border-color: var(--alerte); box-shadow: 0 0 0 1px var(--alerte); }
 .m-reglages .champ .erreur { display: block; margin-top: 4px; color: var(--alerte); font-size: 14px; font-weight: 700; }
@@ -13,3 +18,5 @@
 .m-reglages .creer-recs .message { margin: 8px 0 0; font-size: 14px; font-weight: 700; }
 .m-reglages .creer-recs .message.ok { color: var(--ok); }
 .m-reglages .creer-recs .message.ko { color: var(--alerte); }
+#carte-bail .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px 20px; align-items: end; }
+#carte-bail .note + .champs { margin-top: 18px; }

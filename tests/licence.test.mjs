@@ -194,7 +194,9 @@ test('écran Quittances : sans l’option, aucun accès ; avec elle, tout s’ou
   const vue = (quittances) => { Q.reinitialiser(); return Q.rendre({ dossier: d, store: { destinataire: {} }, acces: { quittances }, blocDeblocage: (p) => `<!-- bloc ${p} -->` }); };
   const ferme = vue(false), ouvert = vue(true);
   assert.match(ferme, /bloc quittances/);
-  assert.doesNotMatch(ferme, /form-quittance|data-action=|EXEMPLE|Alex|650/, 'ni bouton, ni donnée');
+  // La carte « Locataire et bail » reste : elle sert aussi aux loyers, pas seulement aux quittances.
+  assert.match(ferme, /id="carte-bail"/);
+  assert.doesNotMatch(ferme.replace(/<details[^]*<\/details>/, ''), /form-quittance|data-action=|EXEMPLE|Alex|650/, 'ni bouton, ni donnée');
   assert.match(ferme, /1 quittance déjà validée reste dans votre dossier/);
   // Un bouton resté à l'écran, ou un formulaire envoyé par script, ne fait rien de plus que réafficher la page.
   const avant = JSON.stringify(d);

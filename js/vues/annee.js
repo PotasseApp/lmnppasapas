@@ -79,7 +79,7 @@ function carteCreation(ctx) {
           <tbody>${REPRISE.map((x) => `<tr><th scope="row">${esc(x.label)}</th><td class="num">${euros(s.reprise[x.cle])}</td></tr>`).join('')}</tbody></table>
           <ul class="liste">
             <li>Vos biens amortis : le cumul au 31 décembre devient le cumul au 1er janvier.</li>
-            <li>Votre bien, vos réglages de location et vos revenus du foyer.</li>
+            <li>Votre bien, votre locataire et votre bail et vos revenus du foyer.</li>
             <li>Vos récurrences (charges qui reviennent).</li>
           </ul></div>
         <div><h3>Ce qui repart à zéro</h3>

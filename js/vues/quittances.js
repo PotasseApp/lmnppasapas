@@ -1,6 +1,7 @@
 // Module « Quittances » : préparer, vérifier, valider, envoyer et ranger la quittance du mois.
 // Le bailleur valide chaque quittance ; rien n'est envoyé sans lui, et tout reste sur son ordinateur :
 // le PDF est fabriqué dans le navigateur, l'envoi passe par sa propre messagerie.
+import { carteBail } from './reglages.js';
 import { pl } from '../mots.js';
 import { entete, esc, euros, nombrePourSaisie, lireNombre, dateFr } from '../ui.js';
 import { manquants, verifier, valider, pdfQuittance, nomFichierQuittance, nomMois, periode, paiementPropose, phraseQuittance, alertesTexte, uneLigne, relecture, moisAvantLeBail, destinataire, loyersSansQuittance, messageQuittance } from '../quittances.js';
@@ -52,13 +53,13 @@ async function partager(d, q, ctx) {
 /** Ouvre la messagerie du bailleur, message prêt. Un lien « mailto: » ne peut pas porter de pièce jointe. */
 function ouvrirMessage(d, q, ctx) {
   const mail = destinataire(d, q).mail;
-  if (!MAIL.test(mail)) return ctx.toast('Ajoutez l’adresse mail du locataire dans les Réglages.');
+  if (!MAIL.test(mail)) return ctx.toast('Ajoutez l’adresse mail du locataire dans Locataire et bail.');
   // Destinataire : une adresse que le bailleur n'a pas tapée pendant cette visite vient d'un fichier ou de la
   // copie de travail. Elle lui est montrée, et il la valide, avant que sa messagerie s'ouvre vers elle.
   const dest = ctx.store.destinataire || {};
   if (dest.saisi !== mail && dest.confirme !== mail) {
     if (!confirm(`Le message va être préparé pour cette adresse :\n\n${mail}\n\nElle vient du dossier ouvert, pas d'une saisie faite pendant cette visite. Est-ce bien l'adresse de votre locataire ?`)) {
-      return ctx.toast('Message non préparé : corrigez l’adresse du locataire dans les Réglages.', { duree: 6000 });
+      return ctx.toast('Message non préparé : corrigez l’adresse du locataire dans Locataire et bail.', { duree: 6000 });
     }
     if (ctx.store.destinataire) ctx.store.destinataire.confirme = mail;
   }
@@ -158,7 +159,7 @@ export default {
       etat.saisie = null; etat.apercu = false; etat.envoi = ''; etat.message = null; etat.erreurs = [];
       const n = (d.quittances || []).length;
       return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis envoyez-la.")
-        + `<div class="m-quittances">${ctx.blocDeblocage('quittances')}${n ? `<div class="etat a_revoir" role="note"><span>${pl(n, 'quittance déjà validée reste', 'quittances déjà validées restent')} dans votre dossier. Vous y aurez de nouveau accès avec l'option.</span></div>` : ''}</div>`;
+        + `<div class="m-quittances">${ctx.blocDeblocage('quittances')}${n ? `<div class="etat a_revoir" role="note"><span>${pl(n, 'quittance déjà validée reste', 'quittances déjà validées restent')} dans votre dossier. Vous y aurez de nouveau accès avec l'option.</span></div>` : ''}${carteBail(ctx)}</div>`;
     }
     const manque = manquants(d);
     const s = etat.saisie || (etat.saisie = saisieParDefaut(d));
@@ -169,8 +170,8 @@ export default {
 
     return entete('Outils', 'Quittances', "Préparez la quittance du mois, vérifiez-la, puis validez.")
       + `<div class="m-quittances">
-      ${manque.length ? `<div class="etat a_revoir" role="status"><span>Il manque ${esc(manque.join(', '))} pour établir la quittance.</span> <button type="button" class="bouton petit" data-vue="reglages">Compléter les réglages</button></div>` : ''}
-      ${(d.logements || []).length > 1 ? `<div class="etat a_revoir" role="note"><span>Les quittances concernent le logement 1 (${esc(d.logements[0].adresse || 'adresse à compléter')}) et le locataire indiqué dans les Réglages. Pour les autres logements, les quittances ne sont pas encore prises en charge.</span></div>` : ''}
+      ${manque.length ? `<div class="etat a_revoir" role="status"><span>Il manque ${esc(manque.join(', '))} pour établir la quittance.</span> ${!d.bien.nom || !d.bien.domicile || !d.bien.adresse ? '<button type="button" class="bouton petit" data-etape="1">Compléter l\'étape 1</button>' : ''} ${d.gestion?.locNom ? '' : '<button type="button" class="bouton petit" data-vue="reglages">Compléter le locataire</button>'}</div>` : ''}
+      ${(d.logements || []).length > 1 ? `<div class="etat a_revoir" role="note"><span>Les quittances concernent le logement 1 (${esc(d.logements[0].adresse || 'adresse à compléter')}) et le locataire indiqué dans Locataire et bail. Pour les autres logements, les quittances ne sont pas encore prises en charge.</span></div>` : ''}
       ${etat.message ? `<div class="etat ${etat.message.ok ? 'pret' : 'a_revoir'}" role="status"><span>${esc(etat.message.texte)}</span></div>` : ''}
 
       ${aEnvoyer ? carteEnvoi(d, aEnvoyer) : ''}
@@ -201,13 +202,14 @@ export default {
           <button type="button" class="bouton petit q-danger" data-action="q-suppr" data-q="${esc(q.id)}" aria-label="Retirer la quittance de ${esc(nomMois(q.mois))}">Retirer</button></td></tr>`).join('')}
         </tbody></table>` : '<p class="note">Aucune quittance validée pour cette année.</p>'}
       </div></section>
+      ${carteBail(ctx)}
     </div>`;
   },
 
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi des quittances ?</h3><p>Le locataire peut en demander une chaque mois, gratuitement. Elle prouve qu'il a payé. Pour vous, c'est aussi le justificatif du loyer encaissé.</p></div>
     <div class="encart"><h3>Envoyer la quittance</h3><p>L'appli prépare le PDF et le message. Ils partent de votre propre messagerie, quand vous le décidez : rien ne passe par nous.</p></div>
-    <div class="encart"><h3>Où sont ces informations ?</h3><p>Votre nom, celui du locataire, les adresses et le loyer se saisissent dans les Réglages. Ils restent dans votre dossier, sur votre ordinateur : nous ne les recevons pas.</p></div>
+    <div class="encart"><h3>Où sont ces informations ?</h3><p>Votre nom et les adresses se saisissent à l'étape 1, le locataire et le loyer en bas de cette page. Ils restent dans votre dossier, sur votre ordinateur : nous ne les recevons pas.</p></div>
     <div class="encart"><h3>Paiement partiel</h3><p>Si le locataire n'a payé qu'une partie, la loi prévoit un simple reçu, pas une quittance. Saisissez alors le montant à l'étape 5.</p></div>`;
   },
 

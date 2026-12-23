@@ -385,7 +385,7 @@ test('Modifier() n\'écrit que dans les champs prévus, et jamais un objet', () 
   assert.equal(D.foyer.seuilLMP, undefined, 'aucun seuil dans le dossier : rien à modifier');
 });
 
-test('Le tableau des récurrences ne modifie que ses colonnes ; une action inconnue n\'en est pas une', async () => {
+test('Une récurrence ne se modifie que par sa fenêtre ; une action inconnue n\'en est pas une', async () => {
   const mod = (await import('../js/vues/recurrences.js')).default;
   const d = normaliser({ format: FORMAT, version: 1, annee: 2026, recurrences: [{ id: 'R1', libelle: 'Loyer', categorie: 'loyers', frequence: 'mensuelle', debut: '2026-01-05', montant: 650, jusqua: '2026-03-31' }] });
   const ctx = { dossier: d, changements: 0, changer() { this.changements++; }, toast() {} };
@@ -396,9 +396,8 @@ test('Le tableau des récurrences ne modifie que ses colonnes ; une action incon
   }
   assert.equal(ctx.changements, 0);
   assert.equal(typeof d.recurrences[0].toString, 'function');
-  mod.onChange(el('libelle', 'Loyer principal'), ctx);
-  assert.equal(d.recurrences[0].libelle, 'Loyer principal');
-  assert.equal(ctx.changements, 1);
+  assert.equal(mod.onChange(el('libelle', 'PIRATE'), ctx), true);
+  assert.equal(d.recurrences[0].libelle, 'Loyer');
   const app = lire('js/app.js');
   assert.match(app, /Object\.prototype\.hasOwnProperty\.call\(m\.actions, b\.dataset\.action\)/);
   assert.ok(!/`(journal|immos)#\$\{(l|im)\.id\}`/.test(app), 'identifiants échappés dans les attributs');

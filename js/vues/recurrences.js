@@ -1,20 +1,17 @@
 // Module « Récurrences » : ce qui revient chaque mois, chaque trimestre ou chaque année.
-// Tableau éditable (comme l'onglet du classeur), ajout contrôlé, puis génération des écritures avec aperçu.
+// Une carte par récurrence, une fenêtre pour l'ajouter ou la modifier (ouverte aussi depuis l'étape 5), puis la création des lignes.
 import { pl } from '../mots.js';
-import { entete, esc, dateFr, nombrePourSaisie, lireNombre } from '../ui.js';
-import { CATEGORIES } from '../categories.js';
+import { entete, esc, euros, dateFr, nombrePourSaisie, lireNombre } from '../ui.js';
+import { CATEGORIES, CAT } from '../categories.js';
+import { libelleLogement } from '../logements.js';
 import {
-  FREQUENCES, JUSTIFS, CATEGORIES_EXCLUES, generer, probleme, numeroter, controler, ajouterRecurrence, borner, estActive,
+  JUSTIFS, CATEGORIES_EXCLUES, generer, probleme, numeroter, controler, ajouterRecurrence, modifierRecurrence, borner, estActive,
   textesGeneration,
 } from '../recurrences.js';
 
 // État propre à l'écran (non enregistré dans le dossier)
-let limite = '';            // date limite choisie pour la génération
-let ajoutOuvert = false;
-let erreurAjout = '';
-let brouillon = {};         // valeurs du formulaire d'ajout, gardées si une erreur s'affiche
-// Seuls champs d'une récurrence que le tableau peut modifier : ni « id », ni « jusqua », ni une clé interne.
-const CHAMPS_MODIFIABLES = new Set(['active', 'libelle', 'categorie', 'frequence', 'debut', 'fin', 'variable', 'montant', 'justif', 'lien', 'dates', 'remarque']);
+let limite = '';            // date limite choisie pour la création des lignes
+let fen = null;             // fenêtre ouverte : { id ('' = ajout), b: valeurs, erreur, depart: valeurs à l'ouverture }
 
 const aujourdhui = () => {
   const n = new Date();
@@ -27,52 +24,127 @@ const optionsCategorie = (sel) => '<option value="">Choisir…</option>' + GROUP
 const majuscule = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const options = (liste, sel) => liste.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
-function ligne(r) {
-  const p = `recurrences#${esc(r.id)}`;
-  const pb = probleme(r) || '';   // calculé, jamais écrit dans le dossier
-  const actif = estActive(r);
-  const nom = r.libelle ? ` ${r.libelle}` : '';
-  return `<tr class="${actif ? '' : 'inactive'} ${pb ? 'a-corriger' : ''}">
-    <th scope="row" class="numero">${esc(r.id)}</th>
-    <td class="centre"><input type="checkbox" data-bind="${p}.active" ${actif ? 'checked' : ''} aria-label="Active : ${esc(r.id + nom)}"></td>
-    <td><input aria-label="Libellé ${esc(r.id)}" data-bind="${p}.libelle" value="${esc(r.libelle)}"></td>
-    <td><select aria-label="Catégorie ${esc(r.id)}" data-bind="${p}.categorie">${optionsCategorie(r.categorie)}</select></td>
-    <td><select aria-label="Fréquence ${esc(r.id)}" data-bind="${p}.frequence">${options(FREQUENCES, r.frequence)}</select></td>
-    <td><input type="date" aria-label="Première échéance ${esc(r.id)}" data-bind="${p}.debut" value="${esc(r.debut)}"></td>
-    <td><input type="date" aria-label="Fin ${esc(r.id)}" data-bind="${p}.fin" value="${esc(r.fin)}"></td>
-    <td><select aria-label="Montant fixe ou variable ${esc(r.id)}" data-bind="${p}.variable">${options([['fixe', 'Fixe'], ['variable', 'Variable']], r.variable ? 'variable' : 'fixe')}</select></td>
-    <td class="num"><input class="nombre" inputmode="decimal" aria-label="Montant en euros ${esc(r.id)}" data-nombre data-bind="${p}.montant" value="${esc(r.variable ? '' : nombrePourSaisie(r.montant))}" ${r.variable ? 'disabled placeholder="à la facture"' : ''}></td>
-    <td><select aria-label="Justificatif ${esc(r.id)}" data-bind="${p}.justif">${options(JUSTIFS, r.justif)}</select>
-      ${r.justif === 'periode' ? `<input aria-label="Document de la période ${esc(r.id)}" placeholder="nom du fichier" data-bind="${p}.lien" value="${esc(r.lien)}">` : ''}</td>
-    <td><input aria-label="Dates choisies ${esc(r.id)}" placeholder="${r.frequence === 'dates' ? '15/01, 15/07' : ''}" data-bind="${p}.dates" value="${esc(r.dates)}" ${r.frequence === 'dates' ? '' : 'disabled'}></td>
-    <td><input aria-label="Remarque ${esc(r.id)}" data-bind="${p}.remarque" value="${esc(r.remarque)}"></td>
-    <td class="controle-rec">${pb ? `<span class="ko">${esc(majuscule(pb))}</span>` : '<span class="ok">OK</span>'}</td>
-    <td class="memoire">${r.jusqua ? `<span>${esc(dateFr(r.jusqua) || r.jusqua)}</span>
-      <button type="button" class="bouton petit" data-action="recVider" data-id="${esc(r.id)}" aria-label="Vider la date « générée jusqu'au » de ${esc(r.id)}">Vider</button>` : '<span class="note">—</span>'}</td>
-    <td><button type="button" class="bouton petit danger" data-action="recSupprimer" data-id="${esc(r.id)}" aria-label="Supprimer la récurrence ${esc(r.id + nom)}">✕</button></td>
-  </tr>`;
+const FREQ = [['mensuelle', 'Tous les mois'], ['trimestrielle', 'Tous les trimestres'], ['semestrielle', 'Tous les six mois'], ['annuelle', 'Tous les ans'], ['dates', 'À des dates précises']];
+const PAR = { mensuelle: 'par mois', trimestrielle: 'par trimestre', semestrielle: 'tous les six mois', annuelle: 'par an', dates: 'à chaque date' };
+
+function carte(r, d) {
+  const pb = probleme(r), actif = estActive(r);
+  const quand = r.frequence === 'dates' ? `Le ${r.dates}` : r.debut ? `${FREQ.find(([v]) => v === r.frequence)?.[1] || ''} depuis le ${dateFr(r.debut)}` : '';
+  return `<button type="button" class="bien-carte${pb ? ' a-corriger' : ''}${actif ? '' : ' en-pause'}" id="rec-${esc(r.id)}" data-action="recOuvrir" data-id="${esc(r.id)}" aria-haspopup="dialog">
+    <span class="bien-nature">${esc(CAT[r.categorie]?.label || 'Catégorie à choisir')}</span><strong>${esc(r.libelle || 'Sans nom')}</strong>
+    <span class="bien-chiffres"><span><small>${esc(PAR[r.frequence] || '')}</small>${r.variable ? 'Montant variable' : typeof r.montant === 'number' ? euros(r.montant, 2) : 'À compléter'}</span></span>
+    ${quand ? `<span class="bien-note">${esc(quand)}${r.fin ? `, jusqu'au ${esc(dateFr(r.fin))}` : ''}</span>` : ''}
+    ${d.logements.length > 1 ? `<span class="bien-note">${esc(r.logement ? libelleLogement(d, r.logement) : 'Logement à choisir')}</span>` : ''}
+    <span class="bien-note">${r.jusqua ? `Lignes créées jusqu'au ${esc(dateFr(r.jusqua))}` : 'Aucune ligne créée'}</span>
+    ${actif ? '' : '<span class="bien-alerte">En pause</span>'}
+    ${pb ? `<span class="bien-alerte">${esc(majuscule(pb))}</span>` : ''}
+    <span class="bien-modifier" aria-hidden="true">Modifier</span></button>`;
 }
 
-function formulaireAjout(d) {
-  const b = brouillon;
-  const v = (k, def = '') => esc(b[k] ?? def);
-  return `<form id="form-rec-ajout" class="ajout" novalidate>
-    <div class="champs">
-      <div class="champ"><label for="ra-libelle">Libellé</label><input id="ra-libelle" name="libelle" value="${v('libelle')}" required><span class="aide">Exemple : Charges de copropriété.</span></div>
-      <div class="champ"><label for="ra-categorie">Catégorie</label><select id="ra-categorie" name="categorie">${optionsCategorie(b.categorie)}</select></div>
-      <div class="champ"><label for="ra-frequence">Fréquence</label><select id="ra-frequence" name="frequence">${options(FREQUENCES, b.frequence || 'mensuelle')}</select></div>
-      <div class="champ"><label for="ra-debut">Première échéance</label><input id="ra-debut" name="debut" type="date" value="${v('debut', `${d.annee}-01-01`)}"></div>
-      <div class="champ"><label for="ra-fin">Fin (facultatif)</label><input id="ra-fin" name="fin" type="date" value="${v('fin')}"><span class="aide">Vide : sans fin.</span></div>
-      <div class="champ"><label for="ra-variable">Montant</label><select id="ra-variable" name="variable">${options([['fixe', 'Fixe : toujours le même'], ['variable', 'Variable : à compléter à chaque facture']], b.variable ? 'variable' : 'fixe')}</select></div>
-      <div class="champ"><label for="ra-montant">Montant fixe (€)</label><input id="ra-montant" name="montant" inputmode="decimal" class="nombre" value="${v('montant')}"><span class="aide">Toujours positif. Laissé de côté si le montant est variable.</span></div>
-      <div class="champ"><label for="ra-justif">Justificatif</label><select id="ra-justif" name="justif">${options(JUSTIFS, b.justif || 'echeance')}</select></div>
-      <div class="champ"><label for="ra-lien">Document de la période</label><input id="ra-lien" name="lien" value="${v('lien')}" placeholder="nom du fichier"><span class="aide">Facultatif. Pour « Un pour la période » : le document (échéancier, contrat) recopié sur chaque ligne. Vous pourrez aussi le joindre plus tard dans Justificatifs.</span></div>
-      <div class="champ"><label for="ra-dates">Dates choisies</label><input id="ra-dates" name="dates" value="${v('dates')}" placeholder="15/01, 15/07"><span class="aide">Seulement pour la fréquence « Dates choisies » : jj/mm, séparées par des virgules.</span></div>
-      <div class="champ"><label for="ra-remarque">Remarque</label><input id="ra-remarque" name="remarque" value="${v('remarque')}"></div>
+// ---------------------------------------------------------------- fenêtre d'une récurrence
+const dialogue = () => document.getElementById('dlg-rec');
+const tete = (titre) => `<div class="dlg-tete"><h2 id="t-rec" tabindex="-1">${esc(titre)}</h2><button type="button" class="dlg-fermer" data-action="recFermer" aria-label="Fermer">✕</button></div>`;
+const case_ = (nom, label, corps, { aide = '', si = '' } = {}) => `<div class="champ"${si ? ` data-si="${si}"` : ''}><label for="ra-${nom}">${label}</label>${corps}${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
+
+function formulaire(d) {
+  const { b, id, erreur } = fen;
+  const v = (k) => esc(b[k] ?? '');
+  const r = id ? d.recurrences.find((x) => x.id === id) : null;
+  const plus = b.fin || b.remarque || b.justif !== 'echeance' || b.active === false;
+  return `${tete(id ? b.libelle || 'Votre récurrence' : 'Ajouter une récurrence')}
+  <form id="form-rec" novalidate>
+    <div class="champs champs-2">
+      ${case_('libelle', 'Nom', `<input id="ra-libelle" name="libelle" value="${v('libelle')}" maxlength="200" placeholder="Ex. charges de copropriété">`, { aide: 'Il sera écrit sur chaque ligne, suivi du mois.' })}
+      ${case_('categorie', 'Catégorie', `<select id="ra-categorie" name="categorie">${optionsCategorie(b.categorie)}</select>`)}
+      ${case_('variable', 'Le montant', `<select id="ra-variable" name="variable">${options([['fixe', 'Toujours le même'], ['variable', 'Change à chaque fois']], b.variable ? 'variable' : 'fixe')}</select>`, { aide: 'S\'il change, la ligne est créée sans montant. Vous le complétez à l\'étape 5 quand la facture arrive.' })}
+      ${case_('montant', 'Montant (€)', `<input id="ra-montant" name="montant" inputmode="decimal" class="nombre" maxlength="14" autocomplete="off" value="${v('montant')}">`, { si: 'fixe', aide: 'Toujours positif, pour une recette comme pour une dépense.' })}
+      ${case_('frequence', 'Fréquence', `<select id="ra-frequence" name="frequence">${options(FREQ, b.frequence)}</select>`)}
+      ${case_('debut', 'Première date', `<input id="ra-debut" name="debut" type="date" value="${v('debut')}">`, { aide: 'La date du premier paiement. Les suivants tombent le même jour. Un 31 devient le dernier jour des mois plus courts.' })}
+      ${case_('dates', 'Les dates', `<input id="ra-dates" name="dates" value="${v('dates')}" maxlength="300" placeholder="15/01, 15/07">`, { si: 'dates', aide: 'Jour et mois, séparés par des virgules. Elles reviennent chaque année.' })}
+      ${d.logements.length > 1 ? case_('logement', 'Logement', `<select id="ra-logement" name="logement"><option value="">Choisir…</option>${options(d.logements.map((l) => [l.id, libelleLogement(d, l.id)]), b.logement)}</select>`) : ''}
     </div>
-    ${erreurAjout ? `<p class="erreur" role="alert">${esc(erreurAjout)}</p>` : ''}
-    <div class="boutons"><button type="submit" class="bouton plein">Ajouter</button><button type="button" class="bouton" data-action="recFermerAjout">Annuler</button></div>
+    <details class="bien-sortie" ${plus ? 'open' : ''}><summary>Plus d'options</summary><div class="champs champs-2">
+      ${case_('fin', 'Dernière date (facultatif)', `<input id="ra-fin" name="fin" type="date" value="${v('fin')}">`, { aide: 'Vide : elle continue sans fin.' })}
+      ${case_('justif', 'Justificatif', `<select id="ra-justif" name="justif">${options(JUSTIFS, b.justif)}</select>`, { aide: '« Un par échéance » : une pièce à joindre à chaque ligne. « Un pour la période » : un seul document (contrat, échéancier) pour toutes les lignes. « Aucun » : les lignes sont marquées sans justificatif.' })}
+      ${case_('lien', 'Nom du document', `<input id="ra-lien" name="lien" value="${v('lien')}" maxlength="500" placeholder="facultatif">`, { si: 'periode', aide: 'Il est recopié sur chaque ligne. Vous pourrez aussi le joindre plus tard, dans Justificatifs.' })}
+      ${case_('remarque', 'Remarque', `<input id="ra-remarque" name="remarque" value="${v('remarque')}" maxlength="500">`)}
+      ${id ? case_('active', 'État', `<select id="ra-active" name="active">${options([['oui', 'Active'], ['non', 'En pause']], b.active === false ? 'non' : 'oui')}</select>`, { aide: 'En pause, elle ne crée plus de lignes. Les dates passées pendant la pause sont sautées.' }) : ''}
+    </div></details>
+    ${r && r.jusqua ? `<p class="bien-calcul">Lignes déjà créées jusqu'au ${esc(dateFr(r.jusqua))} : elles ne changeront pas. <button type="button" class="lien-bouton" data-action="recManquantes">Chercher les lignes manquantes</button></p>` : ''}
+    ${erreur ? `<p class="erreur" role="alert">${esc(erreur)}</p>` : ''}
+    <div class="dlg-actions">${id ? '<button type="button" class="bouton petit danger bien-suppr" data-action="recSupprimer">Supprimer</button>' : '<button type="button" class="bouton" data-action="recFermer">Annuler</button>'}<button type="submit" class="bouton citron">${id ? 'Enregistrer' : 'Ajouter'}</button></div>
   </form>`;
+}
+
+/** Après l'ajout : créer tout de suite les lignes déjà dues, ou plus tard. Rien n'est écrit sans un clic. */
+function proposition(d) {
+  const { g } = fen, L = g.nouvelles;
+  return `${tete(pl(g.total, 'ligne à créer', 'lignes à créer'))}
+    <p>${esc(fen.b.libelle)} : l'appli peut noter ${g.total > 1 ? 'ces lignes' : 'cette ligne'} dans Recettes et dépenses, jusqu'au ${esc(dateFr(g.jusqua))}.</p>
+    <ul class="apercu">${L.map((l) => `<li><span>${esc(dateFr(l.date))}</span><span>${l.montant === null ? 'montant à compléter' : euros(l.montant, 2)}</span></li>`).join('')}</ul>
+    ${g.jusqua < `${d.annee}-12-31` ? '<p class="note">Les suivantes se créent dans Ma boîte à outils, Récurrences.</p>' : ''}
+    <div class="dlg-actions"><button type="button" class="bouton" data-action="recFermer">Plus tard</button><button type="button" class="bouton citron" data-action="recCreer">${g.total > 1 ? `Créer les ${g.total} lignes` : 'Créer la ligne'}</button></div>`;
+}
+
+/** Montre seulement les cases utiles au choix fait : montant fixe, dates précises, document unique. */
+function accorder(form) {
+  const f = new FormData(form);
+  const oui = { fixe: f.get('variable') !== 'variable', dates: f.get('frequence') === 'dates', periode: f.get('justif') === 'periode' };
+  form.querySelectorAll('[data-si]').forEach((x) => { x.hidden = !oui[x.dataset.si]; });
+}
+const lire = (form) => {
+  const f = Object.fromEntries(new FormData(form).entries());
+  return { ...f, variable: f.variable === 'variable', active: f.active !== 'non' };
+};
+const change = () => {
+  const form = document.getElementById('form-rec');
+  return !!form && !!fen && JSON.stringify(lire(form)) !== fen.depart;
+};
+
+function dessiner(ctx, focus = '#ra-libelle') {
+  const dlg = dialogue();
+  if (!dlg.dataset.pret) {
+    dlg.dataset.pret = '1';
+    dlg.addEventListener('cancel', (e) => { if (!quitter()) e.preventDefault(); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg && quitter()) dlg.close(); });
+    dlg.addEventListener('close', () => {
+      const id = fen?.id;
+      fen = null;
+      (document.querySelector(`#principal [data-action="recOuvrir"][data-id="${CSS.escape(id || '')}"]`) || document.querySelector('#principal [data-action="recAjouter"]'))?.focus();
+    });
+  }
+  ctx.fenetre(dlg, fen.g ? proposition(ctx.dossier) : formulaire(ctx.dossier));
+  const form = document.getElementById('form-rec');
+  if (form) { accorder(form); fen.depart ??= JSON.stringify(lire(form)); }
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+  dlg.querySelector(focus)?.focus();
+}
+const quitter = () => !change() || confirm('Fermer sans enregistrer vos changements ?');
+
+function ouvrir(ctx, r) {
+  const d = ctx.dossier;
+  fen = {
+    id: r ? r.id : '', erreur: '',
+    b: r ? { ...r, montant: r.variable ? '' : nombrePourSaisie(r.montant), active: estActive(r), justif: r.justif || 'echeance', frequence: r.frequence || 'mensuelle' }
+      : { frequence: 'mensuelle', debut: `${d.annee}-01-01`, justif: 'echeance' },
+  };
+  dessiner(ctx, r ? '#t-rec' : '#ra-libelle');
+}
+
+/** Lignes dues d'une récurrence : la fenêtre les propose s'il y en a. Retourne leur nombre. */
+function proposer(ctx, r, depuisDebut = false) {
+  const jour = borner(ctx.dossier, aujourdhui());
+  const g = generer(ctx.dossier, depuisDebut && r.jusqua > jour ? r.jusqua : jour, { seule: r.id, depuisDebut });
+  if (g.total) { fen = { id: r.id, b: { libelle: r.libelle }, g, depuisDebut }; dessiner(ctx, '[data-action="recCreer"]'); }
+  return g.total;
+}
+
+/** Ce qui manque, en clair. */
+function manque(f, d) {
+  const m = [f.libelle.trim() ? '' : 'le nom', f.categorie ? '' : 'la catégorie', f.variable || f.montant.trim() ? '' : 'le montant', f.debut ? '' : 'la première date',
+    f.frequence !== 'dates' || f.dates.trim() ? '' : 'les dates', d.logements.length < 2 || f.logement ? '' : 'le logement'].filter(Boolean);
+  return m.length ? `Il manque ${m.length > 1 ? `${m.slice(0, -1).join(', ')} et ${m.at(-1)}` : m[0]}.` : '';
 }
 
 function blocGeneration(d) {
@@ -81,9 +153,9 @@ function blocGeneration(d) {
   const parRec = g.resume.map((x) => `<li><strong>${esc(x.id)}</strong> · ${esc(textesGeneration.ligne(x))}
       ${x.dates.length ? `<span class="dates">${x.dates.map((s) => esc(dateFr(s))).join(', ')}</span>` : ''}</li>`).join('');
   const ign = g.ignorees.map((x) => `<li>${esc(textesGeneration.ignoree(x))}</li>`).join('');
-  return `<section class="carte"><div class="carte-tete"><h2>Générer les écritures</h2></div><div class="carte-corps">
+  return `<section class="carte"><div class="carte-tete"><h2>Créer les lignes</h2></div><div class="carte-corps">
     <div class="champs limite">
-      <div class="champ"><label for="rec-limite">Créer les échéances jusqu'au</label>
+      <div class="champ"><label for="rec-limite">Jusqu'au</label>
         <input id="rec-limite" type="date" value="${esc(lim)}" min="${d.annee}-01-01" max="${d.annee}-12-31">
         <span class="aide">Aujourd'hui par défaut, dans l'année ${d.annee}.</span></div>
     </div>
@@ -104,8 +176,8 @@ export default {
   sous: "ce qui revient chaque mois",
   icone: '↻',
 
-  /** Changement de dossier : formulaire d'ajout et date limite ne suivent pas. */
-  reinitialiser() { limite = ''; ajoutOuvert = false; erreurAjout = ''; brouillon = {}; },
+  /** Changement de dossier : la fenêtre et la date limite ne suivent pas. */
+  reinitialiser() { limite = ''; fen = null; const dlg = dialogue(); if (dlg?.open) dlg.close(); },
 
   rendre(ctx) {
     const d = ctx.dossier;
@@ -116,14 +188,10 @@ export default {
     const nbKO = recs.filter((r) => probleme(r)).length;
     return entete('Outils', 'Récurrences', "Notez une fois ce qui revient à date fixe : loyer, charges, assurance, abonnements. L'appli crée ensuite les lignes du journal pour vous.")
       + `<div class="m-recurrences">
-      ${nbKO ? `<div class="etat a_revoir"><span>${pl(nbKO, 'récurrence', 'récurrences')} à corriger. Rien ne sera créé tant que la colonne Contrôle n'indique pas OK.</span></div>` : ''}
-      <section class="carte"><div class="carte-tete"><h2>Vos récurrences</h2>
-        ${ajoutOuvert ? '' : '<button type="button" class="bouton plein" data-action="recOuvrirAjout">+ Ajouter une récurrence</button>'}</div>
-        ${ajoutOuvert ? `<div class="carte-corps">${formulaireAjout(d)}</div>` : ''}
-        ${recs.length ? `<div class="defile"><table class="grille recs">
-          <thead><tr><th scope="col">N°</th><th scope="col">Active</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col">Fréquence</th><th scope="col">Première échéance</th><th scope="col">Fin</th><th scope="col">Fixe ou variable</th><th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col">Dates choisies</th><th scope="col">Remarque</th><th scope="col">Contrôle</th><th scope="col">Générée jusqu'au</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>
-          <tbody>${recs.map(ligne).join('')}</tbody></table></div>`
-        : (ajoutOuvert ? '' : '<p class="vide">Aucune récurrence. Ajoutez-en une, ou créez le loyer et les charges depuis les Réglages du bail.</p>')}
+      ${nbKO ? `<div class="etat a_revoir"><span>${pl(nbKO, 'récurrence', 'récurrences')} à corriger : rien ne sera créé pour ${nbKO > 1 ? 'elles' : 'elle'}. Ouvrez ${nbKO > 1 ? 'les cartes signalées' : 'la carte signalée'}.</span></div>` : ''}
+      <section class="carte"><div class="carte-tete"><h2>Vos récurrences</h2><button type="button" class="bouton plein" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button></div>
+        <div class="carte-corps">${recs.length ? `<div class="biens">${recs.map((r) => carte(r, d)).join('')}</div>`
+        : '<p class="vide">Aucune récurrence pour l\'instant. Pour le loyer et les charges, <button type="button" class="lien-bouton" data-vue="reglages">remplissez le bail</button> : elles se créent toutes seules.</p>'}</div>
       </section>
       ${recs.length ? blocGeneration(d) : ''}
     </div>`;
@@ -131,36 +199,38 @@ export default {
 
   aside() {
     return `<div class="m-recurrences aside-rec"><div class="pourquoi"><h3>Créer les lignes</h3><p>L'appli crée les lignes du journal jusqu'à la date choisie. Si vous recommencez, elle ne fait pas de doublon.</p></div>
-    <div class="encart"><h3>Les mots du tableau</h3>
-      <dl class="lexique">
-        <dt>Première échéance</dt><dd>La date du premier paiement. Les suivantes tombent le même jour, chaque mois, trimestre, semestre ou année. Un 31 devient le dernier jour des mois plus courts.</dd>
-        <dt>Dates choisies</dt><dd>Pour ce qui tombe à des dates irrégulières, par exemple 15/01, 15/07.</dd>
-        <dt>Fixe ou variable</dt><dd>Variable : la ligne est créée sans montant. Vous le complétez à l'étape 5 quand la facture arrive.</dd>
-        <dt>Justificatif</dt><dd>« Un par échéance » : une pièce à joindre à chaque ligne. « Un pour la période » : un seul document (échéancier, contrat) recopié sur chaque ligne. « Aucun » : la ligne est marquée sans justificatif.</dd>
-        <dt>Active</dt><dd>Décochez pour suspendre. Les échéances passées pendant la pause sont sautées pour de bon.</dd>
-        <dt>Générée jusqu'au</dt><dd>La date jusqu'où les lignes ont déjà été créées. Videz-la pour recréer les échéances manquantes, par exemple après avoir avancé la première échéance : celles déjà au journal ne sont pas recréées.</dd>
-      </dl></div>
-    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : modifiez la récurrence (fin, montant) avant de créer les lignes, ou corrigez la ligne à l'étape 5.</p></div></div>`;
+    <div class="encart"><h3>Un cas particulier ?</h3><p class="note">Loyer qui change en cours d'année, mois offert, bail qui s'arrête : ouvrez la carte et changez le montant ou la dernière date avant de créer les lignes, ou corrigez la ligne à l'étape 5.</p></div></div>`;
   },
 
   actions: {
-    recOuvrirAjout(b, ctx) { ajoutOuvert = true; erreurAjout = ''; brouillon = {}; ctx.rendre(); document.getElementById('ra-libelle')?.focus(); },
-    recFermerAjout(b, ctx) { ajoutOuvert = false; erreurAjout = ''; brouillon = {}; ctx.rendre(); },
-    recVider(b, ctx) {
+    recAjouter(b, ctx) { ouvrir(ctx, null); },
+    recOuvrir(b, ctx) {
       const r = ctx.dossier.recurrences.find((x) => x.id === b.dataset.id);
-      if (!r) return;
-      r.jusqua = '';
-      ctx.toast(`${r.id} : mémoire vidée. Les échéances déjà au journal ne seront pas recréées.`);
+      if (r) ouvrir(ctx, r);
+    },
+    recFermer() { if (quitter()) dialogue().close(); },
+    recManquantes(b, ctx) {
+      const r = ctx.dossier.recurrences.find((x) => x.id === fen?.id);
+      if (!r || !quitter()) return;
+      if (!proposer(ctx, r, true)) ctx.toast('Aucune ligne ne manque.');
+    },
+    recCreer(b, ctx) {
+      if (!fen?.g) return;
+      const g = generer(ctx.dossier, fen.g.jusqua, { ecrire: true, uid: ctx.uid, seule: fen.id, depuisDebut: fen.depuisDebut });
+      const vides = g.nouvelles.some((l) => l.montant === null);
       ctx.changer();
+      dialogue().close();
+      ctx.toast(`${pl(g.total, 'ligne créée', 'lignes créées')} dans Recettes et dépenses.${vides ? ' Montants à compléter.' : ''}`);
     },
     recSupprimer(b, ctx) {
       const d = ctx.dossier;
-      const r = d.recurrences.find((x) => x.id === b.dataset.id);
+      const r = d.recurrences.find((x) => x.id === fen?.id);
       if (!r) return;
-      if (!confirm(`Supprimer la récurrence ${r.id}${r.libelle ? ' « ' + r.libelle + ' »' : ''} ? Les lignes déjà créées restent dans le journal.`)) return;
+      if (!confirm(`Supprimer la récurrence${r.libelle ? ' « ' + r.libelle + ' »' : ''} ? Les lignes déjà créées restent dans le journal.`)) return;
       d.recurrences = d.recurrences.filter((x) => x !== r);
-      ctx.toast(`Récurrence ${r.id} supprimée.`);
       ctx.changer();
+      dialogue().close();
+      ctx.toast('Récurrence supprimée.');
     },
     recGenerer(b, ctx) {
       const g = generer(ctx.dossier, b.dataset.limite, { ecrire: true, uid: ctx.uid });
@@ -171,48 +241,41 @@ export default {
 
   onChange(el, ctx) {
     if (el.id === 'rec-limite') { limite = el.value; ctx.rendre(); return true; }
-    if (el.closest && el.closest('#form-rec-ajout')) return true;
-    const chemin = el.dataset && el.dataset.bind;
-    if (!chemin || !chemin.startsWith('recurrences#')) return false;
-    const [tete, champ] = chemin.split('.');
-    if (!CHAMPS_MODIFIABLES.has(champ)) return true;
-    const r = (ctx.dossier.recurrences || []).find((x) => x.id === tete.slice('recurrences#'.length));
-    if (!r) return true;
-    let v = el.value;
-    if (champ === 'active') v = el.checked;
-    else if (champ === 'variable') v = el.value === 'variable';
-    else if (champ === 'montant') {
-      v = lireNombre(v);
-      // Un texte illisible n'est jamais enregistré : il compterait 0 sans prévenir.
-      if (typeof v === 'string') { el.setAttribute('aria-invalid', 'true'); ctx.toast(`« ${v.slice(0, 30)} » n'est pas un montant : tapez des chiffres, par exemple 1 550,50.`); return true; }
-      el.removeAttribute('aria-invalid');
-    }
-    if (champ === 'debut' && r.jusqua && v && r.debut && v < r.debut && r.jusqua >= v) {
-      ctx.toast("Première échéance avancée : videz « Générée jusqu'au » pour créer les échéances plus anciennes.");
-    }
-    r[champ] = v;
-    ctx.changer();
+    // Une récurrence ne se modifie que par sa fenêtre, après contrôle : aucune case ne l'écrit directement.
+    if (String(el.dataset?.bind || '').startsWith('recurrences#')) return true;
+    const form = el.closest?.('#form-rec');
+    if (!form) return false;
+    accorder(form);
     return true;
   },
 
   onSubmit(form, ctx) {
-    if (form.id !== 'form-rec-ajout') return false;
-    const f = Object.fromEntries(new FormData(form).entries());
-    brouillon = { ...f, variable: f.variable === 'variable' };
-    const res = ajouterRecurrence(ctx.dossier, {
-      libelle: f.libelle, categorie: f.categorie, frequence: f.frequence, debut: f.debut, fin: f.fin,
-      variable: f.variable === 'variable', montant: f.montant, justif: f.justif, lien: f.lien,
-      dates: f.dates, remarque: f.remarque, active: true,
-    });
+    if (form.id !== 'form-rec' || !fen) return false;
+    const d = ctx.dossier, f = lire(form), id = fen.id;
+    const avant = id ? { ...d.recurrences.find((x) => x.id === id) } : null;
+    // Une case masquée ne compte pas : un reste de saisie ne doit ni bloquer, ni être enregistré.
+    if (f.variable) f.montant = '';
+    if (f.frequence !== 'dates') f.dates = '';
+    if (f.justif !== 'periode') f.lien = '';
+    const illisible = !f.variable && typeof lireNombre(f.montant) === 'string';
+    const m = illisible ? `« ${f.montant.slice(0, 30)} » n'est pas un montant : tapez des chiffres, par exemple 1 550,50.` : manque(f, d);
+    const res = m ? { ok: false, erreur: m } : id ? modifierRecurrence(d, id, f) : ajouterRecurrence(d, f);
     if (!res.ok) {
-      erreurAjout = res.erreur;
-      ctx.rendre();
-      document.querySelector('#form-rec-ajout [role="alert"]')?.scrollIntoView({ block: 'nearest' });
+      fen.b = { ...f }; fen.erreur = res.erreur;
+      dessiner(ctx, '#t-rec');
+      document.querySelector('#form-rec [role="alert"]')?.scrollIntoView({ block: 'nearest' });
       return true;
     }
-    ajoutOuvert = false; erreurAjout = ''; brouillon = {};
-    ctx.toast(`Récurrence ${res.rec.id} ajoutée. Générez ses écritures plus bas.`);
     ctx.changer();
+    // Première date avancée : les lignes plus anciennes manquent, l'appli les propose au lieu de les oublier en silence.
+    const plusTot = !!avant && !!avant.jusqua && res.rec.debut < avant.debut;
+    ctx.toast(id ? `Récurrence modifiée.${avant.jusqua ? ' Les lignes déjà créées ne changent pas.' : ''}` : 'Récurrence ajoutée.');
+    if (id && !plusTot) { dialogue().close(); return true; }
+    if (!proposer(ctx, res.rec, plusTot)) {
+      fen.id = res.rec.id;
+      dialogue().close();
+      if (!id) ctx.toast(`Récurrence ajoutée. Aucune ligne à créer pour l'instant : la première est prévue ${res.rec.frequence === 'dates' ? 'à la prochaine date' : `le ${dateFr(res.rec.debut)}`}.`);
+    }
     return true;
   },
 };

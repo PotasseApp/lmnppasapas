@@ -319,8 +319,8 @@ export function analyserReleve(lecture, dossier) {
     const dg = REGLES.find((x) => x.cat === 'depot_garantie' && (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (dg) return { categorie: dg.cat, note: '' };
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
-    if (o.montant > 0 && hc && chg && cts(o.montant) === cts(hc + chg)) return { categorie: 'loyers+charges', note: `Loyer ${eurosTxt(hc)} + charges ${eurosTxt(chg)} (réglages du bail) : deux lignes.` };
-    if (o.montant > 0 && hc && cts(o.montant) === cts(hc)) return { categorie: 'loyers', note: 'Montant du loyer des réglages du bail.' };
+    if (o.montant > 0 && hc && chg && cts(o.montant) === cts(hc + chg)) return { categorie: 'loyers+charges', note: `Loyer ${eurosTxt(hc)} + charges ${eurosTxt(chg)} (votre bail) : deux lignes.` };
+    if (o.montant > 0 && hc && cts(o.montant) === cts(hc)) return { categorie: 'loyers', note: 'Montant du loyer de votre bail.' };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (regle) return { categorie: regle.cat, note: regle.note || '' };
     return null;
@@ -460,7 +460,7 @@ export function lignesAEcrire(analyse, choix, dossier, logement) {
     const base = { date: o.date, libelle: (o.libelle || '').slice(0, 200), remarque: 'Importé du relevé bancaire', logement: lg };
     if (c === 'loyers+charges') {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
-      if (cts(hc + chg) !== cts(o.montant)) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} : loyer + charges ne font plus ${eurosTxt(o.montant)} (réglages du bail modifiés ?).`); continue; }
+      if (cts(hc + chg) !== cts(o.montant)) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} : loyer + charges ne font plus ${eurosTxt(o.montant)} (bail modifié ?).`); continue; }
       out.push({ ...base, categorie: 'loyers', montant: c2(hc) }, { ...base, categorie: 'charges_refact', montant: c2(chg) });
       continue;
     }

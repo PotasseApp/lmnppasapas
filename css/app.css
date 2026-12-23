@@ -282,6 +282,8 @@ table.grille { border-collapse: collapse; width: 100%; }
 .etapes { display: none !important; }
 body.vue-accueil .aside { display: none; }
 body.vue-accueil .principal { flex-basis: 100%; }
+body.vue-etape .principal, body.vue-etape .aside { flex-basis: 100%; max-width: none; }
+body.vue-etape .aside:empty { display: none; }
 .fil { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: #fff; border: 1px solid var(--brume); border-radius: 0; padding: 10px 14px; }
 .fil-retour { border: 0; background: var(--fond); color: var(--canard); font-weight: 700; border-radius: 8px; padding: 8px 14px; min-height: 44px; cursor: pointer; }
 .fil-retour:hover { background: var(--brume); }
@@ -378,15 +380,6 @@ h1 { position: relative; }
 @media (max-width: 760px) { .filtres-journal { grid-template-columns: 1fr 1fr; } .filtres-journal .champ:first-child { grid-column: 1 / -1; } }
 
 /* Vidéo de l'étape, au format vertical. */
-.video-etape { display: flex; flex-direction: column; gap: 10px; }
-.video-etape h3, .video-etape p { margin: 0; }
-.video-cadre { position: relative; display: grid; place-items: center; width: 100%; max-width: 320px; align-self: center; aspect-ratio: 9 / 16; padding: 0; border: 0; border-radius: var(--rayon); background: var(--canard-fonce); color: #fff; font: inherit; cursor: pointer; }
-.video-cadre:hover .video-lecture { transform: scale(1.06); }
-.video-cadre:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
-.video-lecture { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--citron); color: var(--canard); transition: transform .15s; }
-.video-duree { position: absolute; top: 10px; left: 10px; padding: 2px 10px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: 13px; font-weight: 700; }
-@media (max-width: 900px) { .video-cadre { max-width: 240px; } }
-@media (prefers-reduced-motion: reduce) { .video-lecture { transition: none; } }
 
 /* « Nouvelle ligne » › Loyer : un seul mois ou toute l'année. */
 .nl-quand { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 4px 0 0; }
@@ -411,7 +404,6 @@ h1 { position: relative; }
   .btn-boite .libelle-court { display: inline; }
 }
 /* Vidéo verticale : jamais plus haute que ~60 % de l'écran (portables peu hauts). */
-@media (min-width: 901px) { .video-cadre { width: auto; height: min(520px, 58vh); max-width: 100%; } }
 
 /* ---- Fenêtre de départ (4 cartes) */
 .dlg-depart { border: 0; border-radius: var(--rayon); padding: 24px; color: var(--encre); box-shadow: var(--ombre-fenetre); box-sizing: border-box; width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }

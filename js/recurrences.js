@@ -219,6 +219,9 @@ export function periodeEcheance(r, cle) {
   }
 }
 
+/** Même date, même catégorie, même libellé : la même ligne, sauf si elle est au nom d'un autre logement. */
+const memeLigne = (logements, l) => !!logements && (!l || logements.has('') || logements.has(l));
+
 /** Date limite ramenée dans l'exercice (pour la case de l'écran). */
 export function borner(dossier, jusqua) {
   const deb = `${dossier.annee}-01-01`, fin = `${dossier.annee}-12-31`;
@@ -228,9 +231,10 @@ export function borner(dossier, jusqua) {
 
 /**
  * Calcule (et, si ecrire, écrit) les lignes à générer jusqu'à la date « jusqua » (preparerGeneration_).
+ * seule : numéro de la seule récurrence à traiter. depuisDebut : reprend les échéances manquantes d'avant « jusqua ».
  * Retourne { jusqua, total, resume: [{ id, libelle, nouvelles, deja, dates }], ignorees: ['…'], nouvelles: [lignes] }.
  */
-export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}) {
+export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId, seule = '', depuisDebut = false } = {}) {
   const annee = dossier.annee;
   const mini = cleDe(annee, 0, 1), maxi = cleDe(annee, 11, 31);
   const borne = cleValide(jusqua) && jusqua < maxi ? jusqua : maxi;
@@ -242,16 +246,16 @@ export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}
   const deja = {}, connues = {}, refs = [];
   for (const l of journal) {
     if (l.ref) { deja[l.ref] = true; refs.push(l.ref); }
-    if (l.date) connues[`${l.date}|${l.categorie}|${l.libelle}`] = true;
+    if (l.date) (connues[`${l.date}|${l.categorie}|${l.libelle}`] ||= new Set()).add(l.logement || '');
   }
   // Une échéance par période et par récurrence : si le jour a changé (05 → 01) après une première génération, le mois
   // déjà généré n'est pas recréé (sinon 24 loyers au lieu de 12, sans alerte).
   const periodesFaites = (r) => new Set(refs.filter((x) => x.startsWith(`${r.id}|`)).map((x) => periodeEcheance(r, x.slice(r.id.length + 1))));
   const nouvelles = [], resume = [], ignorees = [], avancees = [];
   recs.forEach((r, index) => {
-    if (estVide(r)) return;
+    if (estVide(r) || (seule && r.id !== seule)) return;
     const pb = probleme(r);
-    const deja0 = r.jusqua || '';
+    const deja0 = depuisDebut ? '' : r.jusqua || '';
     const avance = !pb && (!deja0 || deja0 < borne) && r.debut <= borne;
     if (!estActive(r)) { if (avance) avancees.push(index); return; } // période désactivée : sautée pour de bon
     if (pb) { ignorees.push(`${r.libelle || 'Ligne ' + (index + 1)} : ${pb}`); return; }
@@ -267,11 +271,11 @@ export function generer(dossier, jusqua, { ecrire = false, uid = nouvelId } = {}
       const ref = `${r.id || 'R?'}|${cle}`;
       const lib = libelleEcheance(r, cle);
       const k = `${cle}|${r.categorie}|${lib}`;
-      if (deja[ref] || connues[k] || faites.has(periodeEcheance(r, cle))) { n0++; continue; }
+      if (deja[ref] || memeLigne(connues[k], r.logement) || faites.has(periodeEcheance(r, cle))) { n0++; continue; }
       faites.add(periodeEcheance(r, cle));
       const justificatif = r.justif === 'aucun' ? SANS_JUSTIF : (r.justif === 'periode' ? String(r.lien || '') : '');
-      nouvelles.push({ id: uid(), date: cle, libelle: lib, categorie: r.categorie, montant: r.variable ? null : r.montant, justificatif, remarque: '', ref });
-      connues[k] = true; // pas de doublon entre deux récurrences identiques
+      nouvelles.push({ id: uid(), date: cle, libelle: lib, categorie: r.categorie, montant: r.variable ? null : r.montant, justificatif, remarque: '', ...(r.logement ? { logement: r.logement } : {}), ref });
+      (connues[k] ||= new Set()).add(r.logement || ''); // pas de doublon entre deux récurrences identiques
       dates.push(cle);
       n++;
     }
@@ -342,11 +346,11 @@ export function recurrenceVide() {
 }
 
 /**
- * Ajoute une récurrence (fenêtre « Ajouter une récurrence »). Retourne { ok: true, rec } ou { ok: false, erreur }.
+ * Lit une récurrence saisie dans la fenêtre, sans toucher au dossier. Retourne { ok: true, rec } ou { ok: false, erreur }.
  * Contrôles : libellé, remarque et dates ne commencent pas par =, +, - ou @ ; montant contrôlé comme un montant ;
  * date de fin lisible ; dates choisies lisibles ; puis le contrôle de la récurrence.
  */
-export function ajouterRecurrence(dossier, d) {
+function lireRecurrence(d) {
   for (const [k, nom] of [['libelle', 'Libellé'], ['remarque', 'Remarque'], ['dates', 'Dates choisies']]) {
     if (DEBUT_INTERDIT.test(String(d[k] ?? '').trim())) return { ok: false, erreur: `${nom} : ne doit pas commencer par =, +, - ou @.` };
   }
@@ -365,19 +369,38 @@ export function ajouterRecurrence(dossier, d) {
     debut: String(d.debut ?? '').trim(), fin, variable, montant,
     justif: JUSTIFS.some(([v]) => v === d.justif) ? d.justif : 'echeance',
     lien: String(d.lien ?? '').trim(), dates: String(d.dates ?? '').trim(), remarque: String(d.remarque ?? '').trim(),
+    ...(d.logement ? { logement: String(d.logement) } : {}),
   };
   if (rec.frequence === 'dates' && rec.dates) {
     const essai = echeancesDetail({ frequence: 'dates', debut: ESSAI_MIN, dates: rec.dates }, ESSAI_MIN, ESSAI_MAX);
     if (essai.erreurs.length) return { ok: false, erreur: `Dates choisies : ${[...new Set(essai.erreurs)].join(', ')}.` };
   }
   const pb = probleme(rec) || (estVide(rec) ? 'ligne incomplète' : '');
-  if (pb) return { ok: false, erreur: `Récurrence non enregistrée : ${pb}.` };
+  return pb ? { ok: false, erreur: `Récurrence non enregistrée : ${pb}.` } : { ok: true, rec };
+}
+
+/** Ajoute une récurrence. Retourne { ok: true, rec } ou { ok: false, erreur }. */
+export function ajouterRecurrence(dossier, d) {
+  const lu = lireRecurrence(d);
+  if (!lu.ok) return lu;
+  const { rec } = lu;
   dossier.recurrences = dossier.recurrences || [];
   rec.id = 'R' + (dernierNumero(dossier) + 1);
   rec.active = true;
   rec.jusqua = '';
   dossier.recurrences.push(rec);
   return { ok: true, rec };
+}
+
+/** Modifie une récurrence : mêmes contrôles qu'à l'ajout ; son numéro et sa mémoire (jusqua) sont gardés, ses lignes ne changent pas. */
+export function modifierRecurrence(dossier, id, d) {
+  const r = (dossier.recurrences || []).find((x) => x.id === id);
+  if (!r) return { ok: false, erreur: 'Récurrence introuvable.' };
+  const lu = lireRecurrence(d);
+  if (!lu.ok) return lu;
+  if (!lu.rec.logement) delete r.logement;
+  Object.assign(r, lu.rec, { id: r.id, jusqua: r.jusqua || '', active: d.active !== false });
+  return { ok: true, rec: r };
 }
 
 /**
@@ -402,7 +425,7 @@ export function recurrencesDuBail(dossier) {
   for (const [libelle, categorie, montant] of [['Loyer', 'loyers', G.loyerHC], ['Charges', 'charges_refact', G.charges]]) {
     if (!(Number(montant) > 0)) continue;
     if (existantes.includes(categorie)) continue;
-    const r = ajouterRecurrence(dossier, { libelle, categorie, frequence: 'mensuelle', debut, fin: '', variable: false, montant: Number(montant), justif: 'aucun', dates: '', remarque: 'Créée depuis les réglages du bail' });
+    const r = ajouterRecurrence(dossier, { libelle, categorie, frequence: 'mensuelle', debut, fin: '', variable: false, montant: Number(montant), justif: 'aucun', dates: '', remarque: 'Créée depuis le bail' });
     if (r.ok) { crees.push(r.rec); faites.push(libelle); } else refus.push(r.erreur);
   }
   let raison = refus.join(' ');

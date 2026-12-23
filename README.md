@@ -26,9 +26,9 @@ Le moteur est dans `js/engine.js`. Les seuils et les numéros de cases de chaque
 
 - **Tableau de bord** : chiffres de l'année, état du dossier, prochaine étape, où en est la saisie, calendrier.
 - **Récurrences** : loyers, charges et factures qui reviennent ; création des lignes sans doublon.
-- **Réglages** : bailleur, bien, locataire, bail (création automatique des récurrences Loyer et Charges).
+- **Locataire et bail** (carte de l'écran Quittances) : locataire, loyer, charges (création automatique des récurrences Loyer et Charges).
 - **Justificatifs** : copie de chaque facture dans un dossier de votre ordinateur, rangée par année et catégorie.
-- **Formulaires PDF** : 2031, 2033-A à G et trois annexes, au format des formulaires, à imprimer ou garder en PDF.
+- **La liasse en PDF** (étape 7) : 2031, 2033-A à G et trois annexes, au format des formulaires, à imprimer ou garder en PDF.
 - **Année suivante** : nouveau dossier N+1 avec les soldes repris, et mise à jour des soldes d'ouverture.
 - **Catégories** : l'aide-mémoire du journal.
 

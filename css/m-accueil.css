@@ -155,3 +155,25 @@
 @media (max-width: 760px) { .fil-accueil .fil-ou-num { display: inline; } }
 /* Entre tablette et petit portable, le titre de la page juste dessous suffit. */
 @media (min-width: 761px) and (max-width: 1100px) { .fil-accueil .fil-ou { display: none; } }
+
+/* Barre des outils : une ou deux lignes sur ordinateur, une liste à ouvrir sur téléphone. */
+.fil-accueil .heros.fil-des-outils { align-items: flex-start; }
+.fil-outils { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.fil-outil { min-height: 44px; padding: 0 13px; box-sizing: border-box; border: 2px solid rgba(244, 211, 94, .55); border-radius: 8px; background: var(--canard); color: #fff; font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.fil-outil:hover { background: var(--canard-fonce); border-color: var(--citron); }
+.fil-outil.ici { background: var(--citron); border-color: var(--citron); color: var(--canard); }
+.fil-outil:focus-visible, .fil-outils-tel summary:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.fil-outils-tel { display: none; }
+@media (max-width: 760px) {
+  .fil-accueil .heros.fil-des-outils { position: relative; z-index: 5; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 14px; overflow: visible; }
+  .fil-outils { display: none; }
+  .fil-outils-tel { display: block; flex: 1 1 0; min-width: 0; }
+  .fil-outils-tel summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; box-sizing: border-box; border-radius: 8px; background: var(--citron); color: var(--canard); font-size: 15px; font-weight: 700; line-height: 1.15; cursor: pointer; list-style: none; }
+  .fil-outils-tel summary::-webkit-details-marker { display: none; }
+  .fil-outils-tel summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .fil-outils-tel[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+  .fil-outils-liste { position: absolute; left: 0; right: 0; top: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 14px; background: var(--canard); box-shadow: 0 10px 18px rgba(0, 0, 0, .25); }
+  .fil-outils-liste .fil-outil { white-space: normal; line-height: 1.15; padding: 6px 10px; }
+  .fil-outils-liste .fil-outil.ici { display: none; }
+}
+@media (max-width: 360px) { .fil-des-outils .fil-retour, .fil-outils-tel summary { padding: 0 9px; font-size: 14px; } }

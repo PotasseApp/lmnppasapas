@@ -1,4 +1,5 @@
 // Module « Accueil » : tableau de bord, reproduction de l'onglet Accueil du classeur de référence.
+import { salutation } from '../salutation.js';
 import { esc, euros } from '../ui.js';
 import { aUnEmprunt, etatDossier } from '../engine.js';
 import { caseFaite, estValidee, etapeFaite, manques } from '../etapes.js';
@@ -66,10 +67,6 @@ function detail(n, d, r, k) {
   }
 }
 
-export function salutation(heure = new Date().getHours()) {
-  return heure >= 5 && heure < 18 ? 'Bonjour' : 'Bonsoir';
-}
-
 export default {
   id: 'accueil',
   titre: "Tableau de bord",
@@ -85,7 +82,7 @@ export default {
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
     // Prénom saisi à l'étape 1 ; tant qu'il manque, on accueille sur la déclaration de l'année.
     const prenom = String(d.bien.prenom || '').trim().slice(0, 40);
-    // « Bonjour » en journée, « Bonsoir » à partir de 18 h ; sans prénom : « Bonjour, alors on commence ? ».
+    // « Bonjour », « Bonsoir » ou un mot de saison (js/salutation.js) ; sans prénom : « Bonjour, alors on commence ? ».
     const salut = salutation();
     // Accueil visible : « Bienvenue » puis la prochaine étape (cliquable).
     const suite = prochaine
@@ -133,8 +130,8 @@ export default {
       ${ETAPES.map(carte).join('')}
       <button type="button" class="carte-etape carte-pdf" data-vue="formulaires">
         <span class="carte-haut"><span class="num" aria-hidden="true">★</span><span class="puce ${etat === 'bloquant' || !d.journal.length ? 'alerte' : 'pdf'}">${etat === 'bloquant' || !d.journal.length ? 'Brouillon' : 'À imprimer'}</span></span>
-        <span class="carte-titre">Formulaires PDF</span>
-        <span class="carte-detail">La liasse au format officiel, à garder</span>
+        <span class="carte-titre">La liasse en PDF</span>
+        <span class="carte-detail">Au format officiel, à garder</span>
         <span class="carte-bas" aria-hidden="true">Ouvrir</span></button>
     </div>
 

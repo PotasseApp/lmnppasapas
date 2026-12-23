@@ -22,12 +22,9 @@ test('étapes : même ordre dans le menu, le tableau de bord, l\'accueil et le R
   assert.deepEqual(readme, menu);
 });
 
-test('étapes : chaque numéro ouvre son écran, et les vidéos portent le même nom sur le site et dans l\'appli', () => {
+test('étapes : chaque numéro ouvre son écran ; seules les vidéos prêtes sont montrées', () => {
   assert.match(app, /const VUES = \[null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse\];/);
-  const videos = [...app.match(/const VIDEOS = \{([\s\S]*?)\};/)[1].matchAll(/(\d): (?:'([^']+)'|"([^"]+)")/g)].map((m) => `Étape ${m[1]} : ${m[2] || m[3]}`);
-  const site = [...html.matchAll(/<strong>(Étape \d : [^<]+)<\/strong>/g)].map((m) => m[1]);
-  assert.equal(videos.length, 7);
-  assert.deepEqual(site, videos);
+  assert.ok(!/Bientôt/.test(html + app), 'plus de vidéo annoncée mais absente');
 });
 
 test('étapes : le menu utilise la règle « étape faite » du tableau de bord, pas une copie', () => {

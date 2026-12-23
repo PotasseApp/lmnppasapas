@@ -91,6 +91,7 @@ form.addEventListener('submit', async (e) => {
   const pas = () => { const li = piste.querySelector('li'); return li ? li.getBoundingClientRect().width + 20 : 200; };
   const majFleches = () => {
     const max = piste.scrollWidth - piste.clientWidth - 2;
+    dlg.querySelector('.s-fleches').hidden = max <= 0;   // tout tient à l'écran : rien à faire défiler
     fleches.forEach((b) => { b.disabled = b.dataset.carrousel === '-1' ? piste.scrollLeft <= 2 : piste.scrollLeft >= max; });
   };
   ouvrir.addEventListener('click', () => { dlg.showModal(); piste.scrollLeft = 0; majFleches(); piste.focus(); });

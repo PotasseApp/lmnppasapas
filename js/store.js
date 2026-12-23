@@ -212,7 +212,7 @@ export function normaliser(brut, avis = []) {
     frequence: choixDe(r.frequence, ['mensuelle', 'trimestrielle', 'semestrielle', 'annuelle', 'dates']),
     debut: date(r.debut), fin: date(r.fin), variable: bool(r.variable), montant: nb(r.montant),
     justif: choixDe(r.justif, ['echeance', 'periode', 'aucun'], 'echeance'), dates: txt(r.dates, 300),
-    lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua),
+    lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua), ...(logement(r.logement) ? { logement: r.logement } : {}),
   }));
   const vusQ = new Set(), moisVus = new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({

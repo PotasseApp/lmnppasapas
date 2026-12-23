@@ -102,6 +102,14 @@ function resume(ctx) {
     <button type="button" class="bouton plein" data-action="j-joindre" ${etat.enCours ? 'aria-disabled="true"' : ''}>${etat.enCours ? 'Copie en cours…' : 'Joindre le justificatif'}</button>`;
 }
 
+/** Étape 5 : choisir le dossier, ou redonner l'accord. Rien si c'est déjà fait, ou si le navigateur ne le permet pas (Firefox, téléphone). */
+export function boutonDossier() {
+  if (!apiDossierDisponible() || (etat.racine && etat.perm === 'granted')) return '';
+  return etat.racine
+    ? `<button type="button" class="bouton" data-action="j-autoriser">Autoriser le dossier des justificatifs</button>`
+    : '<button type="button" class="bouton" data-action="j-choisir-dossier">Choisir le dossier des justificatifs</button>';
+}
+
 function carteDossier() {
   if (!apiDossierDisponible()) {
     return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">

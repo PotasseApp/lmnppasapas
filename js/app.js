@@ -16,6 +16,9 @@ import { caseChangee, caseFaite, cleLiasse, estValidee, etapeFaite as regleEtape
 import { cibleControle } from './cibles.js';
 import { bienVide, cartesBiens, fenetreBien, questionsBiens, totalBiens } from './biens.js';
 import { FORMULAIRE_EXEMPLE } from './vues/formulaires.js';
+import { boutonDossier } from './vues/justificatifs.js';
+import { demanderBail } from './vues/reglages.js';
+import { salutation } from './salutation.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
@@ -46,7 +49,10 @@ const ETAPES = [
 
 let etape = etapeDuHash(location.hash) || 1;   // bornée de 1 à 7 : « #etape-8 » ne vide plus l'écran
 let vue = (location.hash.match(/vue-([a-z-]+)/) || [])[1] || (location.hash ? null : 'accueil');
-if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
+// « Locataire et bail » est une carte de l'écran Quittances ; ses liens gardent leur nom.
+const estEcran = (v) => v === 'reglages' || MODULES.some((m) => m.id === v && m.rendre);
+if (vue && !estEcran(vue)) vue = null;
+if (vue === 'reglages') { vue = 'quittances'; demanderBail(); }
 let ongletLiasse = '2033-B';
 let resultat = calculer(store.dossier);
 
@@ -109,6 +115,7 @@ function vueBien() {
   <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs champs-2">
     ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.', attrs: 'autocomplete="name"' })}
     ${champ('bien.prenom', 'Votre prénom', d.bien.prenom, { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
+    ${champ('gestion.mailGestion', 'Votre adresse mail (facultatif)', d.gestion?.mailGestion, { type: 'email', aide: 'Pour préremplir « Nous écrire ». Elle reste dans votre dossier.', attrs: 'autocomplete="email" maxlength="200"' })}
     ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
     ${champ('bien.domicile', 'Adresse de votre domicile', d.bien.domicile)}
     ${champ('bien.sie', "Service des impôts des entreprises (SIE)", d.bien.sie, { aide: "Indiqué dans votre espace professionnel." })}
@@ -236,14 +243,14 @@ function vueJournal() {
         : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
-  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
+  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
     <div class="tuile"><p>Seuil LMP (${euros(SEUILS.lmp)})</p><strong>${Math.round((v.recettes / SEUILS.lmp) * 100)} %</strong></div>
   </div>
-  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}</div>
+  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}${boutonDossier()}</div>
     ${toutes ? `<div class="carte-corps"><form class="champs filtres-journal" id="filtres-journal" role="search" aria-label="Filtrer le journal">
       <div class="champ"><label for="f-rech">Rechercher</label><input id="f-rech" type="search" maxlength="100" placeholder="Libellé, fournisseur…" value="${esc(filtres.texte)}"></div>
       <div class="champ"><label for="f-type">Type</label><select id="f-type">${[['', 'Tout'], ['recettes', 'Recettes'], ['depenses', 'Dépenses'], ['amortissable', 'Achats amortissables'], ['hors', 'Hors résultat']].map(([v, t]) => `<option value="${v}" ${filtres.type === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -320,10 +327,12 @@ function encartBudget() {
   return c ? `<div class="encart jaune"><h3>${esc(c.titre)}</h3><p>${esc(c.detail)}</p></div>` : '';
 }
 
-/** Bouton d'un point à corriger : la case en cause si on la connaît, sinon son étape ou son écran (Réglages, Récurrences). */
+/** Bouton d'un point à corriger : la case en cause si on la connaît, sinon son étape ou son écran (Récurrences…). */
 function boutonControle(c) {
   if (c.niveau === 'ok') return '<span></span>';
-  const t = cibleControle(c, store.dossier, resultat), ecran = t.vue && MODULES.find((m) => m.id === t.vue);
+  const t = cibleControle(c, store.dossier, resultat);
+  if (t.vue === 'reglages') return '<button type="button" class="bouton petit" data-vue="reglages">Ouvrir Locataire et bail</button>';
+  const ecran = t.vue && MODULES.find((m) => m.id === t.vue);
   if (ecran) return `<button type="button" class="bouton petit" data-vue="${ecran.id}">Ouvrir ${esc(ecran.titre)}</button>`;
   if (t.sel || t.ouvrir) return `<button type="button" class="bouton petit" data-voir="${resultat.controles.indexOf(c)}" aria-label="${esc(libelleVoir(t))} : ${esc(c.titre)}">${libelleVoir(t)}</button>`;
   return t.etape === 6 ? '<span></span>' : `<button type="button" class="bouton petit" data-etape="${t.etape}">Aller à l'étape ${t.etape}</button>`;
@@ -502,7 +511,7 @@ function vueLiasse() {
   <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2>${acces.ouvert ? '<button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button>' : '<span class="note">Après le paiement</span>'}</div>
     <p class="aide carte-corps">C'est votre comptabilité au format officiel. Gardez-le avec votre liasse : l'administration peut le demander en cas de contrôle. Il ne s'envoie pas avec la déclaration.</p>
     <div class="carte-corps fec-message" id="fec-message" role="status" hidden></div></section>
-  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">Vérifications</button>${acces.ouvert ? '<button type="button" class="bouton plein" id="imprimer">Imprimer ou garder en PDF</button>' : ''}</div>`;
+  <div class="navigation nav-bas"><button type="button" class="bouton" data-etape="6">Vérifications</button>${acces.ouvert ? '<button type="button" class="bouton plein" data-vue="formulaires">La liasse en PDF</button>' : ''}</div>`;
 }
 
 // FEC : produit seulement si le dossier est prêt ; sinon, la raison est dite. Messages écrits par textContent.
@@ -538,37 +547,47 @@ function telechargerFEC() {
 
 const VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
 
-// ---------------------------------------------------------------- vidéo de l'étape (colonne de droite)
-const VIDEOS = {
-  1: 'votre bien', 2: "reprendre l'an dernier", 3: "l'amortissement", 4: "l'emprunt",
-  5: 'saisir loyers et dépenses', 6: 'les vérifications', 7: 'recopier sur impots.gouv.fr',
-};
-export const blocVideo = (n) => `<div class="pourquoi video-etape"><button type="button" class="video-cadre" data-action-video="${n}" aria-label="Lire la vidéo : Étape ${n}, ${esc(VIDEOS[n])} (bientôt)"><span class="video-duree">Bientôt</span><span class="video-lecture" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></button><h3>Étape ${n} : ${esc(VIDEOS[n])}</h3></div>`;
-
+// ---------------------------------------------------------------- « À regarder ici » (sous l'étape)
 function rendreAside() {
   // Étape 5 : seulement les alertes, avec leur explication (les points « à vérifier » du journal se relisent à l'étape 6).
   const journal = etape === 5, biens = etape === 3;
   const verif = resultat.controles.filter((c) => c.etape === etape && (journal ? c.niveau === 'alerte' : c.niveau !== 'ok'));
-  $('#aside').innerHTML = blocVideo(etape)
-    + (verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || (biens && c.niveau === 'alerte') ? `${c.titre}. ${c.detail}` : c.titre)).join('<br>')}</p></div>` : '');
+  $('#aside').innerHTML = verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || (biens && c.niveau === 'alerte') ? `${c.titre}. ${c.detail}` : c.titre)).join('<br>')}</p></div>` : '';
 }
 
 // ---------------------------------------------------------------- fil d'étapes
+// Outils : les cartes de « Ma boîte à outils », et la barre en haut des écrans d'outils.
+const OUTILS_BOITE = [
+  ['quittances', 'Quittances', 'Locataire, bail, quittances'],
+  ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
+  ['justificatifs', 'Justificatifs', 'Factures et quittances'],
+  ['annee', 'Année suivante', 'Reprise des soldes'],
+  ['categories', 'Catégories', 'Aide-mémoire du journal'],
+];
+/** Sur un outil, la barre montre les outils : boutons sur ordinateur, liste à ouvrir sur téléphone. */
+function filOutils(mod) {
+  const boutons = OUTILS_BOITE.map(([id, t]) => `<button type="button" class="fil-outil${id === mod.id ? ' ici' : ''}" data-vue="${id}" ${id === mod.id ? 'aria-current="page"' : ''}>${esc(t)}</button>`).join('');
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-outils" aria-label="Outils"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
+    <div class="fil-outils" role="group" aria-label="Les outils">${boutons}</div>
+    <details class="fil-outils-tel"><summary><span class="sr-only">Changer d'outil. Vous êtes dans </span>${esc(mod.titre)}</summary><div class="fil-outils-liste">${boutons}</div></details></nav></div>`;
+}
 function filEtapes(mod) {
-  // Même bandeau sur toutes les pages : marche jaune = page en cours ; chiffre jaune = étape faite, blanc = à faire.
+  if (mod && OUTILS_BOITE.some(([id]) => id === mod.id)) return filOutils(mod);
+  const n = mod ? 7 : etape;   // « La liasse en PDF » fait partie de l'étape 7
+  // Même bandeau à chaque étape : marche jaune = page en cours ; chiffre jaune = étape faite, blanc = à faire.
   const marches = ETAPES.map((e) => {
     const faite = etapeFaite(e.n, resultat);
-    const ici = !mod && e.n === etape;
+    const ici = e.n === n;
     const etat = ici ? (faite ? ' (faite, vous êtes ici)' : ' (vous êtes ici)') : (faite ? ' (faite)' : '');
     return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
   }).join('');
-  const ou = mod ? esc(mod.titre) : `<span class="fil-ou-num">Étape ${etape} sur 7 · </span>${esc(ETAPES[etape - 1].titre)}`;
+  const ou = `<span class="fil-ou-num">Étape ${n} sur 7 · </span>${esc(ETAPES[n - 1].titre)}`;
   // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
-  const suite = mod ? '' : etape < 7
+  const suite = mod ? '<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l\'étape 7</button>' : etape < 7
     ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
-    : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>' : '';
+    : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : '';
   return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou${mod ? '' : ' fil-ou-tel'}">${ou}</span>${suite}</nav></div>`;
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou fil-ou-tel">${ou}</span>${suite}</nav></div>`;
 }
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
@@ -744,6 +763,7 @@ function rendre() {
   const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, radio: actif.type === 'radio' ? actif.value : null, id: actif.id, debut: actif.selectionStart, fin: actif.selectionEnd, valeur: enFrappe ? actif.value : null, defaut: enFrappe ? actif.defaultValue : null } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
+  document.body.classList.toggle('vue-etape', !vue);   // étape : toute la largeur, « À regarder ici » en dessous
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($('#principal'));
   // Titre de l'onglet : l'étape ou l'outil en cours (pratique avec plusieurs onglets, lu par les lecteurs d'écran).
@@ -781,6 +801,8 @@ const hashEcran = () => (vue ? '#vue-' + vue : '#etape-' + etape);
 if (!location.hash) history.replaceState({ ecran: true }, '', hashEcran());   // le premier écran a aussi son adresse : on peut y revenir
 function allerA(n) {
   surbrillance = [];
+  const bail = n === 'reglages';
+  if (bail) { demanderBail(); n = 'quittances'; }
   if (typeof n === 'string' && !/^\d$/.test(n)) vue = n;
   else { vue = null; etape = borneEtape(n); }
   // Chaque écran entre dans l'historique : le bouton retour du navigateur (ou du téléphone) revient à l'écran d'avant.
@@ -788,6 +810,7 @@ function allerA(n) {
   rendre();
   window.scrollTo({ top: 0 });
   $('#principal').focus({ preventScroll: true });
+  if (bail) { $('#carte-bail summary').focus({ preventScroll: true }); $('#carte-bail').scrollIntoView({ block: 'start' }); }
   proposerReprise();
 }
 
@@ -852,7 +875,7 @@ function surChangement(e) {
   }
   else if (chemin === 'optionSuperSimplifiee') v = v === 'true' ? true : (v === 'false' ? false : null);   // Retour à « non renseigné »
   else if (chemin === 'bien.siret') {
-    // Même contrôle qu'aux Réglages : 14 chiffres (espaces tolérés), ou vide.
+    // 14 chiffres (espaces tolérés), ou vide.
     const s = String(v).replace(/\s/g, '');
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
@@ -924,6 +947,7 @@ document.addEventListener('click', (e) => {
     if (L.length === 1) {
       for (const x of store.dossier.journal) if (!x.logement) x.logement = L[0].id;
       for (const x of store.dossier.immos) if (!x.logement) x.logement = L[0].id;
+      for (const x of store.dossier.recurrences || []) if (!x.logement) x.logement = L[0].id;
     }
     const id = uid();
     L.push({ id, adresse: '' });
@@ -938,7 +962,7 @@ document.addEventListener('click', (e) => {
     if (d.logements[0].id === id || !d.logements.some((x) => x.id === id)) return;
     const nb = d.journal.filter((x) => x.logement === id).length + d.immos.filter((x) => x.logement === id).length;
     if (nb && !confirm(`${pl(nb, 'ligne ou bien', 'lignes et biens')} de ce logement ${nb > 1 ? 'seront rattachés' : 'sera rattaché'} au logement 1. Continuer ?`)) return;
-    for (const x of [...d.journal, ...d.immos]) if (x.logement === id) x.logement = d.logements[0].id;
+    for (const x of [...d.journal, ...d.immos, ...(d.recurrences || [])]) if (x.logement === id) x.logement = d.logements[0].id;
     d.logements = d.logements.filter((x) => x.id !== id);
     logementActif = d.logements[0].id;
     changer();
@@ -955,8 +979,6 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.id === 'ouvrir-reprise' || b.id === 'changer-reprise') return $('#dlg-choix-reprise').showModal();
-  if (b.dataset.actionVideo) return toast('Les vidéos arrivent bientôt.');
-  if ((b.id === 'imprimer' || b.id === 'imprimer-haut') && acces.ouvert) return window.print();
   if (b.id === 'telecharger-fec') return telechargerFEC();
   if (b.dataset.copie !== undefined) {
     const t = String(Number(b.dataset.copie));
@@ -1088,19 +1110,10 @@ surMotDePasse((erreur) => new Promise((repondre) => {
 for (const [champ, erreur] of [['#mdp-ouvrir', '#mdp-erreur'], ['#enreg-mdp-1', '#enreg-mdp-erreur'], ['#enreg-mdp-2', '#enreg-mdp-erreur']]) $(champ).addEventListener('input', () => { $(erreur).textContent = ''; });
 
 // ---- Fenêtre « Ma boîte à outils » : les outils en cartes.
-const OUTILS_BOITE = [
-  ['quittances', 'Quittances', 'Préparer et envoyer'],
-  ['recurrences', 'Récurrences', 'Ce qui revient chaque mois'],
-  ['reglages', 'Réglages', 'Bailleur, locataire, bail'],
-  ['justificatifs', 'Justificatifs', 'Factures et quittances'],
-  ['formulaires', 'Formulaires PDF', 'La liasse au format officiel'],
-  ['annee', 'Année suivante', 'Reprise des soldes'],
-  ['categories', 'Catégories', 'Aide-mémoire du journal'],
-];
 $('#grille-boite').innerHTML = OUTILS_BOITE.map(([id, t, s2]) => `<button type="button" class="carte-outil" data-vue="${id}"><strong>${esc(t)}</strong><span>${esc(s2)}</span></button>`).join('');
 $('#btn-boite').addEventListener('click', () => $('#dlg-boite').showModal());
 $('#dlg-boite').addEventListener('click', (e) => { if (e.target.closest('[data-vue]')) $('#dlg-boite').close(); });
-for (const dlg of document.querySelectorAll('dialog.dlg-boite, dialog.dlg-enreg')) {
+for (const dlg of document.querySelectorAll('dialog.dlg-boite, dialog.dlg-enreg:not(#dlg-rec)')) {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond
 }
 document.addEventListener('click', (e) => {
@@ -1284,10 +1297,9 @@ function dossierDepart() {
 }
 function ouvrirDepart() {
   const p = identite?.prenom || store.dossier.bien.prenom;
-  $('#t-depart').textContent = p ? `${salutationDepart()} ${p}, par quoi commence-t-on ?` : 'Par quoi commence-t-on ?';
+  $('#t-depart').textContent = p ? `${salutation()} ${p}, par quoi commence-t-on ?` : 'Par quoi commence-t-on ?';
   $('#dlg-depart').showModal();
 }
-const salutationDepart = () => { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; };
 $('#dlg-depart').addEventListener('click', (e) => {
   const dlg = $('#dlg-depart');
   if (e.target === dlg) return dlg.close();
@@ -1342,7 +1354,7 @@ window.addEventListener('hashchange', () => {
   }
   if (!location.hash) { vue = 'accueil'; history.replaceState({ ecran: true }, '', hashEcran()); return rendre(); }
   const v = (location.hash.match(/vue-([a-z-]+)/) || [])[1];
-  if (v && v !== vue && MODULES.some((m) => m.id === v)) return allerA(v);
+  if (v && v !== vue && estEcran(v)) return allerA(v);
   const n = etapeDuHash(location.hash); if (n && (vue || n !== etape)) allerA(n);
 });
 
@@ -1356,6 +1368,7 @@ const ctx = {
   aller: (cible) => allerA(cible),
   rendre: () => rendre(),
   enregistrer,
+  fenetre: (dlg, html) => { redessiner(dlg, dlg, () => html); bullesAide(dlg); },
 };
 
 // Clic juste après une saisie : la saisie est enregistrée au « mousedown » (perte du focus) ; si l'écran était redessiné

@@ -402,3 +402,8 @@ html.cadre-inconnu body { display: none !important; }
 .s-choix label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1.5px solid #9CC3C1; border-radius: 8px; cursor: pointer; }
 .s-choix label:has(:checked) { border-color: var(--canard); background: #F2F6F6; }
 .s-choix input { width: 20px; height: 20px; margin: 0; accent-color: var(--canard); }
+
+/* Trois vidéos : centrées quand elles tiennent toutes à l'écran. */
+.s-dlg-videos .s-liste-videos li:first-child { margin-left: auto; }
+.s-dlg-videos .s-liste-videos li:last-child { margin-right: auto; }
+.s-dlg-videos .s-fleches[hidden] { display: none; }

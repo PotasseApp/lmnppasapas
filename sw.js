@@ -84,6 +84,7 @@ const FICHIERS = [
   './js/millesimes/2026.js',
   './js/justificatifs.js',
   './js/nouvelle-ligne.js',
+  './js/salutation.js',
   './js/recurrences.js',
   './js/securite.js',
   './js/store.js',

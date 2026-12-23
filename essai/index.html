@@ -95,7 +95,17 @@
   </form>
 </dialog>
 <dialog class="dlg dlg-enreg dlg-valider" id="dlg-valider" aria-labelledby="t-valider"></dialog>
+<details class="contact" id="contact">
+  <summary aria-label="Un souci ou un avis ? Nous écrire"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span>Un souci&nbsp;?</span></summary>
+  <div class="contact-boite">
+    <p><strong>L'appli vous bloque&nbsp;?</strong> Écrivez-moi, je réponds sous 48&nbsp;h.</p>
+    <a class="bouton citron" data-contact="probleme" href="../contact.html" target="_blank" rel="noopener">Signaler un problème</a>
+    <a class="bouton" data-contact="avis" href="../contact.html" target="_blank" rel="noopener">Donner mon avis</a>
+    <p class="note">Pas de conseil comptable ou fiscal&nbsp;: voyez la <a href="../faq.html" target="_blank" rel="noopener">FAQ</a>. Votre dossier n'est jamais joint.</p>
+  </div>
+</details>
 <dialog class="dlg dlg-enreg dlg-bien" id="dlg-bien" aria-labelledby="t-bien"></dialog>
+<dialog class="dlg dlg-enreg dlg-bien m-recurrences" id="dlg-rec" aria-labelledby="t-rec"></dialog>
 <dialog class="dlg dlg-enreg" id="dlg-confid" aria-labelledby="t-confid">
   <div class="dlg-tete"><h2 id="t-confid">Ce que ce navigateur garde</h2><button type="button" class="dlg-fermer" data-fermer="dlg-confid" aria-label="Fermer">✕</button></div>
   <p class="dlg-intro">Rien n'est envoyé sur Internet. Mais, pour que vous retrouviez votre travail en rouvrant l'appli, ce navigateur garde <strong>une copie de travail de votre dossier, non chiffrée</strong> : identité, SIRET, adresses, revenus, emprunt, locataire. Il retient aussi le dossier des justificatifs si vous l'avez choisi.</p>
@@ -148,26 +158,28 @@
   </div>
 </dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
-  <div class="dlg-tete"><h2 id="t-emprunt">Coller le tableau d'amortissement</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
+  <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
-    <ol class="emp-conseils">
-      <li>Ouvrez le tableau d'amortissement de votre banque (Excel, espace client ou PDF).</li>
-      <li>Sélectionnez le tableau, <strong>titres des colonnes compris</strong>, au moins de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span>. Prendre tout le tableau convient aussi.</li>
-      <li>Copiez (Ctrl+C), puis collez ici (Ctrl+V). Rien n'est envoyé sur Internet : la lecture se fait sur votre ordinateur.</li>
-    </ol>
-    <label class="emp-etiquette" for="emp-texte">Tableau collé</label>
-    <textarea id="emp-texte" rows="12" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Collez ici votre tableau d'amortissement"></textarea>
+    <p class="dlg-intro">C'est le « tableau d'amortissement », dans votre espace client ou joint à l'offre de prêt. L'appli le lit et vous montre ce qu'elle a compris avant de remplir quoi que ce soit.</p>
+    <label class="emp-depot" id="emp-depot" for="emp-fichier"><strong>Choisir le fichier</strong><span id="emp-depot-texte">PDF ou CSV. Vous pouvez aussi le glisser ici.</span><input type="file" id="emp-fichier" accept=".pdf,.csv,.txt,.tsv,application/pdf,text/csv,text/plain"></label>
+    <p class="nl-erreur" id="emp-erreur" role="alert"></p>
+    <p class="note emp-prive">Le fichier reste sur votre ordinateur, rien n'est envoyé.</p>
+    <details class="emp-coller" id="emp-coller"><summary>Pas de fichier ? Copier-coller le tableau</summary>
+      <p class="aide">Sélectionnez le tableau avec ses titres, de janvier <span data-emp-annee></span> à décembre <span data-emp-annee-suivante></span> au moins. Copiez (Ctrl+C), puis collez ici (Ctrl+V).</p>
+      <label class="sr-only" for="emp-texte">Texte du tableau</label>
+      <textarea id="emp-texte" rows="9" spellcheck="false" autocomplete="off" maxlength="100000" placeholder="Collez ici"></textarea>
+      <button type="button" class="bouton" id="emp-lire">Lire ce texte</button>
+    </details>
     <fieldset class="emp-mode" id="emp-mode" hidden>
       <legend>Des montants sont déjà saisis à l'étape 4</legend>
       <label><input type="radio" name="emp-mode" value="remplacer" checked> Remplacer les 12 mois par ce tableau</label>
       <label><input type="radio" name="emp-mode" value="ajouter"> Ajouter à ce qui est saisi (deuxième prêt)</label>
     </fieldset>
-    <p class="nl-erreur" id="emp-erreur" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-emprunt">Annuler</button><button type="button" class="bouton plein" id="emp-lire">Lire le tableau</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-emprunt">Annuler</button></div>
   </div>
   <div id="emp-recap" hidden>
     <div id="emp-contenu" aria-live="polite"></div>
-    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Revenir au texte collé</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="emp-retour">Retour</button><button type="button" class="bouton plein" id="emp-valider">Valider et remplir l'étape 4</button></div>
   </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">
@@ -238,7 +250,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.29.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.30.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

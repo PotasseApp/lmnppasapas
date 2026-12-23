@@ -67,20 +67,20 @@ export function relecture(d, { mois, loyer, charges, paiement }) {
   // Charges reçues mais absentes des Réglages : seul le loyer est comparé.
   const comparees = duC > 0 || C === 0;
   const trop = comparees ? L + C - duL - duC : L - duL;
-  if (!(duL > 0)) notes.push('Indiquez le loyer dans les Réglages : l\'appli pourra vérifier ce montant.');
+  if (!(duL > 0)) notes.push('Indiquez le loyer dans Locataire et bail : l\'appli pourra vérifier ce montant.');
   else {
-    if (L < duL - 0.005) alertes.push(`Le loyer reçu (${f(L)}) est inférieur au loyer indiqué dans les Réglages (${f(duL)}). ${partiel}`);
+    if (L < duL - 0.005) alertes.push(`Le loyer reçu (${f(L)}) est inférieur au loyer indiqué dans Locataire et bail (${f(duL)}). ${partiel}`);
     if (duC > 0 && C < duC - 0.005) alertes.push(L + C > duL + duC - 0.005
       ? `Le loyer reçu (${f(L)}) contient sans doute les charges (${f(duC)} prévues) : séparez les deux montants avec « Modifier ».`
-      : `Les charges reçues (${f(C)}) sont inférieures aux charges indiquées dans les Réglages (${f(duC)}). ${partiel}`);
-    if (!comparees) notes.push(`Les charges (${f(C)}) ne sont pas dans les Réglages : ajoutez-les pour que l'appli les vérifie.`);
-    if (trop > duL * 0.1) alertes.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui des Réglages (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
-    else if (trop > 0.005) notes.push(`Le montant reçu dépasse de ${f(trop)} celui des Réglages. Si le loyer ou les charges ont été révisés, mettez les Réglages à jour.`);
+      : `Les charges reçues (${f(C)}) sont inférieures aux charges indiquées dans Locataire et bail (${f(duC)}). ${partiel}`);
+    if (!comparees) notes.push(`Les charges (${f(C)}) ne sont pas dans Locataire et bail : ajoutez-les pour que l'appli les vérifie.`);
+    if (trop > duL * 0.1) alertes.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui du bail (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
+    else if (trop > 0.005) notes.push(`Le montant reçu dépasse de ${f(trop)} celui du bail. Si le loyer ou les charges ont été révisés, mettez à jour Locataire et bail.`);
   }
   // Une seule quittance par mois dans le dossier : la nouvelle remplace l'ancienne, et cela se dit avant.
   const autre = (d.quittances || []).find((x) => x.mois === mois);
   if (autre) alertes.push(`Une quittance de ${nomMois(mois)} existe déjà (${f((Number(autre.loyer) || 0) + (Number(autre.charges) || 0))}, payée le ${dateFr(autre.paiement)}). Si vous validez, la nouvelle la remplace dans votre dossier.`);
-  if (avantLeBail(d, mois)) alertes.push(`Le bail indiqué dans les Réglages commence le ${dateFr(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
+  if (avantLeBail(d, mois)) alertes.push(`Le bail commence le ${dateFr(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
   if (/^\d{4}-\d{2}-\d{2}$/.test(paiement || '') && paiement > aujourdhuiLocal()) alertes.push('La date de paiement est dans le futur : une quittance se délivre une fois l\'argent reçu.');
   const lignes = lignesDuMois(d, mois);
   if (['loyers', 'charges_refact'].some((c) => lignes.filter((l) => l.categorie === c).length > 1)) notes.push(`Lignes du journal pour ce mois : ${lignes.slice(0, 8).map((l) => `${uneLigne(l.libelle).slice(0, 60) || 'sans libellé'} (${f(l.montant)}, ${dateFr(l.date)})`).join(' ; ')}${lignes.length > 8 ? ' ; …' : ''}.`);

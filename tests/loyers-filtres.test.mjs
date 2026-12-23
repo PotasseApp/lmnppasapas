@@ -45,13 +45,14 @@ test('filtres : valeurs inattendues ignorées', () => {
   assert.equal(filtresActifs({ mois: '02' }), true);
 });
 
-test('salutation : bonjour le jour, bonsoir le soir', async () => {
-  const { salutation } = await import('../js/vues/accueil.js').catch(() => ({}));
-  if (!salutation) return; // module lié au navigateur : testé dans le navigateur
-  assert.equal(salutation(9), 'Bonjour');
-  assert.equal(salutation(17), 'Bonjour');
-  assert.equal(salutation(18), 'Bonsoir');
-  assert.equal(salutation(2), 'Bonsoir');
+test('salutation : bonjour le jour, bonsoir le soir, et un mot de saison quelques jours par an', async () => {
+  const { salutation, paques } = await import('../js/salutation.js');
+  const le = (a, m, j, h = 9) => salutation(new Date(a, m - 1, j, h));
+  assert.deepEqual([9, 17, 18, 2].map((h) => le(2026, 10, 5, h)), ['Bonjour', 'Bonjour', 'Bonsoir', 'Bonsoir']);
+  assert.deepEqual([2024, 2025, 2026, 2027, 2038].map(paques), [[3, 31], [4, 20], [4, 5], [3, 28], [4, 25]]);
+  assert.deepEqual([le(2027, 3, 28), le(2027, 3, 29), le(2027, 3, 30), le(2024, 4, 1)], ['Joyeuses Pâques', 'Joyeuses Pâques', 'Bonjour', 'Joyeuses Pâques']);
+  assert.deepEqual([[12, 19], [12, 23], [12, 24], [12, 26], [12, 31], [1, 1], [1, 15], [1, 16], [7, 14], [9, 1]].map(([m, j]) => le(2026, m, j)),
+    ['Bonjour', 'Bonnes fêtes', 'Joyeux Noël', 'Joyeux Noël', 'Bonnes fêtes', 'Bonne année', 'Bonne année', 'Bonjour', 'Bon 14 juillet', 'Bonne rentrée']);
 });
 
 test('loyer de décembre N-1 payé en janvier : le loyer de janvier est quand même créé (mois concerné)', () => {

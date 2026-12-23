@@ -52,7 +52,7 @@ function optionsCategorie(o) {
   const parType = (types) => CATEGORIES_RELEVE.filter((c) => types.includes(c.type)).map((c) => opt(c.id, c.label)).join('');
   const recette = o.montant > 0;
   return `${opt('', 'Choisir…')}${opt('ignorer', 'Ne pas importer (dépense personnelle, virement interne…)')}
-    ${recette && store.dossier.gestion?.loyerHC && store.dossier.gestion?.charges ? opt('loyers+charges', 'Loyer + charges (réglages du bail)') : ''}
+    ${recette && store.dossier.gestion?.loyerHC && store.dossier.gestion?.charges ? opt('loyers+charges', 'Loyer + charges (votre bail)') : ''}
     <optgroup label="${recette ? 'Recettes' : 'Recettes (remboursement)'}">${parType(['produit'])}</optgroup>
     <optgroup label="${recette ? 'Dépenses (avoir, remboursement)' : 'Dépenses'}">${parType(['charge', 'immobilisation'])}</optgroup>
     <optgroup label="Hors résultat">${parType(['hors_resultat'])}</optgroup>`;

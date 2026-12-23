@@ -102,7 +102,7 @@ function rendre(ctx) {
       <div class="champ"><label for="nl-jour">Jour du paiement</label><input id="nl-jour" type="number" min="1" max="28" value="${esc(etat.jour)}"></div>
       <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
     </div>
-    <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">réglez le bail</button>.</p>
+    <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">remplissez le bail</button>.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron" ${n ? '' : 'disabled'}>${n ? `Créer ${n === 12 ? 'les 12 mois' : `${n} mois`}` : 'Tous les mois sont déjà saisis'}</button></div>
   </form>`;

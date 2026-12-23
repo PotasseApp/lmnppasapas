@@ -1,4 +1,4 @@
-// Module « Formulaires PDF » : la liasse au format des formulaires officiels, imprimable en PDF.
+// Écran « La liasse en PDF » (étape 7) : la liasse au format des formulaires officiels, imprimable en PDF.
 // Reproduit les 8 onglets « PDF … » du classeur (mêmes lignes, même ordre, mêmes cases,
 // cases non servies grisées, zéro = case vide). Aucune valeur n'est recalculée ici : tout vient de
 // ctx.resultat (js/engine.js), comme l'onglet Liasse du classeur lit l'onglet Calculs.
@@ -448,7 +448,7 @@ function imprimer(ctx, seul) {
 
 export default {
   id: 'formulaires',
-  titre: "Formulaires PDF",
+  titre: "La liasse en PDF",
   sous: "la liasse au format officiel",
   icone: '▤',
   rendre(ctx) {
@@ -460,7 +460,7 @@ export default {
     const verrouille = ctx.acces ? !ctx.acces.ouvert : false;
     return `<div class="m-formulaires">
       <div class="ecran-seul">
-        ${entete('Outils', 'Formulaires PDF', "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
+        ${entete('Étape 7', 'La liasse en PDF', "La liasse présentée comme les formulaires officiels : 2031, 2033-A à G et trois annexes. Imprimez-la ou enregistrez-la en PDF pour garder une copie de contrôle et d'archive. La déclaration elle-même se fait en ligne, à l'étape 7.")}
         ${brouillon ? `<div class="etat bloquant" role="alert"><span>${(ctx.dossier.journal || []).length ? "Il reste des alertes à l'étape 6 : les formulaires sont marqués « BROUILLON » tant qu'elles ne sont pas corrigées." : "Le journal de l'étape 5 est vide : les formulaires restent marqués « BROUILLON » tant que les recettes et les dépenses ne sont pas saisies."}</span>
           ${(ctx.dossier.journal || []).length ? '<button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button>' : '<button type="button" class="bouton petit" data-etape="5">Aller à l\'étape 5</button>'}</div>` : ''}
         ${verrouille ? ctx.blocDeblocage() : `<div class="f-barre">

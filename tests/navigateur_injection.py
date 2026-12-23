@@ -84,6 +84,10 @@ with sync_playwright() as p:
         if pg.locator('#principal h1').count() < 1:
             problemes.append(f'{e} : écran vide')
         controler(pg, e)
+        if e == 'vue-recurrences':
+            pg.locator('[data-action=recOuvrir]').first.click()
+            controler(pg, 'fenêtre d\'une récurrence')
+            pg.keyboard.press('Escape')
 
     # États atteints par un geste : fenêtre « Nouvelle ligne », aperçu de quittance, fenêtres du bandeau.
     pg.goto(BASE + '/app.html#etape-5')
@@ -114,7 +118,7 @@ with sync_playwright() as p:
             problemes.append(f'adresse #{a} : écran vide')
         controler(pg, 'adresse #' + a)
 
-    n_ecrans = len(ECRANS) + 3 + len(ADRESSES_PIEGEES)
+    n_ecrans = len(ECRANS) + 4 + len(ADRESSES_PIEGEES)
     if alertes:
         problemes.append(f'boîte(s) de dialogue : {alertes[:3]}')
     if errs:
