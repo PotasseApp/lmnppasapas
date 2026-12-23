@@ -234,15 +234,18 @@ table.grille { border-collapse: collapse; width: 100%; }
 .logo .tld { color: var(--citron); font-weight: 500; margin-left: 1px; }
 .pied .droits { font-size: 13px; }
 
-/* Bulles d'aide « ? » : au survol, au clavier et au toucher */
-.champ-tete { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+/* Bulles d'aide « ? » : au survol, au clavier et au toucher. Même « ? » partout (titres et cases) : petit, discret, et qui ne
+   change pas quand on passe dessus. La bulle est posée par js/app.js (placerBulle), sa pointe vise le « ? ». */
+.champ-tete { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .champ-tete label, .champ-tete legend { margin: 0 !important; }
-.bulle-btn { width: 26px; height: 26px; min-width: 26px; border-radius: 50%; border: 1.5px solid var(--canard-clair); background: #fff; color: var(--canard); font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; line-height: 1; padding: 0; cursor: help; position: relative; }
-.bulle-btn::after { content: ''; position: absolute; inset: -9px; } /* cible tactile de 44 px */
-.bulle-btn:hover, .bulle-btn[aria-expanded="true"] { background: var(--canard); color: var(--citron); border-color: var(--canard); }
-.bulle { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 8px); width: min(320px, 80vw); background: var(--encre); color: #fff; border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.5; box-shadow: 0 10px 30px rgba(10, 66, 71, .25); }
-.bulle::before { content: ''; position: absolute; left: 18px; top: -6px; width: 12px; height: 12px; background: var(--encre); transform: rotate(45deg); }
-.bulle-btn:hover + .bulle, .bulle-btn:focus-visible + .bulle, .bulle-btn[aria-expanded="true"] + .bulle { display: block; }
+.bulle-btn, .titre-q { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 15px; height: 15px; padding: 0; border: 1px solid #9CC3C1; border-radius: 50%; background: none; color: var(--gris); font: 700 10px/1 'Outfit', system-ui, sans-serif; cursor: help; }
+.titre-q { margin-left: 8px; vertical-align: middle; }
+.bulle-btn::after, .titre-q::after { content: ''; position: absolute; inset: -9px; }   /* cible : 33 px au doigt comme à la souris */
+.bulle-btn:focus-visible, .titre-q:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.bulle, .titre-bulle { display: none; position: absolute; z-index: 30; width: max-content; max-width: min(300px, calc(100vw - 20px)); padding: 9px 12px; border-radius: 8px; background: var(--encre); color: #fff; font: 400 14px/1.45 'Outfit', system-ui, sans-serif; text-align: left; white-space: normal; box-shadow: 0 8px 24px rgba(10, 40, 44, .22); }
+.bulle::before, .titre-bulle::before { content: ''; position: absolute; left: var(--pointe, 20px); bottom: -5px; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); }
+.bulle.dessous::before, .titre-bulle.dessous::before { bottom: auto; top: -5px; }
+.bulle-btn:hover + .bulle, .bulle-btn:focus-visible + .bulle, .bulle-btn[aria-expanded="true"] + .bulle, .titre-q:hover .titre-bulle, .titre-q:focus-visible .titre-bulle, .titre-q[aria-expanded="true"] .titre-bulle { display: block; }
 .alerte-sauvegarde { color: var(--alerte); font-weight: 700; }
 
 /* Fenêtre « Nouvelle ligne » */
@@ -366,25 +369,6 @@ body.vue-accueil .principal { flex-basis: 100%; }
 /* ---- Titres, aides et bandeau d'étapes */
 /* Titre de page : la phrase d'introduction se lit dans le « ? ». */
 h1 { position: relative; }
-.titre-q { position: relative; top: -.9em; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.5em; height: 1.5em; margin-left: .3em; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .45em; font-weight: 700; line-height: 1; opacity: .45; cursor: help; vertical-align: baseline; transition: opacity .15s; }
-.titre-q::after { content: ""; position: absolute; inset: -12px; }
-.titre-q:hover, .titre-q:focus-visible, .titre-q[aria-expanded="true"] { opacity: 1; }
-.titre-q:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
-.titre-bulle { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; width: max-content; max-width: 320px; padding: 8px 12px; border-radius: 8px; background: var(--canard-fonce); color: #fff; font-family: 'Outfit', sans-serif; font-size: .9375rem; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; box-shadow: 0 2px 12px rgba(10, 40, 44, .14); }
-.titre-q:hover .titre-bulle, .titre-q:focus .titre-bulle, .titre-q[aria-expanded="true"] .titre-bulle { display: block; }
-@media (max-width: 640px) {
-  .titre-q { position: static; top: auto; vertical-align: .55em; font-size: .6em; }
-  .titre-q::after { display: none; }
-  .titre-bulle { left: 0; right: auto; max-width: calc(100vw - 48px); }
-}
-@media (prefers-reduced-motion: reduce) { .titre-q { transition: none; } }
-
-/* Tous les « ? » des champs sur le modèle du titre, à la taille de leur texte. */
-.bulle-btn, .bulle-btn:hover, .bulle-btn[aria-expanded="true"] { position: relative; top: -.45em; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.5em; height: 1.5em; min-width: 0; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: .7em; font-weight: 700; line-height: 1; opacity: .45; cursor: help; transition: opacity .15s; }
-.bulle-btn:hover, .bulle-btn:focus-visible, .bulle-btn[aria-expanded="true"] { opacity: 1; }
-.bulle-btn:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
-.champ-tete { align-items: center; }
-
 /* Titre avec un bouton à droite (étape 5 : « + Nouvelle ligne » en haut). */
 .titre-ligne { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .titre-ligne > div { flex: 1 1 320px; }
@@ -479,7 +463,6 @@ h1 { position: relative; }
 .bien-onglet[aria-pressed="true"] { background: #0F5C63; color: #fff; border-color: #F4D35E; }
 .bien-onglet:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
 .bien-ajout { border-style: solid; background: transparent; border-color: #9CC3C1; }
-.grille select.sous-champ { display: block; margin-top: 6px; width: 100%; font-size: .875rem; }
 .journal col.c-log { width: 160px; }
 /* Montant illisible : signalé, jamais enregistré */
 input[aria-invalid="true"] { border-color: var(--alerte) !important; box-shadow: 0 0 0 2px rgba(180, 35, 24, .18); }
@@ -525,8 +508,7 @@ html.cadre-inconnu body { display: none !important; }
 .sans-script { padding: 24px; }
 
 /* Cibles d'au moins 24 × 24 px (WCAG 2.2, critère 2.5.8) pour les petits boutons. */
-.bouton.petit, .bulle-btn, .titre-q, .lien-bandeau, .nl-fermer, .dlg-fermer, .btn-copie, input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
-.bulle-btn, .titre-q { display: inline-flex; align-items: center; justify-content: center; }
+.bouton.petit, .lien-bandeau, .nl-fermer, .dlg-fermer, .btn-copie, input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
 
 /* ---- Étape 4 : coller le tableau d'amortissement */
 .emp-astuce { margin: 0; padding-top: 0; }
@@ -618,9 +600,67 @@ table.journal td.justif .bouton { border-color: var(--brume); }
 .validation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 12px 16px; background: #fff; box-shadow: var(--ombre); }
 .validation.faite { box-shadow: inset 4px 0 0 var(--canard), var(--ombre); }
 .valider-liste { margin: 12px 0 0; padding: 0; list-style: none; }
-.valider-liste li { padding: 10px 0; border-top: 1px solid var(--brume); overflow-wrap: anywhere; }
+.valider-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--brume); overflow-wrap: anywhere; }
+.valider-liste .bouton { flex: none; }
 .valider-liste strong { display: block; }
 .dlg-valider h2:focus { outline: none; }
 .dlg-valider { overflow: auto; }   /* toute la fenêtre défile : les boutons viennent après le dernier point */
 @media (max-width: 600px) { .dlg-valider .dlg-actions { flex-direction: column-reverse; align-items: stretch; } }
-.deja { white-space: nowrap; display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; color: var(--gris); }
+
+/* « Voir la case » : la case à corriger ressort jusqu'à ce qu'elle soit remplie. */
+input.a-voir, select.a-voir, .grille input.a-voir, .grille select.a-voir, fieldset.a-voir { outline: 3px solid var(--citron); outline-offset: 2px; background: var(--verif-fond); }
+fieldset.a-voir { outline-offset: 8px; background: none; }
+.a-voir:not(input, select, fieldset) { outline: 3px solid var(--citron); outline-offset: 4px; }
+@media (max-width: 640px) {   /* le nom du poste reste à l'écran, à côté de ses montants */
+  .postes-bilan tbody th[scope="row"] { white-space: normal; }
+  .postes-bilan th, .postes-bilan td { padding: 8px 4px; }
+  .postes-bilan .nombre { width: 84px; min-width: 0; }
+}
+.bouton.plein.a-voir { background: var(--canard); }
+
+/* ---- Étape 3 : une carte par bien, et sa fenêtre */
+.biens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+.bien-carte { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 14px 16px; border: 1px solid var(--brume); background: #fff; box-shadow: var(--ombre); text-align: left; cursor: pointer; }
+.bien-carte:hover { border-color: var(--canard); }
+.bien-carte strong { font-size: 18px; line-height: 1.25; color: var(--canard); overflow-wrap: anywhere; }
+.bien-nature, .bien-note { font-size: 13px; color: var(--gris); }
+.bien-chiffres { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 0; border-top: 1px solid var(--brume); border-bottom: 1px solid var(--brume); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bien-chiffres small { display: block; font-size: 12px; font-weight: 400; color: var(--gris); }
+.bien-alerte { padding: 6px 8px; background: var(--verif-fond); color: var(--verif); font-size: 14px; }
+.bien-modifier { margin-top: auto; font-size: 14px; color: var(--canard); text-decoration: underline; }
+.biens-total { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 18px 0 0; padding: 12px 16px; background: #F7FBFB; }
+.biens-total:focus { outline: none; }
+.biens-total dt { font-size: 13px; color: var(--gris); }
+.biens-total dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dlg-bien { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.dlg-bien h2 { overflow-wrap: anywhere; }
+.bien-natures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 18px; padding: 0; border: 0; }
+.bien-natures label { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid #9CC3C1; border-radius: 8px; cursor: pointer; }
+.bien-natures label:has(:checked) { border-color: var(--canard); box-shadow: inset 0 0 0 1px var(--canard); background: #F7FBFB; }
+.bien-natures input { flex: none; margin: 0; accent-color: var(--canard); }
+.bien-natures strong { display: block; line-height: 1.25; }
+.bien-natures small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--gris); }
+.bien-deja { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+.bien-deja input { flex: none; margin: 0; accent-color: var(--canard); }
+.bien-deja + .note { margin: 4px 0 0 32px; }
+.bien-sortie { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--brume); }
+.bien-sortie summary { color: var(--canard); cursor: pointer; }
+.bien-sortie .champs { margin-top: 10px; }
+.bien-points { margin-top: 14px; padding: 10px 12px; background: var(--verif-fond); color: var(--verif); }
+.bien-points p, .bien-calcul { margin: 0; }
+.bien-calcul:not(:empty) { margin-top: 14px; padding: 10px 12px; background: #F7FBFB; }
+.dlg-bien .dlg-actions { justify-content: space-between; align-items: center; }
+@media (max-width: 560px) { .bien-natures { grid-template-columns: 1fr; } }
+
+/* Questions fréquentes : la question se lit seule, la réponse s'ouvre. */
+.questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 28px; padding: 4px 18px 12px; }
+.questions details { border-bottom: 1px solid var(--brume); }
+.questions summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; font-weight: 700; color: var(--canard); cursor: pointer; list-style: none; }
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: '+'; flex: none; font-size: 20px; line-height: 1; }
+.questions details[open] summary::after { content: '−'; }
+.questions details > div { padding-bottom: 14px; }
+.questions p { margin: 0; }
+.questions p + p, .questions ul + p, .questions ol + p { margin-top: 6px; }
+.questions ul, .questions ol { margin: 6px 0; padding-left: 20px; }
+@media (max-width: 760px) { .questions { grid-template-columns: 1fr; } }

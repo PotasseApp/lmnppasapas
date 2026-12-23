@@ -143,7 +143,7 @@ export function calculerImmos(dossier) {
     const rebutOk = sortDansEx && im.poste !== 'terrains' && prix === 0 && v - cumulFin < 0.005;
     if (rebutOk) statut = 'sorti';
     const problemes = [];
-    if (!v || !im.poste || !d) problemes.push('Ligne incomplète');
+    if (!v || !im.poste || !d) problemes.push('Fiche incomplète');
     else {
       if (statut === 'futur') problemes.push("Mise en service après la fin de l'exercice");
       if (im.poste === 'terrains' && f > 0) problemes.push("Un terrain ne s'amortit pas : mettez son cumul à 0");
@@ -588,7 +588,7 @@ function controler(dossier, v, lignes, immos, RG) {
   else add(immoKO.length ? 'alerte' : 'ok', 3, 'Biens amortis', immoKO.length ? `${pl(immoKO.length, 'bien', 'biens')} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || 'sans nom'} (${i.problemes[0]})`).join(' ; ')}.` : 'Tous les biens sont complets.');
   // Oublis fréquents : seulement des meubles, ou un logement saisi au prix total, terrain compris.
   if (immos.length && !immos.some((i) => i.poste === 'constructions')) add('verifier', 3, 'Logement absent des biens', "Vos biens ne comptent aucune construction : le logement n'est pas amorti. Normal seulement si vous n'en êtes pas propriétaire (sous-location).");
-  else if (immos.length && !immos.some((i) => i.poste === 'terrains')) add('verifier', 3, 'Part du terrain', "Aucun terrain parmi vos biens. Le terrain ne s'amortit pas, même pour un appartement : retirez sa part du prix du logement et saisissez-la sur une ligne « Terrain ».");
+  else if (immos.length && !immos.some((i) => i.poste === 'terrains')) add('verifier', 3, 'Part du terrain', "Aucun terrain parmi vos biens. Le terrain ne s'amortit pas, même pour un appartement : retirez sa part du prix du logement et ajoutez-la comme bien « Terrain ».");
   else {
     // Plusieurs logements : le terrain du premier ne doit pas cacher l'oubli du deuxième.
     const L = dossier.logements || [];
@@ -596,7 +596,7 @@ function controler(dossier, v, lignes, immos, RG) {
       const nom = l.adresse || `logement ${i + 1}`, siens = immos.filter((x) => x.logement === l.id);
       const loue = lignes.some((x) => x.dansExercice && x.categorie === 'loyers' && x.logement === l.id);
       if (loue && !siens.some((x) => x.poste === 'constructions')) add('verifier', 3, 'Logement absent des biens', `« ${nom} » a des loyers, mais aucune construction : il n'est pas amorti. Normal seulement si vous n'en êtes pas propriétaire (sous-location).`);
-      else if (siens.some((x) => x.poste === 'constructions') && !siens.some((x) => x.poste === 'terrains')) add('verifier', 3, 'Part du terrain', `« ${nom} » n'a pas de ligne « Terrain ». Le terrain ne s'amortit pas : retirez sa part du prix du logement.`);
+      else if (siens.some((x) => x.poste === 'constructions') && !siens.some((x) => x.poste === 'terrains')) add('verifier', 3, 'Part du terrain', `« ${nom} » n'a pas de bien « Terrain ». Le terrain ne s'amortit pas : retirez sa part du prix du logement.`);
     }
     const T = immos.filter((x) => x.poste === 'terrains').reduce((t, x) => t + (Number(x.valeur) || 0), 0), K = immos.filter((x) => x.poste === 'constructions').reduce((t, x) => t + (Number(x.valeur) || 0), 0);
     if (immos.length && T > 0 && K > 0 && T < 0.05 * (T + K)) add('verifier', 3, 'Part du terrain', `Le terrain représente ${(100 * T / (T + K)).toFixed(1).replace('.', ',')} % du prix : c'est très peu (souvent 10 à 20 %). L'amortissement du logement serait trop élevé.`);

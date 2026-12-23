@@ -25,6 +25,7 @@ try:
             assert 'Il manque encore' in t and 'SIRET' in t and 'adresse du logement' in t and pg.locator('[data-validation=oui]').count() == 0, t
             pg.click('[data-validation=non]'); assert '#etape-1' in pg.url
             suivant(); pg.click('[data-validation=passer]'); assert '#etape-2' in pg.url and faites() == 0, 'on peut passer, sans valider'
+            assert pg.locator('#dlg-choix-reprise[open]').count() == 1, "étape 2 jamais commencée : la question s'ouvre toute seule"; pg.keyboard.press('Escape')
             pg.go_back(); pg.wait_for_timeout(200)
             remplir('bien.siret', '12345678900011'); pg.locator('[data-bind$=".adresse"]').first.fill('1 rue de l\'Exemple'); pg.keyboard.press('Tab'); pg.check('[data-bind="bien.courteDuree"][value=non]')
             assert faites() == 0, 'tout est rempli, rien n\'est confirmé'
@@ -33,8 +34,8 @@ try:
             d = pg.evaluate("(()=>{const x=document.getElementById('dlg-valider');return [x.scrollWidth<=x.clientWidth,x.getBoundingClientRect().bottom<=innerHeight]})()"); assert all(d), d
             pg.click('[data-validation=non]'); assert '#etape-1' in pg.url and faites() == 0
             suivant(); pg.keyboard.press('Escape'); assert faites() == 0, 'fermer ne valide pas'
-            suivant(); pg.click('[data-validation=oui]'); assert '#etape-2' in pg.url and faites() == 1
-            pg.locator('.marche[data-etape="1"]').first.click(); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'
+            suivant(); pg.click('[data-validation=oui]'); assert '#etape-2' in pg.url and faites() == 1; pg.keyboard.press('Escape')
+            pg.locator('.marche[data-etape="1"]').first.click(); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'; pg.keyboard.press('Escape')
             pg.go_back(); pg.wait_for_timeout(200); photo(pg, f'{nom}-4-faite'); pg.click('[data-rouvrir]'); assert faites() == 0
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-accueil'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             assert 'à confirmer' in pg.locator('.carte-etape').first.inner_text(); photo(pg, f'{nom}-5-tableau')
