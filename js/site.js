@@ -105,14 +105,15 @@ form.addEventListener('submit', async (e) => {
   const ouvrir = document.getElementById('ouvrir-presentation');
   const video = document.getElementById('video-presentation');
   if (!dlg || !ouvrir || !video || typeof dlg.showModal !== 'function') return; // le lien ouvre alors la vidéo directement
+  const version = new URL(import.meta.url).search;   // « ?v=… » de ce script : une vidéo remplacée n'est jamais relue dans la mémoire du téléphone
   const vertical = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
   ouvrir.addEventListener('click', (e) => {
     e.preventDefault();
     const format = vertical.matches ? 'vertical' : 'large';
     if (video.dataset.format !== format) {
       video.dataset.format = format;
-      video.poster = `video/presentation-${format}.webp`;
-      video.src = `video/presentation-${format}.mp4`;
+      video.poster = `video/presentation-${format}.webp${version}`;
+      video.src = `video/presentation-${format}.mp4${version}`;
     }
     dlg.showModal();
     video.focus();
