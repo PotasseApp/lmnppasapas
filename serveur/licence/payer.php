@@ -53,7 +53,7 @@ if ($envoi) {
             }
         }
         // Déjà payée avec cette adresse : on renvoie le code au lieu de faire payer deux fois.
-        $deja = array_values(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && $meme($x)));
+        $deja = avec_id(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && $meme($x)));
         $payes = $deja ? array_merge(...array_map('produits_de', $deja)) : [];
         $restants = array_values(array_diff($produits, $payes));
         // Argent reçu mais montant inattendu : le vendeur vérifie, l'acheteur ne doit surtout pas repayer.

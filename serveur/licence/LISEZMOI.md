@@ -1,7 +1,8 @@
 # Service de licence (paiement et code de déblocage)
 
-Cinq pages PHP, sans base de données ni dépendance. Le service connaît une adresse mail, un paiement, une référence
-de déclaration et une année. Il ne reçoit **jamais** le SIRET, le nom, les montants ni le fichier `.lmnp`.
+Six pages PHP, sans base de données ni dépendance. Le service connaît une adresse mail, un paiement, une référence
+de déclaration et une année ; un nom et une adresse seulement si l'acheteur demande une facture. Il ne reçoit **jamais** le
+SIRET, les chiffres de la déclaration ni le fichier `.lmnp`.
 
 ## Le parcours
 1. À l'étape 7 ou dans l'écran Quittances, l'appli calcule une référence à partir du SIRET et de l'année, et ouvre
@@ -10,6 +11,7 @@ de déclaration et une année. Il ne reçoit **jamais** le SIRET, le nom, les mo
 3. Le prestataire prévient `notification.php`. Le service **relit le paiement chez le prestataire**, puis signe un code.
 4. Le code s'affiche sur `retour.php` et part par mail. L'acheteur le colle dans l'appli, qui le vérifie hors ligne.
 5. `perdu.php` renvoie le code à l'adresse du paiement, et à elle seule.
+6. Le lien de `retour.php` expire : 24 heures après le paiement, ou 30 jours tant que le mail du code n'est pas parti.
 
 Un code vaut pour un SIRET et une année, corrections comprises. Il porte la liste des produits achetés ; un dossier peut
 garder plusieurs codes (la déclaration, puis une option achetée plus tard).
@@ -29,6 +31,9 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 |---|---|
 | `payer.php`, `retour.php`, `notification.php`, `perdu.php` | les pages publiques |
 | `renoncer.php` | « Renoncer au contrat ici » : rétractation en ligne, avec accusé de réception daté |
+| `facture.php` | « Demander une facture », ouverte par le lien signé du mail de confirmation |
+| `facturation.php`, `factures.php` | numéros, PDF, avoirs ; liste pour la comptabilité et annulation d'une facture |
+| `prevenir.php`, `modeles/` | message à tous les acheteurs (erreur, règle qui change), et ses deux modèles |
 | `annuler.php` | après un remboursement : annule le code, renvoie un code pour ce qui reste payé |
 | `retractations.php` | enregistrement des rétractations, accusés, messages au vendeur, calcul du délai |
 | `courrier.php` | mails (texte, mise en page, pièce jointe) et envoi par une boîte du domaine |
@@ -81,8 +86,30 @@ la dernière copie. Prévoir aussi une sauvegarde hors de l'hébergement. Les co
 bout de 30 jours ; celles dont le montant ne correspond pas restent, à l'état `a_verifier`. Les ventes sont
 effacées 10 ans après la fin de leur année (à confirmer avec la coopérative), les alertes envoyées au bout d'un an.
 
+## Factures
+Deux façons, selon le réglage `facture` de `config.php`. **À décider avec la coopérative** : c'est elle qui vend, elle a donc
+peut-être déjà sa façon de numéroter.
+- `[]` : la demande (nom, adresse, achat) arrive par mail à l'adresse `alerte`. Le vendeur fait la facture et l'envoie. Un
+  remboursement rappelle qu'un avoir est à faire.
+- Rempli : le service numérote, fait le PDF et l'envoie. Un remboursement fait l'avoir et l'envoie tout seul.
+  `php factures.php --liste 2027 > factures-2027.csv` pour la comptabilité.
+
+Une facture faite ne se modifie pas. Nom mal écrit : `php factures.php --annuler NUMERO` fait un avoir, et l'acheteur en redemande
+une avec le même lien. `factures.json` ne repart jamais de zéro : abîmé ou disparu, le service s'arrête (copies dans `copies/`).
+En essai, les numéros commencent par `ESSAI-` et le PDF porte « sans valeur ».
+
+À vérifier avec la coopérative : le taux de TVA, les mentions du vendeur, et la facture électronique si l'acheteur est assujetti
+à la TVA.
+
+## Prévenir les acheteurs
+Pour une erreur de l'appli, un formulaire modifié ou une règle qui change la déclaration achetée. Pas pour la publicité : les
+acheteurs n'ont pas donné leur accord pour cela.
+1. Copier un modèle de `modeles/` et remplacer chaque passage entre crochets (l'outil refuse d'envoyer s'il en reste).
+2. `php prevenir.php message.txt --essai vous@exemple.fr --annee 2026` : relire le mail reçu.
+3. Lancer la commande affichée, avec le nombre d'acheteurs. Interrompue, elle reprend où elle s'était arrêtée.
+
 ## Pas encore fait
-Le vrai prestataire (à voir avec Let's Co-Up), les factures, les conditions de vente.
+Le vrai prestataire (à voir avec Let's Co-Up) et les champs à compléter des conditions de vente.
 
 ## Paiement reçu avec un montant inattendu
 
@@ -106,6 +133,7 @@ est désactivée par défaut et limitée. Un mail qui ne part pas est réessayé
 4. Recopier la ligne affichée dans `js/licence-cles.js` (`annules`), monter la version et publier : l'ancien code est refusé
    dès que l'acheteur rouvre l'appli avec une connexion.
 
-Données ajoutées : `retractations.json` (nom, adresse mail, référence donnée, produits, dates ; effacé après 5 ans) et
+Données ajoutées : `factures.json` et `factures/` (nom, adresse, achat ; effacés 10 ans après la fin de l'année),
+`messages.json` (messages envoyés, sans adresse lisible ; effacé après un an), `retractations.json` (nom, adresse mail, référence donnée, produits, dates ; effacé après 5 ans) et
 `conditions/` (versions acceptées). Les identifiants des codes annulés sont dans `commandes.json`, sans donnée personnelle
 dans la liste publiée.

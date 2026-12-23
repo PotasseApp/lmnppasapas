@@ -1,0 +1,21 @@
+Votre déclaration [ANNÉE] : une vérification à faire
+
+Bonjour,
+
+Nous avons trouvé une erreur dans LMNP pas à pas. Elle peut changer votre déclaration [ANNÉE].
+
+Vous êtes concerné si : [SITUATION PRÉCISE, EN UNE PHRASE].
+
+Ce qui change : [CASE ET FORMULAIRE CONCERNÉS].
+
+Ce que vous devez faire :
+
+- ouvrez l'appli avec une connexion Internet : elle se met à jour toute seule ;
+- ouvrez votre dossier et regardez l'étape 7 : les montants qui ont changé sont signalés ;
+- si vous avez déjà envoyé votre déclaration, corrigez-la sur impots.gouv.fr.
+
+[Ouvrir l'appli](https://lmnp-pas-a-pas.fr/app.html)
+
+Votre code reste valable et la correction est gratuite. Nous sommes désolés pour ce travail en plus.
+
+Une question ? Répondez à ce mail.

@@ -23,6 +23,14 @@ return [
     'cgv'             => '',
     // Vendeur affiché sur la page de paiement et dans le mail (nom, adresse, SIRET).
     'vendeur'         => '',
+    // Factures demandées par les acheteurs.
+    //   []  : le vendeur (ou la coopérative) les fait lui-même. La demande lui arrive par mail à l'adresse « alerte ».
+    //   Sinon le service les numérote et les envoie. À remplir AVEC l'accord de la coopérative, qui a peut-être déjà ses
+    //   propres numéros :
+    //   ['prefixe' => 'LMNP-', 'vendeur' => ['Nom', 'Forme et capital', 'Adresse', 'SIREN …, RCS …', 'TVA FR…'],
+    //    'tva' => 20, 'mention_tva' => '', 'mentions' => []]
+    //   Sans TVA : 'tva' => 0, 'mention_tva' => 'TVA non applicable, art. 293 B du CGI'.
+    'facture'         => [],
     // Médiateur de la consommation (nom, adresse, site). Obligatoire en production.
     'mediateur'       => '',
     // Boîte qui envoie les mails : une adresse du domaine, avec un mot de passe créé pour ce service.

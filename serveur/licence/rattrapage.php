@@ -31,6 +31,11 @@ foreach (commandes() as $id => $c) {
         alerter("rattrapage-$id-" . date('Y-m-d'), "Commande $id : " . $x->getMessage());
     }
 }
+// Factures et avoirs : ceux qui manquent après un remboursement, puis les mails qui n'étaient pas partis.
+foreach (factures() as $no => $f) try {
+    if ($f['type'] === 'facture') avoirs_dus((string)$f['commande']);
+    if (empty($f['mail_le'])) envoyer_facture((string)$no);
+} catch (Throwable $x) { $n['erreurs']++; alerter("facture-$no-" . date('Y-m-d'), "Facture $no : " . $x->getMessage()); }
 effacer_perimes();
 // Rétractations : accusés et messages au vendeur qui n'étaient pas partis. Une demande est effacée après 5 ans.
 avec_fichier('retractations.json', fn(array $l) => array_filter($l, fn($r) => strtotime($r['le']) > strtotime('-5 years')));

@@ -1,0 +1,17 @@
+Votre déclaration [ANNÉE] : une règle a changé
+
+Bonjour,
+
+[NOM DE LA LOI OU DU FORMULAIRE] change une règle pour les déclarations [ANNÉE].
+
+Vous êtes concerné si : [SITUATION PRÉCISE, EN UNE PHRASE].
+
+Ce qui change : [LA RÈGLE, EN UNE OU DEUX PHRASES].
+
+L'appli est à jour. Rouvrez votre dossier avec une connexion Internet, puis relisez l'étape 6.
+
+[Ouvrir l'appli](https://lmnp-pas-a-pas.fr/app.html)
+
+Le texte officiel : [ADRESSE OU RÉFÉRENCE].
+
+Une question ? Répondez à ce mail.

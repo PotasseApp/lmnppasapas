@@ -2,7 +2,8 @@
 // Outils communs du service de licence. Ce fichier n'est jamais appelé directement (voir .htaccess).
 //
 // Ce que le service connaît : une adresse mail, un paiement, une référence de déclaration et une année.
-// Ce qu'il ne reçoit jamais : le SIRET, le nom, les montants, le fichier .lmnp.
+// Un nom et une adresse seulement si l'acheteur demande une facture (facture.php).
+// Ce qu'il ne reçoit jamais : le SIRET, les chiffres de la déclaration, le fichier .lmnp.
 declare(strict_types=1);
 
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_code(404); exit; }
@@ -12,10 +13,16 @@ ini_set('display_errors', '0');
 date_default_timezone_set('Europe/Paris');
 require_once __DIR__ . '/courrier.php';
 require_once __DIR__ . '/retractations.php';
+require_once __DIR__ . '/facturation.php';
 
 const ALPHABET_REF = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ESSAI = 'essai';
 const PRODUCTION = 'production';
+// Fichiers qui ne repartent jamais de zéro : illisibles ou disparus, le service s'arrête. Une copie par jour.
+const PRECIEUX = ['commandes.json', 'factures.json'];
+// Lien affiché après le paiement : le code y reste 24 heures une fois le mail parti ; sinon, 30 jours.
+const DUREE_RETOUR = 86400;
+const DUREE_RETOUR_SANS_MAIL = 30 * 86400;
 
 /** Arrêt propre : le détail va dans le journal du serveur, jamais à l'écran. */
 function indisponible(string $detail): never {
@@ -42,6 +49,7 @@ function config(): array {
     // Une déclaration sans liste d'années se vendrait pour des formulaires pas encore parus.
     if (isset($c['produits']['declaration']) && (!is_array($a = $c['produits']['declaration']['annees'] ?? null) || !$a || array_filter($a, fn($x) => !is_int($x)))) $manque[] = 'produits (declaration : annees, liste des années en vente, ex. [2026])';
     if (!preg_match('/^[a-z]{2,30}$/', (string)($c['prestataire'] ?? ''))) $manque[] = 'prestataire';
+    if (!empty($c['facture'])) $manque = [...$manque, ...defauts_facture($c['facture'])];
     foreach (['donnees', 'cle_privee', 'site'] as $k) if (!is_string($c[$k] ?? null) || $c[$k] === '' || str_contains($c[$k], 'A_REMPLACER')) $manque[] = $k;
     if (($c['mode'] ?? '') === PRODUCTION) {
         if (($c['prestataire'] ?? '') === 'simule') $manque[] = 'prestataire (le paiement simulé est interdit en production)';
@@ -126,9 +134,9 @@ function avec_fichier(string $nom, callable $fn): array {
         $brut = $existe ? file_get_contents($chemin) : '';
         $donnees = $existe ? json_decode((string)$brut, true) : [];
         // Commandes disparues alors qu'une copie existe : ce n'est pas un premier démarrage.
-        if (!$existe && $nom === 'commandes.json' && glob(dossier_donnees() . '/copies/commandes-*.json')) $donnees = null;
+        if (!$existe && in_array($nom, PRECIEUX, true) && glob(dossier_donnees() . '/copies/' . basename($nom, '.json') . '-*.json')) $donnees = null;
         if (!is_array($donnees)) {
-            if ($nom === 'commandes.json') { error_log("licence : $nom illisible ou absent, rien n'a été écrit"); http_response_code(503); exit(1); }
+            if (in_array($nom, PRECIEUX, true)) { error_log("licence : $nom illisible ou absent, rien n'a été écrit"); http_response_code(503); exit(1); }
             // Fichier d'appoint (limites, alertes, renvois) : mis de côté, le service continue.
             error_log("licence : $nom illisible, mis de côté");
             @rename($chemin, $chemin . '.abime');
@@ -143,7 +151,7 @@ function avec_fichier(string $nom, callable $fn): array {
             if ($h !== false) fclose($h);
             if (!$ecrit) { @unlink($tmp); throw new RuntimeException("$nom : écriture incomplète"); }
             chmod($tmp, 0600);
-            if ($nom === 'commandes.json' && $existe) copie_du_jour($chemin);
+            if (in_array($nom, PRECIEUX, true) && $existe) copie_du_jour($chemin);
             if (!rename($tmp, $chemin)) { @unlink($tmp); throw new RuntimeException("$nom : écriture impossible"); }
         }
         return $apres;
@@ -155,15 +163,18 @@ function avec_fichier(string $nom, callable $fn): array {
 
 /** Les copies de plus de 14 jours partent : une adresse effacée n'y reste pas. La plus récente est toujours gardée. */
 function effacer_vieilles_copies(): void {
-    $f = glob(dossier_donnees() . '/copies/commandes-*.json') ?: [];
-    array_pop($f);
-    foreach ($f as $x) if (basename($x) < 'commandes-' . date('Y-m-d', time() - 14 * 86400)) unlink($x);
+    foreach (PRECIEUX as $nom) {
+        $debut = basename($nom, '.json') . '-';
+        $f = glob(dossier_donnees() . "/copies/$debut*.json") ?: [];
+        array_pop($f);
+        foreach ($f as $x) if (basename($x) < $debut . date('Y-m-d', time() - 14 * 86400)) unlink($x);
+    }
 }
-/** Copie des commandes telles qu'elles étaient avant la première écriture du jour. */
+/** Copie d'un fichier précieux tel qu'il était avant la première écriture du jour. */
 function copie_du_jour(string $chemin): void {
     $d = dossier_donnees() . '/copies';
     if (!is_dir($d) && !mkdir($d, 0700)) return;
-    $f = $d . '/commandes-' . date('Y-m-d') . '.json';
+    $f = $d . '/' . basename($chemin, '.json') . '-' . date('Y-m-d') . '.json';
     if (is_file($f) || !copy($chemin, $f)) return;
     chmod($f, 0600);
     effacer_vieilles_copies();
@@ -177,12 +188,15 @@ function effacer_perimes(): void {
     $limite = (int)date('Y') - 10;
     avec_fichier('commandes.json', fn(array $l) => array_filter($l, fn($c) => (int)date('Y', (int)strtotime((string)($c['paye_le'] ?? $c['cree_le'] ?? 'now'))) >= $limite));
     // Copie de chaque jour, même sans vente : la plus récente ne garde donc jamais longtemps une adresse effacée.
-    if (is_file(dossier_donnees() . '/commandes.json')) copie_du_jour(dossier_donnees() . '/commandes.json');
+    effacer_vieilles_factures($limite);
+    foreach (PRECIEUX as $nom) if (is_file(dossier_donnees() . "/$nom")) copie_du_jour(dossier_donnees() . "/$nom");
     effacer_vieilles_copies();
     // Empreintes des connexions : une heure, même si personne ne revient.
     avec_fichier('limites.json', fn(array $l) => array_filter(array_map(fn($t) => array_values(array_filter((array)$t, fn($x) => is_int($x) && $x > time() - 3600)), $l)));
     // Alertes déjà envoyées au vendeur : un an. Fichiers d'appoint abîmés mis de côté : 14 jours.
     avec_fichier('alertes.json', fn(array $l) => array_filter($l, fn($x) => empty($x['mail_le']) || strtotime($x['mail_le']) > strtotime('-1 year')));
+    // Journal des messages aux acheteurs (empreintes des adresses) : un an.
+    if (is_file(dossier_donnees() . '/messages.json')) avec_fichier('messages.json', fn(array $l) => array_filter($l, fn($x) => strtotime((string)($x['le'] ?? 'now')) > strtotime('-1 year')));
     foreach (glob(dossier_donnees() . '/*.abime') ?: [] as $f) if (filemtime($f) < time() - 14 * 86400) unlink($f);
 }
 
@@ -228,14 +242,25 @@ function renvoyer_codes(array $commandes): string {
     alerter('mail-' . date('Y-m-d'), 'Un mail de code n\'a pas pu partir. Vérifiez la messagerie du domaine.');
     return 'echec';
 }
+/** Liste simple, où chaque commande porte son identifiant. */
+function avec_id(array $l): array { return array_map(fn($k, $x) => ['id' => (string)$k] + $x, array_keys($l), $l); }
 /** Commandes dont le code est valable pour cette adresse. */
 function codes_de(string $mail): array {
-    return array_values(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && strcasecmp($x['mail'], $mail) === 0));
+    return avec_id(array_filter(commandes(), fn($x) => !empty($x['code']) && $x['etat'] !== 'rembourse' && strcasecmp($x['mail'], $mail) === 0));
 }
 
-function signer_lien(string $id): string { return substr(hash_hmac('sha256', 'retour|' . $id, config()['secret']), 0, 40); }
+/** Un lien signé pour une page ne vaut jamais pour une autre. */
+function signer_lien(string $id, string $page = 'retour'): string { return substr(hash_hmac('sha256', $page . '|' . $id, config()['secret']), 0, 40); }
 function lien_retour(string $id): string { return config()['site'] . '/retour.php?c=' . $id . '&s=' . signer_lien($id); }
-function lien_ok(string $id, string $s): bool { return preg_match('/^[a-f0-9]{32}$/', $id) === 1 && hash_equals(signer_lien($id), $s); }
+function lien_ok(string $id, string $s, string $page = 'retour'): bool { return preg_match('/^[a-f0-9]{32}$/', $id) === 1 && hash_equals(signer_lien($id, $page), $s); }
+/**
+ * Le lien de retour reste dans l'historique du navigateur : il ne montre pas le code indéfiniment. Tant que le mail n'est
+ * pas parti, il reste ouvert plus longtemps : c'est alors le seul endroit où l'acheteur peut lire son code.
+ */
+function lien_perime(array $c): bool {
+    $servi = !empty($c['code']) && !empty($c['mail_le']);
+    return time() - (int)strtotime((string)($c['paye_le'] ?? $c['cree_le'])) > ($servi ? DUREE_RETOUR : DUREE_RETOUR_SANS_MAIL);
+}
 
 /** Un formulaire envoyé depuis un autre site est refusé (le navigateur annonce toujours l'origine d'un POST). */
 function origine_ok(): bool {
@@ -346,6 +371,8 @@ function envoyer_remboursement(string $id): bool {
         return $l;
     });
     $c = $l[$id] ?? [];
+    // Une facture déjà faite se corrige par un avoir. Sans effet s'il existe ; en cas d'échec, rattrapage.php recommence.
+    if ($c) try { avoirs_dus($id); } catch (Throwable $x) { alerter("avoir-$id", "Commande $id remboursée, mais l'avoir n'a pas pu être fait : " . $x->getMessage() . '. Nouvel essai au prochain passage de la tâche planifiée.'); }
     if (!$a_moi) return !empty($c['remb_le']);
     $offert = !empty($c['offert']); $noms = noms_produits($c['remb_produits']); $reste = $c['remb_reste'];
     $ok = envoyer_blocs($c['mail'], $offert ? 'Votre code LMNP pas à pas' : 'Votre remboursement', [['p', 'Bonjour,'],
@@ -457,7 +484,7 @@ function envoyer_code(string $id): void {
         return $l;
     });
     if (!$a_moi) return;
-    $ok = envoyer_blocs($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", blocs_code([$l[$id]]), conditions_acceptees([$l[$id]]));
+    $ok = envoyer_blocs($l[$id]['mail'], "Votre code LMNP pas à pas {$l[$id]['annee']}", blocs_code([['id' => $id] + $l[$id]]), conditions_acceptees([$l[$id]]));
     avec_fichier('commandes.json', function (array $l) use ($id, $ok) { if (isset($l[$id])) $l[$id] = mail_fini($l[$id], 'mail', $ok); return $l; });
     if (!$ok) alerter('mail-' . date('Y-m-d'), "Le mail du code n'a pas pu partir (commande $id). Nouvel essai au prochain passage de la tâche planifiée.");
 }
@@ -482,6 +509,7 @@ function blocs_code(array $commandes): array {
         $l[] = 'Total payé : ' . euros(array_sum($dus)) . ' TTC';
         $b[] = ['titre', 'Votre reçu'];
         $b[] = ['liste', $l];
+        if (!empty($x['id'])) $b[] = ['lien', 'Demander une facture', lien_facture($x['id'])];
     }
     if ($vendu) $b[] = ['petit', 'Paiement unique par carte : rien n\'est renouvelé ni prélevé ensuite.'];
     foreach ($commandes as $x) if (!empty($x['accord_le'])) {
@@ -497,10 +525,13 @@ function blocs_code(array $commandes): array {
     return $b;
 }
 
-/** Prévient le vendeur, une fois par sujet. Un mail qui ne part pas est rejoué par rattrapage.php : jamais d'alerte perdue. */
-function alerter(string $sujet, string $texte): void {
+/**
+ * Prévient le vendeur, une fois par sujet. Un mail qui ne part pas est rejoué par rattrapage.php : jamais d'alerte perdue.
+ * $detail : seulement dans le mail (nom, adresse postale), jamais dans le journal du serveur.
+ */
+function alerter(string $sujet, string $texte, string $detail = ''): void {
     error_log('licence : ' . $texte);
-    avec_fichier('alertes.json', function (array $l) use ($sujet, $texte) { $l[$sujet] ??= ['le' => date('c'), 'texte' => $texte, 'mail_le' => null]; return $l; });
+    avec_fichier('alertes.json', function (array $l) use ($sujet, $texte, $detail) { $l[$sujet] ??= ['le' => date('c'), 'texte' => $texte . $detail, 'mail_le' => null]; return $l; });
     envoyer_alertes();
 }
 function envoyer_alertes(): void {

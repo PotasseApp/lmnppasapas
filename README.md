@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.21.0
+## État : v0.22.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -40,7 +40,7 @@ Outil « Quittances » : le bailleur prépare la quittance du mois, la vérifie 
 
 ### Déblocage d'une déclaration (vente fermée pour l'instant)
 
-`js/licence.js` vérifie hors ligne un code signé, lié à un SIRET et à une année. `serveur/licence/` reçoit le paiement et délivre le code ; il ne voit ni le SIRET ni les chiffres. Tant que `ouverte` vaut `false` dans `js/licence-cles.js`, rien n'est verrouillé. Essai complet : `python3 tests/navigateur_licence.py`.
+`js/licence.js` vérifie hors ligne un code signé, lié à un SIRET et à une année. `serveur/licence/` reçoit le paiement et délivre le code ; il ne voit ni le SIRET ni les chiffres (un nom et une adresse seulement pour une facture demandée). Tant que `ouverte` vaut `false` dans `js/licence-cles.js`, rien n'est verrouillé. Essai complet : `python3 tests/navigateur_licence.py`.
 
 ### Page d'accueil
 

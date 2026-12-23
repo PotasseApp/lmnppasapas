@@ -1,19 +1,27 @@
 <?php
 // Page de retour après paiement : affiche le code, après relecture du paiement chez le prestataire.
+// Le lien expire (voir lien_perime) : passé ce délai, il ne montre plus ni le code, ni l'adresse, ni la référence.
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 
 config();
 $id = parametre($_GET, 'c', 32);
 if (!lien_ok($id, parametre($_GET, 's', 40))) { http_response_code(404); page('Page introuvable', '<p>Ce lien est incomplet. Votre code vous a aussi été envoyé par mail.</p><p><a href="perdu.php">J\'ai perdu mon code</a></p>'); }
+$c = commande($id);
+if ($c && lien_perime($c)) {
+    http_response_code(410);
+    page('Ce lien a expiré', '<p>Pour protéger votre code, cette page ne l\'affiche plus. Il est toujours valable, et vous pouvez le retrouver :</p>'
+      . '<ul><li>dans le mail reçu après votre achat ;</li><li>dans votre fichier .lmnp, si vous l\'aviez déjà collé dans l\'appli puis enregistré ;</li><li>ou en le demandant de nouveau, à l\'adresse mail de l\'achat.</li></ul>'
+      . '<p><a class="b" href="perdu.php">Recevoir mon code de nouveau</a></p><p class="petit">Vous n\'avez reçu aucun mail ? L\'adresse était peut-être mal écrite. Écrivez-nous : ' . e(config()['expediteur'] ?? '') . '</p>');
+}
 try { $c = traiter_commande($id); } catch (Throwable $x) { error_log('licence : retour : ' . $x->getMessage()); $c = commande($id); }
 if (!$c) { http_response_code(404); page('Commande introuvable', '<p>Cette commande n\'existe plus. Si vous avez payé, demandez votre code avec <a href="perdu.php">J\'ai perdu mon code</a>.</p>'); }
 
 if (!empty($c['code']) && $c['etat'] !== 'rembourse') {
     page('Merci, voici votre code', '<p>Copiez-le en entier, puis collez-le dans l\'appli : étape 7 ou écran Quittances, « Votre code ».</p>'
-      . '<textarea readonly rows="5" aria-label="Votre code">' . e($c['code']) . '</textarea>'
-      . '<p>' . (empty($c['mail_le']) ? 'Le mail n\'est pas encore parti : gardez cette page ouverte ou copiez le code maintenant.' : 'Il vous est aussi envoyé à <strong>' . e($c['mail']) . '</strong>. Regardez dans les indésirables s\'il n\'arrive pas.') . '</p>'
-      . '<p class="petit">' . e(noms_produits(produits_de($c))) . ', année ' . e($c['annee']) . ', référence ' . e(afficher_reference($c['reference'])) . '.</p>');
+      . '<textarea readonly rows="8" aria-label="Votre code">' . e($c['code']) . '</textarea>'
+      . '<p>' . (empty($c['mail_le']) ? 'Le mail n\'est pas encore parti : gardez cette page ouverte ou copiez le code maintenant.' : 'Il vous est aussi envoyé à <strong>' . e($c['mail']) . '</strong>. Regardez dans les indésirables s\'il n\'arrive pas. Cette page l\'affiche pendant 24 heures.') . '</p>'
+      . '<p class="petit">' . e(noms_produits(produits_de($c))) . ', année ' . e($c['annee']) . ', référence ' . e(afficher_reference($c['reference'])) . '.' . (empty($c['prix']) ? '' : ' <a href="' . e(lien_facture($id)) . '">Demander une facture</a>') . '</p>');
 }
 if ($c['etat'] === 'rembourse') page('Commande remboursée', '<p>Cette commande a été remboursée.</p>');
 if ($c['etat'] === 'a_verifier') {
