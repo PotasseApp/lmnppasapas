@@ -3988,11 +3988,11 @@ dialog textarea {
     border-radius: 3px;
     background: rgba(255, 255, 255, .25);
   }
-  .fil-traits i.ici {
-    background: #fff;
-  }
   .fil-traits i.faite {
     background: var(--citron);
+  }
+  .fil-traits i.ici {
+    background: #fff;
   }
 }
 

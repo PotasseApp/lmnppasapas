@@ -176,9 +176,9 @@
   .fil-etape.ici { font-weight: 700; }
   .fil-etape.ici .fil-etape-n { background: var(--citron); color: var(--canard); }
   .fil-etape-ok { margin-left: auto; color: var(--citron); font-size: 14px; font-weight: 700; }
-  /* avancement : jaune = étape faite, blanc = étape en cours */
+  /* avancement : jaune = étape faite, blanc = étape en cours, même déjà faite */
   .fil-traits { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; flex: 1 1 100%; }
   .fil-traits i { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .25); }
-  .fil-traits i.ici { background: #fff; }
   .fil-traits i.faite { background: var(--citron); }
+  .fil-traits i.ici { background: #fff; }
 }
