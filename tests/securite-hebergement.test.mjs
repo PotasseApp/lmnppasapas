@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const existe = (f) => fs.existsSync(new URL('../' + f, import.meta.url));
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html'];
+const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html'];
 
 /** « default-src 'self'; img-src 'self' » → Map { 'default-src' → ['\'self\''], … } */
 function directives(csp) {
@@ -52,7 +52,7 @@ test('Chaque page porte une politique stricte, resserrée par rapport à la v0.9
     }
   }
   assert.deepEqual(directives(cspMeta(lire('mentions-legales.html'))).get('script-src'), ["'none'"], 'mentions légales : aucun script');
-  for (const p of ['conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html']) {
+  for (const p of ['conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html']) {
     assert.deepEqual(directives(cspMeta(lire(p))).get('script-src'), ["'none'"], `${p} : aucun script`);
     assert.deepEqual(directives(cspMeta(lire(p))).get('connect-src'), ["'none'"], `${p} : aucune connexion`);
   }
@@ -71,7 +71,10 @@ test('Aucune page ne contient de script, de style ni de gestionnaire en ligne, n
       assert.match(m[1], /\ssrc="[^"]+"/, `${f} : script sans src`);
       assert.equal(m[2].trim(), '', `${f} : script en ligne`);
     }
-    assert.ok(!/(src|href|action)\s*=\s*["']?\s*(https?:)?\/\//i.test(html), `${f} : ressource ou lien externe`);
+    // Seule exception : dans la FAQ, un lien (jamais une ressource) vers la page officielle qui sert de source.
+    const officiel = /<a href="https:\/\/www\.(?:impots|service-public)\.gouv\.fr\/[A-Za-z0-9/-]+" rel="noopener noreferrer">/g;
+    const sansSources = f === 'faq.html' ? html.replace(officiel, '<a>') : html;
+    assert.ok(!/(src|href|action)\s*=\s*["']?\s*(https?:)?\/\//i.test(sansSources), `${f} : ressource ou lien externe`);
     assert.ok(!/javascript:/i.test(html), `${f} : adresse javascript:`);
   }
 });
@@ -214,7 +217,7 @@ test('La publication ne contient que les fichiers du site, avec leurs empreintes
       assert.ok(!/^(package\.json|README\.md|SECURITY\.md|LICENSE|\.gitignore|eslint\.config\.mjs)$/.test(c), `fichier du dépôt publié : ${c}`);
     }
     // Tout ce dont le site a besoin.
-    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
+    for (const c of ['index.html', 'app.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html', 'sw.js', 'manifest.webmanifest', '404.html', 'robots.txt', 'js/app.js', 'js/engine.js', 'js/vues/index.js', 'css/app.css',
       'fonts/outfit-latin-700-normal.woff2', 'fonts/OFL-Outfit.txt', 'icons/icone-192.png', 'icons/icone-masquable-512.png']) assert.ok(chemins.includes(c), `absent de la publication : ${c}`);
     // Copie exacte, et empreintes vérifiables.
     const sommes = fs.readFileSync(path.join(sortie, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => l.split('  '));
@@ -457,12 +460,32 @@ test('« Renoncer au contrat ici » : sur chaque page du site dès que la vente 
   const os = await import('node:os'), path = await import('node:path'), fsm = await import('node:fs');
   const d = fsm.mkdtempSync(path.join(os.tmpdir(), 'renoncer-'));
   try {
-    const pages = ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'mentions-legales.html'];
+    const pages = ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html', 'mentions-legales.html'];
     publier({ sortie: path.join(d, 'a') });
     publier({ sortie: path.join(d, 'b'), essai: 'B' + 'A'.repeat(86), licence: 'https://licence-essai.exemple.fr' });
     for (const p of pages) {
       assert.ok(!fsm.readFileSync(path.join(d, 'a', p), 'utf8').includes('/renoncer.php'), p);
       assert.ok(fsm.readFileSync(path.join(d, 'b', p), 'utf8').includes('href="https://licence-essai.exemple.fr/renoncer.php"'), p);
     }
+  } finally { fsm.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('FAQ : chaque question a sa réponse, et les données structurées reprennent le texte affiché', async () => {
+  const { publier, questionsStructurees } = await import('../scripts/publier.mjs');
+  const os = await import('node:os'), path = await import('node:path'), fsm = await import('node:fs');
+  const page = lire('faq.html'), d = fsm.mkdtempSync(path.join(os.tmpdir(), 'faq-'));
+  try {
+    assert.equal(questionsStructurees(page).mainEntity.length, (page.match(/<h3 /g) || []).length);
+    const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(ids).size, ids.length, 'deux ancres du même nom');
+    publier({ sortie: path.join(d, 'a'), domaine: 'exemple-lmnp.fr' });
+    const publiee = fsm.readFileSync(path.join(d, 'a', 'faq.html'), 'utf8');
+    assert.match(publiee, /<link rel="canonical" href="https:\/\/exemple-lmnp\.fr\/faq\.html">/);
+    const ld = JSON.parse(publiee.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(ld['@type'], 'FAQPage');
+    assert.ok(!publiee.includes('noindex'));
+    assert.ok(!page.includes('application/ld+json'));
+    // La FAQ est en bas de chaque page, avec les mentions légales.
+    for (const p of PAGES) if (p !== 'faq.html') assert.match(lire(p).slice(lire(p).lastIndexOf('<footer')), /<a href="faq\.html">FAQ<\/a>/, p);
   } finally { fsm.rmSync(d, { recursive: true, force: true }); }
 });

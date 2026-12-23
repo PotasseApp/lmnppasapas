@@ -6,7 +6,7 @@
 //  - il ne met en cache que les fichiers de la liste FICHIERS, sous leur adresse sans « ?… » ;
 //  - hors ligne, seule une navigation retombe sur app.html ; un script ou une image absents échouent franchement.
 const PREFIXE = 'lmnp-pas-a-pas-';
-const VERSION_APPLI = '0.25.0';   // écrit par scripts/version.mjs (source : package.json)
+const VERSION_APPLI = '0.26.0';   // écrit par scripts/version.mjs (source : package.json)
 const VERSION = PREFIXE + 'v' + VERSION_APPLI;
 const FICHIERS = [
   './',
@@ -17,6 +17,7 @@ const FICHIERS = [
   './confidentialite.html',
   './securite.html',
   './en-savoir-plus.html',
+  './faq.html',
   './css/site.css',
   './css/accueil.css',
   './js/chemin.js',

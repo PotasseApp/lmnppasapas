@@ -382,6 +382,7 @@ html.cadre-inconnu body { display: none !important; }
 .s-infos h3 { color: #fff; font-size: 19px; margin: 20px 0 4px; }
 .s-infos p, .s-infos ul { margin: 0 0 10px; line-height: 1.6; }
 .s-infos ul { padding-left: 20px; }
+.s-infos .s-source { font-size: 15px; opacity: .85; }
 .s-infos li { margin-bottom: 8px; }
 .s-auteur { margin-top: 24px; color: var(--brume); font-size: 15px; }
 .s-infos a { color: var(--citron); }

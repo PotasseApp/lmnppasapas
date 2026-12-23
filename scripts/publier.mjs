@@ -75,7 +75,37 @@ export function avecReferencement(html, domaine, racine = RACINE) {
 }
 
 /** Pages à faire apparaître dans les moteurs de recherche (les mêmes que dans le plan du site). */
-export const PAGES_PUBLIQUES = ['index.html', 'en-savoir-plus.html', 'securite.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html'];
+export const PAGES_PUBLIQUES = ['index.html', 'en-savoir-plus.html', 'faq.html', 'securite.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html'];
+/** Adresse unique et aperçu de partage d'une page intérieure, repris de son titre et de sa description. */
+function enTetePage(html, page, domaine) {
+  const titre = (html.match(/<title>([^<]+)<\/title>/) || [])[1];
+  const resume = (html.match(/<meta name="description" content="([^"]+)"/) || [])[1];
+  if (!titre || !resume) throw new Error(`${page} : titre ou description introuvable.`);
+  const adresse = `https://${domaine}/${page}`;
+  return [
+    `<link rel="canonical" href="${adresse}">`,
+    '<meta property="og:type" content="article">',
+    '<meta property="og:site_name" content="LMNP pas à pas">',
+    '<meta property="og:locale" content="fr_FR">',
+    `<meta property="og:url" content="${adresse}">`,
+    `<meta property="og:title" content="${titre.replace(/"/g, '&quot;')}">`,
+    `<meta property="og:description" content="${resume}">`,
+    `<meta property="og:image" content="https://${domaine}/icons/partage-1200x630.png">`,
+    ...(page === 'faq.html' ? [`<script type="application/ld+json">${JSON.stringify(questionsStructurees(html)).replace(/</g, '\\u003c')}</script>`] : []),
+  ].join('\n') + '\n';
+}
+
+/** Données structurées de la FAQ, tirées du texte affiché : elles ne peuvent pas dire autre chose que la page. */
+export function questionsStructurees(html) {
+  const texte = (h) => h.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const questions = [...html.matchAll(/<h3 id="[^"]+">([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3|<\/div>)/g)].map(([, q, r]) => ({
+    '@type': 'Question', name: texte(q),
+    acceptedAnswer: { '@type': 'Answer', text: [...r.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => texte(m[1])).join(' ') },
+  }));
+  if (!questions.length || questions.some((q) => !q.name || !q.acceptedAnswer.text)) throw new Error('faq.html : question sans réponse lisible.');
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: 'fr-FR', mainEntity: questions };
+}
+
 /**
  * Sur son vrai domaine, la page redevient visible des moteurs (le dépôt, lui, est un site d'essai : « noindex »), et
  * annonce son adresse unique. L'accueil a déjà la sienne (avecReferencement).
@@ -83,7 +113,7 @@ export const PAGES_PUBLIQUES = ['index.html', 'en-savoir-plus.html', 'securite.h
 export function pageIndexable(html, page, domaine) {
   const essai = /<meta name="robots" content="noindex"><!-- lmnp:essai[^>]*-->\n/;
   if (!essai.test(html)) throw new Error(`${page} : marqueur « lmnp:essai » introuvable.`);
-  const sorti = html.replace(essai, page === 'index.html' ? '' : `<link rel="canonical" href="https://${domaine}/${page}">\n`);
+  const sorti = html.replace(essai, () => (page === 'index.html' ? '' : enTetePage(html, page, domaine)));
   if (/name="robots"/.test(sorti)) throw new Error(`${page} : une balise « robots » cacherait la page aux moteurs de recherche.`);
   return sorti;
 }
@@ -137,7 +167,7 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
 
   // « Renoncer au contrat ici » en bas de chaque page du site, dès que la vente est ouverte (code de la consommation, L221-21).
   const adresseVente = essai ? licence : (VENTE.ouverte ? VENTE.adresse : '');
-  for (const p of ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'mentions-legales.html']) {
+  for (const p of ['index.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html', 'mentions-legales.html']) {
     const t = aCopier.get(p).toString('utf8');
     if (t.split('<!-- lmnp:renoncer -->').length !== 2) throw new Error(`${p} : marqueur « lmnp:renoncer » introuvable.`);
     if (adresseVente) aCopier.set(p, Buffer.from(t.replace('<!-- lmnp:renoncer -->', () => ` · <a href="${adresseVente}/renoncer.php" rel="noopener noreferrer">Renoncer au contrat ici</a>`)));
