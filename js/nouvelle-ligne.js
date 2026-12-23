@@ -67,7 +67,7 @@ function rendre(ctx) {
   }
   if (etat.pas === 2) {
     const tuiles = TUILES[etat.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat.categorie === id}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join('');
-    const autres = CATEGORIES.filter((c) => (etat.sens === 'recette' ? c.type === 'produit' : c.type !== 'produit') && !TUILES[etat.sens].some(([id]) => id === c.id));
+    const autres = CATEGORIES.filter((c) => (etat.sens === 'recette' ? c.type === 'produit' || c.id === 'depot_garantie' : c.type !== 'produit') && !TUILES[etat.sens].some(([id]) => id === c.id));
     dlg.innerHTML = `<div class="nl">
       ${tete(2, `${sensLib} : c'est quoi ?`)}
       <div class="nl-grille" role="group" aria-label="C'est quoi ?">${tuiles}</div>
@@ -87,7 +87,8 @@ function rendre(ctx) {
     </fieldset>` : '';
   if (loyer && etat.periode === 'annee') {
     const debut = Number(etat.debut) || 1;
-    const n = moisACreer(ctx.dossier, debut);
+    // Plusieurs logements : les mois déjà saisis se comptent pour le logement choisi (12 tant qu'il n'est pas choisi).
+    const lg = logementChoisi(ctx), n = lg === null ? 13 - debut : moisACreer(ctx.dossier, debut, (ctx.dossier.logements || []).length > 1 ? lg : '');
     dlg.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
     ${tete(3, 'Les informations')}
     ${recap}
@@ -189,7 +190,7 @@ export function ouvrirNouvelleLigne(ctx) {
     dlg.addEventListener('change', (e) => {
       if (e.target.id === 'nl-autre' && CAT[e.target.value]) { choisirCategorie(e.target.value); rendre(ctx); focusPas(dlg); }
       if (e.target.name === 'nl-periode') { lireFormulaire(); etat.periode = e.target.value === 'annee' ? 'annee' : 'mois'; etat.erreur = ''; rendre(ctx); dlg.querySelector('input[name="nl-periode"]:checked')?.focus(); }
-      if (e.target.id === 'nl-debut') { lireFormulaire(); rendre(ctx); dlg.querySelector('#nl-debut')?.focus(); }
+      if (e.target.id === 'nl-debut' || (e.target.id === 'nl-logement' && etat.periode === 'annee')) { const id = e.target.id; lireFormulaire(); rendre(ctx); dlg.querySelector('#' + id)?.focus(); }
       // Le mois concerné suit la date tant que le bailleur ne l'a pas choisi lui-même.
       if (e.target.id === 'nl-mois') etat.moisChoisi = true;
       if (e.target.id === 'nl-date' && !etat.moisChoisi) {
@@ -234,7 +235,8 @@ export function ouvrirNouvelleLigne(ctx) {
     });
   }
   // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.
-  const periode = moisACreer(ctx.dossier, 1) === 12 ? 'annee' : 'mois';
+  const Ls = ctx.dossier.logements || [];
+  const periode = (Ls.length > 1 ? Ls.some((l) => moisACreer(ctx.dossier, 1, l.id) === 12) : moisACreer(ctx.dossier, 1) === 12) ? 'annee' : 'mois';
   etat = { mois: '', moisChoisi: false, logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
   rendre(ctx);
   dlg.showModal();

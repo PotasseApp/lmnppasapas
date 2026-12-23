@@ -12,7 +12,7 @@ import { oublierTout } from './justificatifs.js';
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
-import { caseChangee, caseFaite, cleLiasse, etapeFaite as regleEtape } from './vues/accueil.js';
+import { caseChangee, caseFaite, cleLiasse, estValidee, etapeFaite as regleEtape, manques, rappels, valider } from './etapes.js';
 import { FORMULAIRE_EXEMPLE } from './vues/formulaires.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
@@ -47,7 +47,8 @@ if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
 let ongletLiasse = '2033-B';
 let resultat = calculer(store.dossier);
 
-const etapeFaite = (n, r) => regleEtape(n, store.dossier, r);   // règle unique : js/vues/accueil.js
+const etapesOuvertes = () => { const L = [1, 2, 3, 4, 5, 6].filter((n) => !etapeFaite(n, resultat)); return `${L.length > 1 ? 'étapes' : 'étape'} ${L.join(', ')}`; };
+const etapeFaite = (n, r) => regleEtape(n, store.dossier, r);   // règle unique : js/etapes.js
 
 function rendreEtapes() {
   $('#liste-etapes').innerHTML = ETAPES.map((e) => {
@@ -66,9 +67,15 @@ const entete = (titre, chapo, apres = '') => apres
   ? `<div class="titre-ligne"><div>${titreAvecAide(titre, chapo)}</div>${apres}</div>`
   : `<div>${titreAvecAide(titre, chapo)}</div>`;
 let filtres = { ...FILTRES_VIDES };
-const navigation = () => `<div class="navigation nav-bas">
+/** En bas de chaque étape : ce que la personne a dit (« tout est rempli »), avec de quoi revenir dessus. */
+function etatValidation() {
+  if (etape > 6) return '';
+  if (etapeFaite(etape, resultat)) return `<p class="validation faite"><span>Vous avez confirmé que cette étape est terminée.</span> <button type="button" class="bouton petit" data-rouvrir="${etape}">Ce n'est pas fini</button></p>`;
+  return `<p class="validation"><span>${manques(etape, store.dossier, resultat).length ? 'Cette étape n\'est pas terminée.' : 'Cette étape attend votre confirmation.'}</span> <button type="button" class="bouton petit" data-valider="${etape}" aria-haspopup="dialog">J'ai tout rempli</button></p>`;
+}
+const navigation = () => `${etatValidation()}<div class="navigation nav-bas">
   ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
-  ${etape < 7 ? `<button type="button" class="bouton citron" data-etape="${etape + 1}">${esc(ETAPES[etape].titre)}</button>` : ''}</div>`;
+  ${etape < 7 ? `<button type="button" class="bouton citron" data-suivante="${etape + 1}">${esc(ETAPES[etape].titre)}</button>` : ''}</div>`;
 
 /** Options « logement » d'une ligne ou d'un bien (avec « Non attribué » si la valeur est vide). */
 function optsLogement(sel) {
@@ -246,11 +253,7 @@ function vueJournal() {
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
     ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
-  </section>
-  ${toutes ? `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>Avez-vous terminé la saisie de ${d.annee} ?</legend>
-      <label><input type="checkbox" data-bind="saisieFinie" ${d.saisieFinie === true ? 'checked' : ''}> J'ai saisi tous les loyers et toutes les dépenses de ${d.annee}</label></fieldset>
-    ${v.moisLoyer < 12 ? `<p class="aide">Pour l'instant, ${v.moisLoyer} mois sur 12 ${v.moisLoyer > 1 ? 'ont' : 'a'} un loyer. C'est normal si le logement était vide les autres mois.</p>` : ''}
-    </div></section>` : ''}` + navigation();
+  </section>` + navigation();
 }
 
 // ---- étape 4
@@ -302,7 +305,7 @@ function vueImmos() {
     return `<tr>
       <td><input aria-label="Désignation" data-bind="${p}.designation" value="${esc(im.designation)}">${d.logements.length > 1 ? `<select class="sous-champ" aria-label="Logement de ${esc(im.designation || 'ce bien')}" data-bind="${p}.logement">${optsLogement(im.logement)}</select>` : ''}${pb}</td>
       <td><select aria-label="Nature" data-bind="${p}.poste">${POSTES.map((x) => `<option value="${x.id}" ${x.id === im.poste ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></td>
-      <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}"></td>
+      <td><input type="date" aria-label="Mise en service" data-bind="${p}.miseEnService" value="${esc(im.miseEnService)}">${im.statut === 'acquis' ? `<label class="deja"><input type="checkbox" data-bind="${p}.dejaPossede" ${im.dejaPossede ? 'checked' : ''}> Déjà à vous avant</label>` : ''}</td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Valeur" data-nombre data-bind="${p}.valeur" value="${esc(nombrePourSaisie(im.valeur))}"></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Durée en années" data-nombre data-bind="${p}.duree" value="${esc(nombrePourSaisie(im.duree))}"${im.poste === 'terrains' && !im.duree ? ' disabled placeholder="—"' : ''}></td>
       <td class="num"><input class="nombre" inputmode="decimal" aria-label="Amortissements cumulés au 1er janvier" data-nombre data-bind="${p}.cumulDebut" value="${esc(nombrePourSaisie(im.cumulDebut))}"></td>
@@ -323,6 +326,7 @@ function vueImmos() {
   <tfoot><tr><td colspan="3">Total</td><td class="num">${euros(v.brut_fin)}</td><td></td><td class="num">${euros(v.amo_deb)}</td><td class="num">${euros(v.c254)}</td><td class="num">${euros(v.imm_net)}</td><td colspan="3"></td></tr></tfoot></table></div>
   <p class="aide"><strong>Frais de notaire et d'agence :</strong> vous pouvez les ajouter au prix du logement. Ils s'amortissent alors avec lui, répartis entre terrain et construction comme le prix. Vous pouvez aussi les déduire en charges, mais seulement l'année de l'achat. Si vous avez acheté avant votre passage au réel, ajoutez-les au prix.</p>
   <p class="aide"><strong>Bien acheté en ${d.annee} :</strong> ajoutez-le ici, puis notez l'achat à l'étape 5 (« Gros achat »). L'appli vérifie que les deux montants sont égaux.</p>
+  <p class="aide"><strong>Bien acheté avant, mis en location en ${d.annee} :</strong> mettez la date de mise en location, puis cochez « Déjà à vous avant ». Rien à noter à l'étape 5.</p>
   <p class="aide">Si un bien est jeté, donné ou vendu, ne le supprimez pas. Indiquez sa date de sortie, et son prix s'il est vendu : la liasse doit montrer cette sortie (2033-C). L'appli ne gère pas encore les ventes.</p>`
     : '<p class="vide">Aucun bien. Ajoutez le terrain, le logement découpé en composants, puis les meubles.</p>'}
   </section>` + navigation();
@@ -402,7 +406,7 @@ function majAcces() {
 function blocDeblocage(produit = 'declaration') {
   const d = store.dossier, P = VENTE.produits, prix = esc(P[produit].prix);
   const declaration = produit === 'declaration';
-  const pret = !declaration || (etatDossier(resultat.controles) !== 'bloquant' && d.journal.length > 0);
+  const pret = !declaration || etapeFaite(6, resultat);
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
   const texte = declaration
     ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.`
@@ -410,7 +414,7 @@ function blocDeblocage(produit = 'declaration') {
   const suite = !acces.reference
     ? (acces.raison ? '' : '<p>Le code est lié à votre SIRET : indiquez-le d\'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l\'étape 1</button></p>')
     : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>`
-    : !pret ? '<p>Il reste des alertes. Corrigez-les avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>'
+    : !pret ? `<p>Pas encore terminé : ${esc(etapesOuvertes())}. Finissez avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>`
       : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
       <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, 'quittances') && enVente(VENTE, 'quittances', d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(P.quittances.prix)} €).` : ''}</p>`;
@@ -468,7 +472,8 @@ function vueLiasse() {
   const masque = !acces.ouvert && ongletLiasse !== FORMULAIRE_EXEMPLE;
   const val = (x) => (masque ? '•••' : typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
   return entete('Liasse à recopier', "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
-  ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>' : ''}
+  ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>'
+    : etapeFaite(6, resultat) ? '' : `<div class="etat a_revoir"><span>Pas encore terminé : ${esc(etapesOuvertes())}. À finir avant de déclarer.</span></div>`}
   ${encartBudget()}
   ${changees.length ? `<div class="etat a_revoir" role="status"><span>${pl(changees.length, 'case a changé', 'cases ont changé')} depuis que vous ${changees.length > 1 ? 'les avez recopiées' : "l'avez recopiée"} (${[...new Set(changees.map((l) => l.form))].map(esc).join(', ')}) : corrigez sur impots.gouv.fr, puis recochez.</span></div>` : ''}
   <div class="tuiles">
@@ -549,7 +554,7 @@ function filEtapes(mod) {
   const ou = mod ? esc(mod.titre) : `<span class="fil-ou-num">Étape ${etape} sur 7 · </span>${esc(ETAPES[etape - 1].titre)}`;
   // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
   const suite = mod ? '' : etape < 7
-    ? `<button type="button" class="bouton citron fil-suivant" data-etape="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
+    ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
     : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" id="imprimer-haut">Imprimer ou garder en PDF</button>' : '';
   return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
     <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou${mod ? '' : ' fil-ou-tel'}">${ou}</span>${suite}</nav></div>`;
@@ -821,8 +826,9 @@ function surChangement(e) {
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
   }
+  else if (chemin.endsWith('.dejaPossede')) v = el.checked;
   else if (chemin === 'reprise.premierReel' || chemin === 'emprunt.aucun') v = v === 'true';
-  else if (chemin === 'saisieFinie') v = el.checked;
+  if (chemin === 'reprise.ard') store.dossier.reprise.ardImm = null;   // montant corrigé à la main : la part de l'immeuble n'est plus connue
   modifier(chemin, v);
 }
 
@@ -853,6 +859,9 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.etape) return allerA(Number(b.dataset.etape));
+  if (b.dataset.suivante) return etapeFaite(etape, resultat) ? allerA(Number(b.dataset.suivante)) : ouvrirValidation(etape, Number(b.dataset.suivante));
+  if (b.dataset.valider) return ouvrirValidation(Number(b.dataset.valider));
+  if (b.dataset.rouvrir) { valider(Number(b.dataset.rouvrir), store.dossier, resultat, false); changer(); toast('Étape rouverte.'); $('.validation button')?.focus(); return; }
   if (b.dataset.vue) return allerA(b.dataset.vue);
   if (b.dataset.action) {
     // Seulement une action déclarée par le module : « constructor » ou « toString » ne sont pas des actions.
@@ -927,6 +936,40 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('submit', (e) => {
   for (const m of MODULES) if (m.onSubmit && m.onSubmit(e.target, ctx, e)) { e.preventDefault(); return; }
+});
+
+// ---- Fenêtre « Avez-vous tout rempli ? » : c'est la personne qui valide l'étape, jamais l'appli toute seule.
+const FIN = {
+  1: 'Avez-vous tout rempli sur votre bien\u00a0?', 2: "Avez-vous recopié tous les chiffres de l'an dernier\u00a0?", 3: 'Avez-vous ajouté tous vos biens ?',
+  4: "Avez-vous tout rempli sur l'emprunt\u00a0?", 5: 'Avez-vous saisi tous les loyers et toutes les dépenses\u00a0?', 6: 'Avez-vous relu tous les points\u00a0?',
+};
+let validation = null;   // { n, suite } : étape à confirmer, et étape à ouvrir ensuite
+function ouvrirValidation(n, suite = 0) {
+  const d = store.dossier, m = manques(n, d, resultat), rap = rappels(n, d, resultat);
+  validation = { n, suite };
+  const liste = (L) => `<ul class="valider-liste">${L.join('')}</ul>`;
+  const corps = m.length
+    ? `<p class="dlg-intro">Sans cela, l'étape ${n} n'est pas terminée. Vous pouvez y revenir plus tard.</p>${liste(m.map((x) => `<li>${esc(x)}</li>`))}`
+    : `<p class="dlg-intro">${rap.length ? `${rap.length > 1 ? `${rap.length} points à regarder` : 'Un point à regarder'} une dernière fois. Cela peut être normal, vous seul le savez.` : "Rien d'indispensable ne manque. Vous seul savez si tout y est."}</p>
+      ${rap.length ? liste(rap.map((x) => `<li><strong>${esc(x.titre)}</strong> ${esc(x.detail)}</li>`)) : ''}`;
+  const boutons = m.length
+    ? `${suite ? '<button type="button" class="bouton" data-validation="passer">Passer à la suite</button>' : ''}<button type="button" class="bouton citron" data-validation="non">Je complète</button>`
+    : `${suite ? '<button type="button" class="bouton" data-validation="passer">Continuer sans confirmer</button>' : ''}<button type="button" class="bouton" data-validation="non">Non, pas encore</button><button type="button" class="bouton citron" data-validation="oui">Oui, c'est terminé</button>`;
+  $('#dlg-valider').innerHTML = `<div class="dlg-tete"><h2 id="t-valider" tabindex="-1">${m.length ? 'Il manque encore quelque chose' : esc(FIN[n])}</h2><button type="button" class="dlg-fermer" data-fermer="dlg-valider" aria-label="Fermer">✕</button></div>
+    ${corps}<div class="dlg-actions">${boutons}</div>`;
+  $('#dlg-valider').showModal();
+  $('#t-valider').focus();
+}
+$('#dlg-valider').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-validation]');
+  if (!b || !validation) return;
+  const { n, suite } = validation;
+  validation = null;
+  $('#dlg-valider').close();
+  const oui = b.dataset.validation === 'oui' && valider(n, store.dossier, resultat);
+  if (oui) { changer(); toast(`Étape ${n} terminée.`); }
+  if (b.dataset.validation !== 'non' && suite) allerA(suite);
+  else if (oui) $('.validation button')?.focus();
 });
 
 // ---- Fenêtre « Enregistrer mon dossier » : nom, emplacement, options. Tout reste sur l'ordinateur.

@@ -44,7 +44,7 @@ test('dossier N+1 : bilan d\'ouverture équilibré et soldes repris', () => {
   const n1 = construireAnneeSuivante(d, { date: '2027-01-15' });
   assert.equal(JSON.stringify(d), avant, 'le dossier N ne doit pas changer');
   assert.equal(n1.annee, 2027);
-  assert.deepEqual(n1.reprise, { brut: v.brut_fin, amort: v.amo_fin, capitaux: v.cap142, emprunt: v.emp_fin, ard: v.ard_fin, deficit: v.def_fin, alur: v.alur_fin, pv: v.pv_fin, deficits: v.defs.fin, bilan: v.clo });
+  assert.deepEqual(n1.reprise, { brut: v.brut_fin, amort: v.amo_fin, capitaux: v.cap142, emprunt: v.emp_fin, ard: v.ard_fin, deficit: v.def_fin, alur: v.alur_fin, pv: v.pv_fin, ardImm: v.ardImm_fin, deficits: v.defs.fin, bilan: v.clo });
   assert.equal(n1.reprise.alur, 90);
   assert.equal(n1.reprise.emprunt, 36400);
   const v1 = calculer(n1).valeurs;

@@ -148,6 +148,9 @@ export function normaliser(brut, avis = []) {
   // Avant la v0.20, « faux » voulait aussi dire « pas encore répondu » : sans aucun chiffre repris, on repose la question.
   d.reprise.premierReel = R.premierReel === true ? true : (R.premierReel === false && (d.reprise.brut > 0 || S.annee) ? false : null);
   d.saisieFinie = brut.saisieFinie === true;
+  d.validees = Array.isArray(brut.validees) ? [1, 2, 3, 4, 6].filter((n) => brut.validees.includes(n)) : [];
+  d.relus = Array.isArray(brut.relus) ? [...new Set(brut.relus.slice(0, 100).map((x) => txt(x, 100)).filter(Boolean))] : [];
+  d.reprise.ardImm = nb(R.ardImm) >= 0 && nb(R.ardImm) !== null ? nb(R.ardImm) : null;
   // Stocks qui ne peuvent pas être négatifs
   for (const k of ['ard', 'alur', 'pv', 'deficit']) d.reprise[k] = Math.max(0, d.reprise[k]);
   // Déficits par année d'origine : années entières, montants positifs, une ligne par année (au plus 30)
@@ -199,7 +202,7 @@ export function normaliser(brut, avis = []) {
   const vusI = new Set();
   d.immos = liste(brut.immos, MAX.immos).map((i) => ({
     id: idSur(i.id, vusI), designation: txt(i.designation, 200), poste: choixDe(i.poste, ['terrains', 'constructions', 'autres'], 'autres'),
-    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0, sortie: date(i.sortie), prixSortie: nb(i.prixSortie), logement: logement(i.logement),
+    miseEnService: date(i.miseEnService), valeur: nb(i.valeur), duree: nb(i.duree), cumulDebut: nb(i.cumulDebut) ?? 0, sortie: date(i.sortie), prixSortie: nb(i.prixSortie), logement: logement(i.logement), ...(i.dejaPossede === true ? { dejaPossede: true } : {}),
   }));
   const vusR = new Set();
   d.recurrences = liste(brut.recurrences, MAX.recurrences).map((r) => ({
@@ -355,7 +358,7 @@ function lireEtat() {
 // groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
 const ID = '[A-Za-z0-9_-]{1,40}';
 /** Champs v0.11 qu'un dossier construit en mémoire peut ne pas encore avoir (voir modifier()). */
-const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'nouveau', 'aucun', 'saisieFinie']);
+const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'dejaPossede', 'nouveau', 'aucun', 'saisieFinie']);
 const CHEMINS_MODIFIABLES = [
   /^annee$/, /^optionSuperSimplifiee$/, /^saisieFinie$/,
   /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
@@ -365,7 +368,7 @@ const CHEMINS_MODIFIABLES = [
   /^reprise\.bilan\.[A-Za-z0-9]+$/, /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),
   new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement)$`),
-  new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie)$`),
+  new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie|dejaPossede)$`),
 ];
 /** Le chemin désigne-t-il un champ que l'interface peut modifier ? Exportée pour les tests. */
 export const cheminModifiable = (chemin) => typeof chemin === 'string' && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));

@@ -63,6 +63,7 @@ export const COMPTE_CATEGORIE = {
   petit_equipement: ['606300', 'Petit equipement'],
   honoraires: ['622600', "Honoraires d'agence et de gestion"],
   compta: ['622610', 'Frais de comptabilite'],
+  frais_pret: ['627200', "Frais sur emprunts"],
   banque: ['627000', 'Services bancaires'],
   non_deductible: ['628800', 'Penalites et amendes (non deductibles)'],
   autres_charges: ['628000', 'Autres charges externes'],
@@ -212,7 +213,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   for (const im of r.immos.filter(neuf)) {
     const d = lireDate(im.miseEnService);
     const val = cts(im.valeur);
-    ecrire('BQ', dateFEC(d.a, d.m, d.j), 'IMMO', `Acquisition : ${im.designation || 'bien'}`, [D(COMPTES[im.poste], val), C(COMPTES.dispo, val)]);
+    ecrire(im.dejaPossede ? 'OD' : 'BQ', dateFEC(d.a, d.m, d.j), 'IMMO', `${im.dejaPossede ? 'Apport' : 'Acquisition'} : ${im.designation || 'bien'}`, [D(COMPTES[im.poste], val), C(im.dejaPossede ? COMPTES.exploitant : COMPTES.dispo, val)]);
   }
   // Écart d'arrondi entre les biens (au centime) et la colonne « augmentations » du 2033-C (à l'euro) : la liasse fait foi.
   const augCts = r.immos.filter(neuf).reduce((s, i) => s + cts(i.valeur), 0);

@@ -37,9 +37,9 @@ export function creerLoyersAnnee(d, { hc, ch = 0, jour = 5, debut = 1, uid, loge
 }
 
 /** Nombre de mois que créerait `creerLoyersAnnee` (pour le libellé du bouton). */
-export function moisACreer(d, debut = 1) {
+export function moisACreer(d, debut = 1, logement = '') {
   const an = String(d.annee);
-  const deja = new Set(d.journal.map((l) => moisDuLoyer(l, an)));
+  const deja = new Set(d.journal.filter((l) => !logement || (l.logement || '') === logement).map((l) => moisDuLoyer(l, an)));
   let n = 0;
   for (let m = Math.min(12, Math.max(1, debut)); m <= 12; m++) if (!deja.has(m)) n++;
   return n;

@@ -425,7 +425,19 @@ test('référencement : avec le domaine, adresse canonique, plan du site, robots
   assert.ok(plan.includes('<loc>https://exemple.fr/</loc>') && !/<loc>[^<]*app\.html/.test(plan));
   // L'appli n'apparaît pas dans les résultats ; la vitrine, oui.
   assert.match(lire('app.html'), /<meta name="robots" content="noindex">/);
-  assert.ok(!/name="robots"/.test(lire('index.html')));
+  // Le dépôt est un site d'essai, caché aux moteurs ; sur le vrai domaine, chaque page du plan est visible, avec son adresse unique.
+  const { PAGES_PUBLIQUES, pageIndexable } = await import('../scripts/publier.mjs');
+  assert.deepEqual([...plan.matchAll(/<loc>https:\/\/exemple\.fr\/([^<]*)<\/loc>/g)].map((m) => m[1] || 'index.html'), PAGES_PUBLIQUES);
+  for (const p of PAGES_PUBLIQUES) {
+    assert.match(lire(p), /<meta name="robots" content="noindex"><!-- lmnp:essai/, p);
+    const h = fs.readFileSync(join(sortie, p), 'utf8');
+    assert.ok(!/name="robots"|lmnp:essai/.test(h), `${p} : visible`);
+    assert.equal([...h.matchAll(/rel="canonical" href="([^"]+)"/g)].map((m) => m[1]).join(), `https://exemple.fr/${p === 'index.html' ? '' : p}`);
+    assert.match(h, /<title>[^<]{20,}<\/title>/); assert.match(h, /<meta name="description" content="[^"]{60,}"/);
+  }
+  assert.throws(() => pageIndexable('<head></head>', 'x.html', 'exemple.fr'), /marqueur/);
+  // robots.txt : chaque ligne est vide, un commentaire ou une directive (une ligne mal coupée y est restée jusqu'à la v0.24).
+  for (const l of robots.split('\n')) assert.match(l, /^$|^#|^User-agent: (\*|[A-Za-z-]+)$|^Allow: \/$|^Sitemap: https:\S+$/, l);
   fs.rmSync(sortie, { recursive: true, force: true });
 });
 

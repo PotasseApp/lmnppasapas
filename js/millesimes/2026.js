@@ -22,6 +22,7 @@ export default {
     immo: 500,               // un objet de plus de 500 € HT s'amortit
     cotisations: 23000,      // CSS art. L.611-1 6° : courte durée au-delà de 23 000 € → affiliation sociale
     bilanFacultatif: 66000,  // dispense de bilan, années 2026 à 2028 (recettes N−1, HT) ; 61 000 € jusqu'en 2025 (engine.js)
+    reelNormal: 286000,      // réel simplifié jusqu'à 286 000 € de recettes (services), années 2026 à 2028 ; au-delà, réel normal
     tableau2033E: 152500,    // 2033-E dû au-delà de ce chiffre d'affaires
   },
   // Les mêmes, tels qu'écrits dans les messages (tests/millesime.test.mjs vérifie qu'ils disent le même montant).
@@ -30,6 +31,7 @@ export default {
     immo: '500 €',
     cotisations: '23 000 €',
     bilanFacultatif: '66 000 €',
+    reelNormal: '286 000 €',
     tableau2033E: '152 500 €',
   },
 

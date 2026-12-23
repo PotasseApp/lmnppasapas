@@ -1,4 +1,4 @@
-/* ../essai-paiement/site/css/app.css */
+/* site/css/app.css */
 @font-face {
   font-family: "Outfit";
   font-weight: 500;
@@ -2723,8 +2723,56 @@ table.journal td.justif .bouton {
   min-height: 1.5em;
   margin: 8px 0 0;
 }
+.validation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  background: #fff;
+  box-shadow: var(--ombre);
+}
+.validation.faite {
+  box-shadow: inset 4px 0 0 var(--canard), var(--ombre);
+}
+.valider-liste {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.valider-liste li {
+  padding: 10px 0;
+  border-top: 1px solid var(--brume);
+  overflow-wrap: anywhere;
+}
+.valider-liste strong {
+  display: block;
+}
+.dlg-valider h2:focus {
+  outline: none;
+}
+.dlg-valider {
+  overflow: auto;
+}
+@media (max-width: 600px) {
+  .dlg-valider .dlg-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+.deja {
+  white-space: nowrap;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--gris);
+}
 
-/* ../essai-paiement/site/css/m-accueil.css */
+/* site/css/m-accueil.css */
 .m-accueil {
   display: flex;
   flex-direction: column;
@@ -3404,7 +3452,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* ../essai-paiement/site/css/m-recurrences.css */
+/* site/css/m-recurrences.css */
 .m-recurrences {
   display: flex;
   flex-direction: column;
@@ -3563,7 +3611,7 @@ table.journal td.justif .bouton {
   color: var(--canard);
 }
 
-/* ../essai-paiement/site/css/m-reglages.css */
+/* site/css/m-reglages.css */
 .m-reglages {
   display: flex;
   flex-direction: column;
@@ -3642,7 +3690,7 @@ table.journal td.justif .bouton {
   color: var(--alerte);
 }
 
-/* ../essai-paiement/site/css/m-quittances.css */
+/* site/css/m-quittances.css */
 .m-quittances {
   display: grid;
   gap: 18px;
@@ -3823,7 +3871,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* ../essai-paiement/site/css/m-justificatifs.css */
+/* site/css/m-justificatifs.css */
 .m-justificatifs {
   display: flex;
   flex-direction: column;
@@ -4052,7 +4100,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* ../essai-paiement/site/css/m-formulaires.css */
+/* site/css/m-formulaires.css */
 .m-formulaires {
   display: flex;
   flex-direction: column;
@@ -4398,7 +4446,7 @@ table.journal td.justif .bouton {
   }
 }
 
-/* ../essai-paiement/site/css/m-annee.css */
+/* site/css/m-annee.css */
 .m-annee {
   display: flex;
   flex-direction: column;
@@ -4491,7 +4539,7 @@ table.journal td.justif .bouton {
   white-space: nowrap;
 }
 
-/* ../essai-paiement/site/css/m-categories.css */
+/* site/css/m-categories.css */
 .m-categories {
   display: flex;
   flex-direction: column;
@@ -4573,7 +4621,7 @@ table.journal td.justif .bouton {
   min-height: 44px;
 }
 
-/* ../essai-paiement/src/essai.css */
+/* src/essai.css */
 .ess-bandeau {
   position: relative;
   background: #FFF6D6;
@@ -4694,4 +4742,4 @@ table.journal td.justif .bouton {
   }
 }
 
-/* ../essai-paiement/site/tout.css */
+/* site/tout.css */

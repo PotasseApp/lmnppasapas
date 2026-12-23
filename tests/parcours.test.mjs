@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { calculer, dossierVide, etatDossier } from '../js/engine.js';
 import { cheminModifiable, modifier, normaliser, remplacer, store } from '../js/store.js';
 import { construireAnneeSuivante } from '../js/annee.js';
-import { caseChangee, caseFaite, cleLiasse, etapeFaite } from '../js/vues/accueil.js';
+import { caseChangee, caseFaite, cleLiasse, etapeFaite, manques, valider } from '../js/etapes.js';
 
 const loyer = (m, x = {}) => ({ id: 'l' + m, date: `2026-${String(m).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 700, justificatif: 'x', remarque: '', ...x });
 const bien = (x) => ({ id: 'b', designation: 'Logement', poste: 'constructions', miseEnService: '2026-01-01', valeur: 100000, duree: 30, cumulDebut: 0, ...x });
@@ -34,7 +34,7 @@ test('prêt : la question reste posée tant qu\'on n\'a pas répondu', () => {
   assert.ok(!etapeFaite(4, d, calculer(d)));
   d.emprunt.aucun = true;
   assert.equal(c(d, 'Prêt').niveau, 'ok');
-  assert.ok(etapeFaite(4, d, calculer(d)));
+  assert.ok(valider(4, d, calculer(d)) && etapeFaite(4, d, calculer(d)));
   d.reprise.emprunt = 1000;
   assert.equal(c(d, 'Prêt'), undefined);
   assert.ok(!etapeFaite(4, d, calculer(d)), 'un prêt saisi l\'emporte sur la réponse');
@@ -75,9 +75,17 @@ test('étape 6 : seulement quand les cinq premières sont faites', () => {
   d.immos = [bien({ miseEnService: '2025-01-01', cumulDebut: 3333.33 }), { ...terrain, miseEnService: '2025-01-01' }];
   d.journal = [loyer(1)]; d.cloture.dispo = 0;
   assert.notEqual(etatDossier(calculer(d).controles), 'bloquant');
+  d.bien.siret = '12345678900011'; d.logements[0].adresse = '1 rue de l\'Exemple';
   assert.ok(!etapeFaite(5, d, calculer(d)) && !etapeFaite(6, d, calculer(d)), 'un seul loyer');
-  d.saisieFinie = true;
-  assert.ok(etapeFaite(5, d, calculer(d)) && etapeFaite(6, d, calculer(d)));
+  assert.match(manques(6, d, calculer(d)).join(), /étapes 1, 2, 3, 4, 5/i);
+  for (const n of [1, 2, 3, 4, 5]) assert.ok(valider(n, d, calculer(d)), `étape ${n}`);
+  assert.ok(!etapeFaite(6, d, calculer(d)), 'les points restent à relire');
+  assert.ok(valider(6, d, calculer(d)) && etapeFaite(6, d, calculer(d)));
+  d.foyer.autresRevenus = 30000;
+  assert.ok(etapeFaite(6, d, calculer(d)), 'un point réglé ne rouvre pas la relecture');
+  d.immos = d.immos.filter((x) => x.poste !== 'terrains');
+  assert.ok(!etapeFaite(6, d, calculer(d)), 'un nouveau point à vérifier la rouvre');
+  d.immos.push({ ...terrain, miseEnService: '2025-01-01' });
   d.emprunt.aucun = null;
   assert.ok(!etapeFaite(6, d, calculer(d)));
 });

@@ -281,7 +281,7 @@ function formulaires(ctx) {
       row([lib("III — Divers : montant des prélèvements personnels de l'exploitant"), cs(RG.cases['2033-D'].prelevements), val(Math.max(0, v.prelev), `2033-D:${RG.cases['2033-D'].prelevements}`)]),
       blanc(),
       sec(['N° 2033-E-SD — EFFECTIFS ET VALEUR AJOUTÉE', 1], ['Exercice N', 2]),
-      neant(`Tableau dû au-delà de ${RG.seuilsTexte.tableau2033E} de chiffre d'affaires`, 'Néant'),
+      neant(`Tableau dû au-delà de ${RG.seuilsTexte.tableau2033E} de chiffre d'affaires`, v.p232 > RG.seuils.tableau2033E ? 'À remplir' : 'Néant'),
       blanc(),
       sec(['N° 2033-F-SD et 2033-G-SD', 1], ['Exercice N', 2]),
       neant('Composition du capital social (2033-F) — entreprise individuelle', 'Non concerné'),
@@ -302,6 +302,7 @@ function formulaires(ctx) {
       sec(['A — Produits et charges par nature (au centime ; totaux arrondis = cases de la liasse)', 1], ['Montant', 2]),
       sub(`Production vendue — services — case ${kc(218)}`),
       ...detail(218),
+      ...(v.varProduits ? [row([lib("Loyers à recevoir et perçus d'avance : variation de l'année"), vide(), val(v.varProduits, '', f2)])] : []),
       a3(`Total arrondi — case ${kc(218)}`, kc(218), v.p218, `2033-B:${kc(218)}`),
       sub(`Autres produits — case ${kc(230)}`),
       ...detail(230),
@@ -309,6 +310,7 @@ function formulaires(ctx) {
       sub(`Autres charges externes — case ${kc(242)}`),
       ...detail(242),
       row([lib('Assurance emprunteur'), vide(), val(v.assurance, '', f2)]),
+      ...(v.varCharges ? [row([lib("Factures à payer et charges payées d'avance : variation de l'année"), vide(), val(v.varCharges, '', f2)])] : []),
       a3(`Total arrondi — case ${kc(242)}`, kc(242), v.c242, `2033-B:${kc(242)}`),
       sub(`Impôts, taxes et versements assimilés — case ${kc(244)}`),
       ...detail(244),
@@ -330,7 +332,7 @@ function formulaires(ctx) {
   // ---- Annexe 2 : suivis
   const R = d.reprise, F = d.foyer;
   const autres = F.autresRevenus === null || F.autresRevenus === '' ? null : Number(F.autresRevenus);
-  const lmp = v.recettes > RG.seuils.lmp && autres !== null && v.recettes > autres;
+  const lmp = v.lmp;
   const fA2 = {
     id: 'annexe-2', onglet: 'Annexe 2', classe: 'f-3col', cols: 3,
     titre: 'ANNEXE 2   —   SUIVIS : AMORTISSEMENTS REPORTÉS, EMPRUNT, CAPITAUX, STATUT',
@@ -339,7 +341,7 @@ function formulaires(ctx) {
       sec(['A — Limitation des amortissements (article 39 C II du CGI) — état de suivi', 1], ['Montant', 2]),
       a3('Loyers acquis', '', v.p218, '', false),
       a3('Charges afférentes au bien, hors amortissements', '', v.plaf_ch, '', false),
-      row([lib('Limite de déduction des amortissements'), vide(), val(v.plaf, '', fTiret)], { total: true }),
+      row([lib('Limite de déduction des amortissements'), vide(), val(Math.max(0, v.plaf), '', fTiret)], { total: true }),
       a3('Amortissements non déduits au titre des exercices antérieurs', '', Number(R.ard) || 0, '', false),
       a3("Amortissements de l'exercice", '', v.c254, '', false),
       a3("Amortissements de l'exercice non déduits", '', v.r318, '', false),
@@ -358,6 +360,7 @@ function formulaires(ctx) {
       blanc(),
       sec(['C — Statut du loueur (article 155 IV du CGI)', 1], ['Montant', 2]),
       a3("Recettes de location meublée de l'année", '', v.recettes, '', false),
+      ...(arrondi(v.recettes12) !== v.recettes ? [a3("Recettes ramenées à 12 mois (logement acheté dans l'année)", '', arrondi(v.recettes12), '', false)] : []),
       a3('Seuil de recettes', '', RG.seuils.lmp, '', false),
       a3("Autres revenus d'activité du foyer fiscal", '', autres ?? 0, '', false),
       row([lib('Statut'), vide(), txt(lmp ? 'LMP — à vérifier' : 'LMNP')], { total: true }),

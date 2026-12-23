@@ -74,6 +74,20 @@ export function avecReferencement(html, domaine, racine = RACINE) {
   return html.replace(marqueur, () => bloc);
 }
 
+/** Pages à faire apparaître dans les moteurs de recherche (les mêmes que dans le plan du site). */
+export const PAGES_PUBLIQUES = ['index.html', 'en-savoir-plus.html', 'securite.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html'];
+/**
+ * Sur son vrai domaine, la page redevient visible des moteurs (le dépôt, lui, est un site d'essai : « noindex »), et
+ * annonce son adresse unique. L'accueil a déjà la sienne (avecReferencement).
+ */
+export function pageIndexable(html, page, domaine) {
+  const essai = /<meta name="robots" content="noindex"><!-- lmnp:essai[^>]*-->\n/;
+  if (!essai.test(html)) throw new Error(`${page} : marqueur « lmnp:essai » introuvable.`);
+  const sorti = html.replace(essai, page === 'index.html' ? '' : `<link rel="canonical" href="https://${domaine}/${page}">\n`);
+  if (/name="robots"/.test(sorti)) throw new Error(`${page} : une balise « robots » cacherait la page aux moteurs de recherche.`);
+  return sorti;
+}
+
 const sha256 = (octets) => crypto.createHash('sha256').update(octets).digest('hex');
 
 /** Références locales d'une page ou d'un module (href, src, import) : chacune doit être publiée. */
@@ -163,6 +177,7 @@ export function publier({ racine = RACINE, sortie = path.join(racine, 'dist'), d
     aCopier.set('robots.txt', Buffer.from(robots));
     aCopier.set('sitemap.xml', Buffer.from(fs.readFileSync(path.join(racine, 'deploiement/sitemap.modele.xml'), 'utf8').replaceAll('__DOMAINE__', domaine)));
     aCopier.set('index.html', Buffer.from(avecReferencement(aCopier.get('index.html').toString('utf8'), domaine, racine)));
+    if (!essai) for (const p of PAGES_PUBLIQUES) aCopier.set(p, Buffer.from(pageIndexable(aCopier.get(p).toString('utf8'), p, domaine)));
     for (const [c, o] of aCopier) if (/\.(html|xml|txt)$/.test(c) && o.toString('utf8').includes('__DOMAINE__')) throw new Error(`${c} : __DOMAINE__ non remplacé.`);
   } else avertissements.push('Pas de --domaine : dist/ ne contient PAS de .htaccess (ni redirection HTTPS, ni en-têtes de sécurité), ni plan du site, ni adresse canonique. Ne pas déposer tel quel chez Infomaniak.');
 

@@ -66,7 +66,7 @@ test('millésimes : chaque table est gelée en profondeur, rien ne peut la modif
 
 test('millésimes : SEUILS (ancien nom) reste le jeu de seuils 2026, et POSTES_BILAN garde ses cases', () => {
   assert.equal(SEUILS, regles(2026).seuils);
-  assert.deepEqual({ ...SEUILS }, { lmp: 23000, alerte: 20000, immo: 500, cotisations: 23000, bilanFacultatif: 66000, tableau2033E: 152500 });
+  assert.deepEqual({ ...SEUILS }, { lmp: 23000, alerte: 20000, immo: 500, cotisations: 23000, bilanFacultatif: 66000, reelNormal: 286000, tableau2033E: 152500 });
   assert.deepEqual(POSTES_BILAN.map((p) => p.c), ['068', '072', '084', '092', '156', '166', '175', '174']);
 });
 

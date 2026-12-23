@@ -339,7 +339,11 @@ function* combinaisons(ks, min, max) {
  */
 export function devinerRoles(table) {
   const K = table.colonnes.length;
-  const L = table.lignes.filter((l) => !l.total && l.decalee === undefined && l.montants.every((v) => typeof v === 'number'));
+  const lisibles = table.lignes.filter((l) => !l.total && l.decalee === undefined && l.montants.every((v) => typeof v === 'number'));
+  // Une ligne de titre (« Prêt n° … 3,20 % … 240 mois … 120 000,00 EUR ») peut avoir autant de nombres qu'une échéance, mais
+  // pas de date : dès que le tableau est daté, elle ne compte pas (sinon elle fait inverser intérêts et assurance).
+  const datees = lisibles.filter((l) => l.date);
+  const L = datees.length >= 2 ? datees : lisibles;
   const roles = Array(K).fill(null);
   const res = { roles, crdAvant: false, faibles: [] };
   if (L.length < 2 || K < 2 || K > MAX_COLONNES) return res;
@@ -592,9 +596,13 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   const crdApres = (l) => (crdAvant ? c2(v(l, 'crd') - v(l, 'capital')) : v(l, 'crd'));
 
   // ---- Total de la banque.
+  let depuis = 0;   // un total peut couvrir tout le tableau, ou seulement les lignes depuis le total précédent (total de l'année)
   for (const tl of totaux) {
     const tot = num(tl.montants[kc('capital')]);
     if (tot === null) continue;
+    const partiel = c2(lisibles.filter((l) => l.n > depuis && l.n < tl.n).reduce((s, l) => s + v(l, 'capital'), 0));
+    depuis = tl.n;
+    if (totaux.length > 1 && egal(tot, partiel, 0.05)) { dire('ok', `Ligne ${tl.n} : le total de la banque correspond aux lignes qu’il couvre (capital ${eurosTxt(tot)}).`); continue; }
     const somme = c2(lisibles.reduce((s, l) => s + v(l, 'capital'), 0));
     if (egal(tot, somme, 0.05)) dire('ok', `La ligne de total de la banque correspond à la somme des lignes (capital ${eurosTxt(somme)}).`);
     else dire('avertissement', `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes collées fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
@@ -656,7 +664,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   }
   // Intérêts fixes et assurance qui baisse : dans un prêt c'est en général l'inverse.
   if (kc('assurance') >= 0 && serie.length >= 6 && constante(serie.map((l) => v(l, 'interets'))) && baisse(serie.map((l) => v(l, 'assurance')))) {
-    dire('avertissement', 'Les « intérêts » sont les mêmes à chaque échéance et l’« assurance » baisse : c’est en général l’inverse. Vérifiez que ces deux colonnes ne sont pas inversées.');
+    dire(res.sourceRoles === 'choix' ? 'avertissement' : 'erreur', 'Les « intérêts » sont les mêmes à chaque échéance et l’« assurance » baisse : c’est en général l’inverse. Vérifiez ces deux colonnes, et corrigez leur nom au-dessus du tableau.');
   }
   // Copie de PDF : l'ordre des titres peut différer de celui des colonnes ; les calculs ne distinguent pas intérêts et assurance.
   // Intérêts qui varient et assurance fixe (ou nulle) : l'ordre est confirmé par les montants eux-mêmes.
@@ -744,7 +752,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
   // ---- Frais : compris dans l'échéance mais non repris ici.
   if (kc('autre') >= 0) {
     const frais = c2(N.reduce((s, l) => s + autres(l), 0));
-    if (frais > 0) dire('avertissement', `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (frais bancaires).`);
+    if (frais > 0) dire('avertissement', `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (catégorie « Frais du prêt »).`);
   }
 
   // ---- Lignes ignorées : toujours dites.

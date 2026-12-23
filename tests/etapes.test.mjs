@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { aUnEmprunt, calculer, dossierVide, empruntFait } from '../js/engine.js';
-import { etapeFaite } from '../js/vues/accueil.js';
+import { etapeFaite, estValidee, manques, rappels, valider } from '../js/etapes.js';
+import { normaliser } from '../js/store.js';
+import { construireAnneeSuivante } from '../js/annee.js';
 
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const TITRES = ['Votre bien', "Reprise de l'an dernier", 'Biens amortis', "L'emprunt", 'Recettes et dépenses', 'Vérifications', 'Liasse à recopier'];
@@ -29,7 +31,8 @@ test('étapes : chaque numéro ouvre son écran, et les vidéos portent le même
 });
 
 test('étapes : le menu utilise la règle « étape faite » du tableau de bord, pas une copie', () => {
-  assert.match(app, /import \{[^}]*etapeFaite as regleEtape[^}]*\} from '\.\/vues\/accueil\.js'/);
+  assert.match(app, /import \{[^}]*etapeFaite as regleEtape[^}]*\} from '\.\/etapes\.js'/);
+  assert.match(accueil, /export \{[^}]*etapeFaite[^}]*\} from '\.\.\/etapes\.js'/);
   assert.match(app, /const etapeFaite = \(n, r\) => regleEtape\(n, store\.dossier, r\);/);
 });
 
@@ -48,23 +51,59 @@ test('étapes : assistants et messages mènent au bon écran', () => {
   assert.equal([...lire('tests/navigateur_injection.py').matchAll(/#etape-5'\)/g)].length, 2, 'le contrôle de sécurité ouvre bien le journal');
 });
 
-test('étapes : ce que remplit chaque écran coche la bonne étape', () => {
-  const faites = (d) => [1, 2, 3, 4, 5, 6].filter((n) => etapeFaite(n, d, calculer(d)));
+const calc = (d) => calculer(d);
+const confirmer = (n, d) => valider(n, d, calc(d));
+const faites = (d) => [1, 2, 3, 4, 5, 6].filter((n) => etapeFaite(n, d, calc(d)));
+
+test('étapes : le nom seul ne termine pas l\'étape 1, et l\'appli ne valide jamais à la place de la personne', () => {
+  const d = dossierVide(2026);
+  Object.assign(d.bien, { nom: 'EXEMPLE Camille', prenom: 'Camille' });
+  assert.equal(manques(1, d, calc(d)).length, 3, 'SIRET, adresse, type de location');
+  assert.equal(confirmer(1, d), false, 'refusé tant qu\'il manque l\'indispensable');
+  assert.deepEqual([d.validees, faites(d)], [[], []]);
+  Object.assign(d.bien, { siret: '12345678900011', courteDuree: 'non' }); d.logements[0].adresse = '1 rue de l\'Exemple';
+  assert.deepEqual(manques(1, d, calc(d)), []);
+  assert.deepEqual(faites(d), [], 'tout est rempli, mais rien n\'est confirmé');
+  assert.deepEqual(rappels(1, d, calc(d)).slice(0, 2).map((x) => x.titre), ['Adresse de votre domicile', 'Service des impôts des entreprises'], 'ce qui est vide est montré');
+  assert.equal(confirmer(1, d), true);
+  assert.deepEqual(faites(d), [1]);
+  d.bien.siret = '';
+  assert.deepEqual(faites(d), [], 'un champ vidé après coup rouvre l\'étape');
+  d.bien.siret = '12345678900011'; d.logements.push({ id: 'B', adresse: '' });
+  assert.match(manques(1, d, calc(d)).join(), /logement 2/, 'chaque logement a son adresse');
+  valider(1, d, calc(d), false);
+  assert.deepEqual(d.validees, [], '« Ce n\'est pas fini »');
+});
+
+test('étapes 2 à 5 : l\'indispensable, puis la confirmation', () => {
   const vieux = { ...bien, miseEnService: '2024-01-01', cumulDebut: 480 };
   const d = dossierVide(2026);
-  assert.deepEqual(faites(d), []);
+  for (const n of [1, 2, 3, 4, 5]) assert.ok(manques(n, d, calc(d)).length && !confirmer(n, d), `dossier vide, étape ${n}`);
   d.immos = [vieux];
-  assert.ok(faites(d).includes(3) && !faites(d).includes(5), 'un bien coche l\'étape 3');
+  assert.ok(!faites(d).includes(3)); assert.ok(confirmer(3, d) && faites(d).includes(3) && !faites(d).includes(5));
   const j = dossierVide(2026); j.journal = [ligne({ categorie: 'loyers' })];
+  assert.match(rappels(5, j, calc(j)).map((x) => x.titre).join(), /Loyers des 12 mois.*Taxe foncière.*CFE/, 'les oublis fréquents sont rappelés avant de confirmer');
   assert.ok(!faites(j).includes(5), 'un seul loyer ne suffit pas');
-  j.saisieFinie = true;
-  assert.ok(faites(j).includes(5) && !faites(j).includes(3), 'un loyer coche l\'étape 5');
+  assert.ok(confirmer(5, j) && j.saisieFinie === true && faites(j).includes(5) && !faites(j).includes(3));
   const p = dossierVide(2026);
-  assert.ok(!faites(p).includes(2), 'question sans réponse');
+  assert.ok(!confirmer(2, p), 'question sans réponse');
   p.reprise.premierReel = false;
-  assert.ok(!faites(p).includes(2), 'liasse annoncée, pas recopiée');
+  assert.ok(!confirmer(2, p), 'liasse annoncée, pas recopiée');
   p.reprise.premierReel = true;
-  assert.ok(faites(p).includes(2), 'première année : rien n\'oblige à saisir un solde, on passe aux biens');
+  assert.ok(confirmer(2, p), 'première année : rien n\'oblige à saisir un solde');
+  assert.ok(!confirmer(4, p)); p.emprunt.aucun = true; assert.ok(confirmer(4, p));
+  assert.deepEqual(faites(p), [2, 4]);
+});
+
+test('étapes : la confirmation reste dans le fichier, se nettoie à la lecture et repart à zéro l\'année suivante', () => {
+  const d = dossierVide(2026); d.reprise.premierReel = true; confirmer(2, d);
+  const relire = (x) => normaliser(JSON.parse(JSON.stringify(x)));
+  assert.deepEqual(relire(d).validees, [2]);
+  assert.deepEqual(relire({ ...d, validees: [2, '3', 9, -1, { a: 1 }, 2] }).validees, [2]);
+  assert.deepEqual([relire({ ...d, validees: 'toutes' }).validees, relire({ ...d, relus: { length: 5 } }).relus], [[], []]);
+  assert.equal(relire({ ...d, relus: Array(5000).fill('x'.repeat(5000)) }).relus.length, 1);
+  const s = construireAnneeSuivante(d);
+  assert.deepEqual([s.validees, s.relus, s.saisieFinie], [[], [], false]);
 });
 
 test('étapes : aucun texte ne renvoie au mauvais numéro', () => {

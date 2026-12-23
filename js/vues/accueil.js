@@ -1,31 +1,14 @@
 // Module « Accueil » : tableau de bord, reproduction de l'onglet Accueil du classeur de référence.
 import { esc, euros } from '../ui.js';
-import { aUnEmprunt, empruntFait, repriseSaisie, etatDossier } from '../engine.js';
+import { aUnEmprunt, etatDossier } from '../engine.js';
+import { caseFaite, estValidee, etapeFaite, manques } from '../etapes.js';
 
 const ETAPES = [
   [1, 'Votre bien'], [2, "Reprise de l'an dernier"], [3, 'Biens amortis'], [4, "L'emprunt"],
   [5, 'Recettes et dépenses'], [6, 'Vérifications'], [7, 'Liasse à recopier'],
 ];
 
-export const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
-/** Case recopiée : cochée, et le montant n'a pas changé depuis (on garde le montant recopié, pas seulement la coche). */
-export const caseFaite = (d, l) => d.liasseFaites[cleLiasse(l)] === String(l.valeur);
-export const caseChangee = (d, l) => typeof d.liasseFaites[cleLiasse(l)] === 'string' && !caseFaite(d, l);
-
-/** Étape faite ? Règle unique, aussi utilisée par le menu (js/app.js). */
-export function etapeFaite(n, d, r) {
-  const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
-  switch (n) {
-    case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
-    case 3: return d.immos.length > 0 && nbAlertes(3) === 0;
-    case 4: return empruntFait(d) && nbAlertes(4) === 0;
-    case 5: return d.journal.length > 0 && d.saisieFinie === true && nbAlertes(5) === 0;
-    case 6: return [1, 2, 3, 4, 5].every((e) => etapeFaite(e, d, r)) && etatDossier(r.controles) !== 'bloquant';
-    case 7: return r.liasse.length > 0 && r.liasse.every((l) => caseFaite(d, l));
-    default: return false;
-  }
-}
+export { cleLiasse, caseFaite, caseChangee, etapeFaite } from '../etapes.js';
 
 const vide = (x) => x === null || x === undefined || x === '';
 const entier = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0));
@@ -122,7 +105,8 @@ export default {
       else { lu = 'À faire'; cls = ''; }
       const coche = cls === 'alerte' ? '<span aria-hidden="true">!</span>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
       const vt = r.controles.filter((c) => c.niveau === 'verifier').length, at = r.controles.filter((c) => c.niveau === 'alerte').length;
-      const det = n === 6 ? { pret: 'Prêt à déclarer', a_revoir: `${vt} point${vt > 1 ? 's' : ''} à relire`, bloquant: `${at} alerte${at > 1 ? 's' : ''} à corriger` }[etat] : detail(n, d, r, k);
+      const attend = n < 7 && !al && !faites[n - 1] && !estValidee(n, d, r) && !manques(n, d, r).length;   // tout y est, il reste à le confirmer
+      const det = attend ? 'Rempli : à confirmer' : n === 6 ? { pret: 'Prêt à déclarer', a_revoir: `${vt} point${vt > 1 ? 's' : ''} à relire`, bloquant: `${at} alerte${at > 1 ? 's' : ''} à corriger` }[etat] : detail(n, d, r, k);
       return `<button type="button" class="carte-etape ${enCours ? 'active' : ''}" data-etape="${n}">
         <span class="carte-haut"><span class="num" aria-hidden="true">${n}</span><span class="case-etape ${cls}">${coche}<span class="sr-only">${lu}</span></span></span>
         <span class="carte-titre">${esc(t)}</span>

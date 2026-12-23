@@ -617,3 +617,14 @@ table.journal td.justif .bouton { border-color: var(--brume); }
 .deblocage .ligne-licence input { flex: 1 1 260px; min-width: 0; width: auto; }
 .deblocage a.bouton { text-decoration: none; }
 .deblocage .licence-message { color: var(--alerte); font-weight: 700; min-height: 1.5em; margin: 8px 0 0; }
+
+/* Fin d'étape : ce que la personne a confirmé, et la fenêtre « Avez-vous tout rempli ? » */
+.validation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 12px 16px; background: #fff; box-shadow: var(--ombre); }
+.validation.faite { box-shadow: inset 4px 0 0 var(--canard), var(--ombre); }
+.valider-liste { margin: 12px 0 0; padding: 0; list-style: none; }
+.valider-liste li { padding: 10px 0; border-top: 1px solid var(--brume); overflow-wrap: anywhere; }
+.valider-liste strong { display: block; }
+.dlg-valider h2:focus { outline: none; }
+.dlg-valider { overflow: auto; }   /* toute la fenêtre défile : les boutons viennent après le dernier point */
+@media (max-width: 600px) { .dlg-valider .dlg-actions { flex-direction: column-reverse; align-items: stretch; } }
+.deja { white-space: nowrap; display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; color: var(--gris); }

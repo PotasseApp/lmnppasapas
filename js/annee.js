@@ -24,6 +24,7 @@ export const aujourdhui = (d = new Date()) => `${d.getFullYear()}-${String(d.get
 export function soldesCloture(dossier, resultat = calculer(dossier)) {
   const v = resultat.valeurs;
   const reprise = Object.fromEntries(REPRISE.map((r) => [r.cle, v[r.source]]));
+  reprise.ardImm = v.ardImm_fin;   // part de l'immeuble dans les amortissements mis de côté
   // Déficits restant à reporter, par année d'origine (le déficit de l'année y est ajouté, les périmés retirés)
   reprise.deficits = v.defs.fin.map((l) => ({ ...l }));
   // Autres postes du bilan : la clôture devient l'ouverture
@@ -35,7 +36,7 @@ export function soldesCloture(dossier, resultat = calculer(dossier)) {
     return [k, Number.isFinite(Number(x)) ? Math.round(Number(x) * 100) / 100 : v.clo[k]];
   }));
   const immos = resultat.immos.map((i) => ({ id: i.id, designation: i.designation, cumulFin: i.cumulFin,
-    bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, sortie: i.statut === 'sorti' ? i.sortie : '', logement: i.logement || '' } }));
+    bien: { id: i.id, designation: i.designation, poste: i.poste, miseEnService: i.miseEnService, valeur: i.valeur, duree: i.duree, ...(i.dejaPossede ? { dejaPossede: true } : {}), sortie: i.statut === 'sorti' ? i.sortie : '', logement: i.logement || '' } }));
   return { annee: dossier.annee, reprise, immos, etat: etatDossier(resultat.controles), ecart: v.ecart };
 }
 
@@ -59,7 +60,7 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   const sortis = new Set(resultat.immos.filter((i) => i.statut === 'sorti').map((i) => i.id));
   d.immos = d.immos.filter((im) => !sortis.has(im.id)).map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
-  d.saisieFinie = false;
+  d.saisieFinie = false; d.validees = []; d.relus = [];   // chaque année se confirme de nouveau
   // Les quittances de N restent dans le dossier de N, qui garde aussi leur rapprochement.
   d.quittances = [];
   d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null, aucun: null };
@@ -100,6 +101,7 @@ export function changementsOuverture(dossier, soldes) {
     const avant = Number(dossier.reprise[r.cle]) || 0, apres = Number(soldes.reprise[r.cle]) || 0;
     if (cents(avant) !== cents(apres)) out.push({ label: r.label, avant, apres });
   }
+  if (Number(soldes.reprise.ard) > 0 && cents(dossier.reprise.ardImm ?? -1) !== cents(soldes.reprise.ardImm ?? -1)) out.push({ label: "Part de l'immeuble dans les amortissements mis de côté", avant: Number(dossier.reprise.ardImm) || 0, apres: Number(soldes.reprise.ardImm) || 0 });
   for (const p of POSTES_BILAN) {
     const avant = Number(dossier.reprise.bilan?.[p.cle]) || 0, apres = Number(soldes.reprise.bilan?.[p.cle]) || 0;
     if (cents(avant) !== cents(apres)) out.push({ label: p.label, avant, apres });
