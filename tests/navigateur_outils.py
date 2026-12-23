@@ -43,8 +43,19 @@ try:
             f.locator('[type=submit]').click(); assert '14' in k.inner_text() and '12,50' not in k.inner_text(), k.inner_text(); pg.wait_for_timeout(150); assert pg.evaluate("document.activeElement.id") == 'rec-R1', pg.evaluate("document.activeElement.outerHTML.slice(0,200)")
             k.click(); pg.keyboard.press('Escape'); assert not f.is_visible(), 'rien de changé : elle se ferme'
             k.click(); pg.once('dialog', lambda x: x.accept()); f.locator('[data-action=recSupprimer]').click(); assert k.count() == 0 and not f.is_visible()
-            pg.evaluate("location.hash='vue-formulaires'"); pg.wait_for_timeout(150); photo('8-pdf'); assert pg.locator('.fil .marche.ici').inner_text() == '7'
+            pg.evaluate("location.hash='vue-formulaires'"); pg.wait_for_timeout(150); photo('8-pdf'); assert pg.locator('.fil .marche.ici').text_content() == '7'
             c.close()
+        # Téléphone : la barre tient sur une ligne ; sa liste s'ouvre, se referme, et mène à l'étape. Tableaux : la première colonne reste en place.
+        c = b.new_context(viewport={'width': 360, 'height': 720}, has_touch=True, is_mobile=True, service_workers='block'); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-3'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
+        assert pg.locator('.fil').bounding_box()['height'] < 100 and 'Étape 3 sur 7' in pg.locator('.fil summary').inner_text() and pg.get_by_text('À regarder ici').count() == 0
+        pg.tap('.fil summary'); assert pg.locator('.fil-etape:visible').count() == 7; pg.touchscreen.tap(330, 700); assert pg.locator('.fil-etape:visible').count() == 0
+        pg.tap('.fil summary'); pg.tap('.fil-etape[data-etape="4"]'); assert '#etape-4' in pg.url
+        z = pg.locator('.defile').first; pg.wait_for_timeout(200); assert 'suite' in z.get_attribute('class'); z.evaluate('z=>{z.scrollLeft=9999}'); pg.wait_for_timeout(200)
+        assert abs(z.locator('tbody tr').first.locator('th, td').first.bounding_box()['x'] - z.bounding_box()['x']) < 2 and 'suite' not in z.get_attribute('class')
+        for h in ('etape-2', 'etape-7', 'vue-categories', 'vue-justificatifs'):
+            pg.evaluate(f"location.hash='{h}'"); pg.wait_for_timeout(200); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())"); assert pg.evaluate('document.documentElement.scrollWidth') <= 360, h
+        c.close()
     assert not errs, errs
     print('Outils : barre, locataire et bail, récurrences, tout est bon.')
 finally: srv.terminate()

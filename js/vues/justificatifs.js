@@ -158,7 +158,7 @@ function carteSans(ctx) {
   const sans = lignesSansJustificatif(d);
   const parRec = d.journal.filter((l) => l.justificatif === SANS_JUSTIF).length;
   const corps = sans.length
-    ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
+    ? `<div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${sans.map((l) => `<tr><td>${esc(dateFr(l.date) || '—')}</td><td>${esc(l.libelle || '(sans libellé)')}</td><td>${esc(nomCat(l.categorie))}</td><td class="num">${montant(l.montant)}</td>
         <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || 'cette ligne')} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? 'Cochée' : 'Cocher'}</button></td></tr>`).join('')}
       </tbody></table></div>`
@@ -172,7 +172,7 @@ function carteJoints(ctx) {
   const joints = lignesTriees(d).filter(aUnFichier);
   if (!joints.length) return '';
   return `<section class="carte"><div class="carte-tete"><h2>Justificatifs déjà joints (${joints.length})</h2></div>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Fichier</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
+    <div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Fichier</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
     ${joints.map((l) => `<tr><td>${esc(dateFr(l.date) || '—')}</td><td>${esc(l.libelle || '(sans libellé)')}</td><td class="j-chemin">${esc(l.justificatif)}</td><td>${boutonOuvrir(l)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }

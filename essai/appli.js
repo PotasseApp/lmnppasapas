@@ -4151,7 +4151,7 @@ function carteSans(ctx2) {
   const d = ctx2.dossier;
   const sans = lignesSansJustificatif(d);
   const parRec = d.journal.filter((l) => l.justificatif === SANS_JUSTIF2).length;
-  const corps = sans.length ? `<div class="defile"><table class="grille"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
+  const corps = sans.length ? `<div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${sans.map((l) => `<tr><td>${esc(dateFr(l.date) || "—")}</td><td>${esc(l.libelle || "(sans libellé)")}</td><td>${esc(nomCat(l.categorie))}</td><td class="num">${montant(l.montant)}</td>
         <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || "cette ligne")} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? "Cochée" : "Cocher"}</button></td></tr>`).join("")}
       </tbody></table></div>` : '<p class="vide">Toutes les lignes de l’exercice ont un justificatif.</p>';
@@ -4163,7 +4163,7 @@ function carteJoints(ctx2) {
   const joints = lignesTriees(d).filter(aUnFichier);
   if (!joints.length) return "";
   return `<section class="carte"><div class="carte-tete"><h2>Justificatifs déjà joints (${joints.length})</h2></div>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Fichier</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
+    <div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Fichier</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
     ${joints.map((l) => `<tr><td>${esc(dateFr(l.date) || "—")}</td><td>${esc(l.libelle || "(sans libellé)")}</td><td class="j-chemin">${esc(l.justificatif)}</td><td>${boutonOuvrir(l)}</td></tr>`).join("")}
     </tbody></table></div></section>`;
 }
@@ -6053,6 +6053,29 @@ function questionsBiens(N) {
     ["J'ai jeté, donné ou vendu un bien", "<p>Ne le supprimez pas : la liasse doit montrer cette sortie (2033-C). Ouvrez sa carte et indiquez la date, et le prix s'il est vendu.</p><p>L'appli ne gère pas encore les ventes.</p>"]
   ];
   return `<section class="carte"><div class="carte-tete"><h2>Vos questions</h2></div><div class="questions">${Q.map(([q, r]) => `<details name="questions-biens"><summary>${esc(q)}</summary><div>${r}</div></details>`).join("")}</div></section>`;
+}
+
+// site/js/typo.js
+var AVANT = / (?=[?!;:»€%])/g;
+var APRES = /« /g;
+var typo = (t) => t.replace(AVANT, " ").replace(APRES, "« ");
+var IGNORES = /* @__PURE__ */ new Set(["SCRIPT", "STYLE", "TEXTAREA", "OPTION"]);
+function corriger(noeud) {
+  if (noeud.nodeType === 3) {
+    if (IGNORES.has(noeud.parentNode?.nodeName)) return;
+    const t = noeud.nodeValue, n = typo(t);
+    if (n !== t) noeud.nodeValue = n;
+    return;
+  }
+  if (noeud.nodeType !== 1 || IGNORES.has(noeud.nodeName)) return;
+  const pas = document.createTreeWalker(noeud, NodeFilter.SHOW_TEXT);
+  while (pas.nextNode()) corriger(pas.currentNode);
+}
+function typographie() {
+  corriger(document.body);
+  new MutationObserver((L) => {
+    for (const m of L) m.addedNodes.forEach(corriger);
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 // site/js/loyers.js
@@ -8783,7 +8806,7 @@ function blocDeficits() {
     <td><small class="note">case 5G${lettres[i]} cette année</small></td></tr>`).join("");
   const vieux = liste3.filter((l) => l.annee < N - 10);
   return `<p class="note">Les déficits LMNP ne servent que pendant 10 ans, sur vos seuls revenus de location meublée. Recopiez, année par année, ce qui n'a pas encore été déduit (déclaration de revenus et avis d'impôt de l'an dernier).</p>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes3}</tbody></table></div>
+    <div class="defile"><table class="grille deficits"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes3}</tbody></table></div>
     ${vieux.length ? `<p class="etat a_revoir"><span>Déficits de plus de 10 ans ignorés : ${vieux.map((l) => `${l.annee} (${euros(l.montant)})`).join(", ")}.</span></p>` : ""}
     ${!liste3.length && Number(d.reprise.deficit) > 0 ? `<p class="etat bloquant"><span>Ancien total sans année : ${euros(d.reprise.deficit)}. Ventilez-le par année ci-dessus.</span></p>` : ""}`;
 }
@@ -8857,7 +8880,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[["", "Tous"], ["avec", "Avec justificatif"], ["sans", "Sans justificatif"]].map(([v2, t]) => `<option value="${v2}" ${filtres.justif === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     </form></div>` : ""}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ""}
-    ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
+    ${visibles.length ? `<div class="defile"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
   </section>` + navigation();
 }
 function questionPret() {
@@ -8888,7 +8911,7 @@ function vueEmprunt() {
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
   <p class="aide carte-corps emp-astuce">Choisissez le PDF ou le CSV de votre banque : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0.</p>
-  <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
+  <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
     ${champ("emprunt.crdBanque", "Capital restant dû au 31/12 selon la banque (€)", d.emprunt.crdBanque, { nombre: true, aide: "Pour vérifier que les 12 lignes sont justes." })}
@@ -9078,7 +9101,7 @@ function vueLiasse() {
   ${blocDetailLogements()}
   ${guideDepot(d, resultat, { masque: !acces.ouvert })}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join("")}</div>
-  <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
+  <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille liasse"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes3.map((l) => {
     const k2 = cleLiasse(l), ok = caseFaite(d, l), avant = caseChangee(d, l) && !masque ? d.liasseFaites[k2] : "";
     return `<tr class="${ok ? "fait" : ""}"><td><input type="checkbox" data-liasse="${esc(k2)}" ${ok ? "checked" : ""} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(" — ", " : "))}</td><td class="valeur">${val2(l.valeur)}${Number.isFinite(l.valeur) && !masque ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val2(l.valeur)}">Copier</button>` : ""}</td><td class="note">${esc(masque ? String(l.aide).replace(/[-−]?\d[\d\s]*(,\d+)?\s?€/g, "••• €") : l.aide)}${avant ? `<br><strong>Montant changé : vous aviez recopié ${esc(avant)}.</strong>` : ""}</td></tr>`;
@@ -9129,11 +9152,24 @@ function telechargerFEC() {
   dire(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, "encart");
 }
 var VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
-function rendreAside() {
-  const journal = etape === 5, biens = etape === 3;
-  const verif = resultat.controles.filter((c) => c.etape === etape && (journal ? c.niveau === "alerte" : c.niveau !== "ok"));
-  $("#aside").innerHTML = verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || biens && c.niveau === "alerte" ? `${c.titre}. ${c.detail}` : c.titre)).join("<br>")}</p></div>` : "";
+function bordsTableau(z) {
+  const reste = z.scrollWidth - z.clientWidth - z.scrollLeft;
+  z.classList.toggle("large", z.scrollWidth - z.clientWidth > 2);
+  z.classList.toggle("suite", reste > 2);
+  z.classList.toggle("glisse", z.scrollLeft > 2);
 }
+document.addEventListener("scroll", (e) => {
+  if (e.target.classList?.contains("defile")) bordsTableau(e.target);
+}, { capture: true, passive: true });
+var tailles = new ResizeObserver((L) => {
+  for (const x of L) bordsTableau(x.target);
+});
+var nouveauxTableaux = () => document.querySelectorAll(".defile:not([data-suivi])").forEach((z) => {
+  z.dataset.suivi = "1";
+  tailles.observe(z);
+});
+new MutationObserver(nouveauxTableaux).observe(document.body, { childList: true, subtree: true });
+typographie();
 var OUTILS_BOITE = [
   ["quittances", "Quittances", "Locataire, bail, quittances"],
   ["recurrences", "Récurrences", "Ce qui revient chaque mois"],
@@ -9141,11 +9177,12 @@ var OUTILS_BOITE = [
   ["annee", "Année suivante", "Reprise des soldes"],
   ["categories", "Catégories", "Aide-mémoire du journal"]
 ];
+var RETOUR = '<button type="button" class="fil-retour" data-vue="accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Tableau de bord</span></button>';
 function filOutils(mod) {
   const boutons = OUTILS_BOITE.map(([id, t]) => `<button type="button" class="fil-outil${id === mod.id ? " ici" : ""}" data-vue="${id}" ${id === mod.id ? 'aria-current="page"' : ""}>${esc(t)}</button>`).join("");
-  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-outils" aria-label="Outils"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-outils" aria-label="Outils">${RETOUR}
     <div class="fil-outils" role="group" aria-label="Les outils">${boutons}</div>
-    <details class="fil-outils-tel"><summary><span class="sr-only">Changer d'outil. Vous êtes dans </span>${esc(mod.titre)}</summary><div class="fil-outils-liste">${boutons}</div></details></nav></div>`;
+    <details class="fil-outils-tel"><summary><span class="sr-only">Changer d'outil. Vous êtes dans </span><span class="fil-tel-nom">${esc(mod.titre)}</span></summary><div class="fil-outils-liste">${boutons}</div></details></nav></div>`;
 }
 function filEtapes(mod) {
   if (mod && OUTILS_BOITE.some(([id]) => id === mod.id)) return filOutils(mod);
@@ -9156,10 +9193,15 @@ function filEtapes(mod) {
     const etat6 = ici ? faite ? " (faite, vous êtes ici)" : " (vous êtes ici)" : faite ? " (faite)" : "";
     return `<button type="button" class="marche ${ici ? "ici" : faite ? "faite" : ""}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ""} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat6}">${e.n}</button>`;
   }).join("");
-  const ou = `<span class="fil-ou-num">Étape ${n} sur 7 · </span>${esc(ETAPES2[n - 1].titre)}`;
+  const lignes3 = ETAPES2.map((e) => {
+    const faite = etapeFaite2(e.n, resultat);
+    return `<button type="button" class="fil-etape${e.n === n ? " ici" : ""}${faite ? " faite" : ""}" data-etape="${e.n}" ${e.n === n ? 'aria-current="step"' : ""}><span class="fil-etape-n" aria-hidden="true">${e.n}</span><span>${esc(e.titre)}</span>${faite ? '<span class="fil-etape-ok">Fait</span>' : ""}</button>`;
+  }).join("");
+  const tel = `<details class="fil-outils-tel"><summary><span class="fil-tel-nom">Étape ${n} sur 7</span><span class="sr-only">, choisir une autre étape</span></summary><div class="fil-etapes-liste">${lignes3}</div></details>
+    <div class="fil-traits" aria-hidden="true">${ETAPES2.map((e) => `<i class="${e.n === n ? "ici" : ""}${etapeFaite2(e.n, resultat) ? " faite" : ""}"></i>`).join("")}</div>`;
   const suite = mod ? `<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l'étape 7</button>` : etape < 7 ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES2[etape].titre)}">${esc(ETAPES2[etape].titre)}</button>` : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : "";
-  return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou fil-ou-tel">${ou}</span>${suite}</nav></div>`;
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-etapes" aria-label="Étapes">${RETOUR}
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>${tel}${suite}</nav></div>`;
 }
 var nBulle = 0;
 function garderBulle(racine) {
@@ -9381,8 +9423,7 @@ function rendre2() {
   rouvrirBulle();
   document.title = `${vue === "accueil" ? "Tableau de bord" : mod ? mod.titre : `Étape ${etape} · ${ETAPES2[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
-  if (mod) $("#aside").innerHTML = mod.aside ? mod.aside(ctx) : "";
-  else rendreAside();
+  $("#aside").innerHTML = mod?.aside ? mod.aside(ctx) : "";
   $("#dossier-nom").textContent = `Déclaration ${store.dossier.annee} · ${nomLoueur(store.dossier.bien) || "Nouveau dossier"}`;
   $("#btn-enregistrer").classList.toggle("modifie", store.modifie);
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -10149,6 +10190,13 @@ function finClic() {
 }
 document.addEventListener("keydown", finClic, true);
 document.addEventListener("pointerup", finClic, true);
+var fermerListes = (sauf) => document.querySelectorAll(".fil-outils-tel[open]").forEach((x) => {
+  if (!x.contains(sauf)) x.open = false;
+});
+document.addEventListener("click", (e) => fermerListes(e.target));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") fermerListes(null);
+});
 document.addEventListener("pointercancel", finClic, true);
 var saisieEnCours = false;
 var dessinDiffere = 0;

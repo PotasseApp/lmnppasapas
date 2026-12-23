@@ -384,6 +384,23 @@ textarea {
   table.journal select {
     border-color: var(--brume);
   }
+  table.avec-logement td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+  table.avec-logement td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  table.avec-logement td:nth-child(6) {
+    grid-column: 1;
+    grid-row: 5;
+  }
+  table.avec-logement td:nth-child(7) {
+    grid-column: 2;
+    grid-row: 5;
+    justify-self: end;
+  }
 }
 @media (max-width: 640px) {
   .entete {
@@ -604,6 +621,67 @@ fieldset.choix label {
 .defile {
   overflow-x: auto;
   position: relative;
+}
+.defile > table:not(.fige-libelle) tr > :first-child,
+.defile > .fige-libelle tr > :nth-child(2) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #fff !important;
+}
+.defile > table:not(.fige-libelle) thead tr > :first-child,
+.defile > .fige-libelle thead tr > :nth-child(2),
+.defile > table tfoot tr > :first-child {
+  background: #F7FBFB !important;
+}
+.defile > .fige-libelle tr > :nth-child(2) {
+  min-width: 130px;
+}
+.defile > .liasse tr > :first-child {
+  width: 46px;
+  min-width: 46px;
+  box-sizing: border-box;
+}
+.defile > .liasse tr > :nth-child(2) {
+  position: sticky;
+  left: 46px;
+  z-index: 2;
+  background: #fff !important;
+}
+.defile > .liasse thead tr > :nth-child(2) {
+  background: #F7FBFB !important;
+}
+.defile.glisse > .liasse tr > :first-child {
+  box-shadow: none !important;
+}
+.defile.glisse > .liasse tr > :nth-child(2),
+.defile.glisse > .fige-libelle tr > :nth-child(2),
+.defile.glisse > table:not(.fige-libelle) tr > :first-child {
+  box-shadow: 8px 0 10px -6px rgba(10, 40, 44, .28);
+}
+.defile.suite {
+  -webkit-mask-image:
+    linear-gradient(
+      90deg,
+      #000 calc(100% - 34px),
+      rgba(0, 0, 0, .15));
+  mask-image:
+    linear-gradient(
+      90deg,
+      #000 calc(100% - 34px),
+      rgba(0, 0, 0, .15));
+}
+.defile.large::before {
+  content: "Faites glisser le tableau pour voir la suite →";
+  display: block;
+  position: sticky;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 18px;
+  font-size: 14px;
+  color: var(--gris);
 }
 table.grille {
   border-collapse: collapse;
@@ -1245,12 +1323,10 @@ body.vue-accueil .aside {
 body.vue-accueil .principal {
   flex-basis: 100%;
 }
-body.vue-etape .principal,
-body.vue-etape .aside {
+body.vue-etape .principal {
   flex-basis: 100%;
-  max-width: none;
 }
-body.vue-etape .aside:empty {
+.aside:empty {
   display: none;
 }
 .fil {
@@ -3006,6 +3082,65 @@ dialog textarea {
     flex: none;
   }
 }
+@media (max-width: 600px) {
+  .deficits,
+  .deficits thead,
+  .deficits tbody {
+    display: block;
+  }
+  .deficits tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    align-items: center;
+    gap: 0 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--brume);
+  }
+  .deficits th,
+  .deficits td {
+    border: 0;
+    padding: 0 4px;
+    white-space: normal;
+    background: none;
+  }
+  .deficits thead tr {
+    background: #F7FBFB;
+  }
+  .deficits thead th:last-child {
+    display: none;
+  }
+  .deficits td:last-child {
+    grid-column: 1 / -1;
+  }
+  .deficits .nombre {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border-color: #9CC3C1;
+  }
+  .prets th,
+  .prets td {
+    padding: 7px 4px;
+  }
+  .prets thead th {
+    white-space: normal;
+    vertical-align: bottom;
+    line-height: 1.2;
+  }
+  .prets tr > :first-child {
+    padding-left: 12px;
+  }
+  .prets .nombre {
+    width: 74px;
+    min-width: 0;
+    padding: 6px;
+    border-color: #9CC3C1;
+  }
+  .prets tfoot td {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
 
 /* site/css/m-accueil.css */
 .m-accueil {
@@ -3652,40 +3787,6 @@ dialog textarea {
     font-size: 14px;
   }
 }
-@media (max-width: 760px) {
-  .fil-accueil .heros.fil {
-    flex-wrap: wrap;
-  }
-  .fil-accueil .marches-grandes {
-    flex: 1 1 100%;
-    grid-template-columns: repeat(7, 1fr);
-  }
-  .fil-accueil .marches-grandes .marche {
-    width: auto;
-    aspect-ratio: 1;
-    height: auto;
-    max-height: 48px;
-  }
-  .fil-accueil .fil-ou {
-    flex-basis: 100%;
-    white-space: normal;
-  }
-}
-@media (max-width: 1366px) {
-  .fil-accueil .fil-ou-num {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  .fil-accueil .fil-ou-num {
-    display: inline;
-  }
-}
-@media (min-width: 761px) and (max-width: 1100px) {
-  .fil-accueil .fil-ou {
-    display: none;
-  }
-}
 .fil-accueil .heros.fil-des-outils {
   align-items: flex-start;
 }
@@ -3727,18 +3828,40 @@ dialog textarea {
 .fil-outils-tel {
   display: none;
 }
+.fil-retour svg,
+.fil-traits {
+  display: none;
+}
 @media (max-width: 760px) {
-  .fil-accueil .heros.fil-des-outils {
+  .fil-accueil .heros.fil {
     position: relative;
     z-index: 5;
-    flex-wrap: nowrap;
-    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
     gap: 10px;
-    padding: 14px;
+    padding: 10px;
     overflow: visible;
   }
-  .fil-outils {
+  .fil-outils,
+  .fil-accueil .marches-grandes {
     display: none;
+  }
+  .fil-accueil .fil-retour {
+    width: 50px;
+    min-height: 50px;
+    padding: 0;
+    justify-content: center;
+  }
+  .fil-retour svg {
+    display: block;
+  }
+  .fil-retour span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .fil-outils-tel {
     display: block;
@@ -3750,15 +3873,13 @@ dialog textarea {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 44px;
-    padding: 0 14px;
+    height: 100%;
+    min-height: 50px;
+    padding: 5px 16px 5px 14px;
     box-sizing: border-box;
     border-radius: 8px;
     background: var(--citron);
     color: var(--canard);
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.15;
     cursor: pointer;
     list-style: none;
   }
@@ -3768,28 +3889,37 @@ dialog textarea {
   .fil-outils-tel summary::after {
     content: "";
     flex: none;
-    width: 8px;
-    height: 8px;
-    margin-top: -4px;
+    width: 9px;
+    height: 9px;
+    margin-top: -5px;
     border: solid currentColor;
-    border-width: 0 2px 2px 0;
+    border-width: 0 2.5px 2.5px 0;
     transform: rotate(45deg);
   }
   .fil-outils-tel[open] summary::after {
-    margin-top: 4px;
+    margin-top: 5px;
     transform: rotate(225deg);
   }
-  .fil-outils-liste {
+  .fil-tel-nom {
+    min-width: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .fil-outils-liste,
+  .fil-etapes-liste {
     position: absolute;
     left: 0;
     right: 0;
     top: 100%;
+    padding: 2px 10px 12px;
+    background: var(--canard);
+    box-shadow: 0 14px 22px rgba(10, 40, 44, .35);
+  }
+  .fil-outils-liste {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    padding: 0 14px 14px;
-    background: var(--canard);
-    box-shadow: 0 10px 18px rgba(0, 0, 0, .25);
   }
   .fil-outils-liste .fil-outil {
     white-space: normal;
@@ -3799,12 +3929,70 @@ dialog textarea {
   .fil-outils-liste .fil-outil.ici {
     display: none;
   }
-}
-@media (max-width: 360px) {
-  .fil-des-outils .fil-retour,
-  .fil-outils-tel summary {
-    padding: 0 9px;
+  .fil-etape {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 8px 0 10px;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, .14);
+    background: none;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fil-etape:first-child {
+    border-top: 0;
+  }
+  .fil-etape:focus-visible {
+    outline: 3px solid var(--citron);
+    outline-offset: -3px;
+  }
+  .fil-etape-n {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    box-sizing: border-box;
+    border: 2px solid var(--citron);
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .fil-etape.ici {
+    font-weight: 700;
+  }
+  .fil-etape.ici .fil-etape-n {
+    background: var(--citron);
+    color: var(--canard);
+  }
+  .fil-etape-ok {
+    margin-left: auto;
+    color: var(--citron);
     font-size: 14px;
+    font-weight: 700;
+  }
+  .fil-traits {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    flex: 1 1 100%;
+  }
+  .fil-traits i {
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, .25);
+  }
+  .fil-traits i.ici {
+    background: #fff;
+  }
+  .fil-traits i.faite {
+    background: var(--citron);
   }
 }
 

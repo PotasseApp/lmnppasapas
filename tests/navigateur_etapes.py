@@ -35,7 +35,7 @@ try:
             pg.click('[data-validation=non]'); assert '#etape-1' in pg.url and faites() == 0
             suivant(); pg.keyboard.press('Escape'); assert faites() == 0, 'fermer ne valide pas'
             suivant(); pg.click('[data-validation=oui]'); assert '#etape-2' in pg.url and faites() == 1; pg.keyboard.press('Escape')
-            pg.locator('.marche[data-etape="1"]').first.click(); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'; pg.keyboard.press('Escape')
+            (pg.locator('.marche[data-etape="1"]').first.click() if w > 760 else (pg.click('.fil-outils-tel summary'), pg.click('.fil-etape[data-etape="1"]'))); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'; pg.keyboard.press('Escape')
             pg.go_back(); pg.wait_for_timeout(200); photo(pg, f'{nom}-4-faite'); pg.click('[data-rouvrir]'); assert faites() == 0
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-accueil'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             assert 'à confirmer' in pg.locator('.carte-etape').first.inner_text(); photo(pg, f'{nom}-5-tableau')

@@ -164,7 +164,7 @@ test('les pages du site citent les prix et la date de js/licence-cles.js, sans p
     for (const x of [`${D.prix} €`, `${D.lancement.prix} €`, fin]) assert.ok(t.includes(x), `${f} : ${x}`);
     assert.ok(!/<(s|del|strike)\b|12 €|option quittances/i.test(t), f);
   }
-  assert.match(lire('index.html'), new RegExp(`data-apres="${D.prix} €">${D.lancement.prix} €<`));
+  assert.match(lire('index.html').replace(/&nbsp;/g, ' '), new RegExp(`data-apres="${D.prix} €">${D.lancement.prix} €<`));
 });
 
 test('dossier : les codes sont gardés dans le fichier, nettoyés à la lecture, retirés l’année suivante', async () => {

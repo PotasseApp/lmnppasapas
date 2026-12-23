@@ -143,19 +143,6 @@
   .fil-accueil .marches-grandes .marche { width: 40px; height: 40px; font-size: 16px; }
   .fil-accueil .fil-ou { font-size: 14px; }
 }
-/* Téléphone : retour, puis les 7 carrés sur toute la largeur, puis le nom de l'étape. */
-@media (max-width: 760px) {
-  .fil-accueil .heros.fil { flex-wrap: wrap; }
-  .fil-accueil .marches-grandes { flex: 1 1 100%; grid-template-columns: repeat(7, 1fr); }
-  .fil-accueil .marches-grandes .marche { width: auto; aspect-ratio: 1; height: auto; max-height: 48px; }
-  .fil-accueil .fil-ou { flex-basis: 100%; white-space: normal; }
-}
-/* Écrans de portable : le carré jaune donne déjà le numéro, on garde seulement le nom de l'étape. */
-@media (max-width: 1366px) { .fil-accueil .fil-ou-num { display: none; } }
-@media (max-width: 760px) { .fil-accueil .fil-ou-num { display: inline; } }
-/* Entre tablette et petit portable, le titre de la page juste dessous suffit. */
-@media (min-width: 761px) and (max-width: 1100px) { .fil-accueil .fil-ou { display: none; } }
-
 /* Barre des outils : une ou deux lignes sur ordinateur, une liste à ouvrir sur téléphone. */
 .fil-accueil .heros.fil-des-outils { align-items: flex-start; }
 .fil-outils { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0; }
@@ -164,16 +151,34 @@
 .fil-outil.ici { background: var(--citron); border-color: var(--citron); color: var(--canard); }
 .fil-outil:focus-visible, .fil-outils-tel summary:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
 .fil-outils-tel { display: none; }
+.fil-retour svg, .fil-traits { display: none; }
+/* Téléphone : une ligne. La maison, puis l'écran en cours, qui s'ouvre sur la liste (par-dessus la page). */
 @media (max-width: 760px) {
-  .fil-accueil .heros.fil-des-outils { position: relative; z-index: 5; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 14px; overflow: visible; }
-  .fil-outils { display: none; }
+  .fil-accueil .heros.fil { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 10px; overflow: visible; }
+  .fil-outils, .fil-accueil .marches-grandes { display: none; }
+  .fil-accueil .fil-retour { width: 50px; min-height: 50px; padding: 0; justify-content: center; }
+  .fil-retour svg { display: block; }
+  .fil-retour span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .fil-outils-tel { display: block; flex: 1 1 0; min-width: 0; }
-  .fil-outils-tel summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; box-sizing: border-box; border-radius: 8px; background: var(--citron); color: var(--canard); font-size: 15px; font-weight: 700; line-height: 1.15; cursor: pointer; list-style: none; }
+  .fil-outils-tel summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 100%; min-height: 50px; padding: 5px 16px 5px 14px; box-sizing: border-box; border-radius: 8px; background: var(--citron); color: var(--canard); cursor: pointer; list-style: none; }
   .fil-outils-tel summary::-webkit-details-marker { display: none; }
-  .fil-outils-tel summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .fil-outils-tel[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
-  .fil-outils-liste { position: absolute; left: 0; right: 0; top: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 14px 14px; background: var(--canard); box-shadow: 0 10px 18px rgba(0, 0, 0, .25); }
+  .fil-outils-tel summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-top: -5px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  .fil-outils-tel[open] summary::after { margin-top: 5px; transform: rotate(225deg); }
+  .fil-tel-nom { min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.15; }
+  .fil-outils-liste, .fil-etapes-liste { position: absolute; left: 0; right: 0; top: 100%; padding: 2px 10px 12px; background: var(--canard); box-shadow: 0 14px 22px rgba(10, 40, 44, .35); }
+  .fil-outils-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .fil-outils-liste .fil-outil { white-space: normal; line-height: 1.15; padding: 6px 10px; }
   .fil-outils-liste .fil-outil.ici { display: none; }
+  .fil-etape { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 8px 0 10px; border: 0; border-top: 1px solid rgba(255, 255, 255, .14); background: none; color: #fff; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+  .fil-etape:first-child { border-top: 0; }
+  .fil-etape:focus-visible { outline: 3px solid var(--citron); outline-offset: -3px; }
+  .fil-etape-n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 2px solid var(--citron); border-radius: 8px; font-weight: 700; font-size: 15px; }
+  .fil-etape.ici { font-weight: 700; }
+  .fil-etape.ici .fil-etape-n { background: var(--citron); color: var(--canard); }
+  .fil-etape-ok { margin-left: auto; color: var(--citron); font-size: 14px; font-weight: 700; }
+  /* avancement : jaune = étape faite, blanc = étape en cours */
+  .fil-traits { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; flex: 1 1 100%; }
+  .fil-traits i { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .25); }
+  .fil-traits i.ici { background: #fff; }
+  .fil-traits i.faite { background: var(--citron); }
 }
-@media (max-width: 360px) { .fil-des-outils .fil-retour, .fil-outils-tel summary { padding: 0 9px; font-size: 14px; } }

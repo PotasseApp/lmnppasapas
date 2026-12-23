@@ -43,7 +43,6 @@ test('étapes : assistants et messages mènent au bon écran', () => {
   assert.match(app, /dlg\.close\(\);\s*allerA\(3\);\s*toast\(`Liasse \$\{store\.dossier\.annee - 1\} reprise\. Relisez vos biens/, 'fin de la reprise → biens');
   assert.match(app, /'zero-fin'\) \{ \$\('#dlg-zero'\)\.close\(\); allerA\(2\); \}/, 'fin de l\'assistant de première année → étape 2');
   assert.match(lire('js/nouvelle-ligne.js'), /'Ouvrir l\\'étape 3', fn: \(\) => ctx\.aller\(3\)/);
-  assert.match(app, /const journal = etape === 5, biens = etape === 3;/, 'colonne de droite du journal');
   assert.match(lire('js/depot.js'), /À l'étape 3 « Revenus et charges »/, 'étape du site impots.gouv.fr, pas la nôtre');
   assert.equal([...lire('tests/navigateur_injection.py').matchAll(/#etape-5'\)/g)].length, 2, 'le contrôle de sécurité ouvre bien le journal');
 });
@@ -202,4 +201,34 @@ test('nom et prénom : deux cases, « NOM Prénom » sur les documents ; un anci
   const m = (bien) => { Object.assign(d.bien, bien); return manques(1, d, calculer(d)).join(); };
   assert.match(m({ nom: 'EXEMPLE', prenom: '' }), /Votre prénom/);
   assert.doesNotMatch(m({ nom: 'EXEMPLE Zoé', prenom: '' }), /Votre prénom/);
+});
+
+test('tout ce que disent les vérifications des étapes 1 à 5 se retrouve dans la fenêtre de fin d\'étape', async () => {
+  const { dossierVide } = await import('../js/engine.js');
+  const { pointsManquants, rappels, TITRE_SAISIE } = await import('../js/etapes.js');
+  const plein = dossierVide(2026);
+  Object.assign(plein.bien, { nom: 'EXEMPLE', prenom: 'Zoé', siret: '12345678900011', courteDuree: 'oui' });
+  plein.logements[0].adresse = '1 rue de l\'Exemple'; plein.reprise.premierReel = true; plein.emprunt.aucun = true;
+  plein.immos = [{ id: 'a', designation: 'Murs', poste: 'constructions', miseEnService: '2026-01-01', valeur: 90000, duree: 200, cumulDebut: 0 }];
+  plein.journal = [{ id: 'l', date: '2025-01-05', libelle: 'Hors année', categorie: 'loyers', montant: 500 }];
+  let vus = 0;
+  for (const d of [dossierVide(2026), plein]) for (const n of [1, 2, 3, 4, 5]) {
+    const r = calculer(d), m = pointsManquants(n, d, r), dit = [...m.map((x) => x.texte), ...rappels(n, d, r).map((x) => x.titre)].join('\n');
+    for (const c of r.controles.filter((x) => x.etape === n && x.niveau !== 'ok' && x.titre !== TITRE_SAISIE)) {
+      if (c.niveau === 'alerte' && m.length && (n === 2 || n === 3)) continue;   // étape encore vide : l'alerte n'en est que la conséquence
+      vus++; assert.ok(dit.includes(c.titre), `étape ${n} : ${c.titre}`);
+    }
+  }
+  assert.ok(vus > 8, String(vus));
+});
+
+test('typographie : l\'espace devant « ? », « : », « € »… ne se coupe pas, dans l\'appli et sur les pages du site', async () => {
+  const { typo } = await import('../js/typo.js');
+  assert.equal(typo('Quoi ? Oui : « 5 € » !'), 'Quoi\u00a0? Oui\u00a0: «\u00a05\u00a0€\u00a0»\u00a0!');
+  assert.equal(typo('a?b:c 12:30'), 'a?b:c 12:30');
+  assert.match(app, /^typographie\(\);$/m);
+  for (const f of ['index', 'faq', 'en-savoir-plus', 'securite', 'confidentialite', 'mentions-legales', 'contact']) {
+    const texte = lire(f + '.html').toString().replace(/<!--[^]*?-->|<(script|style|title|textarea|option)\b[^]*?<\/\1>|<[^>]+>/g, '\n');
+    assert.deepEqual(texte.match(/.{0,20} [?!;:»€%]/g), null, f);
+  }
 });

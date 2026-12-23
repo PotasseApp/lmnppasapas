@@ -410,7 +410,7 @@ test('Aucun nouvel innerHTML sans relecture (liste des 14 écritures relues par 
   // v0.14 : + #emp-contenu (récapitulatif du tableau d'emprunt collé), relu : texte collé (constats, titres de colonnes,
   // cellules illisibles) toujours via esc() ; dates et numéros de ligne sont des nombres ; libellés de l'appli.
   // v0.25 : + #dlg-valider (fin d'étape), relu : contrôles et textes de l'appli, tous via esc() ; numéros d'étape entiers.
-  const RELUES = { 'js/app.js': 9, 'js/nouvelle-ligne.js': 4, 'js/vues/justificatifs.js': 2, 'js/emprunt-fenetre.js': 1, 'js/releve-fenetre.js': 1 };
+  const RELUES = { 'js/app.js': 8, 'js/nouvelle-ligne.js': 4, 'js/vues/justificatifs.js': 2, 'js/emprunt-fenetre.js': 1, 'js/releve-fenetre.js': 1 };
   const fichiers = ['sw.js'];
   for (const dir of ['js', 'js/vues']) for (const f of fs.readdirSync(new URL('../' + dir, import.meta.url))) if (f.endsWith('.js')) fichiers.push(`${dir}/${f}`);
   for (const f of fichiers) {

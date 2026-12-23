@@ -93,6 +93,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   table.journal td:nth-child(5) { grid-column: 1; grid-row: 4; }
   table.journal td:nth-child(6) { grid-column: 2; grid-row: 4; justify-self: end; }
   table.journal input, table.journal select { border-color: var(--brume); }
+  /* plusieurs logements : une case de plus */
+  table.avec-logement td:nth-child(4) { grid-column: 1 / -1; grid-row: 4; }
+  table.avec-logement td:nth-child(5) { grid-column: 2; grid-row: 1; }
+  table.avec-logement td:nth-child(6) { grid-column: 1; grid-row: 5; }
+  table.avec-logement td:nth-child(7) { grid-column: 2; grid-row: 5; justify-self: end; }
 }
 @media (max-width: 640px) {
   .entete { gap: 10px; padding: 10px 16px; }
@@ -146,6 +151,17 @@ fieldset.choix label { display: flex; align-items: center; gap: 8px; border: 1px
 
 /* ---- tableaux */
 .defile { overflow-x: auto; position: relative; }
+.defile > table:not(.fige-libelle) tr > :first-child, .defile > .fige-libelle tr > :nth-child(2) { position: sticky; left: 0; z-index: 2; background: #fff !important; }
+.defile > table:not(.fige-libelle) thead tr > :first-child, .defile > .fige-libelle thead tr > :nth-child(2), .defile > table tfoot tr > :first-child { background: #F7FBFB !important; }
+.defile > .fige-libelle tr > :nth-child(2) { min-width: 130px; }
+/* liasse : la case à recopier reste avec sa coche */
+.defile > .liasse tr > :first-child { width: 46px; min-width: 46px; box-sizing: border-box; }
+.defile > .liasse tr > :nth-child(2) { position: sticky; left: 46px; z-index: 2; background: #fff !important; }
+.defile > .liasse thead tr > :nth-child(2) { background: #F7FBFB !important; }
+.defile.glisse > .liasse tr > :first-child { box-shadow: none !important; }
+.defile.glisse > .liasse tr > :nth-child(2), .defile.glisse > .fige-libelle tr > :nth-child(2), .defile.glisse > table:not(.fige-libelle) tr > :first-child { box-shadow: 8px 0 10px -6px rgba(10, 40, 44, .28); }
+.defile.suite { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), rgba(0, 0, 0, .15)); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), rgba(0, 0, 0, .15)); }
+.defile.large::before { content: 'Faites glisser le tableau pour voir la suite →'; display: block; position: sticky; left: 0; width: max-content; max-width: 100%; box-sizing: border-box; padding: 8px 18px; font-size: 14px; color: var(--gris); }
 table.grille { border-collapse: collapse; width: 100%; }
 .grille th, .grille td { padding: 8px 10px; border-bottom: 1px solid var(--brume); text-align: left; vertical-align: middle; font-size: 15px; }
 .grille th { font-size: 13px; color: var(--gris); background: #F7FBFB; white-space: nowrap; }
@@ -284,8 +300,8 @@ table.grille { border-collapse: collapse; width: 100%; }
 .etapes { display: none !important; }
 body.vue-accueil .aside { display: none; }
 body.vue-accueil .principal { flex-basis: 100%; }
-body.vue-etape .principal, body.vue-etape .aside { flex-basis: 100%; max-width: none; }
-body.vue-etape .aside:empty { display: none; }
+body.vue-etape .principal { flex-basis: 100%; }
+.aside:empty { display: none; }
 .fil { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: #fff; border: 1px solid var(--brume); border-radius: 0; padding: 10px 14px; }
 .fil-retour { border: 0; background: var(--fond); color: var(--canard); font-weight: 700; border-radius: 8px; padding: 8px 14px; min-height: 44px; cursor: pointer; }
 .fil-retour:hover { background: var(--brume); }
@@ -689,3 +705,19 @@ fieldset.a-voir { outline-offset: 8px; background: none; }
 .nl-autre select { flex: 1 1 0; min-width: 0; width: 100%; }
 dialog input[type="file"], dialog select, dialog textarea { max-width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) { .nl-autre { flex-direction: column; align-items: stretch; } .nl-autre select { flex: none; } }
+
+/* Téléphone : ce qu'on remplit reste à l'écran avec son nom. */
+@media (max-width: 600px) {
+  .deficits, .deficits thead, .deficits tbody { display: block; }
+  .deficits tr { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 0 10px; padding: 10px 0; border-bottom: 1px solid var(--brume); }
+  .deficits th, .deficits td { border: 0; padding: 0 4px; white-space: normal; background: none; }
+  .deficits thead tr { background: #F7FBFB; }
+  .deficits thead th:last-child { display: none; }
+  .deficits td:last-child { grid-column: 1 / -1; }
+  .deficits .nombre { width: 100%; min-width: 0; min-height: 44px; border-color: #9CC3C1; }
+  .prets th, .prets td { padding: 7px 4px; }
+  .prets thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+  .prets tr > :first-child { padding-left: 12px; }
+  .prets .nombre { width: 74px; min-width: 0; padding: 6px; border-color: #9CC3C1; }
+  .prets tfoot td { font-size: 14px; white-space: nowrap; }
+}

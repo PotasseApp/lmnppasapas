@@ -19,6 +19,7 @@ import { FORMULAIRE_EXEMPLE } from './vues/formulaires.js';
 import { boutonDossier } from './vues/justificatifs.js';
 import { demanderBail } from './vues/reglages.js';
 import { salutation } from './salutation.js';
+import { typographie } from './typo.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
 import { genererFEC } from './fec.js';
@@ -182,7 +183,7 @@ function blocDeficits() {
     <td><small class="note">case 5G${lettres[i]} cette année</small></td></tr>`).join('');
   const vieux = liste.filter((l) => l.annee < N - 10);
   return `<p class="note">Les déficits LMNP ne servent que pendant 10 ans, sur vos seuls revenus de location meublée. Recopiez, année par année, ce qui n'a pas encore été déduit (déclaration de revenus et avis d'impôt de l'an dernier).</p>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes}</tbody></table></div>
+    <div class="defile"><table class="grille deficits"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${vieux.length ? `<p class="etat a_revoir"><span>Déficits de plus de 10 ans ignorés : ${vieux.map((l) => `${l.annee} (${euros(l.montant)})`).join(', ')}.</span></p>` : ''}
     ${!liste.length && Number(d.reprise.deficit) > 0 ? `<p class="etat bloquant"><span>Ancien total sans année : ${euros(d.reprise.deficit)}. Ventilez-le par année ci-dessus.</span></p>` : ''}`;
 }
@@ -258,7 +259,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </form></div>` : ''}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
-    ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${visibles.length ? `<div class="defile"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
@@ -293,7 +294,7 @@ function vueEmprunt() {
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
   <p class="aide carte-corps emp-astuce">Choisissez le PDF ou le CSV de votre banque : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0.</p>
-  <div class="defile"><table class="grille"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
+  <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
     ${champ('emprunt.crdBanque', 'Capital restant dû au 31/12 selon la banque (€)', d.emprunt.crdBanque, { nombre: true, aide: 'Pour vérifier que les 12 lignes sont justes.' })}
@@ -505,7 +506,7 @@ function vueLiasse() {
   ${blocDetailLogements()}
   ${guideDepot(d, resultat, { masque: !acces.ouvert })}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-  <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
+  <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille liasse"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
   ${lignes.map((l) => { const k = cleLiasse(l), ok = caseFaite(d, l), avant = caseChangee(d, l) && !masque ? d.liasseFaites[k] : ''; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) && !masque ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(masque ? String(l.aide).replace(/[-−]?\d[\d\s]*(,\d+)?\s?€/g, '••• €') : l.aide)}${avant ? `<br><strong>Montant changé : vous aviez recopié ${esc(avant)}.</strong>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>
   <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2>${acces.ouvert ? '<button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button>' : '<span class="note">Après le paiement</span>'}</div>
@@ -547,13 +548,19 @@ function telechargerFEC() {
 
 const VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
 
-// ---------------------------------------------------------------- « À regarder ici » (sous l'étape)
-function rendreAside() {
-  // Étape 5 : seulement les alertes, avec leur explication (les points « à vérifier » du journal se relisent à l'étape 6).
-  const journal = etape === 5, biens = etape === 3;
-  const verif = resultat.controles.filter((c) => c.etape === etape && (journal ? c.niveau === 'alerte' : c.niveau !== 'ok'));
-  $('#aside').innerHTML = verif.length ? `<div class="encart jaune"><h3>À regarder ici</h3><p>${verif.map((c) => esc(journal || (biens && c.niveau === 'alerte') ? `${c.titre}. ${c.detail}` : c.titre)).join('<br>')}</p></div>` : '';
+// ---------------------------------------------------------------- tableaux plus larges que l'écran
+// La première colonne reste en place (css) ; un bord estompé et une phrase disent qu'il y a une suite à droite.
+function bordsTableau(z) {
+  const reste = z.scrollWidth - z.clientWidth - z.scrollLeft;
+  z.classList.toggle('large', z.scrollWidth - z.clientWidth > 2);
+  z.classList.toggle('suite', reste > 2);
+  z.classList.toggle('glisse', z.scrollLeft > 2);
 }
+document.addEventListener('scroll', (e) => { if (e.target.classList?.contains('defile')) bordsTableau(e.target); }, { capture: true, passive: true });
+const tailles = new ResizeObserver((L) => { for (const x of L) bordsTableau(x.target); });
+const nouveauxTableaux = () => document.querySelectorAll('.defile:not([data-suivi])').forEach((z) => { z.dataset.suivi = '1'; tailles.observe(z); });
+new MutationObserver(nouveauxTableaux).observe(document.body, { childList: true, subtree: true });
+typographie();
 
 // ---------------------------------------------------------------- fil d'étapes
 // Outils : les cartes de « Ma boîte à outils », et la barre en haut des écrans d'outils.
@@ -564,12 +571,14 @@ const OUTILS_BOITE = [
   ['annee', 'Année suivante', 'Reprise des soldes'],
   ['categories', 'Catégories', 'Aide-mémoire du journal'],
 ];
+// Téléphone : une petite maison à la place de « Tableau de bord ».
+const RETOUR = '<button type="button" class="fil-retour" data-vue="accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Tableau de bord</span></button>';
 /** Sur un outil, la barre montre les outils : boutons sur ordinateur, liste à ouvrir sur téléphone. */
 function filOutils(mod) {
   const boutons = OUTILS_BOITE.map(([id, t]) => `<button type="button" class="fil-outil${id === mod.id ? ' ici' : ''}" data-vue="${id}" ${id === mod.id ? 'aria-current="page"' : ''}>${esc(t)}</button>`).join('');
-  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-outils" aria-label="Outils"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-outils" aria-label="Outils">${RETOUR}
     <div class="fil-outils" role="group" aria-label="Les outils">${boutons}</div>
-    <details class="fil-outils-tel"><summary><span class="sr-only">Changer d'outil. Vous êtes dans </span>${esc(mod.titre)}</summary><div class="fil-outils-liste">${boutons}</div></details></nav></div>`;
+    <details class="fil-outils-tel"><summary><span class="sr-only">Changer d'outil. Vous êtes dans </span><span class="fil-tel-nom">${esc(mod.titre)}</span></summary><div class="fil-outils-liste">${boutons}</div></details></nav></div>`;
 }
 function filEtapes(mod) {
   if (mod && OUTILS_BOITE.some(([id]) => id === mod.id)) return filOutils(mod);
@@ -581,13 +590,19 @@ function filEtapes(mod) {
     const etat = ici ? (faite ? ' (faite, vous êtes ici)' : ' (vous êtes ici)') : (faite ? ' (faite)' : '');
     return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
   }).join('');
-  const ou = `<span class="fil-ou-num">Étape ${n} sur 7 · </span>${esc(ETAPES[n - 1].titre)}`;
+  // Téléphone : une seule ligne. « Étape 3 sur 7 » s'ouvre sur la liste, avec les noms (celui de l'étape en cours est déjà le titre de la page) ; sept traits montrent l'avancement.
+  const lignes = ETAPES.map((e) => {
+    const faite = etapeFaite(e.n, resultat);
+    return `<button type="button" class="fil-etape${e.n === n ? ' ici' : ''}${faite ? ' faite' : ''}" data-etape="${e.n}" ${e.n === n ? 'aria-current="step"' : ''}><span class="fil-etape-n" aria-hidden="true">${e.n}</span><span>${esc(e.titre)}</span>${faite ? '<span class="fil-etape-ok">Fait</span>' : ''}</button>`;
+  }).join('');
+  const tel = `<details class="fil-outils-tel"><summary><span class="fil-tel-nom">Étape ${n} sur 7</span><span class="sr-only">, choisir une autre étape</span></summary><div class="fil-etapes-liste">${lignes}</div></details>
+    <div class="fil-traits" aria-hidden="true">${ETAPES.map((e) => `<i class="${e.n === n ? 'ici' : ''}${etapeFaite(e.n, resultat) ? ' faite' : ''}"></i>`).join('')}</div>`;
   // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
   const suite = mod ? '<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l\'étape 7</button>' : etape < 7
     ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
     : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : '';
-  return `<div class="m-accueil fil-accueil"><nav class="fil heros" aria-label="Étapes"><button type="button" class="fil-retour" data-vue="accueil">Tableau de bord</button>
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou fil-ou-tel">${ou}</span>${suite}</nav></div>`;
+  return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-etapes" aria-label="Étapes">${RETOUR}
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>${tel}${suite}</nav></div>`;
 }
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
@@ -776,7 +791,7 @@ function rendre() {
   const focus = actif && (actif.dataset.bind || actif.id) ? { bind: actif.dataset.bind, radio: actif.type === 'radio' ? actif.value : null, id: actif.id, debut: actif.selectionStart, fin: actif.selectionEnd, valeur: enFrappe ? actif.value : null, defaut: enFrappe ? actif.defaultValue : null } : null;
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
-  document.body.classList.toggle('vue-etape', !vue);   // étape : toute la largeur, « À regarder ici » en dessous
+  document.body.classList.toggle('vue-etape', !vue);   // étape : toute la largeur
   const rouvrirBulle = garderBulle($('#principal'));
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($('#principal'));
@@ -784,8 +799,8 @@ function rendre() {
   // Titre de l'onglet : l'étape ou l'outil en cours (pratique avec plusieurs onglets, lu par les lecteurs d'écran).
   document.title = `${vue === 'accueil' ? 'Tableau de bord' : mod ? mod.titre : `Étape ${etape} · ${ETAPES[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
-  if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
-  else rendreAside();
+  // Étapes 1 à 5 : ce qui manque est dit par la fenêtre « J'ai tout rempli », avec un bouton vers la case ; tout se relit à l'étape 6.
+  $('#aside').innerHTML = mod?.aside ? mod.aside(ctx) : '';
   $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${nomLoueur(store.dossier.bien) || 'Nouveau dossier'}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1409,6 +1424,10 @@ function finClic() {
 }
 document.addEventListener('keydown', finClic, true);
 document.addEventListener('pointerup', finClic, true);
+// Liste ouverte dans la barre (téléphone) : toucher ailleurs, ou Échap, la referme.
+const fermerListes = (sauf) => document.querySelectorAll('.fil-outils-tel[open]').forEach((x) => { if (!x.contains(sauf)) x.open = false; });
+document.addEventListener('click', (e) => fermerListes(e.target));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerListes(null); });
 document.addEventListener('pointercancel', finClic, true);
 // Saisie validée par Tab : l'événement « change » part AVANT que le curseur passe à la case suivante. Redessiner tout
 // de suite remplacerait cette case suivante et la frappe d'après serait perdue (1 valeur sur 36 au clavier). Le calcul
