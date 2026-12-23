@@ -54,6 +54,13 @@ test('Toutes les clés écrites par l\'appli portent son préfixe', () => {
       assert.match(js, /const CLE_ACCUEIL = 'lmnp-pas-a-pas:inscription';/, 'site.js : clé préfixée');
       continue;
     }
+    // Exception (v0.30) : la page « Nous écrire » (hors de l'appli) relit puis efface le prénom et le mail confiés par store.js.
+    if (dir === 'js' && f === 'contact.js') {
+      const js = lire('js/contact.js');
+      assert.deepEqual([...js.matchAll(/(?:local|session)Storage\.(\w+)\((\w+)/g)].map((m) => m[1] + ' ' + m[2]), ['getItem CLE_CONTACT', 'removeItem CLE_CONTACT'], 'contact.js : lit sa seule clé, puis l\'efface');
+      assert.match(js, /const CLE_CONTACT = 'lmnp-pas-a-pas:contact';/);
+      continue;
+    }
     assert.ok(!/\b(localStorage|sessionStorage)\b/.test(lire(`${dir}/${f}`)), `${dir}/${f} ne doit pas toucher au stockage : passer par js/store.js`);
   }
 });

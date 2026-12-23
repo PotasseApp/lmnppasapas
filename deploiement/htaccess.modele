@@ -102,9 +102,9 @@ ErrorDocument 404 /404.html
 
   # 3.7 Site statique : aucun script serveur ne doit s'exécuter (PHP est
   # actif sur l'hébergement mutualisé).
-  # Seule exception : les 3 pages publiques du service d'inscription (v0.10, dossier inscription/,
+  # Seule exception : les 4 pages publiques du service d'inscription (v0.10, dossier inscription/,
   # déposé à part, voir serveur/inscription/). Ses autres fichiers sont refusés par son propre .htaccess.
-  RewriteRule ^inscription/(inscription|confirmer|desinscrire)\.php$ - [L]
+  RewriteRule ^inscription/(inscription|confirmer|desinscrire|contact)\.php$ - [L]
   RewriteRule \.(php\d?|phtml|phar|cgi|pl)$ - [R=404,L,NC]
 </IfModule>
 

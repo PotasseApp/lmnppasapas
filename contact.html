@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nous écrire : problème technique ou avis | LMNP pas à pas</title>
+<meta name="description" content="Un problème technique avec LMNP pas à pas, ou un avis à donner ? Écrivez-nous, réponse sous 48 h.">
+<meta name="theme-color" content="#0F5C63">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Service d'envoi (serveur/inscription/contact.php). Vide : rien n'est envoyé, la page le dit. -->
+<meta name="lmnp-contact" content="">
+<link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css?v=0.30.0">
+<script type="module" src="js/contact.js?v=0.30.0"></script>
+</head>
+<body class="s-page-bleue">
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header class="s-entete">
+  <a class="s-logo" href="./" aria-label="LMNP pas à pas, lmnp-pas-a-pas.fr, retour à l'accueil">
+    <span class="s-badge">LMNP</span>
+    <span class="s-nom"><span>pas à pas<span class="s-tld">.fr</span><span class="s-marches" aria-hidden="true"><i></i><i></i><i class="avenir"></i></span></span><span class="s-slogan">Votre déclaration, sans faux pas.</span></span>
+  </a>
+  <a class="s-lien" href="./">Retour à l'accueil</a>
+</header>
+
+<main id="contenu">
+  <h1 class="s-infos-titre" id="t-page">Un souci, ou un avis&nbsp;?</h1>
+  <div class="s-contact-zone">
+    <form class="s-carte s-contact" id="form-contact" novalidate aria-labelledby="t-page">
+      <p class="s-note">Écrivez-moi, je réponds <strong>sous 48&nbsp;h</strong>. Pour l'appli et le site seulement&nbsp;: je ne donne pas de conseil comptable ou fiscal. Pour cela, voyez la <a href="faq.html">FAQ</a>.</p>
+      <fieldset class="s-choix"><legend>C'est pour quoi&nbsp;?</legend>
+        <label><input type="radio" name="motif" value="probleme" checked> <span>Un problème technique</span></label>
+        <label><input type="radio" name="motif" value="avis"> <span>Donner mon avis</span></label>
+      </fieldset>
+      <div class="s-champ" data-pour="probleme"><label for="k-ou">Où est le problème&nbsp;?</label>
+        <select id="k-ou" name="ou">
+          <option value="">Choisir…</option>
+          <option value="etape-1">Étape 1&nbsp;: votre bien</option><option value="etape-2">Étape 2&nbsp;: reprise de l'an dernier</option><option value="etape-3">Étape 3&nbsp;: biens amortis</option><option value="etape-4">Étape 4&nbsp;: l'emprunt</option><option value="etape-5">Étape 5&nbsp;: recettes et dépenses</option><option value="etape-6">Étape 6&nbsp;: vérifications</option><option value="etape-7">Étape 7&nbsp;: liasse à recopier</option>
+          <option value="dossier">Ouvrir ou enregistrer mon dossier</option><option value="outils">Quittances et autres outils</option><option value="paiement">Le paiement ou mon code</option><option value="site">Le site, les vidéos</option><option value="autre">Autre chose</option>
+        </select></div>
+      <fieldset class="s-choix" data-pour="avis" hidden><legend>L'appli vous aide-t-elle&nbsp;?</legend>
+        <label><input type="radio" name="note" value="oui"> <span>Oui</span></label>
+        <label><input type="radio" name="note" value="moyen"> <span>Un peu</span></label>
+        <label><input type="radio" name="note" value="non"> <span>Pas vraiment</span></label>
+      </fieldset>
+      <div class="s-champ"><label for="k-message" id="l-message">Que se passe-t-il&nbsp;?</label>
+        <textarea id="k-message" name="message" rows="6" maxlength="2000" required aria-describedby="k-aide"></textarea>
+        <small id="k-aide">N'écrivez ni SIRET, ni adresse, ni montant&nbsp;: je n'en ai pas besoin.</small></div>
+      <div class="s-deux">
+        <div class="s-champ"><label for="k-prenom">Prénom</label><input id="k-prenom" name="prenom" type="text" autocomplete="given-name" maxlength="60" required></div>
+        <div class="s-champ"><label for="k-mail" id="l-mail">Votre adresse mail, pour la réponse</label><input id="k-mail" name="mail" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="vous@exemple.fr"></div>
+      </div>
+      <div class="s-piege" aria-hidden="true"><label for="k-site">Ne pas remplir</label><input id="k-site" name="site" type="text" tabindex="-1" autocomplete="off"></div>
+      <label class="s-case" data-pour="probleme"><input type="checkbox" id="k-infos" checked> <span>Joindre ces informations, utiles pour trouver la panne&nbsp;: <strong id="k-technique"></strong></span></label>
+      <label class="s-case" data-pour="avis" hidden><input type="checkbox" id="k-publier"> <span>Vous pouvez publier mon avis sur le site, avec mon prénom seulement.</span></label>
+      <button class="s-bouton" type="submit">Envoyer</button>
+      <p class="s-message" id="k-reponse" role="status" aria-live="polite"></p>
+      <button class="s-bouton" type="button" id="k-copier" hidden>Copier mon message</button>
+      <p class="s-note">Votre dossier n'est pas joint. Votre message sert à vous répondre, puis il est effacé au bout d'un an (<a href="confidentialite.html">confidentialité</a>).</p>
+    </form>
+  </div>
+</main>
+
+<footer class="s-pied">
+  <p>LMNP pas à pas est un logiciel : vous tenez votre comptabilité vous-même.<br>Il explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
+  <p>© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Accueil</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" aria-current="page">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><!-- lmnp:renoncer --></p>
+</footer>
+</body>
+</html>

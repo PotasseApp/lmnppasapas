@@ -18,7 +18,7 @@ const PASSE = crypto.randomBytes(9).toString('hex'), D = path.join(T, 'donnees')
 let serveur, boite, refuser = false;
 const recus = [];
 const config = (x = {}) => {
-  const c = { expediteur: 'bonjour@exemple.fr', expediteur_nom: 'Essai', site: SITE, donnees: D, secret: crypto.randomBytes(32).toString('hex'), origines: [SITE], max_par_heure_ip: 50, delai_mail_h: 24, essai_local: true, smtp: { hote: '127.0.0.1', port: boite.address().port, utilisateur: 'bonjour@exemple.fr', mot_de_passe: PASSE }, ...x };
+  const c = { contact: 'contact@exemple.fr', expediteur: 'bonjour@exemple.fr', expediteur_nom: 'Essai', site: SITE, donnees: D, secret: crypto.randomBytes(32).toString('hex'), origines: [SITE], max_par_heure_ip: 50, delai_mail_h: 24, essai_local: true, smtp: { hote: '127.0.0.1', port: boite.address().port, utilisateur: 'bonjour@exemple.fr', mot_de_passe: PASSE }, ...x };
   const f = path.join(T, crypto.randomUUID() + '.php');
   fs.writeFileSync(f, `<?php return json_decode(${JSON.stringify(JSON.stringify(c)).replace(/\$/g, '\\$')}, true);`);
   return f;
@@ -65,6 +65,38 @@ test('lettre d’info : demandée, puis confirmée par un clic', o, async () => 
   await fetch(SITE + '/' + lien[0]); assert.equal(inscrits()[0].lettre, 'a_confirmer', 'ouvrir le lien ne suffit pas');
   await fetch(SITE + '/confirmer.php', { method: 'POST', body: new URLSearchParams({ i: lien[1], s: lien[2] }) });
   assert.equal(inscrits()[0].lettre, 'oui'); assert.equal(inscrits()[0].lettre_demandee, undefined);
+});
+
+const ecrire = (x = {}, h = {}) => fetch(SITE + '/contact.php', { method: 'POST', headers: { Origin: SITE, ...h }, body: new URLSearchParams({ motif: 'probleme', ou: 'etape-4', note: '', message: 'Le PDF de ma banque\nne se lit pas.', prenom: 'Zoé', mail: 'zoe@exemple.fr', infos: 'appli 0.30.0, Firefox 146, Windows', publier: '0', site: '', duree: '5000', ...x }) });
+const decode = (m) => { const [t, c] = m.split('\r\n\r\n'); return { tete: t, texte: Buffer.from(c, 'base64').toString() }; };
+
+test('nous écrire : le message arrive dans la boîte de contact, avec l\u2019adresse de la personne pour répondre', o, async () => {
+  recus.length = 0;
+  assert.equal((await ecrire()).status, 200);
+  const { tete, texte } = decode(recus[0]);
+  assert.match(tete, /^To: contact@exemple\.fr$/m); assert.match(tete, /^Reply-To: zoe@exemple\.fr$/m); assert.match(tete, /^From: .*<bonjour@exemple\.fr>$/m);
+  assert.match(texte, /^Le PDF de ma banque\nne se lit pas\./); assert.match(texte, /Firefox 146/);
+  assert.equal((await ecrire({ motif: 'avis', ou: '', note: 'oui', mail: '', publier: '1', message: 'Très clair, merci !' })).status, 200);
+  const avis = decode(recus[1]); assert.match(avis.texte, /accord donné/); assert.match(avis.tete, /^Reply-To: bonjour@exemple\.fr$/m);
+  assert.ok(!fs.readdirSync(D).some((f) => fs.readFileSync(path.join(D, f), 'utf8').includes('PDF de ma banque')), 'rien n\u2019est gardé sur le serveur');
+});
+
+test('nous écrire : rien ne passe dans les en-têtes, les demandes invalides et les robots sont écartés', o, async () => {
+  recus.length = 0;
+  for (const x of [{ mail: 'a@b.fr\r\nBcc: x@y.fr' }, { mail: '"a b"@exemple.fr' }, { mail: '' }, { ou: 'etape-4\r\nBcc: x@y.fr' }, { ou: '' }, { message: 'court' }, { prenom: '<b>' }, { motif: 'avis', note: 'zzz' }]) {
+    const r = await ecrire(x);
+    if (r.status === 200) assert.ok(!/^Bcc:/m.test(decode(recus.at(-1)).tete), JSON.stringify(x)); else assert.equal(r.status, 400, JSON.stringify(x));
+  }
+  recus.length = 0;
+  await ecrire({ site: 'x' }); await ecrire({ duree: '100' }); assert.equal(recus.length, 0, 'robots : rien ne part');
+  assert.equal((await ecrire({}, { Origin: 'https://ailleurs.example' })).status, 403);
+  assert.equal((await fetch(SITE + '/contact.php')).status, 405);
+  assert.equal((await ecrire({ message: 'x'.repeat(30000) })).status, 413);
+});
+
+test('nous écrire : messagerie en panne, la personne le sait', o, async () => {
+  refuser = true;
+  try { assert.equal((await ecrire()).status, 502); } finally { refuser = false; }
 });
 
 test('nettoyage : 30 jours pour confirmer, 3 ans de lettre, 2 ans d’accès', o, () => {

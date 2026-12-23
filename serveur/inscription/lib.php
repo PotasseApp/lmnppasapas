@@ -91,8 +91,8 @@ function empreinte_ip(): string {
 }
 
 /** Limite de débit : renvoie false si la connexion a déjà fait trop de demandes dans l'heure. */
-function limite_ok(string $quoi, int $max): bool {
-    $cle = $quoi . ':' . empreinte_ip();
+function limite_ok(string $quoi, int $max, bool $pourTous = false): bool {
+    $cle = $quoi . ':' . ($pourTous ? 'tous' : empreinte_ip());
     $ok = true;
     avec_fichier('limites.json', function (array $l) use ($cle, $max, &$ok) {
         $maintenant = time();
@@ -124,6 +124,13 @@ function texte_court(mixed $v, int $max): string {
     return mb_substr($v, 0, $max);
 }
 
+/** Texte sur plusieurs lignes : les retours à la ligne restent, les autres caractères de contrôle et de direction partent. */
+function texte_long(mixed $v, int $max): string {
+    $v = is_string($v) && mb_check_encoding($v, 'UTF-8') ? str_replace(["\r\n", "\r"], "\n", $v) : '';
+    $v = preg_replace('/[\x00-\x09\x0B-\x1F\x7F]|[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', ' ', $v) ?? '';
+    return mb_substr(trim(preg_replace('/\n{4,}/', "\n\n\n", $v) ?? ''), 0, $max);
+}
+
 function nom_valide(string $v): bool {
     // « impots-gouv.evil.example » : les messageries en feraient un lien dans le mail de bienvenue.
     return $v !== '' && !preg_match('/\\.\\p{L}{2,}/u', $v) && preg_match("/^\\p{L}[\\p{L}\\p{M}' ’.-]{0,59}$/u", $v) === 1;
@@ -133,17 +140,22 @@ function mail_valide(string $v): bool {
     return strlen($v) <= 254 && filter_var($v, FILTER_VALIDATE_EMAIL) !== false && !preg_match('/[\r\n]/', $v);
 }
 
+/** Adresse assez simple pour entrer telle quelle dans un en-tête (Reply-To) : ni guillemet, ni espace, ni chevron. */
+function mail_simple(string $v): bool {
+    return mail_valide($v) && preg_match('/^[A-Za-z0-9.!#$%&\'*+\/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/D', $v) === 1;
+}
+
 /**
  * Envoie un mail texte (UTF-8) par la boîte du domaine. Vrai seulement si la messagerie l'a accepté.
- * Seule l'adresse du destinataire vient de l'extérieur, et elle est validée : aucune donnée du formulaire n'entre
- * dans les en-têtes (pas d'injection d'en-tête possible).
+ * Deux adresses seulement peuvent venir de l'extérieur, le destinataire et l'adresse de réponse, et elles sont validées :
+ * aucune autre donnée du formulaire n'entre dans les en-têtes (pas d'injection d'en-tête possible).
  */
-function envoyer_mail(string $a, string $sujet, string $corps, ?string $lienDesinscription = null): bool {
-    if (!mail_valide($a)) return false;
+function envoyer_mail(string $a, string $sujet, string $corps, ?string $lienDesinscription = null, ?string $repondreA = null): bool {
+    if (!mail_valide($a) || ($repondreA !== null && !mail_simple($repondreA))) return false;
     $c = config();
     $de = $c['expediteur'];
     $m = 'Date: ' . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(16)) . strrchr($de, '@') . ">\r\n"
-        . 'From: ' . mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q', "\r\n") . " <$de>\r\nReply-To: $de\r\nTo: $a\r\n"
+        . 'From: ' . mb_encode_mimeheader($c['expediteur_nom'], 'UTF-8', 'Q', "\r\n") . " <$de>\r\nReply-To: " . ($repondreA ?? $de) . "\r\nTo: $a\r\n"
         . 'Subject: ' . mb_encode_mimeheader(preg_replace('/[\r\n]+/', ' ', $sujet), 'UTF-8', 'Q', "\r\n", 9) . "\r\nMIME-Version: 1.0\r\n"
         . ($lienDesinscription ? "List-Unsubscribe: <$lienDesinscription>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n" : '')
         . "X-Auto-Response-Suppress: All\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const existe = (f) => fs.existsSync(new URL('../' + f, import.meta.url));
 const lire = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html'];
+const PAGES = ['app.html', 'index.html', 'mentions-legales.html', 'conditions.html', 'confidentialite.html', 'securite.html', 'en-savoir-plus.html', 'faq.html', 'contact.html'];
 
 /** « default-src 'self'; img-src 'self' » → Map { 'default-src' → ['\'self\''], … } */
 function directives(csp) {
@@ -37,7 +37,7 @@ test('Chaque page porte une politique stricte, resserrée par rapport à la v0.9
     assert.deepEqual(d.get('base-uri'), ["'none'"], `${f} : base-uri 'none' (aucune balise <base> n'est utilisée)`);
     assert.deepEqual(d.get('form-action'), ["'none'"], `${f} : form-action`);
     // Seule la page d'accueil fait des requêtes, toutes vers notre propre domaine : l'inscription (js/site.js) et les scènes du chemin (js/chemin.js, img/accueil/).
-    assert.deepEqual(d.get('connect-src'), f === 'index.html' ? ["'self'"] : ["'none'"], `${f} : connect-src (seule l'inscription de la page d'accueil écrit vers notre domaine)`);
+    assert.deepEqual(d.get('connect-src'), ['index.html', 'contact.html'].includes(f) ? ["'self'"] : ["'none'"], `${f} : connect-src (seules l'inscription et la page « Nous écrire » écrivent vers notre domaine)`);
     assert.deepEqual(d.get('img-src'), ["'self'"], `${f} : img-src sans « data: » (aucune image data: n'est utilisée)`);
     for (const [nom, sources] of d) for (const s of sources) {
       assert.ok(s === "'self'" || s === "'none'", `${f} : ${nom} ${s} — seules 'self' et 'none' sont admises (ni unsafe-*, ni *, ni data:, ni blob:, ni adresse externe)`);
@@ -390,9 +390,9 @@ test('Aucun secret ni fichier de dossier dans les fichiers du dépôt', () => {
   assert.ok(visites.length > 60);
 });
 
-test('Inscription (v0.10) : le modèle .htaccess laisse passer ses 3 pages, son dossier a sa propre politique, le dépôt ne l\'efface pas', () => {
+test('Inscription (v0.10) : le modèle .htaccess laisse passer ses 4 pages, son dossier a sa propre politique, le dépôt ne l\'efface pas', () => {
   const ht = lire('deploiement/htaccess.modele');
-  const iExc = ht.indexOf('RewriteRule ^inscription/(inscription|confirmer|desinscrire)\\.php$ - [L]');
+  const iExc = ht.indexOf('RewriteRule ^inscription/(inscription|confirmer|desinscrire|contact)\\.php$ - [L]');
   const iPhp = ht.indexOf('RewriteRule \\.(php\\d?|phtml|phar|cgi|pl)$ - [R=404,L,NC]');
   assert.ok(iExc > 0 && iPhp > iExc, 'exception de l\'inscription placée avant le refus des .php');
   const ins = lire('serveur/inscription/.htaccess');

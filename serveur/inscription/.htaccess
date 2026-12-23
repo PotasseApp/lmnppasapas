@@ -1,4 +1,4 @@
-# Service d'inscription : seules les 3 pages publiques sont accessibles.
+# Service d'inscription : seules les 4 pages publiques sont accessibles.
 Options -Indexes
 <FilesMatch "^(lib|config|config\.exemple|envoyer-lettre|smtp|nettoyer)\.php$|\.(json|txt|md)$">
   Require all denied

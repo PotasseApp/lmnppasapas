@@ -5,7 +5,7 @@ import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
 import { libelleLogement, detailParLogement, MAX_LOGEMENTS } from './logements.js';
-import { lireInscription, store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, DUREE_MEUBLE, activerAuto, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie, effacerStockage, noterEffacement, effacementRecent, surveillerOnglets, oublierAutreOnglet, estProtege, proteger, surMotDePasse } from './store.js';
+import { lireInscription, store, abonner, modifier, changer, remplacer, enregistrer, ouvrirDepuisFichier, uid, DUREE_MEUBLE, activerAuto, copieNavigateur, choisirCopieNavigateur, nomFichierSur, nomParDefaut, choixEmplacementPossible, ecrireCopie, effacerStockage, noterEffacement, confierContact, effacementRecent, surveillerOnglets, oublierAutreOnglet, estProtege, proteger, surMotDePasse } from './store.js';
 import { chiffrementPossible, critiquer } from './chiffre.js';
 import { oublierTout } from './justificatifs.js';
 
@@ -1124,6 +1124,18 @@ $('#btn-confid-effacer').addEventListener('click', async () => { $('#dlg-confid'
 ['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
+// ---- Bulle « Un souci ? » : ouvre la page « Nous écrire » à part, car l'appli n'a pas le droit d'envoyer quoi que ce soit.
+document.addEventListener('click', (e) => {
+  const c = $('#contact'), lien = e.target.closest('[data-contact]');
+  if (c.open && !c.contains(e.target)) c.open = false;
+  if (!lien) return;
+  // L'étape et la version passent par l'adresse ; le prénom et le mail, seulement par ce navigateur, et contact.js les efface aussitôt lus.
+  const ou = vue ? (vue === 'accueil' ? '' : 'outils') : `etape-${etape}`;
+  lien.href = `contact.html#${new URLSearchParams({ motif: lien.dataset.contact, ou, v: $('.version-appli').textContent.replace(/^v/, '') })}`;
+  confierContact();
+  c.open = false;
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#contact').open) { $('#contact').open = false; $('#contact summary').focus(); } });
 // Ctrl+S (Cmd+S sur Mac) : enregistrer le dossier, comme dans un traitement de texte.
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); $('#btn-enregistrer').click(); }

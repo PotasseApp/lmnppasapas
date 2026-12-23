@@ -387,3 +387,18 @@ html.cadre-inconnu body { display: none !important; }
 .s-prix { flex-wrap: wrap; }
 .s-prix small { flex-basis: 100%; font-size: 15px; }
 .s-prix small:empty { display: none; }
+
+/* Page « Nous écrire » */
+.s-contact-zone { box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 8px clamp(18px, 5vw, 56px) 56px; }
+.s-contact { max-width: 760px; }
+.s-contact .s-note a { color: var(--canard); }
+.s-contact textarea, .s-contact select { width: 100%; box-sizing: border-box; min-height: 52px; border: 1.5px solid #9CC3C1; border-radius: 8px; padding: 12px 14px; background: #fff; color: inherit; font: inherit; font-size: 17px; }
+.s-contact textarea { resize: vertical; }
+.s-contact .s-champ small { color: var(--gris); font-size: 14px; }
+.s-contact .s-deux { align-items: end; }
+.s-choix { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+.s-choix[hidden], .s-contact [hidden] { display: none; }
+.s-choix legend { margin-bottom: 6px; padding: 0; font-size: 18px; }
+.s-choix label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1.5px solid #9CC3C1; border-radius: 8px; cursor: pointer; }
+.s-choix label:has(:checked) { border-color: var(--canard); background: #F2F6F6; }
+.s-choix input { width: 20px; height: 20px; margin: 0; accent-color: var(--canard); }

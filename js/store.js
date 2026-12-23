@@ -266,6 +266,13 @@ export function effacerBrouillon() {
 
 function magasin(nom) { try { return globalThis[nom] || null; } catch { return null; } }
 
+/** Prénom et mail confiés à la page « Nous écrire » pour la préremplir : js/contact.js les efface aussitôt lus. Rien en mode « ne rien garder ». */
+export function confierContact() {
+  if (!copieNavigateur()) return;
+  const d = store.dossier;
+  try { localStorage.setItem(PREFIXE_STOCKAGE + 'contact', JSON.stringify({ prenom: d.bien.prenom || '', mail: d.gestion.mailGestion || '' })); } catch { /* stockage refusé : la page s'ouvre sans prénom */ }
+}
+
 /**
  * Efface TOUT ce que l'appli a écrit dans le stockage de ce navigateur : copie de travail, préférence
  * « ne rien garder », signaux entre onglets — toutes les clés à son préfixe, dans localStorage et sessionStorage.

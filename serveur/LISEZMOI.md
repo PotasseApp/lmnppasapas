@@ -8,6 +8,7 @@ envoie le mail de bienvenue et gère la lettre d'info. Il ne reçoit **jamais** 
 - `confirmer.php` : confirmation de la lettre d'info (double accord : case cochée **et** clic dans le mail).
 - `desinscrire.php` : se désinscrire de la lettre, ou supprimer toutes ses données ; gère la désinscription
   « en un clic » des messageries (Gmail, Outlook…).
+- `contact.php` : reçoit la page « Nous écrire » (problème technique ou avis) et l'envoie dans la boîte `contact` de `config.php` ; il suffit de répondre au mail. Rien n'est gardé sur le serveur.
 - `nettoyer.php` : tâche planifiée, une fois par jour ; efface ce qui a dépassé sa durée (celles de `confidentialite.html`).
 - `smtp.php` : envoi des mails par la boîte du domaine (la fonction `mail()` de PHP n'est pas utilisée).
 - `envoyer-lettre.php` : envoi de la lettre d'info, **en ligne de commande seulement** (SSH).
@@ -29,6 +30,7 @@ envoie le mail de bienvenue et gère la lettre d'info. Il ne reçoit **jamais** 
    `php -r "echo bin2hex(random_bytes(32));"`
 4. Créer le dossier des données **en dehors** du dossier web (chemin `donnees` de `config.php`).
 5. Dans `index.html`, mettre `<meta name="lmnp-inscription" content="/inscription/inscription.php">`.
+   Et dans `contact.html` : `<meta name="lmnp-contact" content="/inscription/contact.php">`. Tant que c'est vide, la page dit que rien n'est parti.
 6. Planifier `php nettoyer.php` une fois par jour.
 7. Tester : s'inscrire avec sa propre adresse, confirmer la lettre, se désinscrire.
 
