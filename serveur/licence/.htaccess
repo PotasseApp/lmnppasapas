@@ -1,11 +1,11 @@
-# Service de licence : seules les 6 pages publiques (et la page du paiement simulé, en essai) sont accessibles.
+# Service de licence : seules les 6 pages publiques, l'admin (et la page du paiement simulé, en essai) sont accessibles.
 # À installer sur son propre site (licence.votre-domaine), séparé de l'appli.
 <IfModule mod_autoindex.c>
   Options -Indexes
 </IfModule>
 # Tout est refusé, sauf les pages publiques : une copie oubliée (config.php.bak, config.php~) ne se lit jamais.
 Require all denied
-<FilesMatch "^(payer|retour|facture|notification|perdu|renoncer|simulateur)\.php$">
+<FilesMatch "^(payer|retour|facture|notification|perdu|renoncer|admin|simulateur)\.php$">
   Require all granted
 </FilesMatch>
 <IfModule mod_rewrite.c>

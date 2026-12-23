@@ -34,6 +34,8 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 | `facture.php` | « Demander une facture », ouverte par le lien signé du mail de confirmation |
 | `facturation.php`, `factures.php` | numéros, PDF, avoirs ; liste pour la comptabilité et annulation d'une facture |
 | `prevenir.php`, `modeles/` | message à tous les acheteurs (erreur, règle qui change), et ses deux modèles |
+| `admin.php`, `acces-admin.php`, `admin-creer.php` | l'interface admin, sa protection, la création de l'accès |
+| `messagerie.php` | envoi par lots, partagé par `prevenir.php`, `admin.php` et `rattrapage.php` |
 | `annuler.php` | après un remboursement : annule le code, renvoie un code pour ce qui reste payé |
 | `retractations.php` | enregistrement des rétractations, accusés, messages au vendeur, calcul du délai |
 | `courrier.php` | mails (texte, mise en page, pièce jointe) et envoi par une boîte du domaine |
@@ -85,6 +87,17 @@ Aucun abonnement : rien n'est renouvelé ni prélevé automatiquement.
 la dernière copie. Prévoir aussi une sauvegarde hors de l'hébergement. Les commandes jamais payées sont effacées au
 bout de 30 jours ; celles dont le montant ne correspond pas restent, à l'état `a_verifier`. Les ventes sont
 effacées 10 ans après la fin de leur année (à confirmer avec la coopérative), les alertes envoyées au bout d'un an.
+
+## Interface admin
+`admin.php` : ce qui demande une action, les ventes et leurs totaux, les factures, les rétractations, le message aux acheteurs,
+un code offert. Elle n'existe pas tant que l'accès n'est pas créé, en SSH : `php admin-creer.php` (mot de passe, puis clé à taper
+dans l'application de codes du téléphone). Mot de passe oublié, téléphone perdu ou doute : relancer la même commande.
+- Deux secrets pour entrer, 10 essais par heure, une seule session, fermée après 20 minutes sans rien faire et 4 heures en tout.
+- Un code du téléphone est redemandé pour un remboursement, une adresse corrigée, une facture annulée, un code offert et un
+  message à tous. Chaque connexion prévient l'adresse `alerte`. Les actions sont notées un an (`admin-journal.json`).
+- Elle ne rend pas l'argent et ne change ni les prix, ni les clés : cela reste chez le prestataire, dans `config.php` et en SSH.
+- Protection de plus, conseillée : dans `.htaccess`, limiter `admin.php` à vos adresses IP si elles sont fixes.
+- L'envoi d'un message lancé ici part par `rattrapage.php`, 100 mails par passage.
 
 ## Factures
 Deux façons, selon le réglage `facture` de `config.php`. **À décider avec la coopérative** : c'est elle qui vend, elle a donc

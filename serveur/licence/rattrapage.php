@@ -36,6 +36,7 @@ foreach (factures() as $no => $f) try {
     if ($f['type'] === 'facture') avoirs_dus((string)$f['commande']);
     if (empty($f['mail_le'])) envoyer_facture((string)$no);
 } catch (Throwable $x) { $n['erreurs']++; alerter("facture-$no-" . date('Y-m-d'), "Facture $no : " . $x->getMessage()); }
+avancer_messages();
 effacer_perimes();
 // Rétractations : accusés et messages au vendeur qui n'étaient pas partis. Une demande est effacée après 5 ans.
 avec_fichier('retractations.json', fn(array $l) => array_filter($l, fn($r) => strtotime($r['le']) > strtotime('-5 years')));
@@ -48,5 +49,6 @@ avec_fichier('renvois.json', function (array $l) use (&$file) { $file = $l; retu
 foreach (array_unique($file) as $mail) if (is_string($mail) && ($miens = codes_de($mail)) && renvoyer_codes($miens) === 'echec') {
     avec_fichier('renvois.json', function (array $l) use ($mail) { $l[] = $mail; return $l; });
 }
+touch(dossier_donnees() . '/dernier-passage');   // l'admin prévient si la tâche planifiée s'arrête
 echo "Relues : {$n['relues']}, servies : {$n['servies']}, erreurs : {$n['erreurs']}, effacées : {$n['effacees']}\n";
 exit($n['erreurs'] ? 1 : 0);

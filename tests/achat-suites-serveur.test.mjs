@@ -221,9 +221,9 @@ test('message aux acheteurs : essai obligatoire, nombre exact, une seule fois ch
   // Envoi interrompu après le premier : la reprise envoie seulement le second.
   assert.equal(envoyer('--envoyer', '2', ...f).status, 0);
   const j = JSON.parse(fs.readFileSync(path.join(D2, 'messages.json'))), k = Object.keys(j)[0];
-  assert.doesNotMatch(JSON.stringify(j), /exemple\.fr/, 'aucune adresse lisible dans le journal');
+  assert.doesNotMatch(JSON.stringify(j), /@/, 'aucune adresse lisible dans le journal');
   delete j[k].faits[Object.keys(j[k].faits)[1]]; fs.writeFileSync(path.join(D2, 'messages.json'), JSON.stringify(j));
-  r = envoyer('--envoyer', '2', ...f); assert.match(r.stdout, /Envoyés : 1\. Déjà reçus avant : 1\./);
+  r = envoyer('--envoyer', '2', ...f); assert.match(r.stdout, /Envoyés : 1\. Déjà faits avant : 1\./);
   const a = recus().filter((x) => !x.includes('moi@exemple.fr')).map((x) => x.split('\n')[0]).sort();
   assert.deepEqual(a, ['À : deux@exemple.fr', 'À : deux@exemple.fr', 'À : un@exemple.fr']);
   assert.ok(recus().every((x) => x.includes('ce n\'est pas une publicité') && x.split('\n').filter((l) => l.startsWith('À : ')).length === 1));
@@ -235,6 +235,6 @@ test('message aux acheteurs : essai obligatoire, nombre exact, une seule fois ch
 
 test('pages et outils : seuls les fichiers prévus sont ouverts au public', o, async () => {
   const ouverts = fs.readFileSync(path.join(DIR, '.htaccess'), 'utf8').match(/FilesMatch "\^\(([^)]+)\)/)[1].split('|');
-  assert.deepEqual(ouverts, ['payer', 'retour', 'facture', 'notification', 'perdu', 'renoncer', 'simulateur']);
-  for (const x of ['facturation', 'factures', 'prevenir']) assert.equal((await get(`/${x}.php`)).status, 404, x);
+  assert.deepEqual(ouverts, ['payer', 'retour', 'facture', 'notification', 'perdu', 'renoncer', 'admin', 'simulateur']);
+  for (const x of ['facturation', 'factures', 'prevenir', 'messagerie', 'acces-admin', 'admin-creer']) assert.equal((await get(`/${x}.php`)).status, 404, x);
 });

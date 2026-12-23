@@ -14,6 +14,7 @@ date_default_timezone_set('Europe/Paris');
 require_once __DIR__ . '/courrier.php';
 require_once __DIR__ . '/retractations.php';
 require_once __DIR__ . '/facturation.php';
+require_once __DIR__ . '/messagerie.php';
 
 const ALPHABET_REF = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ESSAI = 'essai';
@@ -364,6 +365,40 @@ function noter_remboursement(array $x, array $produits, array $reste): array {
     $avant = empty($x['remb_le']) ? (array)($x['remb_produits'] ?? []) : [];
     return ['remb_produits' => array_values(array_unique([...$avant, ...$produits])), 'remb_reste' => $reste, 'remb_le' => null, 'remb_res' => null] + $x;
 }
+/**
+ * Après un remboursement chez le prestataire : annule le code, en refait un pour ce qui reste payé. Tout se décide et s'écrit
+ * d'un coup, sous verrou : si le nouveau code ne peut pas être fabriqué, rien ne change. Renvoie [rendus, gardés] ; rendus est
+ * vide si la demande est refusée. Les mails partent ensuite (prevenir_du_remboursement).
+ */
+function annuler_produits(string $id, array $voulus): array {
+    $rendus = $reste = [];
+    avec_fichier('commandes.json', function (array $l) use ($id, $voulus, &$rendus, &$reste) {
+        $x = $l[$id] ?? null;
+        if (!$x || $x['etat'] === 'rembourse' || !$voulus || array_diff($voulus, produits_de($x)) || (empty($x['code']) && !in_array($x['etat'], ['renonce', 'a_verifier'], true))) return $l;
+        if (empty($x['code'])) $voulus = produits_de($x);   // jamais servie : elle se rembourse en entier
+        $reste = empty($x['code']) ? [] : array_values(array_diff(produits_de($x), $voulus));
+        if (!empty($x['code'])) $x['annules'] = array_values(array_unique([...($x['annules'] ?? []), id_du_code($x['code'])]));
+        if ($reste) { $x['code'] = fabriquer_code($x['reference'], $x['annee'], $reste); $x['mail_le'] = $x['mail_res'] = null; } else $x['etat'] = 'rembourse';
+        $x['rembourses'] = array_values(array_unique([...($x['rembourses'] ?? []), ...$voulus]));
+        $rendus = $voulus;
+        $l[$id] = noter_remboursement($x, $voulus, $reste);
+        return $l;
+    });
+    return [$rendus, $reste];
+}
+function ligne_annulations(): string { return 'annules: Object.freeze([' . implode(', ', array_map(fn($x) => "'$x'", annulations())) . ']),'; }
+
+/** Code offert (testeur, geste commercial, SIRET corrigé). Renvoie l'identifiant de la commande. */
+function offrir_code(string $reference, int $annee, string $mail, string $motif, array $produits): string {
+    $id = bin2hex(random_bytes(16));
+    avec_fichier('commandes.json', function (array $l) use ($id, $reference, $annee, $mail, $motif, $produits) {
+        $l[$id] = ['etat' => 'paye', 'offert' => mb_substr($motif, 0, 200), 'reference' => $reference, 'produits' => $produits, 'annee' => $annee, 'mail' => $mail, 'centimes' => 0, 'paiement' => null, 'cree_le' => date('c'), 'accord_le' => null, 'code' => fabriquer_code($reference, $annee, $produits), 'mail_le' => null];
+        return $l;
+    });
+    envoyer_code($id);
+    return $id;
+}
+
 function envoyer_remboursement(string $id): bool {
     $a_moi = false;
     $l = avec_fichier('commandes.json', function (array $l) use ($id, &$a_moi) {

@@ -82,3 +82,14 @@ La production n'est pas servie depuis la racine du dépôt : `node scripts/publi
 ## Signaler un problème de sécurité
 
 L'adresse de signalement sera publiée ici et sur la page Sécurité du site avant l'ouverture du service. En attendant, ne publiez pas le détail d'une faille dans un ticket public.
+
+## Interface admin du service de vente
+
+`serveur/licence/admin.php` est le seul écran qui montre des adresses mail d'acheteurs. Le code est public : la protection ne repose donc sur aucun secret du dépôt.
+
+- L'admin n'existe pas tant que l'accès n'est pas créé en SSH. Mot de passe (empreinte bcrypt) et code du téléphone (TOTP, RFC 6238) à usage unique.
+- 10 essais par heure et par connexion, 100 en tout ; une session à la fois, fermée après 20 minutes sans activité et 4 heures en tout ; cookie `HttpOnly`, `Secure`, `SameSite=Strict`, dont seule l'empreinte est gardée.
+- Chaque formulaire porte un jeton lié à la session, et l'origine est vérifiée. Un code du téléphone est redemandé pour un remboursement, une adresse corrigée, une facture annulée, un code offert et un message à tous.
+- Aucun script dans la page (`default-src 'none'`), tout texte est échappé, aucun code de déblocage n'est affiché.
+- Chaque connexion prévient le vendeur par mail ; les actions sont notées un an, sans donnée personnelle.
+- Limite connue : qui prend le contrôle du serveur ou de l'hébergement contourne tout cela. Le compte de l'hébergeur doit avoir une double authentification.

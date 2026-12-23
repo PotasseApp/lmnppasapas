@@ -23,6 +23,8 @@ return [
     'cgv'             => '',
     // Vendeur affiché sur la page de paiement et dans le mail (nom, adresse, SIRET).
     'vendeur'         => '',
+    // TVA comprise dans les prix, en %. Sert aux totaux de l'admin quand « facture » est vide.
+    'tva'             => 20,
     // Factures demandées par les acheteurs.
     //   []  : le vendeur (ou la coopérative) les fait lui-même. La demande lui arrive par mail à l'adresse « alerte ».
     //   Sinon le service les numérote et les envoie. À remplir AVEC l'accord de la coopérative, qui a peut-être déjà ses
