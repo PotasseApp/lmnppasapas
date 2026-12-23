@@ -296,7 +296,7 @@ a { color: var(--canard); }
 
 /* ---- Ajustements */
 /* fenêtre des vidéos : pas de cadre blanc ni de titre, vidéos plus grandes et centrées, flèches dessous */
-.s-dlg-videos { background: transparent; border: 0; box-shadow: none; width: min(1120px, 94vw); max-width: 94vw; box-sizing: border-box; color: #fff; }
+.s-dlg-videos { background: transparent; border: 0; box-shadow: none; width: min(1180px, 94vw); max-width: 94vw; box-sizing: border-box; color: #fff; }
 .s-dlg-videos::backdrop { background: rgba(10, 40, 44, .8); }
 .s-dlg-videos .s-dlg-tete { justify-content: flex-end; }
 .s-dlg-videos .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
