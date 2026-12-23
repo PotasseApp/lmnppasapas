@@ -46,6 +46,7 @@ ErrorDocument 404 /404.html
   AddType font/woff2 .woff2
   AddType image/svg+xml .svg
   AddType image/webp .webp
+  AddType video/mp4 .mp4
   AddType application/octet-stream .bin
   AddType text/plain .txt
   AddCharset utf-8 .html .css .js .mjs .json .webmanifest .svg .txt

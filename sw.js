@@ -6,7 +6,7 @@
 //  - il ne met en cache que les fichiers de la liste FICHIERS, sous leur adresse sans « ?… » ;
 //  - hors ligne, seule une navigation retombe sur app.html ; un script ou une image absents échouent franchement.
 const PREFIXE = 'lmnp-pas-a-pas-';
-const VERSION_APPLI = '0.23.1';   // écrit par scripts/version.mjs (source : package.json)
+const VERSION_APPLI = '0.24.0';   // écrit par scripts/version.mjs (source : package.json)
 const VERSION = PREFIXE + 'v' + VERSION_APPLI;
 const FICHIERS = [
   './',
@@ -23,6 +23,7 @@ const FICHIERS = [
   './img/accueil/chemin.webp',
   './img/accueil/chemin-large.webp',
   './img/accueil/pion.webp',
+  './video/presentation-vignette.webp',
   './img/accueil/fixe-1.webp',
   './img/accueil/fixe-2.webp',
   './img/accueil/fixe-3.webp',
@@ -106,6 +107,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.endsWith('.mp4')) return;   // vidéo : lue par morceaux, directement par le navigateur, jamais en cache
   const connu = CONNUS.has(url.pathname);
   const duCache = (cle) => caches.open(VERSION).then((c) => c.match(cle, { ignoreSearch: true }));
   e.respondWith(

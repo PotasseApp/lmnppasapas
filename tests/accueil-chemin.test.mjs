@@ -100,3 +100,19 @@ test('première page : l\'étape 1 prend la place du titre quand on descend ; sa
   assert.match(css, /html:not\(\.a-anime\) \.a-e1 \{ display: none; \}/);
   assert.ok(!/\.a-(intro|flottant)[^{]*\{[^}]*animation:/.test(css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, '')), 'aucune entrée animée hors de « no-preference »');
 });
+
+test('vidéo de présentation : deux formats publiés, jamais dans le cache hors ligne, rien de téléchargé avant le clic', () => {
+  const html = lire('index.html').toString(), js = lire('js/site.js').toString(), sw = lire('sw.js').toString();
+  assert.match(html, /<video id="video-presentation" controls playsinline preload="none"><\/video>/);
+  assert.match(html, /id="ouvrir-presentation" href="video\/presentation-large\.mp4"/);   // sans script, le lien ouvre la vidéo
+  assert.ok(!/video\/[^']*\.mp4'/.test(sw), 'aucune vidéo dans sw.js');
+  assert.match(sw, /endsWith\('\.mp4'\)\) return;/);
+  assert.match(js, /video\/presentation-\$\{format\}\.mp4/);
+  for (const f of ['large', 'vertical']) {
+    const v = lire(`video/presentation-${f}.mp4`);
+    assert.equal(v.subarray(4, 8).toString('latin1'), 'ftyp', `${f} : fichier MP4`);
+    assert.ok(v.length < 12e6, `${f} : moins de 12 Mo`);
+    assert.ok(v.indexOf('moov') < v.indexOf('mdat'), `${f} : lecture possible avant la fin du téléchargement`);
+    lire(`video/presentation-${f}.webp`);
+  }
+});

@@ -19,15 +19,15 @@
 <meta name="referrer" content="no-referrer">
 <meta name="lmnp-inscription" content="">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.23.1"></script>
+<script src="js/anti-cadrage.js?v=0.24.0"></script>
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=0.23.1">
-<link rel="stylesheet" href="css/accueil.css?v=0.23.1">
-<script type="module" src="js/site.js?v=0.23.1"></script>
-<script type="module" src="js/simulateur.js?v=0.23.1"></script>
-<script type="module" src="js/chemin.js?v=0.23.1"></script>
+<link rel="stylesheet" href="css/site.css?v=0.24.0">
+<link rel="stylesheet" href="css/accueil.css?v=0.24.0">
+<script type="module" src="js/site.js?v=0.24.0"></script>
+<script type="module" src="js/simulateur.js?v=0.24.0"></script>
+<script type="module" src="js/chemin.js?v=0.24.0"></script>
 </head>
 <body class="s-page-bleue a-accueil">
 <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -58,6 +58,10 @@
         <li><strong>La liasse prête à recopier</strong><span>2031 et 2033, case par case.</span></li>
         <li><strong>39 € par déclaration</strong><span>Une seule fois, sans abonnement.</span></li>
       </ul>
+      <a class="a-video" id="ouvrir-presentation" href="video/presentation-large.mp4">
+        <span class="a-video-image"><img src="video/presentation-vignette.webp" width="448" height="252" alt=""></span>
+        <span class="a-video-texte"><strong>Voir la présentation</strong><span>1 min 20</span></span>
+      </a>
     </div>
     <div class="a-carte">
       <picture><source media="(min-width: 1180px)" srcset="img/accueil/chemin-large.webp" width="1550" height="3041"><img class="a-dessin" src="img/accueil/chemin.webp" width="1246" height="3041" alt=""></picture>
@@ -133,6 +137,13 @@
 
 <dialog class="a-dlg" id="dlg-acces" aria-labelledby="t-acces">
   <button type="button" class="s-dlg-fermer" id="fermer-acces" aria-label="Fermer">✕</button>
+</dialog>
+
+<dialog class="a-dlg-video" id="dlg-presentation" aria-label="Présentation de LMNP pas à pas">
+  <div class="a-dlg-video-haut">
+    <button type="button" class="s-dlg-fermer" id="fermer-presentation" aria-label="Fermer">✕</button>
+  </div>
+  <video id="video-presentation" controls playsinline preload="none"></video>
 </dialog>
 
 <dialog class="s-dlg s-dlg-videos" id="dlg-videos" aria-label="Comprendre en une minute">

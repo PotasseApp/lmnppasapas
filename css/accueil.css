@@ -94,6 +94,28 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-dlg .s-dlg-fermer { position: absolute; right: 12px; top: 12px; z-index: 1; border: 0; background: none; }
 .a-dlg .s-carte-tete { padding-right: 48px; }
 
+/* ---- vidéo de présentation : la vignette sous les arguments, puis la fenêtre */
+.a-video { display: inline-flex; align-items: center; gap: 16px; justify-self: start; align-self: flex-start; padding: 8px 24px 8px 8px; background: #fff; color: var(--canard); text-decoration: none; box-shadow: 0 6px 18px rgba(4, 30, 33, .35); }
+.a-video:hover { background: var(--brume); }
+.a-video:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.a-video-image { position: relative; flex: none; display: block; width: 144px; }
+.a-video-image img { display: block; width: 100%; height: auto; }
+.a-video-image::before { content: ''; position: absolute; inset: 0; margin: auto; width: 38px; height: 38px; border-radius: 50%; background: var(--citron); }
+.a-video-image::after { content: ''; position: absolute; left: calc(50% - 5px); top: calc(50% - 8px); border-style: solid; border-width: 8px 0 8px 13px; border-color: transparent transparent transparent var(--canard); }
+.a-video-texte strong { display: block; font: 700 19px/1.2 'Outfit', system-ui, sans-serif; }
+.a-video-texte span { font-size: 15.5px; }
+.a-dlg-video { width: min(1280px, 94vw, calc((100vh - 130px) * 16 / 9)); max-width: none; max-height: none; box-sizing: border-box; margin: auto; padding: 0; border: 0; background: transparent; color: #fff; }
+.a-dlg-video::backdrop { background: rgba(10, 40, 44, .88); }
+.a-dlg-video-haut { display: flex; justify-content: flex-end; padding: 0 0 12px; }
+.a-dlg-video .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
+.a-dlg-video .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
+.a-dlg-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--canard-fonce); box-shadow: 0 10px 40px rgba(4, 30, 33, .5); }
+.a-dlg-video video:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .a-dlg-video { width: min(94vw, calc((100vh - 170px) * 9 / 16)); width: min(94vw, calc((100dvh - 110px) * 9 / 16)); }
+  .a-dlg-video video { aspect-ratio: 9 / 16; }
+}
+
 /* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers écartés) */
 @media (min-width: 1180px) {
   /* le titre est dans le dessin, à droite de l'immeuble ; --l : largeur du chemin */
@@ -107,6 +129,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro .s-arguments { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; margin-top: 8px; }
   .a-intro .s-arguments strong { font-size: 18px; line-height: 1.25; }
   .a-intro .s-arguments span { font-size: 15.5px; }
+  .a-video { align-self: flex-end; margin-top: 6px; }   /* à droite : ne touche pas la première marche */
   .a-intro.parti { opacity: 0; visibility: hidden; transform: translateY(-26px); }
   .a-flottant { right: 36px; bottom: 30px; min-height: 90px; padding: 12px 34px; transition: opacity .25s, transform .25s, visibility .25s, min-height .3s, padding .3s; }
   .a-flottant strong { font-size: 25px; }
@@ -181,6 +204,9 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro .s-arguments li { grid-template-columns: 24px 1fr; column-gap: 9px; align-items: center; }
   .a-intro .s-arguments li::before { width: 24px; height: 24px; grid-row: 1; }
   .a-flottant { left: 16px; bottom: 14px; }
+  .a-video { gap: 14px; padding-right: 18px; }
+  .a-video-image { width: 112px; }
+  .a-video-texte strong { font-size: 18px; }
   .a-flottant.compact { left: auto; min-height: 52px; }
 }
 @media (max-width: 499px) { .a-halte .a-clin { display: none; } }
@@ -188,6 +214,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 @media (prefers-reduced-motion: no-preference) {
   .a-intro > *, .a-intro .s-arguments li { animation: a-monte .6s cubic-bezier(.2, .7, .2, 1) backwards; }
   .a-intro > p { animation-delay: .12s; }
+  .a-intro > .a-video { animation-delay: .7s; }
   .a-intro .s-arguments li:nth-child(1) { animation-delay: .3s; }
   .a-intro .s-arguments li:nth-child(2) { animation-delay: .4s; }
   .a-intro .s-arguments li:nth-child(3) { animation-delay: .5s; }
