@@ -35,7 +35,12 @@ function dossier(annee) {
   d.journal.push({ id: 'tf', date: `${annee}-10-01`, libelle: 'TF', categorie: 'taxe_fonciere', montant: 800, justificatif: 'x' });
   d.journal.push({ id: 'cfe', date: `${annee}-11-15`, libelle: 'CFE', categorie: 'cfe', montant: 200, justificatif: 'x' });
   d.journal.push({ id: 'pno', date: `${annee}-01-15`, libelle: 'PNO', categorie: 'pno', montant: 120, justificatif: 'x' });
-  d.immos = [{ id: 'm', designation: 'Mobilier', poste: 'autres', miseEnService: `${annee}-01-01`, valeur: 3000, duree: 5, cumulDebut: 0 }];
+  d.immos = [{ id: 'm', designation: 'Mobilier', poste: 'autres', miseEnService: `${annee}-01-01`, valeur: 3000, duree: 5, cumulDebut: 0 },
+    { id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: `${annee - 1}-01-01`, valeur: 15000, duree: null, cumulDebut: 0 },
+    { id: 'b', designation: 'Logement', poste: 'constructions', miseEnService: `${annee - 1}-01-01`, valeur: 60000, duree: 30, cumulDebut: 2000 }];
+  d.reprise.premierReel = true;
+  d.emprunt.aucun = true;
+  d.saisieFinie = true;
   d.journal.push({ id: 'ach', date: `${annee}-01-01`, libelle: 'Mobilier', categorie: 'achat_amortissable', montant: 3000, justificatif: 'x' });
   return d;
 }

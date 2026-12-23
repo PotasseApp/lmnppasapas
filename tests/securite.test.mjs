@@ -21,7 +21,7 @@ function dossierPiege() {
     ],
     immos: [{ id: 'constructor', designation: PIEGE, poste: 'toit', valeur: '1000', duree: 'cinq' }],
     recurrences: [{ id: 'R1', libelle: PIEGE, categorie: 'loyers', frequence: 'chaque jour', justif: 'tout', active: 'non' }, { id: 'R1', libelle: 'copie' }],
-    liasseFaites: { '__proto__': true, ok: true, faux: 'oui' },
+    liasseFaites: { '__proto__': true, ok: true, faux: 'oui', 'depot:acces': true, 'depot:envoi': 'oui', '2033-B|218|x': '1200', '2033-B|230|x': true, '2033-B|242|x': { a: 1 } },
     emprunt: { mois: 'nimporte', crdBanque: '12 000' },
     gestion: { loyerHC: '650 €', bailDebut: 'demain', locNom: PIEGE },
     source: { annee: '2025', date: 'hier' },
@@ -56,7 +56,7 @@ test('chaque champ est reconstruit selon le schéma', () => {
   assert.equal(d.recurrences[0].justif, 'echeance');
   assert.equal(d.recurrences[0].active, false);
   assert.equal(d.recurrences[1].id, ''); // numéro en double : renuméroté plus tard
-  assert.deepEqual(Object.keys(d.liasseFaites), ['ok']);
+  assert.deepEqual({ ...d.liasseFaites }, { 'depot:acces': true, '2033-B|218|x': '1200' });   // étape du dépôt, ou case avec son montant
   assert.equal(d.emprunt.mois.length, 12);
   assert.equal(d.emprunt.crdBanque, 12000);
   assert.equal(d.gestion.loyerHC, 650);

@@ -82,13 +82,14 @@ export function dossierVide(annee = anneeParDefaut()) {
     bien: { nom: '', prenom: '', siret: '', adresse: '', domicile: '', sie: '', activite: 'Location meublée non professionnelle', debutActivite: '', courteDuree: '' },
     optionSuperSimplifiee: null,
     // deficit : total (ancien format, gardé pour les fichiers existants) ; deficits : PAR ANNÉE D'ORIGINE (10 ans)
-    reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0, deficits: [], bilan: bilanVide(), premierReel: false },
+    reprise: { brut: 0, amort: 0, capitaux: 0, emprunt: 0, ard: 0, deficit: 0, alur: 0, pv: 0, deficits: [], bilan: bilanVide(), premierReel: null },   // premierReel : null tant que la question de l'étape 2 est sans réponse
     // Autres postes du bilan au 31 décembre (null = identique au 1er janvier)
     cloture: clotureVide(),
     logements: [{ id: 'L1', adresse: '' }],
     foyer: { autresRevenus: null, rembN1: null },
     journal: [],
-    emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null },
+    saisieFinie: false,   // case de l'étape 5 : « J'ai saisi tous les loyers et toutes les dépenses »
+    emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null, aucun: null },   // aucun : réponse à « Avez-vous un prêt ? » (true = pas de prêt)
     immos: [],
     liasseFaites: {},
     // Codes achetés pour CETTE année (js/licence.js), gardés avec le dossier
@@ -139,7 +140,14 @@ export function calculerImmos(dossier) {
       if (im.poste !== 'terrains' && du <= 0) problemes.push('Durée manquante');
       if (statut === 'acquis' && f !== 0) problemes.push("Achat de l'année : le cumul au 1er janvier doit être vide");
       if (f > v) problemes.push('Cumul supérieur à la valeur');
-      if (statut === 'ancien' && im.poste !== 'terrains' && f === 0) problemes.push("Bien ancien sans cumul d'amortissement");
+      if (statut === 'ancien' && im.poste !== 'terrains' && f === 0) {
+        // Première année au réel : l'abattement du micro-BIC est réputé tenir compte de l'amortissement linéaire (CGI art. 50-0 ;
+        // BOI-BIC-CHAMP-40-20 § 435) : il a donc déjà couru. On donne le montant à recopier, au prorata comme la dotation.
+        const passe = du > 0 ? Math.min(v, Math.round((v / du) * (jours360(d, { a: dossier.annee - 1, m: 12, j: 31 }) + 1) / 360 * 100) / 100) : 0;
+        problemes.push(dossier.reprise?.premierReel === true && passe > 0
+          ? `Cumul au 1er janvier à indiquer : ${passe.toFixed(2).replace('.', ',')} € (amortissement déjà couru avant le réel)`
+          : "Bien ancien sans cumul d'amortissement");
+      }
       if (v < 0 || f < 0) problemes.push('Valeur ou cumul négatif');
     }
     const s = lireDate(im.sortie);
@@ -356,13 +364,13 @@ export function aUnEmprunt(d) {
 }
 
 /**
- * Étape « Reprise » remplie ? Première année au réel : dès qu'un solde d'ouverture ou un bien est saisi (l'ouverture se
- * calcule à partir des biens). Sinon : la valeur des biens de la liasse précédente.
+ * Étape « Reprise » remplie ? Première année au réel : dès que la question a sa réponse (il peut n'y avoir aucun solde à
+ * saisir ; l'ouverture se calcule à partir des biens). Sinon : la valeur des biens de la liasse précédente, ou un dossier
+ * créé à partir de celui de l'an dernier.
  */
 export function repriseSaisie(d) {
   const R = d.reprise;
-  if (!R.premierReel) return Number(R.brut) > 0;
-  return d.immos.length > 0 || Number(R.emprunt) > 0 || Object.values(R.bilan || {}).some((x) => Number(x) !== 0);
+  return R.premierReel === true || Number(R.brut) > 0 || !!d.source?.annee;
 }
 
 /**
@@ -370,11 +378,11 @@ export function repriseSaisie(d) {
  *  - emprunt en cours au 1er janvier : les 12 mois, ou jusqu'à ce qu'il soit soldé ;
  *  - emprunt débloqué dans l'année : chaque mois à partir de la première échéance (intérêts seuls admis : différé), ou,
  *    s'il n'y a pas encore d'échéance, le capital restant dû au 31 décembre ;
- *  - aucun emprunt : cochée une fois la suite commencée (on passe devant au moins une fois : personne n'oublie son prêt),
- *    ou tout de suite si le dossier vient de l'année précédente, où l'appli sait qu'il n'y en avait plus.
+ *  - aucun emprunt : quand l'utilisateur a répondu « Non » à « Avez-vous un prêt ? », ou si le dossier vient de l'année
+ *    précédente, où l'appli sait qu'il n'y en avait plus.
  */
 export function empruntFait(d) {
-  if (!aUnEmprunt(d)) return d.journal.length > 0 || !!d.source?.annee;
+  if (!aUnEmprunt(d)) return d.emprunt.aucun === true || !!d.source?.annee;
   const plein = (x) => x !== null && x !== undefined && x !== '';
   const M = d.emprunt.mois, enCours = Number(d.reprise.emprunt) > 0;
   if (!enCours && !(Number(d.emprunt.nouveau) > 0)) return false;   // des échéances, mais aucun prêt déclaré
@@ -390,9 +398,10 @@ export function empruntFait(d) {
 
 function controler(dossier, v, lignes, immos, RG) {
   const out = [];
-  // aller (facultatif) : l'étape où se corrige le point, quand ce n'est pas celle où il est classé.
+  // aller (facultatif) : l'étape (ou l'écran : 'reglages', 'recurrences') où se corrige le point, si ce n'est pas celle où il est classé.
   const add = (niveau, etape, titre, detail, aller) => out.push({ niveau, etape, titre, detail, ...(aller ? { aller } : {}) });
   const S = RG.seuils, ST = RG.seuilsTexte, A = RG.cases['2033-A'];
+  const vide = (x) => x === null || x === undefined || x === '';
   // Année sans table de règles (js/millesimes) : les règles de la dernière année connue sont appliquées, à vérifier.
   if (RG.approximatif) add('verifier', 6, "Règles fiscales de l'année", `Règles de ${RG.millesime} utilisées pour ${Number.isInteger(RG.anneeDemandee) ? RG.anneeDemandee : 'cette année'} : à vérifier. Les formulaires et les seuils de cette année ne sont pas encore intégrés à l'appli : contrôlez chaque case avec les formulaires officiels de l'année (ou mettez l'appli à jour) avant de déclarer.`);
   const F = dossier.foyer;
@@ -455,6 +464,7 @@ function controler(dossier, v, lignes, immos, RG) {
   if (aRecevoir > 0 && v.clo.clients < aRecevoir) add('verifier', 2, 'Loyers à recevoir', `Des loyers de ${dossier.annee} ont été payés l'année suivante (${fmt(aRecevoir)}). Ils comptent pour ${dossier.annee} : ajoutez-les à l'étape 2, dans « Loyers à recevoir » au 31 décembre (case ${A.actif.clients[0]}), où il y a ${fmt(v.clo.clients)} pour l'instant.`);
   if (v.ouv.clients > 0 && !cloClientsSaisi) add('verifier', 2, 'Loyers à recevoir du 1er janvier', `Au 1er janvier, ${fmt(v.ouv.clients)} de loyers restaient à recevoir. S'ils ont été encaissés pendant l'année, indiquez à l'étape 2 le montant à recevoir au 31 décembre (0 s'il ne reste rien) : sinon ils seraient comptés deux fois.`);
   add(v.moisLoyer < 12 ? 'verifier' : 'ok', 5, 'Loyers des 12 mois', v.moisLoyer < 12 ? `${v.moisLoyer} mois sur 12 ont un loyer. C'est normal si le logement était vide les autres mois.` : 'Les 12 mois ont un loyer.');
+  add(dossier.saisieFinie === true ? 'ok' : 'verifier', 5, 'Saisie de l\'année', dossier.saisieFinie === true ? 'Vous avez indiqué avoir tout saisi.' : "Quand tous les loyers et toutes les dépenses de l'année sont notés, cochez la case en bas de l'étape 5.");
   add(v.totCat.taxe_fonciere ? 'ok' : 'verifier', 5, 'Taxe foncière', v.totCat.taxe_fonciere ? `Saisie : ${fmt(v.totCat.taxe_fonciere)}.` : "Pas encore saisie. L'avis arrive en septembre dans l'espace particulier.");
   add(v.c243 ? 'ok' : 'verifier', 5, 'CFE', v.c243 ? `Saisie : ${fmt(v.c243)}.` : "Pas encore saisie. L'avis est dans l'espace professionnel en novembre (exonération possible la première année).");
   const seuil = S.immo;
@@ -469,7 +479,12 @@ function controler(dossier, v, lignes, immos, RG) {
   const ecartImmo = Math.abs(jImmo - v.acq) > tolerance, manqueAuJournal = ecartImmo && v.acq > jImmo;
   add(ecartImmo ? 'alerte' : 'ok', manqueAuJournal ? 5 : 3, 'Achats amortissables reportés', `Journal : ${fmt(jImmo)} · biens acquis dans l'année : ${fmt(v.acq)}. Les deux doivent être égaux.${!ecartImmo ? '' : manqueAuJournal ? (jImmo > 0 ? " Complétez les achats notés à l'étape 5 (« Gros achat »), ou" : " Notez l'achat à l'étape 5 (« Gros achat »), ou") + " corrigez la valeur ou la date du bien à l'étape 3." : " Ajoutez le bien s'il manque à l'étape 3, ou corrigez le montant qui est faux."}`);
   const immoKO = immos.filter((i) => i.problemes.length);
-  add(immoKO.length ? 'alerte' : 'ok', 3, 'Biens amortis', immoKO.length ? `${pl(immoKO.length, 'bien', 'biens')} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || 'sans nom'} (${i.problemes[0]})`).join(' ; ')}.` : 'Tous les biens sont complets.');
+  const commence = lignes.length > 0;   // la suite est commencée : ce qui manque avant devient une alerte
+  if (!immos.length) add(commence ? 'alerte' : 'verifier', 3, 'Biens amortis', "Aucun bien n'est saisi : le logement et les meubles ne sont pas amortis, et vous paieriez trop d'impôt. Ajoutez-les à l'étape 3.");
+  else add(immoKO.length ? 'alerte' : 'ok', 3, 'Biens amortis', immoKO.length ? `${pl(immoKO.length, 'bien', 'biens')} à corriger : ${immoKO.slice(0, 5).map((i) => `${i.designation || 'sans nom'} (${i.problemes[0]})`).join(' ; ')}.` : 'Tous les biens sont complets.');
+  // Oublis fréquents : seulement des meubles, ou un logement saisi au prix total, terrain compris.
+  if (immos.length && !immos.some((i) => i.poste === 'constructions')) add('verifier', 3, 'Logement absent des biens', "Vos biens ne comptent aucune construction : le logement n'est pas amorti. Normal seulement si vous n'en êtes pas propriétaire (sous-location).");
+  else if (immos.length && !immos.some((i) => i.poste === 'terrains')) add('verifier', 3, 'Part du terrain', "Aucun terrain parmi vos biens. Le terrain ne s'amortit pas, même pour un appartement : retirez sa part du prix du logement et saisissez-la sur une ligne « Terrain ».");
   const B = dossier.bien || {};
   const da = lireDate(B.debutActivite);
   if (B.debutActivite && (!da || da.a > v.annee)) add('alerte', 1, "Début d'activité", "Date de début d'activité illisible ou postérieure à l'année du dossier.");
@@ -477,8 +492,10 @@ function controler(dossier, v, lignes, immos, RG) {
   const nEch = dossier.emprunt.mois.filter((m) => m.capital !== null && m.capital !== '').length;
   const aEmprunt = (Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0 || v.capRemb !== 0;
   const sansDepart = aEmprunt && !((Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0);
-  if (sansDepart) add('alerte', 4, 'Emprunt sans capital de départ', `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`, 2);
+  if (sansDepart) add('alerte', 4, 'Emprunt sans capital de départ', `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`,
+    vide(dossier.emprunt.mois[0].capital) ? 4 : 2);   // rien en janvier : prêt sans doute obtenu dans l'année (étape 4)
   else if (!aEmprunt && (v.interets || v.assurance)) add('verifier', 4, 'Intérêts sans emprunt déclaré', `Des intérêts ou une assurance (${fmt(v.interets + v.assurance)}) sont déduits, mais aucun prêt n'est déclaré : indiquez le capital restant dû au 1er janvier (étape 2) ou l'emprunt débloqué cette année (étape 4), sinon la dette manque au bilan.`);
+  else if (!aEmprunt && !dossier.source?.annee) add(dossier.emprunt.aucun === true ? 'ok' : 'verifier', 4, 'Prêt', dossier.emprunt.aucun === true ? 'Vous avez répondu : pas de prêt.' : "Avez-vous un prêt pour ce logement ? Répondez à l'étape 4 : les intérêts et l'assurance se déduisent, et la dette doit figurer au bilan.");
   else if (aEmprunt) {
     add(nEch < 12 ? 'verifier' : 'ok', 4, 'Échéances de l\'emprunt', `${nEch} mois sur 12 renseignés.`);
     const b = dossier.emprunt.crdBanque;
@@ -489,14 +506,22 @@ function controler(dossier, v, lignes, immos, RG) {
 
   const R = dossier.reprise;
   if (R.premierReel) add('ok', 2, 'Premier exercice au réel', `Ouverture calculée depuis vos biens et votre emprunt : capital d'ouverture ${fmt(v.ouvCap)}.`);
-  else add(v.brut_deb === arrondi(R.brut) ? 'ok' : 'alerte', 2, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.`);
-  if (!R.premierReel) add(v.amo_deb === arrondi(R.amort) ? 'ok' : 'alerte', 2, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.`);
+  else {
+    // Liasse recopiée mais total différent : c'est le plus souvent un bien (ou son cumul) qui manque à l'étape 3.
+    const ou = Number(R.brut) > 0 ? 3 : 2;
+    const conseil = (egal) => (egal ? '' : " Vérifiez vos biens à l'étape 3, puis le chiffre recopié à l'étape 2.");
+    const brutOk = v.brut_deb === arrondi(R.brut), amoOk = v.amo_deb === arrondi(R.amort);
+    add(brutOk ? 'ok' : 'alerte', ou, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.${conseil(brutOk)}`);
+    add(amoOk ? 'ok' : 'alerte', ou, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.${conseil(amoOk)}`);
+    if (!(Number(R.brut) > 0) && !dossier.source?.annee) add(commence ? 'alerte' : 'verifier', 2, "Liasse de l'an dernier", R.premierReel === false
+      ? "Vous avez répondu que vous aviez une liasse au réel l'an dernier, mais la valeur des biens (case 028) n'est pas recopiée."
+      : "Aviez-vous une liasse au régime réel l'an dernier ? Répondez en haut de l'étape 2 : le bilan de départ en dépend.");
+  }
   if (v.ecart_ouv !== 0 && v.ouv_ok) add('verifier', 2, "Reprise : écart d'arrondi de la liasse précédente", `Écart de ${fmt(v.ecart_ouv)} entre l'actif et le passif de la liasse précédente, dû à ses arrondis à l'euro : il est absorbé dans le capital (case ${A.passif.capital}). Vérifiez seulement que vous avez bien recopié chaque case.`);
   else add(v.ouv_ok ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif de la liasse précédente − passif). Un dépôt de garantie, un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
   if (v.dette_lt === null) add('verifier', 4, "Capital à rembourser l'an prochain", `Non renseigné : la case ${A.passif.dettesPlusUnAn} du bilan (dettes à plus d'un an) reste à compléter. Le chiffre est dans le tableau d'amortissement de la banque.`);
   add(v.ecart === 0 ? 'ok' : 'alerte', 6, 'Bilan de clôture équilibré', `Actif ${fmt(v.actif)} · passif ${fmt(v.passif)}.`);
   // Le bilan tombe juste par construction (les prélèvements sont le solde) : ce qui se contrôle, ce sont les soldes saisis.
-  const vide = (x) => x === null || x === undefined || x === '';
   if (vide(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) add(v.ouv.dispo !== 0 ? 'alerte' : 'verifier', 6, 'Banque au 31 décembre', 'Indiquez le solde du compte bancaire de la location au 31 décembre (étape 2, « Autres postes du bilan »). Sans ce solde, le bilan reprend celui du 1er janvier et les prélèvements sont faux. Si vous n\'avez pas de compte dédié, saisissez 0.', 2);
   const neg = POSTES_BILAN.filter((p) => v.clo[p.cle] < 0 || v.ouv[p.cle] < 0);
   if (neg.length) add('alerte', 6, 'Montant négatif au bilan', `${neg.map((p) => p.label).join(', ')} : un montant du bilan ne peut pas être négatif. Un compte bancaire à découvert est une dette envers la banque : l'appli ne gère pas encore ce cas, faites-vous accompagner (ou indiquez 0 si le découvert était passager).`);
@@ -514,7 +539,7 @@ function controler(dossier, v, lignes, immos, RG) {
   add(aCompleter ? 'verifier' : 'ok', 5, 'Montants à compléter', aCompleter ? `${aCompleter} ligne${aCompleter > 1 ? 's' : ''} sans montant, à compléter quand la facture arrive.` : 'Aucun.');
   add(v.totCat.pno ? 'ok' : 'verifier', 5, 'Assurance propriétaire non occupant', v.totCat.pno ? `Saisie : ${fmt(v.totCat.pno)}.` : 'Pas encore saisie. Une échéance par an en général.');
   const recsKO = (dossier.recurrences || []).filter((r) => r && problemeRecurrence(r)).length;
-  if ((dossier.recurrences || []).length) add(recsKO ? 'verifier' : 'ok', 5, 'Récurrences à corriger', recsKO ? `${recsKO} récurrence${recsKO > 1 ? 's' : ''} à corriger dans l'écran Récurrences. Sinon, les lignes risquent de ne pas être créées.` : 'Toutes les récurrences sont complètes.');
+  if ((dossier.recurrences || []).length) add(recsKO ? 'verifier' : 'ok', 5, 'Récurrences à corriger', recsKO ? `${recsKO} récurrence${recsKO > 1 ? 's' : ''} à corriger dans l'écran Récurrences. Sinon, les lignes risquent de ne pas être créées.` : 'Toutes les récurrences sont complètes.', 'recurrences');
   const alurUtilise = arrondi(v.totCat.alur_utilise), alurDispo = (Number(R.alur) || 0) + arrondi(v.totCat.alur);
   add(alurUtilise > alurDispo ? 'alerte' : (v.alur_use > 0 ? 'verifier' : 'ok'), 5, 'Fonds travaux ALUR',
     alurUtilise > alurDispo ? `Utilisation déclarée (${fmt(alurUtilise)}) supérieure aux cotisations réintégrées (${fmt(alurDispo)}).`
@@ -530,7 +555,7 @@ function controler(dossier, v, lignes, immos, RG) {
     if (D.perdusFinAnnee > 0) add('verifier', 6, 'Déficits perdus à la fin de l\'année', `${fmt(D.perdusFinAnnee)} de déficits arrivent à leurs 10 ans et ne pourront plus servir l'an prochain.`);
   }
   const G = dossier.gestion || {};
-  if (G.bailType === 'Bail mobilité') add(G.chargesMode === 'Provision' || Number(G.depot) > 0 ? 'verifier' : 'ok', 1, 'Bail mobilité', 'Bail mobilité : charges obligatoirement au forfait et dépôt de garantie interdit. Vérifiez les réglages.');
+  if (G.bailType === 'Bail mobilité') add(G.chargesMode === 'Provision' || Number(G.depot) > 0 ? 'verifier' : 'ok', 1, 'Bail mobilité', 'Bail mobilité : charges obligatoirement au forfait et dépôt de garantie interdit. Vérifiez les réglages.', 'reglages');
   if (dossier.source && dossier.source.annee) add('ok', 2, 'Reprise à jour', `Soldes repris du dossier ${dossier.source.annee}${dossier.source.date ? ' le ' + String(dossier.source.date).split('-').reverse().join('/') : ''}. Si ce dossier a été corrigé depuis : écran Année suivante, « Mettre à jour les soldes d'ouverture ».`);
   add(autres === null ? 'verifier' : 'ok', 1, "Revenus d'activité du foyer", autres === null ? "À mettre à jour avant de déclarer (test du loueur professionnel)." : 'Renseignés.');
   return out;

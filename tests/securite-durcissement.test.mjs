@@ -440,6 +440,8 @@ test('FEC : aucun libellé ne commence par un caractère de formule de tableur',
   const d = dossierVide(2026);
   d.bien.siret = '12345678900011'; d.bien.courteDuree = 'non'; d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 0; d.optionSuperSimplifiee = false;
   d.cloture.dispo = 0;
+  d.reprise.premierReel = true;
+  d.immos = [{ id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: '2025-01-01', valeur: 1000, duree: null, cumulDebut: 0 }];
   ['=HYPERLINK("https://exemple.invalid")', '+1+1', '-2+3', '@SUM(A1)', '"=1+1', '\uff1d1+1', '= = =1', '---'].forEach((libelle, i) => d.journal.push({ id: 'f' + i, date: '2026-02-0' + (i + 1), libelle, categorie: 'entretien', montant: 10, justificatif: '=cmd.pdf' }));
   const f = genererFEC(d);
   assert.equal(f.ok, true, f.erreurs.join(' / '));

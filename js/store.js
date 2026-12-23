@@ -121,7 +121,9 @@ export function normaliser(brut, avis = []) {
   d.bien.debutActivite = date(B.debutActivite) || '';
   d.bien.courteDuree = choixDe(B.courteDuree, ['oui', 'non'], '');
   for (const k of ['brut', 'amort', 'capitaux', 'emprunt', 'ard', 'deficit', 'alur', 'pv']) d.reprise[k] = nb(R[k]) ?? 0;
-  d.reprise.premierReel = R.premierReel === true;
+  // Avant la v0.20, « faux » voulait aussi dire « pas encore répondu » : sans aucun chiffre repris, on repose la question.
+  d.reprise.premierReel = R.premierReel === true ? true : (R.premierReel === false && (d.reprise.brut > 0 || S.annee) ? false : null);
+  d.saisieFinie = brut.saisieFinie === true;
   // Stocks qui ne peuvent pas être négatifs
   for (const k of ['ard', 'alur', 'pv', 'deficit']) d.reprise[k] = Math.max(0, d.reprise[k]);
   // Déficits par année d'origine : années entières, montants positifs, une ligne par année (au plus 30)
@@ -146,6 +148,7 @@ export function normaliser(brut, avis = []) {
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => { const m = o(mois[i]); return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) }; });
   d.emprunt.crdBanque = nb(E.crdBanque);
   d.emprunt.nouveau = nb(E.nouveau);
+  d.emprunt.aucun = typeof E.aucun === 'boolean' ? E.aucun : null;
 
   for (const k of Object.keys(d.gestion)) {
     d.gestion[k] = ['loyerHC', 'charges', 'depot', 'jourPaiement'].includes(k) ? nb(G[k]) : (k === 'bailDebut' ? date(G[k]) : txt(G[k], 200));
@@ -207,7 +210,14 @@ export function normaliser(brut, avis = []) {
   }
   d.liasseFaites = {};
   const LF = o(brut.liasseFaites);
-  for (const k of Object.keys(LF).slice(0, MAX.liasse)) if (!CLES_INTERDITES.has(k) && k.length <= 300 && LF[k] === true) d.liasseFaites[k] = true;
+  // Étapes du dépôt (« depot:… ») : vrai. Cases de la liasse : le montant recopié, pour voir s'il a changé depuis.
+  let sansMontant = 0;
+  for (const k of Object.keys(LF).slice(0, MAX.liasse)) {
+    if (CLES_INTERDITES.has(k) || k.length > 300) continue;
+    if (k.startsWith('depot:')) { if (LF[k] === true) d.liasseFaites[k] = true; }
+    else if (k.split('|').length === 3) { if (typeof LF[k] === 'string') d.liasseFaites[k] = txt(LF[k], 200); else if (LF[k] === true) sansMontant++; }
+  }
+  if (sansMontant) avis.push(`${pl(sansMontant, 'case de la liasse était cochée', 'cases de la liasse étaient cochées')} « recopiée » sans son montant (ancienne version) : vérifiez-${sansMontant > 1 ? 'les' : 'la'} et recochez-${sansMontant > 1 ? 'les' : 'la'} à l'étape 7.`);
   d.licences = Array.isArray(brut.licences) ? [...new Set(brut.licences.slice(0, MAX_CODES).filter((c) => typeof c === 'string' && c.length <= LONGUEUR_MAX_CODE && /^LMNP1\.[A-Za-z0-9._-]+$/.test(c)))] : [];
   return d;
 }
@@ -321,12 +331,12 @@ function lireEtat() {
 // groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
 const ID = '[A-Za-z0-9_-]{1,40}';
 /** Champs v0.11 qu'un dossier construit en mémoire peut ne pas encore avoir (voir modifier()). */
-const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'nouveau']);
+const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'nouveau', 'aucun', 'saisieFinie']);
 const CHEMINS_MODIFIABLES = [
-  /^annee$/, /^optionSuperSimplifiee$/,
+  /^annee$/, /^optionSuperSimplifiee$/, /^saisieFinie$/,
   /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
   /^foyer\.(autresRevenus|rembN1)$/,
-  /^emprunt\.(crdBanque|nouveau)$/, /^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/,
+  /^emprunt\.(crdBanque|nouveau|aucun)$/, /^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/,
   // v0.11 : autres postes du bilan d'ouverture et de clôture (clés de POSTES_BILAN), logements, sorties de biens.
   /^reprise\.bilan\.[A-Za-z0-9]+$/, /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),

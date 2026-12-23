@@ -28,10 +28,9 @@ test('étapes : chaque numéro ouvre son écran, et les vidéos portent le même
   assert.deepEqual(site, videos);
 });
 
-test('étapes : la règle « étape faite » est la même dans le menu et sur le tableau de bord', () => {
-  const regles = (s) => [...s.matchAll(/^ {4}case (\d): return (.*);$/gm)].slice(0, 7).map((m) => m[2]);
-  assert.equal(regles(app).length, 7);
-  assert.deepEqual(regles(accueil), regles(app));
+test('étapes : le menu utilise la règle « étape faite » du tableau de bord, pas une copie', () => {
+  assert.match(app, /import \{[^}]*etapeFaite as regleEtape[^}]*\} from '\.\/vues\/accueil\.js'/);
+  assert.match(app, /const etapeFaite = \(n, r\) => regleEtape\(n, store\.dossier, r\);/);
 });
 
 test('étapes : le canapé illustre les biens amortis, les pièces illustrent les recettes, avec ou sans script', () => {
@@ -57,11 +56,15 @@ test('étapes : ce que remplit chaque écran coche la bonne étape', () => {
   d.immos = [vieux];
   assert.ok(faites(d).includes(3) && !faites(d).includes(5), 'un bien coche l\'étape 3');
   const j = dossierVide(2026); j.journal = [ligne({ categorie: 'loyers' })];
+  assert.ok(!faites(j).includes(5), 'un seul loyer ne suffit pas');
+  j.saisieFinie = true;
   assert.ok(faites(j).includes(5) && !faites(j).includes(3), 'un loyer coche l\'étape 5');
-  const p = dossierVide(2026); p.reprise.premierReel = true;
-  assert.ok(!faites(p).includes(2));
-  p.reprise.emprunt = 90000;
-  assert.ok(faites(p).includes(2), 'première année : les soldes suffisent, on passe aux biens');
+  const p = dossierVide(2026);
+  assert.ok(!faites(p).includes(2), 'question sans réponse');
+  p.reprise.premierReel = false;
+  assert.ok(!faites(p).includes(2), 'liasse annoncée, pas recopiée');
+  p.reprise.premierReel = true;
+  assert.ok(faites(p).includes(2), 'première année : rien n\'oblige à saisir un solde, on passe aux biens');
 });
 
 test('étapes : aucun texte ne renvoie au mauvais numéro', () => {
@@ -102,7 +105,9 @@ test('étape 4 : cochée dès que le tableau est rempli, sans attendre le journa
   assert.equal(aUnEmprunt(d), false);
   assert.equal(empruntFait(d), false, 'sans emprunt saisi, l\'étape reste proposée');
   d.journal = [ligne({ categorie: 'loyers' })];
-  assert.equal(empruntFait(d), true, 'pas de prêt : cochée une fois la suite commencée');
+  assert.equal(empruntFait(d), false, 'le journal ne coche pas l\'étape à la place de l\'utilisateur');
+  d.emprunt.aucun = true;
+  assert.equal(empruntFait(d), true, '« Non, pas de prêt »');
   d.reprise.emprunt = 50000;
   assert.equal(empruntFait(d), false);
   d.journal = [];

@@ -1,6 +1,6 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { pl } from './mots.js';
-import { calculer, aUnEmprunt, empruntFait, repriseSaisie, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { calculer, aUnEmprunt, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
@@ -11,6 +11,7 @@ import { oublierTout } from './justificatifs.js';
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
+import { caseChangee, caseFaite, cleLiasse, etapeFaite as regleEtape } from './vues/accueil.js';
 import { FORMULAIRE_EXEMPLE } from './vues/formulaires.js';
 import { ouvrirNouvelleLigne } from './nouvelle-ligne.js';
 import { ouvrirCollageEmprunt } from './emprunt-fenetre.js';
@@ -45,20 +46,7 @@ if (vue && !MODULES.some((m) => m.id === vue)) vue = null;
 let ongletLiasse = '2033-B';
 let resultat = calculer(store.dossier);
 
-function etapeFaite(n, r) {
-  const d = store.dossier;
-  const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
-  switch (n) {
-    case 1: return !!(d.bien.nom && d.annee);
-    case 2: return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
-    case 3: return d.immos.length > 0 && nbAlertes(3) === 0;
-    case 4: return empruntFait(d) && nbAlertes(4) === 0;
-    case 5: return d.journal.length > 0 && nbAlertes(5) === 0;
-    case 6: return d.journal.length > 0 && etatDossier(r.controles) !== 'bloquant';
-    case 7: return r.liasse.length > 0 && r.liasse.every((l) => d.liasseFaites[cleLiasse(l)]);
-    default: return false;
-  }
-}
+const etapeFaite = (n, r) => regleEtape(n, store.dossier, r);   // règle unique : js/vues/accueil.js
 
 function rendreEtapes() {
   $('#liste-etapes').innerHTML = ETAPES.map((e) => {
@@ -193,8 +181,20 @@ function etatOuverture() {
   return `<div class="etat ${v.ouv_ok ? 'pret' : 'bloquant'}" role="status"><span>${v.ecart_ouv === 0 ? 'Bilan d’ouverture équilibré.' : v.ouv_ok ? `Bilan d’ouverture équilibré, à ${euros(Math.abs(v.ecart_ouv))} près : l’arrondi de la liasse précédente est absorbé dans le capital.` : `Écart de ${euros(v.ecart_ouv)} : l'actif (biens nets + autres postes d'actif) doit égaler le passif (capitaux propres + emprunt + autres dettes).`}</span></div>`;
 }
 
+/** Première question de l'étape 2 : sans réponse, l'appli ne sait pas d'où partir. Inutile si le dossier vient de l'an dernier. */
+function questionReprise() {
+  const d = store.dossier, p = d.reprise.premierReel;
+  if (d.source?.annee) return '';
+  const oui = p === false || (p !== true && Number(d.reprise.brut) > 0);
+  return `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>L'an dernier, aviez-vous déjà une liasse au régime réel ?</legend>
+      <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="false" ${oui ? 'checked' : ''}> Oui, je la recopie</label>
+      <label><input type="radio" name="premier-reel" data-bind="reprise.premierReel" value="true" ${p === true ? 'checked' : ''}> Non, c'est ma première année au réel</label>
+    </fieldset></div></section>`;
+}
+
 function vueReprise() {
   return entete("Reprise de l'an dernier", "Recopiez les chiffres de votre liasse de l'an dernier. Si c'est votre première année au réel, cliquez sur « Commencer pas à pas ».", '<button type="button" class="bouton plein" id="ouvrir-reprise" aria-haspopup="dialog">Commencer pas à pas</button>') + `
+  ${questionReprise()}
   <section class="carte"><div class="carte-tete"><h2>Le bilan au 1er janvier</h2></div><div class="carte-corps champs">${blocBilanPrincipal()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Autres postes du bilan</h2></div><div class="carte-corps">${blocAutresPostes()}</div></section>
   ${etatOuverture()}
@@ -245,10 +245,26 @@ function vueJournal() {
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
     ${visibles.length ? `<div class="defile"><table class="grille journal"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
-  </section>` + navigation();
+  </section>
+  ${toutes ? `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>Avez-vous terminé la saisie de ${d.annee} ?</legend>
+      <label><input type="checkbox" data-bind="saisieFinie" ${d.saisieFinie === true ? 'checked' : ''}> J'ai saisi tous les loyers et toutes les dépenses de ${d.annee}</label></fieldset>
+    ${v.moisLoyer < 12 ? `<p class="aide">Pour l'instant, ${v.moisLoyer} mois sur 12 ${v.moisLoyer > 1 ? 'ont' : 'a'} un loyer. C'est normal si le logement était vide les autres mois.</p>` : ''}
+    </div></section>` : ''}` + navigation();
 }
 
 // ---- étape 4
+/** « Avez-vous un prêt ? » : posée tant qu'aucun montant d'emprunt n'est saisi, pour qu'un prêt oublié ne passe pas en silence. */
+function questionPret() {
+  const d = store.dossier;
+  if (aUnEmprunt(d)) return '';
+  return `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>Avez-vous un prêt pour ce logement ?</legend>
+      <label><input type="radio" name="pret" data-bind="emprunt.aucun" value="false" ${d.emprunt.aucun === false ? 'checked' : ''}> Oui</label>
+      <label><input type="radio" name="pret" data-bind="emprunt.aucun" value="true" ${d.emprunt.aucun === true ? 'checked' : ''}> Non</label>
+    </fieldset>
+    ${d.emprunt.aucun === true ? "<p class=\"aide\">C'est noté : vous n'avez rien à remplir ici, passez à l'étape 5.</p>" : ''}
+    ${d.emprunt.aucun === false ? `<p class="aide">Prêt déjà en cours au 1er janvier ${d.annee} : indiquez le capital restant dû à l'étape 2. Prêt obtenu en ${d.annee} : indiquez le montant débloqué ci-dessous.</p>` : ''}
+    </div></section>`;
+}
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
   const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -259,8 +275,9 @@ function vueEmprunt() {
     return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${c('assurance', 'Assurance emprunteur')}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join('');
   return entete("L'emprunt", "Recopiez une fois, pour toute l'année, le tableau d'amortissement de votre banque. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
+  ${questionPret()}
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
-    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).${aUnEmprunt(d) ? '' : ' Pas de prêt ? Passez à la suite.'}</p>
+    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt">Coller mon tableau de la banque</button></div>
@@ -310,6 +327,14 @@ function vueImmos() {
 }
 
 // ---- étape 6
+/** Bouton d'un point à corriger : son étape, ou l'écran où il se corrige (Réglages, Récurrences). */
+function boutonControle(c) {
+  const ou = c.aller || c.etape;
+  if (c.niveau === 'ok' || ou === 6) return '<span></span>';
+  const ecran = typeof ou === 'string' && MODULES.find((m) => m.id === ou);
+  return ecran ? `<button type="button" class="bouton petit" data-vue="${ecran.id}">Ouvrir ${esc(ecran.titre)}</button>`
+    : `<button type="button" class="bouton petit" data-etape="${ou}">Aller à l'étape ${ou}</button>`;
+}
 function vueControles() {
   const etat = etatDossier(resultat.controles);
   const libelle = { pret: 'Prêt à déclarer', a_revoir: 'À revoir', bloquant: 'À corriger' }[etat];
@@ -320,7 +345,7 @@ function vueControles() {
   <div class="etat ${etat}"><span class="gros">${libelle}</span><span>${[[nb('alerte'), 'alerte à corriger', 'alertes à corriger'], [nb('verifier'), 'point à vérifier', 'points à vérifier'], [nb('ok'), 'contrôle bon', 'contrôles bons']].filter(([n]) => n).map(([n, s, p]) => `${n} ${n > 1 ? p : s}`).join(', ')}</span></div>
   <section class="carte">${cs.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: 'OK', verifier: 'À vérifier', alerte: 'Alerte' }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
-    ${c.niveau !== 'ok' && (c.aller || c.etape) !== 6 ? `<button type="button" class="bouton petit" data-etape="${c.aller || c.etape}">Aller à l'étape ${c.aller || c.etape}</button>` : '<span></span>'}</div>`).join('')}</section>` + navigation();
+    ${boutonControle(c)}</div>`).join('')}</section>` + navigation();
 }
 
 // Détail indicatif par logement (la liasse reste unique)
@@ -422,19 +447,20 @@ document.addEventListener('submit', async (e) => {
 });
 
 // ---- étape 7
-const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
 function vueLiasse() {
   const d = store.dossier;
   const forms = [...new Set(resultat.liasse.map((l) => l.form))];
   if (!forms.includes(ongletLiasse)) ongletLiasse = forms[0];
   const lignes = resultat.liasse.filter((l) => l.form === ongletLiasse);
-  const faites = resultat.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length;
+  const faites = resultat.liasse.filter((l) => caseFaite(d, l)).length;
+  const changees = resultat.liasse.filter((l) => caseChangee(d, l));
   const etat = etatDossier(resultat.controles);
   const v = resultat.valeurs;
   const masque = !acces.ouvert && ongletLiasse !== FORMULAIRE_EXEMPLE;
   const val = (x) => (masque ? '•••' : typeof x === 'number' ? new Intl.NumberFormat('fr-FR').format(x) : esc(x));
   return entete('Liasse à recopier', "Suivez le guide ci-dessous et recopiez chaque case sur impots.gouv.fr. Une case à 0 reste vide. Cochez au fur et à mesure.") + `
   ${etat === 'bloquant' ? '<div class="etat bloquant"><span>Il reste des alertes : corrigez-les à l\'étape 6 avant de déclarer.</span></div>' : ''}
+  ${changees.length ? `<div class="etat a_revoir" role="status"><span>${pl(changees.length, 'case a changé', 'cases ont changé')} depuis que vous ${changees.length > 1 ? 'les avez recopiées' : "l'avez recopiée"} (${[...new Set(changees.map((l) => l.form))].map(esc).join(', ')}) : corrigez sur impots.gouv.fr, puis recochez.</span></div>` : ''}
   <div class="tuiles">
     <div class="tuile"><p>Résultat comptable</p><strong>${euros(v.r310)}</strong></div>
     <div class="tuile"><p>Résultat fiscal</p><strong>${v.rf < 0 ? 'Déficit ' + euros(-v.rf) : euros(v.rf)}</strong></div>
@@ -445,7 +471,7 @@ function vueLiasse() {
   ${guideDepot(d, resultat, { masque: !acces.ouvert })}
   <div class="onglets" role="tablist" aria-label="Formulaires">${forms.map((f) => `<button type="button" role="tab" aria-selected="${f === ongletLiasse}" data-onglet="${esc(f)}">${esc(f)}</button>`).join('')}</div>
   <section class="carte" role="tabpanel" aria-label="${esc(ongletLiasse)}"><div class="defile"><table class="grille"><thead><tr><th scope="col">Fait</th><th scope="col">Case</th><th scope="col">Libellé du formulaire</th><th scope="col" class="num">À saisir</th><th scope="col">Ce que ça veut dire</th></tr></thead><tbody>
-  ${lignes.map((l) => { const k = cleLiasse(l); const ok = !!d.liasseFaites[k]; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) && !masque ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(masque ? String(l.aide).replace(/[-−]?\d[\d\s]*(,\d+)?\s?€/g, '••• €') : l.aide)}</td></tr>`; }).join('')}
+  ${lignes.map((l) => { const k = cleLiasse(l), ok = caseFaite(d, l), avant = caseChangee(d, l) && !masque ? d.liasseFaites[k] : ''; return `<tr class="${ok ? 'fait' : ''}"><td><input type="checkbox" data-liasse="${esc(k)}" ${ok ? 'checked' : ''} aria-label="Case ${esc(l.case)} recopiée"></td><td class="case-num">${esc(l.case)}</td><td>${esc(l.label.replace(' — ', ' : '))}</td><td class="valeur">${val(l.valeur)}${Number.isFinite(l.valeur) && !masque ? `<button type="button" class="bouton petit btn-copie" data-copie="${l.valeur}" aria-label="Copier ${esc(l.case)} : ${val(l.valeur)}">Copier</button>` : ''}</td><td class="note">${esc(masque ? String(l.aide).replace(/[-−]?\d[\d\s]*(,\d+)?\s?€/g, '••• €') : l.aide)}${avant ? `<br><strong>Montant changé : vous aviez recopié ${esc(avant)}.</strong>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>
   <section class="carte fec-carte"><div class="carte-tete"><h2>Fichier des écritures comptables (FEC)</h2>${acces.ouvert ? '<button type="button" class="bouton" id="telecharger-fec">Télécharger le FEC</button>' : '<span class="note">Après le paiement</span>'}</div>
     <p class="aide carte-corps">C'est votre comptabilité au format officiel. Gardez-le avec votre liasse : l'administration peut le demander en cas de contrôle. Il ne s'envoie pas avec la déclaration.</p>
@@ -747,7 +773,10 @@ function surChangement(e) {
   if (CHAMPS_FILTRE[el.id] && el.id !== 'f-rech' && majFiltre(e)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
   if (el.dataset.liasse !== undefined) {
-    store.dossier.liasseFaites[el.dataset.liasse] = el.checked;
+    const cle = el.dataset.liasse, F = store.dossier.liasseFaites;
+    const l = resultat.liasse.find((x) => cleLiasse(x) === cle);
+    if (!el.checked) delete F[cle];
+    else F[cle] = l ? String(l.valeur) : true;   // case de la liasse : le montant recopié ; étape du dépôt : vrai
     return changer();
   }
   // Champ chiffré : un texte illisible n'est JAMAIS enregistré (il compterait 0 sans prévenir) ; le champ est signalé.
@@ -776,7 +805,8 @@ function surChangement(e) {
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
   }
-  else if (chemin === 'reprise.premierReel') v = v === 'true';
+  else if (chemin === 'reprise.premierReel' || chemin === 'emprunt.aucun') v = v === 'true';
+  else if (chemin === 'saisieFinie') v = el.checked;
   modifier(chemin, v);
 }
 

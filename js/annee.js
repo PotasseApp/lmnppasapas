@@ -59,9 +59,10 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   const sortis = new Set(resultat.immos.filter((i) => i.statut === 'sorti').map((i) => i.id));
   d.immos = d.immos.filter((im) => !sortis.has(im.id)).map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
+  d.saisieFinie = false;
   // Les quittances de N restent dans le dossier de N, qui garde aussi leur rapprochement.
   d.quittances = [];
-  d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null };
+  d.emprunt = { ...d.emprunt, mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null, aucun: null };
   // Revenus d'activité du foyer : propres à chaque année (test du loueur professionnel)
   d.foyer = { ...d.foyer, rembN1: null, autresRevenus: null };
   d.recurrences = (d.recurrences || []).map((r) => ({ ...r, jusqua: '', lien: '' }));

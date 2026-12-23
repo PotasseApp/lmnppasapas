@@ -141,6 +141,8 @@ function simple() {
   d.foyer.autresRevenus = 30000; d.foyer.rembN1 = 0; d.optionSuperSimplifiee = false;
   d.reprise = { ...d.reprise, brut: 0, amort: 0, capitaux: 0, emprunt: 0, bilan: { clients: 0, creances: 0, dispo: 0, cca: 0, depot: 0, fournisseurs: 0, autresDettes: 0, pca: 0 } };
   d.cloture = { ...d.cloture, dispo: 0 };
+  d.reprise.premierReel = true;
+  d.immos = [{ id: 't', designation: 'Terrain', poste: 'terrains', miseEnService: '2025-01-01', valeur: 1000, duree: null, cumulDebut: 0 }];
   return d;
 }
 

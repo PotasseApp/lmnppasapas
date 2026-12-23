@@ -7,8 +7,12 @@ const ETAPES = [
   [5, 'Recettes et dépenses'], [6, 'Vérifications'], [7, 'Liasse à recopier'],
 ];
 
-// Même règle que js/app.js (etapeFaite), qui ne l'exporte pas.
-const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
+export const cleLiasse = (l) => `${l.form}|${l.case}|${l.label}`;
+/** Case recopiée : cochée, et le montant n'a pas changé depuis (on garde le montant recopié, pas seulement la coche). */
+export const caseFaite = (d, l) => d.liasseFaites[cleLiasse(l)] === String(l.valeur);
+export const caseChangee = (d, l) => typeof d.liasseFaites[cleLiasse(l)] === 'string' && !caseFaite(d, l);
+
+/** Étape faite ? Règle unique, aussi utilisée par le menu (js/app.js). */
 export function etapeFaite(n, d, r) {
   const nbAlertes = (e) => r.controles.filter((c) => c.etape === e && c.niveau === 'alerte').length;
   switch (n) {
@@ -16,9 +20,9 @@ export function etapeFaite(n, d, r) {
     case 2: return r.valeurs.ouv_ok && repriseSaisie(d) && nbAlertes(2) === 0;
     case 3: return d.immos.length > 0 && nbAlertes(3) === 0;
     case 4: return empruntFait(d) && nbAlertes(4) === 0;
-    case 5: return d.journal.length > 0 && nbAlertes(5) === 0;
-    case 6: return d.journal.length > 0 && etatDossier(r.controles) !== 'bloquant';
-    case 7: return r.liasse.length > 0 && r.liasse.every((l) => d.liasseFaites[cleLiasse(l)]);
+    case 5: return d.journal.length > 0 && d.saisieFinie === true && nbAlertes(5) === 0;
+    case 6: return [1, 2, 3, 4, 5].every((e) => etapeFaite(e, d, r)) && etatDossier(r.controles) !== 'bloquant';
+    case 7: return r.liasse.length > 0 && r.liasse.every((l) => caseFaite(d, l));
     default: return false;
   }
 }
@@ -71,10 +75,10 @@ function detail(n, d, r, k) {
     case 2: if (d.reprise.premierReel) return 'Première année au réel';
       return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Liasse de l\'an dernier';
     case 3: return d.immos.length ? `${d.immos.length} bien${d.immos.length > 1 ? 's' : ''}` : 'Logement, meubles, travaux';
-    case 4: return aUnEmprunt(d) ? `${k.echeances}/12 mois saisis` : 'Aucun emprunt saisi';
+    case 4: return aUnEmprunt(d) ? `${k.echeances}/12 mois saisis` : (d.emprunt.aucun === true ? 'Pas de prêt' : 'Aucun emprunt saisi');
     case 5: return d.journal.length ? `${d.journal.length} ligne${d.journal.length > 1 ? 's' : ''} · ${k.loyers}/12 loyers` : 'Loyers, charges, taxes';
     case 6: return '';
-    case 7: { const f = r.liasse.filter((l) => d.liasseFaites[cleLiasse(l)]).length; return `${f}/${r.liasse.length} cases recopiées`; }
+    case 7: { const f = r.liasse.filter((l) => caseFaite(d, l)).length; return `${f}/${r.liasse.length} cases recopiées`; }
     default: return '';
   }
 }

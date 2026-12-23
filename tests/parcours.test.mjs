@@ -1,0 +1,123 @@
+// Rien d'oublié en silence : biens, prêt, liasse de l'an dernier, saisie de l'année, cases déjà recopiées.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculer, dossierVide, etatDossier } from '../js/engine.js';
+import { normaliser, cheminModifiable } from '../js/store.js';
+import { construireAnneeSuivante } from '../js/annee.js';
+import { caseChangee, caseFaite, cleLiasse, etapeFaite } from '../js/vues/accueil.js';
+
+const loyer = (m, x = {}) => ({ id: 'l' + m, date: `2026-${String(m).padStart(2, '0')}-05`, libelle: 'Loyer', categorie: 'loyers', montant: 700, justificatif: 'x', remarque: '', ...x });
+const bien = (x) => ({ id: 'b', designation: 'Logement', poste: 'constructions', miseEnService: '2026-01-01', valeur: 100000, duree: 30, cumulDebut: 0, ...x });
+const terrain = bien({ id: 't', designation: 'Terrain', poste: 'terrains', valeur: 20000, duree: null });
+const c = (d, titre) => calculer(d).controles.find((x) => x.titre === titre);
+const relire = (d) => normaliser(JSON.parse(JSON.stringify(d)));
+
+test('aucun bien : dit d\'abord, bloquant dès que la suite est commencée', () => {
+  const d = dossierVide(2026);
+  assert.equal(c(d, 'Biens amortis').niveau, 'verifier');
+  d.journal = [loyer(1)];
+  assert.deepEqual([c(d, 'Biens amortis').niveau, c(d, 'Biens amortis').etape], ['alerte', 3]);
+  d.immos = [bien({ poste: 'autres', designation: 'Canapé' })];
+  assert.equal(c(d, 'Logement absent des biens').niveau, 'verifier');
+  d.immos = [bien()];
+  assert.equal(c(d, 'Logement absent des biens'), undefined);
+  assert.equal(c(d, 'Part du terrain').niveau, 'verifier', 'terrain compris dans le prix');
+  d.immos.push(terrain);
+  assert.equal(c(d, 'Part du terrain'), undefined);
+});
+
+test('prêt : la question reste posée tant qu\'on n\'a pas répondu', () => {
+  const d = dossierVide(2026); d.journal = [loyer(1)];
+  assert.deepEqual([c(d, 'Prêt').niveau, c(d, 'Prêt').etape], ['verifier', 4]);
+  d.emprunt.aucun = false;
+  assert.equal(c(d, 'Prêt').niveau, 'verifier', 'prêt annoncé, rien de saisi');
+  assert.ok(!etapeFaite(4, d, calculer(d)));
+  d.emprunt.aucun = true;
+  assert.equal(c(d, 'Prêt').niveau, 'ok');
+  assert.ok(etapeFaite(4, d, calculer(d)));
+  d.reprise.emprunt = 1000;
+  assert.equal(c(d, 'Prêt'), undefined);
+  assert.ok(!etapeFaite(4, d, calculer(d)), 'un prêt saisi l\'emporte sur la réponse');
+});
+
+test('liasse de l\'an dernier : sans réponse, jamais « prêt », et l\'ancien « faux » par défaut n\'est pas une réponse', () => {
+  const d = dossierVide(2026), T = "Liasse de l'an dernier";
+  assert.equal(c(d, T).niveau, 'verifier');
+  d.journal = [loyer(1)];
+  assert.deepEqual([c(d, T).niveau, c(d, T).etape], ['alerte', 2]);
+  d.reprise.premierReel = true;
+  assert.equal(c(d, T), undefined);
+  const vieux = dossierVide(2026); vieux.reprise.premierReel = false;
+  assert.equal(relire(vieux).reprise.premierReel, null);
+  vieux.reprise.brut = 1000;
+  assert.equal(relire(vieux).reprise.premierReel, false);
+  assert.equal(c(construireAnneeSuivante(d), T), undefined, 'dossier issu de l\'an dernier');
+});
+
+test('première année au réel : l\'amortissement déjà couru en micro-BIC est chiffré', () => {
+  const d = dossierVide(2026); d.reprise.premierReel = true;
+  d.immos = [bien({ miseEnService: '2024-01-01', valeur: 90000 })];
+  const r = calculer(d);
+  assert.match(r.immos[0].problemes.join(), /Cumul au 1er janvier à indiquer : 6000,00 €/);   // 90 000 / 30 × 2 ans
+  d.immos[0].cumulDebut = 6000;
+  assert.deepEqual(calculer(d).immos[0].problemes, []);
+  assert.equal(calculer(d).valeurs.c254, 3000, 'la dotation de l\'année ne change pas');
+  d.immos[0].miseEnService = '1980-01-01'; d.immos[0].cumulDebut = 0;
+  assert.match(calculer(d).immos[0].problemes.join(), /90000,00 €/, 'jamais plus que la valeur');
+  d.reprise.premierReel = false;
+  assert.match(calculer(d).immos[0].problemes.join(), /sans cumul/);
+});
+
+test('étape 6 : seulement quand les cinq premières sont faites', () => {
+  const d = dossierVide(2026);
+  Object.assign(d.bien, { nom: 'X', courteDuree: 'non' });
+  d.reprise.premierReel = true; d.emprunt.aucun = true;
+  d.immos = [bien({ miseEnService: '2025-01-01', cumulDebut: 3333.33 }), { ...terrain, miseEnService: '2025-01-01' }];
+  d.journal = [loyer(1)]; d.cloture.dispo = 0;
+  assert.notEqual(etatDossier(calculer(d).controles), 'bloquant');
+  assert.ok(!etapeFaite(5, d, calculer(d)) && !etapeFaite(6, d, calculer(d)), 'un seul loyer');
+  d.saisieFinie = true;
+  assert.ok(etapeFaite(5, d, calculer(d)) && etapeFaite(6, d, calculer(d)));
+  d.emprunt.aucun = null;
+  assert.ok(!etapeFaite(6, d, calculer(d)));
+});
+
+test('étape 7 : une case dont le montant change se décoche et le dit', () => {
+  const d = dossierVide(2026); d.journal = [loyer(1)];
+  const l = () => calculer(d).liasse.find((x) => x.form === '2033-B' && Number(x.valeur) === calculer(d).valeurs.p218);
+  const avant = l();
+  d.liasseFaites[cleLiasse(avant)] = String(avant.valeur);
+  assert.ok(caseFaite(d, avant) && !caseChangee(d, avant));
+  d.journal.push(loyer(2));
+  const apres = calculer(d).liasse.find((x) => cleLiasse(x) === cleLiasse(avant));
+  assert.ok(!caseFaite(d, apres) && caseChangee(d, apres));
+  assert.equal(relire(d).liasseFaites[cleLiasse(avant)], '700');
+  const avis = [];
+  const ancien = JSON.parse(JSON.stringify(d)); ancien.liasseFaites = { [cleLiasse(avant)]: true, 'depot:acces': true };
+  assert.deepEqual({ ...normaliser(ancien, avis).liasseFaites }, { 'depot:acces': true });
+  assert.match(avis.join(), /recochez-la à l'étape 7/);
+});
+
+test('chaque point mène à l\'écran où il se corrige', () => {
+  const ou = (x) => x.aller || x.etape;
+  const d = dossierVide(2026);
+  d.reprise.premierReel = false; d.reprise.brut = 100000; d.reprise.capitaux = 100000;
+  assert.equal(ou(c(d, 'Reprise : valeur des biens')), 3, 'bien ancien manquant');
+  d.emprunt.mois[8].capital = 200;
+  assert.equal(ou(c(d, 'Emprunt sans capital de départ')), 4, 'première échéance en septembre : prêt de l\'année');
+  d.emprunt.mois[0].capital = 200;
+  assert.equal(ou(c(d, 'Emprunt sans capital de départ')), 2, 'échéance dès janvier : prêt déjà en cours');
+  d.gestion.bailType = 'Bail mobilité'; d.gestion.depot = 500;
+  assert.equal(ou(c(d, 'Bail mobilité')), 'reglages');
+  d.recurrences = [{ id: 'R1', active: true, libelle: '', categorie: '', frequence: '', debut: '', montant: null }];
+  assert.equal(ou(c(d, 'Récurrences à corriger')), 'recurrences');
+});
+
+test('réponses gardées dans le fichier, remises à zéro l\'année suivante', () => {
+  const d = dossierVide(2026); d.emprunt.aucun = true; d.saisieFinie = true;
+  assert.deepEqual([relire(d).emprunt.aucun, relire(d).saisieFinie], [true, true]);
+  assert.equal(normaliser({ ...JSON.parse(JSON.stringify(d)), saisieFinie: 'oui', emprunt: { aucun: 'oui' } }).emprunt.aucun, null);
+  const n = construireAnneeSuivante(d);
+  assert.deepEqual([n.emprunt.aucun, n.saisieFinie], [null, false]);
+  assert.ok(cheminModifiable('emprunt.aucun') && cheminModifiable('saisieFinie'));
+});
