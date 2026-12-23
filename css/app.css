@@ -682,3 +682,8 @@ fieldset.a-voir { outline-offset: 8px; background: none; }
 .pied { padding-bottom: 84px; }   /* la bulle ne couvre pas la fin de la page */
 @media (max-width: 640px) { .contact { right: 12px; bottom: 12px; } .contact summary { width: 46px; justify-content: center; padding: 0; } .contact summary span { display: none; } }
 @media print { .contact { display: none; } }
+
+/* Téléphone : une longue liste ou le choix d'un fichier ne dépasse pas de sa fenêtre. */
+.nl-autre select { flex: 1 1 0; min-width: 0; width: 100%; }
+dialog input[type="file"], dialog select, dialog textarea { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .nl-autre { flex-direction: column; align-items: stretch; } .nl-autre select { flex: none; } }
