@@ -174,7 +174,7 @@ test('La phrase de la quittance et la signature du courriel tiennent sur une lig
   assert.match(vue, /phraseQuittance\(d, s\)/);
   assert.match(vue, /alertesTexte\(d\)/);
   assert.match(vue, /const m = messageQuittance\(d, q\);/);
-  assert.match(lire('js/quittances.js'), /cordialement,\\n\$\{uneLigne\(d\.bien\?\.nom\)/);
+  assert.match(lire('js/quittances.js'), /cordialement,\\n\$\{uneLigne\(nomLoueur\(d\.bien\)\)/);
 });
 
 test('Le PDF d\'une quittance ordinaire est identique, octet pour octet, à celui de la v0.9.8', async () => {

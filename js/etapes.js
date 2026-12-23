@@ -21,7 +21,9 @@ export function pointsManquants(n, d, r) {
   const B = d.bien;
   switch (n) {
     case 1: {
-      if (vide(B.nom)) dire('Le nom et le prénom du loueur.', cases(1, 'bien.nom'));
+      if (vide(B.nom)) dire('Votre nom.', cases(1, 'bien.nom'));
+      // Ancien dossier : « DURAND Camille » dans la case du nom suffit.
+      if (vide(B.prenom) && !/\S\s+\S/.test(String(B.nom || ''))) dire('Votre prénom.', cases(1, 'bien.prenom'));
       if (!/^\d{14}$/.test(String(B.siret).replace(/\s/g, ''))) dire('Le numéro SIRET (14 chiffres).', cases(1, 'bien.siret'));
       const L = d.logements, sans = L.map((l, i) => (vide(l.adresse) ? i + 1 : 0)).filter(Boolean);
       if (sans.length) dire(L.length > 1 ? `L'adresse ${sans.length > 1 ? 'des logements' : 'du logement'} ${sans.join(', ')}.` : "L'adresse du logement loué.", { etape: 1, logement: L[sans[0] - 1].id, sel: [caseDe(`logements#${L[sans[0] - 1].id}.adresse`)] });

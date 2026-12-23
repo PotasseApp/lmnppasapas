@@ -9,7 +9,7 @@ errs = []
 BULLES = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetWidth).map(b => { b.scrollIntoView({block:'center'}); b.click();
   const u = b.matches('.titre-q') ? b.querySelector('.titre-bulle') : b.nextElementSibling, r = u.getBoundingClientRect(), q = b.getBoundingClientRect(), D = b.closest('dialog')?.getBoundingClientRect() || {left:0, right:innerWidth};
   const c = b.closest('.champ')?.querySelector('input,select')?.getBoundingClientRect(), p = r.left + parseFloat(u.style.getPropertyValue('--pointe')) + 6;
-  const o = { t: b.getAttribute('aria-label'), taille: q.width === q.height && q.width <= 16, dedans: r.left >= D.left && r.right <= D.right + 1, vise: Math.abs(p - (q.left + q.width / 2)) < 12, libre: !c || u.classList.contains('dessous') || r.bottom <= c.top, h: r.height };
+  const o = { t: b.getAttribute('aria-label'), taille: q.width === q.height && q.width <= 16, dedans: r.left >= D.left && r.right <= D.right + 1, vise: Math.abs(p - (q.left + q.width / 2)) < 12, libre: (!c || u.classList.contains('dessous') || r.bottom <= c.top) && (b.matches('.titre-q') || (l => r.bottom <= l.top + 1 || r.top >= l.bottom - 1)(b.parentElement.querySelector('label, legend').getBoundingClientRect())), h: r.height };
   b.click(); return o; })"""
 try:
     with sync_playwright() as p:
@@ -78,6 +78,16 @@ try:
             pg.locator('#dlg-reprise .bien-carte').nth(1).click(); assert pg.locator('dialog[open]').count() == 2; pg.keyboard.press('Escape'); assert pg.locator('#dlg-reprise[open]').count() == 1 and pg.locator('#dlg-bien[open]').count() == 0
             pg.click('[data-reprise=suivant]'); assert 'déficits' in pg.locator('#t-reprise').inner_text().lower()
             c.close()
+    # Au doigt : juste après une saisie, la bulle s'ouvre du premier coup, au-dessus du nom de la case, et reste.
+        c = b.new_context(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True, service_workers='block'); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-1'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
+        pg.locator('[data-bind="bien.nom"]').tap(); pg.keyboard.type('Exemple'); pg.locator('.bulle-btn[aria-label*="SIRET"]').tap()
+        for _ in range(2):
+            pg.wait_for_timeout(900); u = pg.locator('.bulle:visible'); assert u.count() == 1 and '14 chiffres' in u.inner_text()
+            n = pg.locator('label', has_text='Numéro SIRET').bounding_box(); r = u.bounding_box(); assert r['y'] + r['height'] <= n['y'], (r, n)
+        if cap: pg.screenshot(path=str(cap / 'doigt-bulle.png'))
+        pg.locator('#principal .carte-tete').first.tap(); assert pg.locator('.bulle:visible').count() == 0
+        c.close()
     assert not errs, errs
     print('Guidage : tout est bon, sur ordinateur et téléphone.')
 finally: srv.terminate()

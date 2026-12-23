@@ -2,7 +2,7 @@
 // Le bailleur valide chaque quittance ; rien n'est envoyé sans lui, et tout reste sur son ordinateur :
 // le PDF est fabriqué dans le navigateur, l'envoi passe par sa propre messagerie.
 import { carteBail } from './reglages.js';
-import { pl } from '../mots.js';
+import { pl, nomLoueur } from '../mots.js';
 import { entete, esc, euros, nombrePourSaisie, lireNombre, dateFr } from '../ui.js';
 import { manquants, verifier, valider, pdfQuittance, nomFichierQuittance, nomMois, periode, paiementPropose, phraseQuittance, alertesTexte, uneLigne, relecture, moisAvantLeBail, destinataire, loyersSansQuittance, messageQuittance } from '../quittances.js';
 import { lireDossierMemorise, permission, copierDansDossier, cheminJustificatif, appliquerJustificatif, apiDossierDisponible } from '../justificatifs.js';
@@ -122,7 +122,7 @@ function apercuHtml(d, s) {
   return `<div class="q-apercu" aria-label="Aperçu de la quittance">
     <p class="q-titre">Quittance de loyer</p>
     <p>Période ${esc(periode(s.mois))}</p>
-    <div class="q-parties"><p><strong>Bailleur</strong><br>${esc(d.bien?.nom)}<br>${esc(d.bien?.domicile)}</p><p><strong>Locataire</strong><br>${esc(d.gestion?.locNom)}</p></div>
+    <div class="q-parties"><p><strong>Bailleur</strong><br>${esc(nomLoueur(d.bien))}<br>${esc(d.bien?.domicile)}</p><p><strong>Locataire</strong><br>${esc(d.gestion?.locNom)}</p></div>
     <p><strong>Logement</strong> : ${esc(d.bien?.adresse)}</p>
     <table class="q-detail"><tbody>
       <tr><th scope="row">Loyer hors charges</th><td>${euros(s.loyer, 2)}</td></tr>

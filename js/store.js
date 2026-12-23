@@ -2,7 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut,
 // chiffré s'il a choisi un mot de passe (js/chiffre.js).
 
-import { pl } from './mots.js';
+import { pl, nomLoueur, nomSeul } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
@@ -142,6 +142,7 @@ export function normaliser(brut, avis = []) {
   const B = o(brut.bien), R = o(brut.reprise), F = o(brut.foyer), E = o(brut.emprunt), G = o(brut.gestion), S = o(brut.source);
 
   for (const k of Object.keys(d.bien)) d.bien[k] = txt(B[k], 200) || d.bien[k];
+  d.bien.nom = nomSeul(d.bien.nom, d.bien.prenom);   // avant la v0.32, « NOM Prénom » tenait dans une seule case
   d.bien.debutActivite = date(B.debutActivite) || '';
   d.bien.courteDuree = choixDe(B.courteDuree, ['oui', 'non'], '');
   for (const k of ['brut', 'amort', 'capitaux', 'emprunt', 'ard', 'deficit', 'alur', 'pv']) d.reprise[k] = nb(R[k]) ?? 0;
@@ -561,7 +562,7 @@ export function nomFichierSur(nom, { date = false } = {}) {
 }
 
 export function nomParDefaut() {
-  const n = (store.dossier.bien.nom || 'mon-meuble').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
+  const n = (nomLoueur(store.dossier.bien) || 'mon-meuble').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
   return `LMNP-${n || 'mon-meuble'}-${store.dossier.annee}.lmnp`;
 }
 

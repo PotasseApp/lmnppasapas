@@ -548,6 +548,16 @@ if (false) {
 
 // site/js/mots.js
 var pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+var plat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+var motsDe = (s) => String(s || "").trim().split(/\s+/).filter(Boolean);
+function nomSeul(nom, prenom) {
+  const n = motsDe(nom), p2 = motsDe(prenom), pareil = (l) => plat(l.join(" ")) === plat(p2.join(" "));
+  if (!p2.length || n.length <= p2.length) return String(nom || "").trim();
+  if (pareil(n.slice(-p2.length))) return n.slice(0, -p2.length).join(" ");
+  if (pareil(n.slice(0, p2.length))) return n.slice(p2.length).join(" ");
+  return n.join(" ");
+}
+var nomLoueur = (bien) => [nomSeul(bien?.nom, bien?.prenom), String(bien?.prenom || "").trim()].filter(Boolean).join(" ");
 
 // site/js/categories.js
 var CATEGORIES = [
@@ -2428,6 +2438,7 @@ function normaliser(brut, avis = []) {
   const o = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
   const B = o(brut.bien), R = o(brut.reprise), F = o(brut.foyer), E = o(brut.emprunt), G = o(brut.gestion), S = o(brut.source);
   for (const k2 of Object.keys(d.bien)) d.bien[k2] = txt(B[k2], 200) || d.bien[k2];
+  d.bien.nom = nomSeul(d.bien.nom, d.bien.prenom);
   d.bien.debutActivite = date(B.debutActivite) || "";
   d.bien.courteDuree = choixDe(B.courteDuree, ["oui", "non"], "");
   for (const k2 of ["brut", "amort", "capitaux", "emprunt", "ard", "deficit", "alur", "pv"]) d.reprise[k2] = nb(R[k2]) ?? 0;
@@ -2874,7 +2885,7 @@ function nomFichierSur(nom, { date: date2 = false } = {}) {
   return n + ".lmnp";
 }
 function nomParDefaut() {
-  const n = (store.dossier.bien.nom || "mon-meuble").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-");
+  const n = (nomLoueur(store.dossier.bien) || "mon-meuble").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-");
   return `LMNP-${n || "mon-meuble"}-${store.dossier.annee}.lmnp`;
 }
 async function enregistrer(options2 = {}) {
@@ -3385,7 +3396,8 @@ function pointsManquants(n, d, r) {
   const B = d.bien;
   switch (n) {
     case 1: {
-      if (vide2(B.nom)) dire("Le nom et le prénom du loueur.", cases(1, "bien.nom"));
+      if (vide2(B.nom)) dire("Votre nom.", cases(1, "bien.nom"));
+      if (vide2(B.prenom) && !/\S\s+\S/.test(String(B.nom || ""))) dire("Votre prénom.", cases(1, "bien.prenom"));
       if (!/^\d{14}$/.test(String(B.siret).replace(/\s/g, ""))) dire("Le numéro SIRET (14 chiffres).", cases(1, "bien.siret"));
       const L = d.logements, sans = L.map((l, i) => vide2(l.adresse) ? i + 1 : 0).filter(Boolean);
       if (sans.length) dire(L.length > 1 ? `L'adresse ${sans.length > 1 ? "des logements" : "du logement"} ${sans.join(", ")}.` : "L'adresse du logement loué.", { etape: 1, logement: L[sans[0] - 1].id, sel: [caseDe(`logements#${L[sans[0] - 1].id}.adresse`)] });
@@ -3485,11 +3497,7 @@ function detail(n, d, r, k2) {
   const v = r.valeurs;
   switch (n) {
     case 1: {
-      const nom = String(d.bien.nom || "").trim(), prenom = String(d.bien.prenom || "").trim();
-      if (!nom && !prenom) return "Nom, SIRET, adresse";
-      const dedans = prenom && nom.toLowerCase().split(/\s+/).includes(prenom.toLowerCase());
-      const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(" ");
-      return esc(qui.slice(0, 80));
+      return esc(nomLoueur(d.bien).slice(0, 80)) || "Nom, SIRET, adresse";
     }
     case 2:
       if (d.reprise.premierReel) return "Première année au réel";
@@ -4804,7 +4812,7 @@ var actif = "2031";
 function feuille(f, d, brouillon, verrouille) {
   const masque = verrouille && f.id !== FORMULAIRE_EXEMPLE;
   const ident = [
-    ["Désignation de l'entreprise", d.bien.nom],
+    ["Désignation de l'entreprise", nomLoueur(d.bien)],
     ["Adresse de l'entreprise", d.bien.adresse],
     ["SIRET", d.bien.siret],
     ["Exercice", (() => {
@@ -5028,7 +5036,7 @@ function biensNonRattaches(dossier, soldes) {
   return dossier.immos.filter((im, i) => !assoc[i] && !(im.miseEnService || "").startsWith(String(dossier.annee)));
 }
 function nomFichier2(dossier) {
-  const n = (dossier.bien?.nom || "mon-meuble").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-");
+  const n = (nomLoueur(dossier.bien) || "mon-meuble").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-");
   return `LMNP-${n || "mon-meuble"}-${dossier.annee}.lmnp`;
 }
 
@@ -5494,7 +5502,7 @@ function messageQuittance(d, q) {
 Veuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.
 
 Bien cordialement,
-${uneLigne(d.bien?.nom).slice(0, 200)}`
+${uneLigne(nomLoueur(d.bien)).slice(0, 200)}`
   };
 }
 function nomFichierQuittance(q, locataire) {
@@ -5556,12 +5564,12 @@ var uneLigne = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 function phraseQuittance(d, q) {
   const B = d.bien || {}, qui = destinataire(d, q);
   const total2 = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
-  return `Je soussigné(e) ${uneLigne(B.nom)}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total2)} au titre du loyer${Number(q.charges) > 0 ? " et des charges" : ""} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+  return `Je soussigné(e) ${uneLigne(nomLoueur(B))}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total2)} au titre du loyer${Number(q.charges) > 0 ? " et des charges" : ""} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
 }
 function alertesTexte(d) {
   const B = d.bien || {}, G = d.gestion || {};
   const a = [];
-  for (const [nom, valeur2] of [["du bailleur", B.nom], ["du locataire", G.locNom]]) {
+  for (const [nom, valeur2] of [["du bailleur", nomLoueur(B)], ["du locataire", G.locNom]]) {
     const v = uneLigne(valeur2);
     if (/[0-9€]/.test(v) || v.length > 80 || /quittance|somme de|solde de/i.test(v)) a.push(`Le nom ${nom} contient autre chose qu'un nom (chiffres, montant ou phrase) : relisez la phrase ci-dessous, c'est elle que vous signez.`);
   }
@@ -5578,7 +5586,7 @@ function pdfQuittance(d, q) {
   t(60, 102, `Période ${periode(q.mois)}`, { taille: 11 });
   trait(118);
   t(60, 145, "Bailleur", { taille: 9, gras: true });
-  t(60, 160, B.nom || "", { taille: 11 });
+  t(60, 160, nomLoueur(B), { taille: 11 });
   couper(B.domicile || "", 10, 220).slice(0, 3).forEach((l, i) => t(60, 175 + i * 13, l, { taille: 10 }));
   t(320, 145, "Locataire", { taille: 9, gras: true });
   t(320, 160, qui.nom || "", { taille: 11 });
@@ -5610,7 +5618,7 @@ function pdfQuittance(d, q) {
   y += 30;
   t(60, y, `Fait le ${dateFr3(q.emise)}.`, { taille: 10.5 });
   y += 18;
-  t(60, y, `${B.nom || ""}, bailleur`, { taille: 10.5, gras: true });
+  t(60, y, `${nomLoueur(B)}, bailleur`, { taille: 10.5, gras: true });
   const mention = "Cette quittance annule tous les reçus qui auraient pu être établis précédemment en cas de paiement partiel du montant du présent terme. Elle est remise gratuitement au locataire (article 21 de la loi du 6 juillet 1989).";
   let ym = 760;
   for (const l of couper(mention, 8.5, 475)) {
@@ -5738,7 +5746,7 @@ function apercuHtml(d, s) {
   return `<div class="q-apercu" aria-label="Aperçu de la quittance">
     <p class="q-titre">Quittance de loyer</p>
     <p>Période ${esc(periode(s.mois))}</p>
-    <div class="q-parties"><p><strong>Bailleur</strong><br>${esc(d.bien?.nom)}<br>${esc(d.bien?.domicile)}</p><p><strong>Locataire</strong><br>${esc(d.gestion?.locNom)}</p></div>
+    <div class="q-parties"><p><strong>Bailleur</strong><br>${esc(nomLoueur(d.bien))}<br>${esc(d.bien?.domicile)}</p><p><strong>Locataire</strong><br>${esc(d.gestion?.locNom)}</p></div>
     <p><strong>Logement</strong> : ${esc(d.bien?.adresse)}</p>
     <table class="q-detail"><tbody>
       <tr><th scope="row">Loyer hors charges</th><td>${euros(s.loyer, 2)}</td></tr>
@@ -8713,8 +8721,8 @@ function vueBien() {
   const opt = d.optionSuperSimplifiee;
   return entete2("Votre bien", "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
   <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs champs-2">
-    ${champ("bien.nom", "Nom et prénom du loueur", d.bien.nom, { aide: "Tel qu'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.", attrs: 'autocomplete="name"' })}
-    ${champ("bien.prenom", "Votre prénom", d.bien.prenom, { aide: "Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.", attrs: 'autocomplete="given-name" maxlength="40"' })}
+    ${champ("bien.nom", "Nom", d.bien.nom, { aide: "Tel qu'il figure sur votre avis de situation Insee. Avec votre prénom, il apparaît en tête de la liasse.", attrs: 'autocomplete="family-name" maxlength="150"' })}
+    ${champ("bien.prenom", "Prénom", d.bien.prenom, { attrs: 'autocomplete="given-name" maxlength="40"' })}
     ${champ("gestion.mailGestion", "Votre adresse mail (facultatif)", d.gestion?.mailGestion, { type: "email", aide: "Pour préremplir « Nous écrire ». Elle reste dans votre dossier.", attrs: 'autocomplete="email" maxlength="200"' })}
     ${champ("bien.siret", "Numéro SIRET", d.bien.siret, { aide: "14 chiffres, sur votre avis de situation Insee.", attrs: 'inputmode="numeric" maxlength="17"' })}
     ${champ("bien.domicile", "Adresse de votre domicile", d.bien.domicile)}
@@ -9154,6 +9162,20 @@ function filEtapes(mod) {
     <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div><span class="fil-ou fil-ou-tel">${ou}</span>${suite}</nav></div>`;
 }
 var nBulle = 0;
+function garderBulle(racine) {
+  const cle3 = (b2) => b2.getAttribute("aria-label"), toutes = () => [...racine.querySelectorAll(".bulle-btn, .titre-q")];
+  const b = toutes().find((x) => x.getAttribute("aria-expanded") === "true");
+  if (!b) return () => {
+  };
+  const nom = cle3(b), rang = toutes().filter((x) => cle3(x) === nom).indexOf(b);
+  return () => {
+    const n = toutes().filter((x) => cle3(x) === nom)[rang];
+    if (n) {
+      n.setAttribute("aria-expanded", "true");
+      placerBulle(n);
+    }
+  };
+}
 function bullesAide(racine) {
   racine.querySelectorAll(".champ > .aide, .champ > fieldset + .aide").forEach((span) => {
     const champEl = span.closest(".champ");
@@ -9188,13 +9210,14 @@ function placerBulle(b) {
   if (!bulle || !bulle.offsetWidth) return;
   bulle.classList.remove("dessous");
   const cadre = b.closest("dialog")?.getBoundingClientRect() || { left: 0, right: document.documentElement.clientWidth, top: 0 };
-  const q = b.getBoundingClientRect(), w = bulle.offsetWidth, h = bulle.offsetHeight, base2 = bulle.offsetParent.getBoundingClientRect();
+  const q = b.getBoundingClientRect(), haut = b.matches(".titre-q") ? q.top : Math.min(q.top, b.parentElement.getBoundingClientRect().top + 3), w = bulle.offsetWidth, h = bulle.offsetHeight, base2 = bulle.offsetParent.getBoundingClientRect();
   const milieu = q.left + q.width / 2;
   const x = Math.max(cadre.left + 10, Math.min(milieu - 28, cadre.right - 10 - w));
-  const dessous = b.matches(".titre-q") || q.top - h - 10 < cadre.top + 4;
+  const dessous = b.matches(".titre-q") || haut - h - 10 < cadre.top + 4;
   bulle.classList.toggle("dessous", dessous);
   bulle.style.left = `${x - base2.left}px`;
-  bulle.style.top = `${(dessous ? q.bottom + 9 : q.top - h - 9) - base2.top}px`;
+  bulle.style.top = `${(dessous ? q.bottom + 9 : haut - h - 9) - base2.top}px`;
+  bulle.style.visibility = "visible";
   bulle.style.setProperty("--pointe", `${Math.max(8, Math.min(w - 20, milieu - x - 6))}px`);
 }
 for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, (e) => {
@@ -9352,13 +9375,15 @@ function rendre2() {
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle("vue-accueil", vue === "accueil");
   document.body.classList.toggle("vue-etape", !vue);
+  const rouvrirBulle = garderBulle($("#principal"));
   $("#principal").innerHTML = (vue === "accueil" ? "" : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($("#principal"));
+  rouvrirBulle();
   document.title = `${vue === "accueil" ? "Tableau de bord" : mod ? mod.titre : `Étape ${etape} · ${ETAPES2[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
   if (mod) $("#aside").innerHTML = mod.aside ? mod.aside(ctx) : "";
   else rendreAside();
-  $("#dossier-nom").textContent = `Déclaration ${store.dossier.annee} · ${store.dossier.bien.nom || "Nouveau dossier"}`;
+  $("#dossier-nom").textContent = `Déclaration ${store.dossier.annee} · ${nomLoueur(store.dossier.bien) || "Nouveau dossier"}`;
   $("#btn-enregistrer").classList.toggle("modifie", store.modifie);
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   const etatDisquette = store.modifie ? "modifications non enregistrées" : heure ? `dernier enregistrement à ${heure}` : "rien à enregistrer";
@@ -9859,8 +9884,10 @@ function rendreBien(sortie = false) {
     if (dlg3.open) dlg3.close();
     return;
   }
+  const rouvrirBulle = garderBulle(dlg3);
   redessiner(dlg3, dlg3, () => fenetreBien(im, store.dossier, { options: optsLogement, sortie: sortie || !!dlg3.querySelector(".bien-sortie")?.open && dlg3.open }));
   bullesAide(dlg3);
+  rouvrirBulle();
   marquerCases();
 }
 $("#dlg-bien").addEventListener("click", (e) => {
@@ -9976,7 +10003,7 @@ function dossierDepart() {
   const d = dossierVide();
   if (identite) {
     d.bien.prenom = identite.prenom;
-    d.bien.nom = [identite.nom.toUpperCase(), identite.prenom].filter(Boolean).join(" ");
+    d.bien.nom = identite.nom.toUpperCase();
   }
   return d;
 }

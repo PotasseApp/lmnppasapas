@@ -242,10 +242,12 @@ table.grille { border-collapse: collapse; width: 100%; }
 .titre-q { margin-left: 8px; vertical-align: middle; }
 .bulle-btn::after, .titre-q::after { content: ''; position: absolute; inset: -9px; }   /* cible : 33 px au doigt comme à la souris */
 .bulle-btn:focus-visible, .titre-q:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
-.bulle, .titre-bulle { display: none; position: absolute; z-index: 30; width: max-content; max-width: min(300px, calc(100vw - 20px)); padding: 9px 12px; border-radius: 8px; background: var(--encre); color: #fff; font: 400 14px/1.45 'Outfit', system-ui, sans-serif; text-align: left; white-space: normal; box-shadow: 0 8px 24px rgba(10, 40, 44, .22); }
+.bulle, .titre-bulle { display: none; visibility: hidden;   /* visible une fois placée (js/app.js) */ position: absolute; z-index: 30; width: max-content; max-width: min(300px, calc(100vw - 20px)); padding: 9px 12px; border-radius: 8px; background: var(--encre); color: #fff; font: 400 14px/1.45 'Outfit', system-ui, sans-serif; text-align: left; white-space: normal; box-shadow: 0 8px 24px rgba(10, 40, 44, .22); }
 .bulle::before, .titre-bulle::before { content: ''; position: absolute; left: var(--pointe, 20px); bottom: -5px; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); }
 .bulle.dessous::before, .titre-bulle.dessous::before { bottom: auto; top: -5px; }
-.bulle-btn:hover + .bulle, .bulle-btn:focus-visible + .bulle, .bulle-btn[aria-expanded="true"] + .bulle, .titre-q:hover .titre-bulle, .titre-q:focus-visible .titre-bulle, .titre-q[aria-expanded="true"] .titre-bulle { display: block; }
+.bulle-btn:focus-visible + .bulle, .bulle-btn[aria-expanded="true"] + .bulle, .titre-q:focus-visible .titre-bulle, .titre-q[aria-expanded="true"] .titre-bulle { display: block; }
+@media (hover: hover) { .bulle-btn:hover + .bulle, .titre-q:hover .titre-bulle { display: block; } }   /* au doigt : seulement en touchant */
+@media (pointer: coarse) { .bulle-btn::after, .titre-q::after { inset: -14px; } }   /* cible de 43 px au doigt */
 .alerte-sauvegarde { color: var(--alerte); font-weight: 700; }
 
 /* Fenêtre « Nouvelle ligne » */

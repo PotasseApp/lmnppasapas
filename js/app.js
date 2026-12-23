@@ -1,5 +1,5 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
-import { pl } from './mots.js';
+import { pl, nomLoueur } from './mots.js';
 import { calculer, aUnEmprunt, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
@@ -113,8 +113,8 @@ function vueBien() {
   const opt = d.optionSuperSimplifiee;
   return entete('Votre bien', "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
   <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs champs-2">
-    ${champ('bien.nom', 'Nom et prénom du loueur', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Il apparaît en tête de la liasse.', attrs: 'autocomplete="name"' })}
-    ${champ('bien.prenom', 'Votre prénom', d.bien.prenom, { aide: 'Pour vous accueillir sur le tableau de bord. Il ne figure pas sur la liasse.', attrs: 'autocomplete="given-name" maxlength="40"' })}
+    ${champ('bien.nom', 'Nom', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Avec votre prénom, il apparaît en tête de la liasse.', attrs: 'autocomplete="family-name" maxlength="150"' })}
+    ${champ('bien.prenom', 'Prénom', d.bien.prenom, { attrs: 'autocomplete="given-name" maxlength="40"' })}
     ${champ('gestion.mailGestion', 'Votre adresse mail (facultatif)', d.gestion?.mailGestion, { type: 'email', aide: 'Pour préremplir « Nous écrire ». Elle reste dans votre dossier.', attrs: 'autocomplete="email" maxlength="200"' })}
     ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
     ${champ('bien.domicile', 'Adresse de votre domicile', d.bien.domicile)}
@@ -592,6 +592,17 @@ function filEtapes(mod) {
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
 let nBulle = 0;
+/** Un écran redessiné (case remplie juste avant) ne doit pas refermer la bulle qu'on vient d'ouvrir : à appeler avant, puis après le dessin. */
+function garderBulle(racine) {
+  const cle = (b) => b.getAttribute('aria-label'), toutes = () => [...racine.querySelectorAll('.bulle-btn, .titre-q')];
+  const b = toutes().find((x) => x.getAttribute('aria-expanded') === 'true');
+  if (!b) return () => {};
+  const nom = cle(b), rang = toutes().filter((x) => cle(x) === nom).indexOf(b);
+  return () => {
+    const n = toutes().filter((x) => cle(x) === nom)[rang];
+    if (n) { n.setAttribute('aria-expanded', 'true'); placerBulle(n); }
+  };
+}
 function bullesAide(racine) {
   racine.querySelectorAll('.champ > .aide, .champ > fieldset + .aide').forEach((span) => {
     const champEl = span.closest('.champ');
@@ -629,13 +640,15 @@ function placerBulle(b) {
   if (!bulle || !bulle.offsetWidth) return;
   bulle.classList.remove('dessous');
   const cadre = b.closest('dialog')?.getBoundingClientRect() || { left: 0, right: document.documentElement.clientWidth, top: 0 };
-  const q = b.getBoundingClientRect(), w = bulle.offsetWidth, h = bulle.offsetHeight, base = bulle.offsetParent.getBoundingClientRect();
+  // Au-dessus du nom de la case, même quand il tient sur deux lignes : jamais dessus.
+  const q = b.getBoundingClientRect(), haut = b.matches('.titre-q') ? q.top : Math.min(q.top, b.parentElement.getBoundingClientRect().top + 3), w = bulle.offsetWidth, h = bulle.offsetHeight, base = bulle.offsetParent.getBoundingClientRect();
   const milieu = q.left + q.width / 2;
   const x = Math.max(cadre.left + 10, Math.min(milieu - 28, cadre.right - 10 - w));
-  const dessous = b.matches('.titre-q') || q.top - h - 10 < cadre.top + 4;
+  const dessous = b.matches('.titre-q') || haut - h - 10 < cadre.top + 4;
   bulle.classList.toggle('dessous', dessous);
   bulle.style.left = `${x - base.left}px`;
-  bulle.style.top = `${(dessous ? q.bottom + 9 : q.top - h - 9) - base.top}px`;
+  bulle.style.top = `${(dessous ? q.bottom + 9 : haut - h - 9) - base.top}px`;
+  bulle.style.visibility = 'visible';
   bulle.style.setProperty('--pointe', `${Math.max(8, Math.min(w - 20, milieu - x - 6))}px`);
 }
 for (const ev of ['pointerover', 'focusin']) document.addEventListener(ev, (e) => { const b = e.target.closest?.('.bulle-btn, .titre-q'); if (b) placerBulle(b); });
@@ -764,14 +777,16 @@ function rendre() {
   const mod = vue && MODULES.find((m) => m.id === vue);
   document.body.classList.toggle('vue-accueil', vue === 'accueil');
   document.body.classList.toggle('vue-etape', !vue);   // étape : toute la largeur, « À regarder ici » en dessous
+  const rouvrirBulle = garderBulle($('#principal'));
   $('#principal').innerHTML = (vue === 'accueil' ? '' : filEtapes(mod)) + (mod ? mod.rendre(ctx) : VUES[etape]());
   bullesAide($('#principal'));
+  rouvrirBulle();
   // Titre de l'onglet : l'étape ou l'outil en cours (pratique avec plusieurs onglets, lu par les lecteurs d'écran).
   document.title = `${vue === 'accueil' ? 'Tableau de bord' : mod ? mod.titre : `Étape ${etape} · ${ETAPES[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
   if (mod) $('#aside').innerHTML = mod.aside ? mod.aside(ctx) : '';
   else rendreAside();
-  $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${store.dossier.bien.nom || 'Nouveau dossier'}`;
+  $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${nomLoueur(store.dossier.bien) || 'Nouveau dossier'}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
   const heure = store.derniereSauvegarde ? store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
   // La disquette dit aussi quand a eu lieu le dernier enregistrement (infobulle et lecteurs d'écran).
@@ -1195,8 +1210,10 @@ function rendreBien(sortie = false) {
   if (!bienOuvert) return;
   const im = calculerImmos(store.dossier).find((x) => x.id === bienOuvert);
   if (!im) { bienOuvert = null; if (dlg.open) dlg.close(); return; }   // supprimé, ou autre dossier ouvert
+  const rouvrirBulle = garderBulle(dlg);
   redessiner(dlg, dlg, () => fenetreBien(im, store.dossier, { options: optsLogement, sortie: sortie || !!dlg.querySelector('.bien-sortie')?.open && dlg.open }));
   bullesAide(dlg);
+  rouvrirBulle();
   marquerCases();
 }
 $('#dlg-bien').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -1292,7 +1309,7 @@ function suiteOuverture() {
 let identite = null;          // prénom et nom saisis à l'inscription (jamais envoyés ailleurs que dans le dossier)
 function dossierDepart() {
   const d = dossierVide();
-  if (identite) { d.bien.prenom = identite.prenom; d.bien.nom = [identite.nom.toUpperCase(), identite.prenom].filter(Boolean).join(' '); }
+  if (identite) { d.bien.prenom = identite.prenom; d.bien.nom = identite.nom.toUpperCase(); }
   return d;
 }
 function ouvrirDepart() {

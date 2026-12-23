@@ -2,6 +2,7 @@
 // Reprend le classeur de référence : section 8 de l'onglet Calculs (« Soldes à reporter ») et les fonctions
 // « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture ».
 
+import { nomLoueur } from './mots.js';
 import { calculer, etatDossier, POSTES_BILAN } from './engine.js';
 
 /** Correspondance clôture N → ouverture N+1 (section 8 de Calculs). Clé de reprise ← valeur calculée. */
@@ -149,6 +150,6 @@ export function biensNonRattaches(dossier, soldes) {
 
 /** Nom de fichier proposé pour un dossier : LMNP-<nom>-<année>.lmnp */
 export function nomFichier(dossier) {
-  const n = (dossier.bien?.nom || 'mon-meuble').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
+  const n = (nomLoueur(dossier.bien) || 'mon-meuble').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
   return `LMNP-${n || 'mon-meuble'}-${dossier.annee}.lmnp`;
 }

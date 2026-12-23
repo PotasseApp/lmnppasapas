@@ -1020,6 +1020,7 @@ table.grille {
 .bulle,
 .titre-bulle {
   display: none;
+  visibility: hidden;
   position: absolute;
   z-index: 30;
   width: max-content;
@@ -1052,13 +1053,23 @@ table.grille {
   bottom: auto;
   top: -5px;
 }
-.bulle-btn:hover + .bulle,
 .bulle-btn:focus-visible + .bulle,
 .bulle-btn[aria-expanded=true] + .bulle,
-.titre-q:hover .titre-bulle,
 .titre-q:focus-visible .titre-bulle,
 .titre-q[aria-expanded=true] .titre-bulle {
   display: block;
+}
+@media (hover: hover) {
+  .bulle-btn:hover + .bulle,
+  .titre-q:hover .titre-bulle {
+    display: block;
+  }
+}
+@media (pointer: coarse) {
+  .bulle-btn::after,
+  .titre-q::after {
+    inset: -14px;
+  }
 }
 .alerte-sauvegarde {
   color: var(--alerte);

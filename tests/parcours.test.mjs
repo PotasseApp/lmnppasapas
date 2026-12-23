@@ -70,7 +70,7 @@ test('première année au réel : l\'amortissement déjà couru en micro-BIC est
 
 test('étape 6 : seulement quand les cinq premières sont faites', () => {
   const d = dossierVide(2026);
-  Object.assign(d.bien, { nom: 'X', courteDuree: 'non' });
+  Object.assign(d.bien, { nom: 'X', prenom: 'Y', courteDuree: 'non' });
   d.reprise.premierReel = true; d.emprunt.aucun = true;
   d.immos = [bien({ miseEnService: '2025-01-01', cumulDebut: 3333.33 }), { ...terrain, miseEnService: '2025-01-01' }];
   d.journal = [loyer(1)]; d.cloture.dispo = 0;

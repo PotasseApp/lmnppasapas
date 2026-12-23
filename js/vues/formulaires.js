@@ -2,6 +2,7 @@
 // Reproduit les 8 onglets « PDF … » du classeur (mêmes lignes, même ordre, mêmes cases,
 // cases non servies grisées, zéro = case vide). Aucune valeur n'est recalculée ici : tout vient de
 // ctx.resultat (js/engine.js), comme l'onglet Liasse du classeur lit l'onglet Calculs.
+import { nomLoueur } from '../mots.js';
 import { entete, esc } from '../ui.js';
 import { etatDossier, exercice, arrondi } from '../engine.js';
 import { CATEGORIES, POSTE_2033B } from '../categories.js';
@@ -399,7 +400,7 @@ let actif = '2031';
 function feuille(f, d, brouillon, verrouille) {
   const masque = verrouille && f.id !== FORMULAIRE_EXEMPLE;
   const ident = [
-    ["Désignation de l'entreprise", d.bien.nom],
+    ["Désignation de l'entreprise", nomLoueur(d.bien)],
     ["Adresse de l'entreprise", d.bien.adresse],
     ['SIRET', d.bien.siret],
     ['Exercice', (() => { const ex = exercice(d); return `du ${ex.ouvert} au ${ex.clos}  (durée : ${ex.mois} mois${ex.moisPrec === null ? ', premier exercice' : `, exercice précédent : ${ex.moisPrec} mois`})`; })()],

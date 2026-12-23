@@ -1,4 +1,5 @@
 // Module « Accueil » : tableau de bord, reproduction de l'onglet Accueil du classeur de référence.
+import { nomLoueur } from '../mots.js';
 import { salutation } from '../salutation.js';
 import { esc, euros } from '../ui.js';
 import { aUnEmprunt, etatDossier } from '../engine.js';
@@ -49,12 +50,7 @@ function detail(n, d, r, k) {
   const v = r.valeurs;
   switch (n) {
     case 1: {
-      // Prénom puis nom (« Camille MARTIN ») ; le prénom n'est pas répété s'il figure déjà dans le nom.
-      const nom = String(d.bien.nom || '').trim(), prenom = String(d.bien.prenom || '').trim();
-      if (!nom && !prenom) return 'Nom, SIRET, adresse';
-      const dedans = prenom && nom.toLowerCase().split(/\s+/).includes(prenom.toLowerCase());
-      const qui = dedans ? nom : [prenom, nom].filter(Boolean).join(' ');
-      return esc(qui.slice(0, 80));
+      return esc(nomLoueur(d.bien).slice(0, 80)) || 'Nom, SIRET, adresse';
     }
     case 2: if (d.reprise.premierReel) return 'Première année au réel';
       return Number(d.reprise.brut) > 0 ? (v.ouv_ok ? 'Bilan équilibré' : `Écart de ${entier(v.ecart_ouv)} €`) : 'Liasse de l\'an dernier';

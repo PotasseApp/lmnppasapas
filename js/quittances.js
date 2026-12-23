@@ -1,5 +1,6 @@
 // Quittances de loyer : logique pure (testable), sans interface.
 // Le bailleur prépare, vérifie et valide ; rien n'est envoyé sans lui, et tout reste sur son ordinateur.
+import { nomLoueur } from './mots.js';
 import { construirePdf, couper } from './pdf.js';
 
 export const MAX_QUITTANCES = 600;
@@ -129,7 +130,7 @@ export function loyersSansQuittance(d, aujourdhui = new Date().toISOString().sli
 export function messageQuittance(d, q) {
   return {
     sujet: `Quittance de loyer — ${nomMois(q.mois)}`,
-    texte: `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${uneLigne(d.bien?.nom).slice(0, 200)}`,
+    texte: `Bonjour,\n\nVeuillez trouver ci-joint votre quittance de loyer pour la période ${periode(q.mois)}.\n\nBien cordialement,\n${uneLigne(nomLoueur(d.bien)).slice(0, 200)}`,
   };
 }
 
@@ -208,7 +209,7 @@ export const uneLigne = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export function phraseQuittance(d, q) {
   const B = d.bien || {}, qui = destinataire(d, q);
   const total = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
-  return `Je soussigné(e) ${uneLigne(B.nom)}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total)} au titre du loyer${Number(q.charges) > 0 ? ' et des charges' : ''} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+  return `Je soussigné(e) ${uneLigne(nomLoueur(B))}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total)} au titre du loyer${Number(q.charges) > 0 ? ' et des charges' : ''} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
 }
 
 /**
@@ -219,7 +220,7 @@ export function phraseQuittance(d, q) {
 export function alertesTexte(d) {
   const B = d.bien || {}, G = d.gestion || {};
   const a = [];
-  for (const [nom, valeur] of [['du bailleur', B.nom], ['du locataire', G.locNom]]) {
+  for (const [nom, valeur] of [['du bailleur', nomLoueur(B)], ['du locataire', G.locNom]]) {
     const v = uneLigne(valeur);
     if (/[0-9€]/.test(v) || v.length > 80 || /quittance|somme de|solde de/i.test(v)) a.push(`Le nom ${nom} contient autre chose qu'un nom (chiffres, montant ou phrase) : relisez la phrase ci-dessous, c'est elle que vous signez.`);
   }
@@ -240,7 +241,7 @@ export function pdfQuittance(d, q) {
   trait(118);
 
   t(60, 145, 'Bailleur', { taille: 9, gras: true });
-  t(60, 160, B.nom || '', { taille: 11 });
+  t(60, 160, nomLoueur(B), { taille: 11 });
   couper(B.domicile || '', 10, 220).slice(0, 3).forEach((l, i) => t(60, 175 + i * 13, l, { taille: 10 }));
   t(320, 145, 'Locataire', { taille: 9, gras: true });
   t(320, 160, qui.nom || '', { taille: 11 });
@@ -260,7 +261,7 @@ export function pdfQuittance(d, q) {
   t(60, y, `Paiement reçu le ${dateFr(q.paiement)}.`, { taille: 10.5 }); y += 30;
 
   t(60, y, `Fait le ${dateFr(q.emise)}.`, { taille: 10.5 }); y += 18;
-  t(60, y, `${B.nom || ''}, bailleur`, { taille: 10.5, gras: true });
+  t(60, y, `${nomLoueur(B)}, bailleur`, { taille: 10.5, gras: true });
 
   const mention = "Cette quittance annule tous les reçus qui auraient pu être établis précédemment en cas de paiement partiel du montant du présent terme. Elle est remise gratuitement au locataire (article 21 de la loi du 6 juillet 1989).";
   let ym = 760;

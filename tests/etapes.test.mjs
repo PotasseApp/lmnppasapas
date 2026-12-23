@@ -185,3 +185,21 @@ test('intérêts saisis sans prêt déclaré : dit, et l\'étape 4 n\'est pas co
   d.reprise.emprunt = 50000; d.emprunt.mois.forEach((m) => { m.capital = 0; });
   assert.deepEqual([controle(d, T), empruntFait(d)], [undefined, true]);
 });
+
+test('nom et prénom : deux cases, « NOM Prénom » sur les documents ; un ancien dossier se range tout seul', async () => {
+  const { nomSeul, nomLoueur } = await import('../js/mots.js');
+  const { normaliser } = await import('../js/store.js');
+  const { manques } = await import('../js/etapes.js');
+  assert.equal(nomLoueur({ nom: 'EXEMPLE', prenom: 'Zoé' }), 'EXEMPLE Zoé');
+  for (const nom of ['EXEMPLE Zoé', 'Zoé EXEMPLE', 'EXEMPLE Zoe']) assert.equal(nomLoueur({ nom, prenom: 'Zoé' }), 'EXEMPLE Zoé', nom);
+  assert.equal(nomSeul('DE LA RUE Jean Marc', 'Jean Marc'), 'DE LA RUE');
+  assert.equal(nomSeul('Martin', 'Martin'), 'Martin', 'nom et prénom identiques : rien n\'est perdu');
+  assert.equal(nomSeul('Zoélie', 'Zoé'), 'Zoélie');
+  assert.equal(nomLoueur({ nom: 'EXEMPLE Zoé', prenom: '' }), 'EXEMPLE Zoé');
+  assert.equal(nomLoueur(undefined), '');
+  const d = normaliser({ format: 'lmnp-pas-a-pas', version: 1, annee: 2026, bien: { nom: 'EXEMPLE Zoé', prenom: 'Zoé' } });
+  assert.deepEqual([d.bien.nom, d.bien.prenom], ['EXEMPLE', 'Zoé']);
+  const m = (bien) => { Object.assign(d.bien, bien); return manques(1, d, calculer(d)).join(); };
+  assert.match(m({ nom: 'EXEMPLE', prenom: '' }), /Votre prénom/);
+  assert.doesNotMatch(m({ nom: 'EXEMPLE Zoé', prenom: '' }), /Votre prénom/);
+});
