@@ -143,7 +143,7 @@ function afficher(zone, r) {
   for (const x of ['', 'Micro-BIC', 'Réel']) { const th = document.createElement('th'); th.textContent = x; th.scope = 'col'; trh.append(th); }
   tete.append(trh); t.prepend(tete);
   ligne('Montant imposé', eur(r.baseMicro), eur(r.baseReel));
-  ligne(`Impôt + prélèvements (${(Math.round(r.taux * 1000) / 10).toLocaleString('fr-FR')} %)`, eur(r.impotMicro), eur(r.impotReel), true);
+  ligne(`Impôt + prélèvements (${(Math.round(r.taux * 1000) / 10).toLocaleString('fr-FR')}\u00a0%)`, eur(r.impotMicro), eur(r.impotReel), true);
 
   const n = ajout('ul', 'sim-notes');
   const note = (x) => { const li = document.createElement('li'); li.textContent = typo(x); n.append(li); };
