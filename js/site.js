@@ -115,6 +115,8 @@ form.addEventListener('submit', async (e) => {
   const version = new URL(import.meta.url).search;   // « ?v=… » de ce script : une vidéo remplacée n'est jamais relue dans la mémoire du téléphone
   const vertical = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
   let origine = null;
+  const suite = document.getElementById('video-suite'), simu = document.getElementById('ouvrir-simu');
+  document.getElementById('video-simu').addEventListener('click', () => { dlg.close(); simu.click(); });
   for (const lien of liens) {
     lien.addEventListener('click', (e) => {
       e.preventDefault();
@@ -127,6 +129,7 @@ form.addEventListener('submit', async (e) => {
         video.poster = `${fichier}.webp${version}`;
         video.src = `${fichier}.mp4${version}`;
       }
+      suite.hidden = lien.dataset.video !== 'reel' || !simu;   // micro ou réel : la vidéo mène au simulateur
       dlg.showModal();
       video.focus();
       video.play().catch(() => { /* lecture refusée par le navigateur : le bouton de lecture reste là */ });

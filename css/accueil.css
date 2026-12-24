@@ -58,11 +58,11 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-video-logo::after { content: ''; position: absolute; left: 17px; top: 13px; border-style: solid; border-width: 9px 0 9px 14px; border-color: transparent transparent transparent var(--canard); }
 /* le texte arrive une marche avant l'étape (.la) ; la phrase en gras attend la scène (.arrive) */
 .a-anime .a-halte > * { opacity: 0; transform: translateY(14px); transition: opacity .45s, transform .45s; }
-.a-anime .a-halte.la > :not(.a-clin, .a-video), .a-anime .a-halte.arrive > :is(.a-clin, .a-video) { opacity: 1; transform: none; }
+.a-anime .a-halte.la > :not(.a-clin), .a-anime .a-halte.arrive > .a-clin { opacity: 1; transform: none; }
 .a-anime .a-halte.la > p { transition-delay: .25s; }
 .a-anime .a-halte.arrive > .a-clin { transition-delay: 1.5s; }
-.a-anime .a-halte > .a-video { visibility: hidden; transition: opacity .45s 1.9s, transform .45s 1.9s, visibility 0s 1.9s; }
-.a-anime .a-halte.arrive > .a-video { visibility: visible; }
+.a-anime .a-halte > .a-video { visibility: hidden; transition: opacity .45s .7s, transform .45s .7s, visibility 0s .7s; }   /* avec le texte de l'étape, juste après lui */
+.a-anime .a-halte.la > .a-video { visibility: visible; }
 .a-e1 { top: 14.21%; --c: 10.708%; }
 .a-p1 { left: 0.433%; top: 0%; }
 .a-e2 { top: 27.32%; --c: 23.823%; }
@@ -117,6 +117,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .s-video-prete a:hover .s-lecture { background: #FFE07A; }
 .s-video-prete a:focus-visible { outline: 3px solid var(--citron); outline-offset: -3px; }
 .a-dlg-video { width: min(1280px, 94vw, calc((100vh - 130px) * 16 / 9)); max-width: none; max-height: none; box-sizing: border-box; margin: auto; padding: 0; border: 0; background: transparent; color: #fff; }
+.a-dlg-video:has(.a-video-suite:not([hidden])) { width: min(1280px, 94vw, calc((100vh - 200px) * 16 / 9)); }
 .a-dlg-video::backdrop { background: rgba(10, 40, 44, .88); }
 .a-dlg-video-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; }
 .a-dlg-video-haut h2 { margin: 0; color: #fff; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.25; }
@@ -124,10 +125,12 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-dlg-video .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
 .a-dlg-video .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
 .a-dlg-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--canard-fonce); box-shadow: 0 10px 40px rgba(4, 30, 33, .5); }
+.a-video-suite { margin: 14px 0 0; text-align: center; }
 .a-dlg-video video:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
 @media (max-width: 760px) and (orientation: portrait) {
   .a-dlg-video { width: min(94vw, calc((100vh - 170px) * 9 / 16)); width: min(94vw, calc((100dvh - 110px) * 9 / 16)); }
   .a-dlg-video video { aspect-ratio: 9 / 16; }
+  .a-dlg-video:has(.a-video-suite:not([hidden])) { width: min(94vw, calc((100dvh - 180px) * 9 / 16)); }
 }
 
 /* ---- ordinateur : le chemin sur toute la largeur (dessin chemin-large.webp, mêmes hauteurs, paliers écartés) */
@@ -173,7 +176,7 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-halte { width: 34%; }
   .a-halte.g { right: auto; left: 56%; text-align: left; }   /* contre l'escalier, au centre */
   .a-halte.d { left: auto; right: 56%; text-align: right; }
-  .a-halte.a-e1 { margin: -16px 0 0; left: 43.8%; }   /* à la place du titre */
+  .a-halte.a-e1 { margin: -16px 0 0; left: 47.5%; }   /* à la place du titre, à l'écart de la première marche */
   .a-anime .a-halte.a-e1.la > :not(.a-clin) { transition-delay: .2s; }
   .a-anime .a-halte.a-e1.arrive > .a-clin { transition-delay: .55s; }
   html:not(.a-anime) .a-e1 { display: none; }   /* sans script, le titre reste */

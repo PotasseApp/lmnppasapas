@@ -117,7 +117,7 @@ function demarrer(carte) {
   // Sur un petit écran, le titre ne s'efface qu'une fois lu en entier. Le bouton flottant, lui, se réduit.
   const intro = $('.a-intro'), flottant = $('.a-flottant');
   function premierePage() {
-    const seuil = Math.max(70, intro.offsetTop + intro.offsetHeight - innerHeight + 90);
+    const seuil = Math.max(40, intro.offsetTop + intro.offsetHeight - innerHeight + 90);
     flottant.classList.toggle('compact', scrollY > Math.max(seuil, 160));
     intro.classList.toggle('parti', LARGE.matches && scrollY > seuil);
     return !LARGE.matches || scrollY > seuil;

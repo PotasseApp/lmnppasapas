@@ -91,7 +91,7 @@ test('chemin : le texte d\'une étape paraît une marche avant, la phrase en gra
   assert.ok(avance >= 1 && avance < 1.5, 'une marche, pas deux');
   assert.match(js, /toggle\('la', position >= PALIERS\[j\] - AVANCE\)/);
   assert.match(js, /toggle\('arrive', position >= PALIERS\[j\] - 0\.35\)/);
-  assert.match(css, /\.a-halte\.la > :not\(\.a-clin, \.a-video\), \.a-anime \.a-halte\.arrive > :is\(\.a-clin, \.a-video\) \{ opacity: 1;/);
+  assert.match(css, /\.a-halte\.la > :not\(\.a-clin\), \.a-anime \.a-halte\.arrive > \.a-clin \{ opacity: 1;/);
   assert.match(css, /\.a-anime \.a-halte > \.a-video \{ visibility: hidden;/, 'un lien vidéo pas encore affiché ne reçoit ni clic ni clavier');
 });
 
