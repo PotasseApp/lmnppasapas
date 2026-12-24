@@ -94,7 +94,8 @@ export function lecturesPossibles(pages) {
 }
 
 let lecteur = null;
-async function chargerLecteur() {
+/** Le lecteur de PDF, chargé à la première demande (tableau du prêt, relevés, aperçu d'un justificatif). */
+export async function chargerLecteur() {
   if (!lecteur) {
     const base = new URL('../lib/pdfjs/', import.meta.url).href;
     lecteur = await import('../lib/pdfjs/pdf.min.js').catch(() => { throw new Error('Le lecteur de PDF n\'a pas pu se charger. Connectez-vous à Internet le temps de recharger la page, ou copiez-collez le tableau.'); });

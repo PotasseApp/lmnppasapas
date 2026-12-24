@@ -6,7 +6,7 @@
 //  - il ne met en cache que les fichiers de la liste FICHIERS, sous leur adresse sans « ?… » ;
 //  - hors ligne, seule une navigation retombe sur app.html ; un script ou une image absents échouent franchement.
 const PREFIXE = 'lmnp-pas-a-pas-';
-const VERSION_APPLI = '0.37.0';   // écrit par scripts/version.mjs (source : package.json)
+const VERSION_APPLI = '0.38.0';   // écrit par scripts/version.mjs (source : package.json)
 const VERSION = PREFIXE + 'v' + VERSION_APPLI;
 const FICHIERS = [
   './',
@@ -70,6 +70,7 @@ const FICHIERS = [
   './js/fichier-banque.js',
   './js/habitudes.js',
   './js/categories-perso.js',
+  './js/apercu.js',
   './js/categorie-fenetre.js',
   './js/pieces.js',
   './js/vues/journal.js',
@@ -107,7 +108,7 @@ const FICHIERS = [
   './js/vues/reglages.js',
 ];
 // Adresses (sans « ?… ») des fichiers de l'appli : les seules que ce service worker met en cache.
-// Lecteur de PDF (2 Mo) : gardé seulement après sa première utilisation, il ne sert qu'à l'étape 4.
+// Lecteur de PDF (2 Mo) : gardé seulement après sa première utilisation, il sert aux prêts, aux relevés et à l'aperçu des justificatifs.
 const A_LA_DEMANDE = ['./lib/pdfjs/pdf.min.js', './lib/pdfjs/pdf.worker.min.js'];
 const CONNUS = new Set([...FICHIERS, ...A_LA_DEMANDE].map((f) => new URL(f, self.location).pathname));
 const cleDe = (url) => url.origin + url.pathname;

@@ -12,6 +12,7 @@ import {
   permission, copierDansDossier, lireDansDossier, typeOuvrableSur, telechargerCopie, surTelephone } from '../justificatifs.js';
 import { copieNavigateur } from '../store.js';
 import { lienExterne } from '../securite.js';
+import { montrerApercu } from '../apercu.js';
 
 // État de l'écran (gardé ici : le HTML est recalculé à chaque modification du dossier)
 const etat = {
@@ -227,18 +228,13 @@ async function ouvrirChemin(chemin, ctx) {
     // Sécurité : on n'affiche que des PDF et des images reconnus à leur contenu, sous un type imposé.
     // Tout autre fichier est téléchargé, jamais affiché dans l'origine de l'appli.
     const type = await typeOuvrableSur(f);
-    const url = URL.createObjectURL(type ? new Blob([f], { type }) : new Blob([f], { type: 'application/octet-stream' }));
     if (type) {
-      // Par un lien, sans tester de valeur de retour : avec « noopener », window.open renvoie toujours null,
-      // et l'ancien message « le navigateur a bloqué l'ouverture » s'affichait à chaque ouverture réussie.
-      ouvrirOnglet(url);
+      const b = new Blob([f], { type });
+      await montrerApercu(f.name, b, () => { const url = URL.createObjectURL(b); ouvrirOnglet(url); setTimeout(() => URL.revokeObjectURL(url), 60000); });
     } else {
-      const a = document.createElement('a');
-      a.href = url; a.download = f.name; a.rel = 'noopener';
-      document.body.append(a); a.click(); a.remove();
-      ctx.toast('Ce fichier n’est ni un PDF ni une image reconnue : il est téléchargé au lieu d’être affiché.');
+      telechargerCopie(f, f.name);
+      ctx.toast('Ce fichier ne peut pas être montré ici (ni PDF, ni image courante) : il est téléchargé.', { duree: 6000 });
     }
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { ctx.toast(e.message); }
 }
 
