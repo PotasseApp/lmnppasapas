@@ -122,7 +122,6 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-dlg-video::backdrop { background: rgba(10, 40, 44, .88); }
 .a-dlg-video-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; }
 .a-dlg-video-haut h2 { margin: 0; color: #fff; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.25; }
-.a-dlg-video-haut small { font: 400 14px 'Outfit', system-ui, sans-serif; color: var(--brume); }
 .a-dlg-video .s-dlg-fermer { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .6); }
 .a-dlg-video .s-dlg-fermer:hover { background: rgba(255, 255, 255, .1); }
 .a-dlg-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--canard-fonce); box-shadow: 0 10px 40px rgba(4, 30, 33, .5); }
