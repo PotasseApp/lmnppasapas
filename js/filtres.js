@@ -1,4 +1,5 @@
 // Filtres du journal (étape 5) : recherche, type, mois, justificatif. Fonction pure, testable.
+import { etatPiece } from './pieces.js';
 import { CAT } from './categories.js';
 
 export const FILTRES_VIDES = Object.freeze({ texte: '', type: '', mois: '', justif: '' });
@@ -12,7 +13,8 @@ const TYPES = {
 
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export const aJustificatif = (l) => !!l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)';
+/** Filtre « avec / sans justificatif » : joint, ou gardé par le bailleur (js/pieces.js). */
+export const aJustificatif = (l) => etatPiece(l) === 'joint' || l.enMain === true;
 
 /** Valeurs de filtre nettoyées : tout ce qui n'est pas prévu est ignoré. */
 export function nettoyerFiltres(f = {}) {
@@ -24,7 +26,7 @@ export function nettoyerFiltres(f = {}) {
   };
 }
 
-export function filtrerJournal(lignes, filtres) {
+export function filtrerJournal(lignes, filtres, nomCategorie = (l) => CAT[l.categorie]?.label || '') {
   const f = nettoyerFiltres(filtres);
   const q = sansAccents(f.texte.trim());
   return lignes.filter((l) => {
@@ -36,7 +38,7 @@ export function filtrerJournal(lignes, filtres) {
     if (f.justif === 'avec' && !aJustificatif(l)) return false;
     if (f.justif === 'sans' && aJustificatif(l)) return false;
     if (q) {
-      const champ = sansAccents(`${l.libelle} ${CAT[l.categorie]?.label || ''} ${l.remarque || ''}`);
+      const champ = sansAccents(`${l.libelle} ${nomCategorie(l)} ${CAT[l.categorie]?.label || ''} ${l.remarque || ''}`);
       if (!champ.includes(q)) return false;
     }
     return true;

@@ -5,6 +5,7 @@
 // On n'y écrit donc pas le nom retenu, seulement une empreinte courte (non lisible, suffisante pour le reconnaître).
 // Module sans accès à l'écran : tests/habitudes.test.mjs.
 import { CAT } from './categories.js';
+import { baseDe } from './categories-perso.js';
 
 export const HABITUDES_MAX = 500;
 const PREFIXE = 'Importé du relevé bancaire';
@@ -62,14 +63,15 @@ export const RE_EMPREINTE = /^[0-9a-z]{1,11}$/;
 
 // Un gros achat ou un dépôt de garantie n'arrive qu'une fois : on ne le propose pas la fois d'après.
 const NON_RETENUES = ['achat_amortissable', 'depot_garantie', 'alur_utilise'];
-export const categorieHabitude = (c) => c === 'ignorer' || c === 'loyers+charges' || (!!CAT[c] && !NON_RETENUES.includes(c));
+/** c : une catégorie, « ignorer », « loyers+charges », ou une catégorie ajoutée du dossier (« perso:P1 »). */
+export const categorieHabitude = (c, dossier) => { const b = baseDe(dossier, c); return b === 'ignorer' || b === 'loyers+charges' || (!!CAT[b] && !NON_RETENUES.includes(b)); };
 // Au-delà de 500 €, un « petit équipement » ou une réparation d'hier peut être un bien à amortir aujourd'hui.
 const tropGros = (categorie, montant) => ['petit_equipement', 'entretien'].includes(categorie) && Math.abs(montant) > 500;
 
 /** Retient la catégorie choisie pour ce nom ; la dernière réponse remplace la précédente. */
 export function apprendre(dossier, libelle, montant, categorie) {
   const cle = cleOperation(libelle, montant);
-  if (!cle || !categorieHabitude(categorie)) return false;
+  if (!cle || !categorieHabitude(categorie, dossier)) return false;
   const h = empreinte(cle);
   dossier.habitudes = [...(dossier.habitudes || []).filter((x) => x.h !== h), { h, c: categorie }].slice(-HABITUDES_MAX);
   return true;
@@ -79,9 +81,9 @@ export function habitude(dossier, libelle, montant) {
   const cle = (dossier.habitudes || []).length ? cleOperation(libelle, montant) : '';
   if (!cle) return '';
   const h = empreinte(cle), c = dossier.habitudes.find((x) => x.h === h)?.c || '';
-  return categorieHabitude(c) && !tropGros(c, montant) ? c : '';
+  return c && categorieHabitude(c, dossier) && !tropGros(baseDe(dossier, c), montant) ? c : '';
 }
 /** Même nom, même sens : une catégorie choisie pour l'une vaut pour l'autre. */
-export const memeOperation = (a, b, categorie) => { const k = cleOperation(a.libelle, a.montant); return !!k && categorieHabitude(categorie) && k === cleOperation(b.libelle, b.montant) && !tropGros(categorie, b.montant); };
+export const memeOperation = (a, b, categorie, dossier) => { const k = cleOperation(a.libelle, a.montant); return !!k && categorieHabitude(categorie, dossier) && k === cleOperation(b.libelle, b.montant) && !tropGros(baseDe(dossier, categorie), b.montant); };
 /** Montant vu de la banque (+ crédit, − débit) d'une ligne du journal. */
 export const montantBanque = (l) => (['produit', 'hors_resultat'].includes(CAT[l.categorie]?.type) ? 1 : -1) * (Number(l.montant) || 0);

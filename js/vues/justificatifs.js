@@ -2,6 +2,7 @@
 // Chrome et Edge : le fichier est COPIÉ dans un dossier « Justificatifs » choisi une fois sur l'ordinateur,
 // rangé par année et par catégorie, et son chemin s'inscrit dans les lignes cochées.
 // Autres navigateurs : on note seulement le nom du fichier. Rien n'est envoyé sur Internet.
+import { caseJeLai } from './journal.js';
 import { pl } from '../mots.js';
 import { entete, esc, euros, dateFr } from '../ui.js';
 import { CAT } from '../categories.js';
@@ -51,7 +52,7 @@ function idsCoches(d) {
 // ---------------------------------------------------------------- morceaux de l'écran
 
 function etatJustif(l) {
-  if (!l.justificatif) return '<span class="j-etiquette manque">Sans justificatif</span>';
+  if (!l.justificatif) return l.enMain === true ? '<span class="j-etiquette neutre">Gardé chez vous</span>' : '<span class="j-etiquette manque">Sans justificatif</span>';
   if (l.justificatif === SANS_JUSTIF) return `<span class="j-etiquette neutre">${esc(SANS_JUSTIF)}</span>`;
   const nom = String(l.justificatif).split('/').pop();
   return `<span class="j-etiquette ok">Joint</span> <span class="j-chemin">${esc(nom)}</span>`;
@@ -160,7 +161,7 @@ function carteSans(ctx) {
   const corps = sans.length
     ? `<div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${sans.map((l) => `<tr><td>${esc(dateFr(l.date) || '—')}</td><td>${esc(l.libelle || '(sans libellé)')}</td><td>${esc(nomCat(l.categorie))}</td><td class="num">${montant(l.montant)}</td>
-        <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || 'cette ligne')} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? 'Cochée' : 'Cocher'}</button></td></tr>`).join('')}
+        <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || 'cette ligne')} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? 'Cochée' : 'Cocher'}</button> ${caseJeLai(l)}</td></tr>`).join('')}
       </tbody></table></div>`
     : '<p class="vide">Toutes les lignes de l’exercice ont un justificatif.</p>';
   return `<section class="carte" id="j-sans"><div class="carte-tete"><h2>Lignes sans justificatif (${sans.length})</h2></div>${corps}

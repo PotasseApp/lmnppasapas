@@ -1,4 +1,5 @@
 // Module « Accueil » : tableau de bord, reproduction de l'onglet Accueil du classeur de référence.
+import { pieceManquante } from '../pieces.js';
 import { nomLoueur } from '../mots.js';
 import { salutation } from '../salutation.js';
 import { esc, euros } from '../ui.js';
@@ -25,7 +26,7 @@ export function compteurs(d, r) {
     cfe: v.c243,
     pno: v.totCat.pno,
     // Journal : montant renseigné, justificatif vide (toutes les lignes, comme le classeur)
-    sansJustif: d.journal.filter((l) => !vide(l.montant) && !l.justificatif).length,
+    sansJustif: d.journal.filter((l) => !vide(l.montant) && pieceManquante(l)).length,
     // Journal : catégorie renseignée, montant vide, ligne de l'exercice (ou sans date)
     aCompleter: r.lignes.filter((l) => l.categorie && vide(l.montant) && (!l.d || l.dansExercice)).length,
   };

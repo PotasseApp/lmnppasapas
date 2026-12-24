@@ -16,3 +16,7 @@
 .m-categories .c-note { margin: 0; padding: 14px 18px; border-top: 1px solid var(--brume); }
 .m-categories .c-note .bouton { margin-left: 8px; vertical-align: middle; }
 .m-categories .c-note .bouton { min-height: 44px; }
+.m-categories .c-miennes { list-style: none; margin: 0; padding: 0; }
+.m-categories .c-miennes li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--brume); }
+.m-categories .c-miennes strong { display: block; overflow-wrap: anywhere; }
+.m-categories .c-miennes small { color: var(--gris); font-size: 14px; }

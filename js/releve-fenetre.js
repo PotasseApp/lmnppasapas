@@ -7,6 +7,8 @@ import { store, changer, ajouterLignesJournal, retirerLignesJournal } from './st
 import { $, esc, euros, toast } from './ui.js';
 import { lireReleve, analyserReleve, lignesAEcrire, decoderFichier, CATEGORIES_RELEVE } from './releve.js';
 import { CAT } from './categories.js';
+import { nomChoix, valeurPerso, choixLigne } from './categories-perso.js';
+import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { nomOperation, motifOperation, memeOperation, apprendre } from './habitudes.js';
 import { ouvrirFichierBanque } from './fichier-banque.js';
 import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
@@ -53,7 +55,7 @@ const LIBELLE_STATUT = { deja: 'Déjà dans le journal', emprunt: 'Échéance d\
 // Statuts non importés par défaut, mais qu'on peut importer en choisissant une catégorie.
 const AU_CHOIX = ['doublon', 'resume', 'emprunt'];
 const auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
-const nomCategorie = (c) => (c === 'loyers+charges' ? 'Loyer + charges' : CAT[c]?.label || '');
+const nomCategorie = (c) => nomChoix(store.dossier, c);
 
 // ---- le tri : une opération est à classer, à ajouter, écartée, ou à part (déjà notée, échéance de prêt, doublon…)
 const PAR_PAGE = 100;
@@ -134,7 +136,7 @@ function classer(o, categorie) {
   const avant = { ...etat.choix }, onglet = etat.onglet, rang = dans(onglet).indexOf(o);
   etat.choix[o.n] = categorie;
   let autres = 0;
-  for (const x of dans('aclasser')) if (x !== o && memeOperation(o, x, categorie)) { etat.choix[x.n] = categorie; autres++; }
+  for (const x of dans('aclasser')) if (x !== o && memeOperation(o, x, categorie, store.dossier)) { etat.choix[x.n] = categorie; autres++; }
   dessiner();
   const nom = nomOperation(o.libelle) || 'Opération';
   dire(`${nom} : ${categorie === 'ignorer' ? 'écartée' : nomCategorie(categorie).toLowerCase()}${autres ? `, et ${autres} autre${autres > 1 ? 's' : ''} du même nom` : ''}.`, avant);
@@ -158,10 +160,12 @@ function ouvrirCategories(o) {
   const grille = (ids) => `<div class="nl-grille rel-tuiles">${ids.map((id) => tuile(id)).join('')}</div>`;
   const C = COURANTES[recette ? 'recette' : 'depense'];
   const types = recette ? [['charge', 'immobilisation'], 'Remboursement d\'une dépense'] : [['produit'], 'Remboursement d\'une recette'];
-  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id);
+  const persos = (t) => (store.dossier.categoriesPerso || []).filter((p) => t.includes(CAT[p.base].type)).map((p) => valeurPerso(p.id)), miennes = persos(recette ? ['produit'] : ['charge']);
+  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id).concat(persos(types[0]));
   $('#rel-cat-corps').innerHTML = `<p class="rel-cat-quoi"><strong>${esc(nomOperation(o.libelle) || 'Sans libellé')}</strong> <span class="rel-montant${recette ? ' credit' : ''}">${esc(montantTexte(o))}</span></p>
     <p class="note rel-cat-banque">${esc(dateFr(o.date))} · ${esc(o.libelle)}</p>
-    <button type="button" class="bouton rel-non" data-rel-cat="ignorer">Pas pour le logement</button>
+    <div class="rel-haut"><button type="button" class="bouton" data-rel-cat="ignorer">Pas pour le logement</button><button type="button" class="bouton" id="rel-cat-ajouter">+ Ajouter une catégorie</button></div>
+    ${miennes.length ? `<p class="rel-cat-titre">Vos catégories</p>${grille(miennes)}<p class="rel-cat-titre">Les plus courantes</p>` : ''}
     ${recette && G.loyerHC && G.charges ? `<div class="rel-tuiles">${tuile('loyers+charges', 'Loyer + charges', 'Comme dans votre bail : deux lignes')}</div>` : ''}
     ${grille(C)}
     ${autres.length ? `<details ${autres.includes(choisi) ? 'open' : ''}><summary>Autres catégories</summary>${grille(autres)}</details>` : ''}
@@ -171,6 +175,10 @@ function ouvrirCategories(o) {
 }
 dlgCat().addEventListener('click', (e) => {
   if (e.target === dlgCat()) return dlgCat().close();
+  if (e.target.closest('#rel-cat-ajouter')) {
+    const x = parN(etat.enCours);
+    return ouvrirAjoutCategorie({ sens: x.montant > 0 ? 'recette' : 'depense', apres: (id) => { changer(); dlgCat().close(); classer(x, valeurPerso(id)); } });
+  }
   const b = e.target.closest('[data-rel-cat]'), o = b && parN(etat.enCours);
   if (!o) return;
   dlgCat().close();
@@ -187,7 +195,7 @@ function valider() {
   const avant = d.habitudes || [];
   for (const o of a.lignes) {
     const ou = ouVa(o), l = o.statut === 'deja' && !o.douteux && o.rapprochee?.length === 1 ? d.journal.find((x) => x.id === o.rapprochee[0]) : null;
-    if (l) apprendre(d, o.libelle, o.montant, l.categorie);
+    if (l) apprendre(d, o.libelle, o.montant, choixLigne(d, l));
     else if (ou === 'ajouter' || ou === 'ecartees') apprendre(d, o.libelle, o.montant, etat.choix[o.n] ?? o.categorie);
   }
   if (!w.lignes.length) { changer(); dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }

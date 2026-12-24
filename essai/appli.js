@@ -1034,6 +1034,22 @@ function recurrencesDuBail(dossier) {
   return { ok: faites.length > 0, crees, faites, raison };
 }
 
+// site/js/pieces.js
+var SANS_JUSTIF2 = "Sans justificatif (récurrence)";
+var etatPiece = (l) => l?.justificatif && l.justificatif !== SANS_JUSTIF2 ? "joint" : l?.enMain === true || l?.justificatif ? "garde" : "manque";
+var pieceManquante = (l) => etatPiece(l) === "manque";
+var LIBELLE_PIECE = { joint: "justificatif joint", garde: "justificatif gardé chez vous", manque: "justificatif manquant" };
+var DESSIN = {
+  joint: '<path d="M20 11.5 12.3 19a5 5 0 0 1-7-7L13 4.3a3.3 3.3 0 0 1 4.7 4.7l-7.6 7.5a1.6 1.6 0 0 1-2.3-2.3l7-6.9"/>',
+  garde: '<path d="M5 12.5 10 17.5 19 7"/>',
+  manque: '<path d="M12 5v9M12 18.5v.1"/>'
+};
+var logoPiece = (l) => {
+  const e = etatPiece(l);
+  return `<span class="piece piece-${e}" title="${LIBELLE_PIECE[e]}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${e === "manque" ? 3 : 2.4}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DESSIN[e]}</svg><span class="sr-only">${LIBELLE_PIECE[e]}</span></span>`;
+};
+var legendePieces = () => `<p class="jl-legende">${[[{}, "manquant"], [{ enMain: true }, "gardé chez vous"], [{ justificatif: "x" }, "joint"]].map(([l, t]) => `<span>${logoPiece(l).replace(/<span class="sr-only">[^<]*<\/span>/, "")} ${t}</span>`).join("")}</p>`;
+
 // site/js/deficits.js
 var DUREE_REPORT = 10;
 var cts = (x) => Math.round((Number(x) || 0) * 100);
@@ -1423,6 +1439,8 @@ function dossierVide(annee = anneeParDefaut()) {
     recurrences: [],
     // Catégories déjà choisies pour les opérations de la banque : { h: empreinte du nom, c: catégorie ou 'ignorer' } (js/habitudes.js)
     habitudes: [],
+    // Catégories ajoutées par l'utilisateur : { id: 'P1', nom, base: catégorie de rattachement } (js/categories-perso.js)
+    categoriesPerso: [],
     // Quittances validées par le bailleur : { id, mois:'AAAA-MM', loyer, charges, paiement, emise, lignes:[ids du journal], fichier }
     quittances: [],
     // Lien avec le dossier de l'année précédente (rempli par « Créer l'année suivante »)
@@ -1762,16 +1780,16 @@ function correctionsAchat(dossier, lignes3, immos, varProduits) {
 function moisSansLoyer(dossier, v, lignes3, immos) {
   const an2 = v.annee, da = lireDate(dossier.bien?.debutActivite), depart = da && da.a === an2 ? da.m : 1, L = dossier.logements || [];
   if (L.length < 2) {
-    const total2 = 13 - depart;
-    return v.moisLoyer < total2 ? [`${v.moisLoyer} mois sur ${total2} ont un loyer${depart > 1 ? " depuis le début de la location" : ""}`] : [];
+    const total3 = 13 - depart;
+    return v.moisLoyer < total3 ? [`${v.moisLoyer} mois sur ${total3} ont un loyer${depart > 1 ? " depuis le début de la location" : ""}`] : [];
   }
   const out = [];
   for (const [i, l] of L.entries()) {
     const dates = immos.filter((x) => x.logement === l.id && x.poste === "constructions").map((x) => lireDate(x.miseEnService)).filter(Boolean);
     const achat = dates.length && dates.every((x) => x.a === an2) ? Math.min(...dates.map((x) => x.m)) : 1;
-    const total2 = 13 - Math.max(depart, achat);
+    const total3 = 13 - Math.max(depart, achat);
     const n = new Set(lignes3.filter((x) => x.dansExercice && x.categorie === "loyers" && x.logement === l.id && Number(x.montant) > 0).map((x) => typeof x.mois === "string" ? x.mois.slice(0, 4) === String(an2) ? Number(x.mois.slice(5, 7)) : null : x.d.m).filter((m) => m !== null)).size;
-    if (n < total2) out.push(`« ${l.adresse || `logement ${i + 1}`} » : ${n} mois sur ${total2} ont un loyer`);
+    if (n < total3) out.push(`« ${l.adresse || `logement ${i + 1}`} » : ${n} mois sur ${total3} ont un loyer`);
   }
   return out;
 }
@@ -1813,7 +1831,7 @@ function controler2(dossier, v, lignes3, immos, RG) {
   add(illisibles ? "alerte" : "ok", 5, "Montants illisibles", illisibles ? `${illisibles} montant${illisibles > 1 ? "s" : ""} à ressaisir en chiffres.` : "Aucun.");
   const negatifs = lignes3.filter((l) => Number(l.montant) < 0 && l.categorie !== "depot_garantie").length;
   add(negatifs ? "verifier" : "ok", 5, "Montants négatifs", negatifs ? `${negatifs} montant${negatifs > 1 ? "s" : ""} en négatif. C'est normal seulement pour un remboursement reçu ou un trop-perçu de charges rendu au locataire.` : "Aucun.");
-  const sansJustif = n((l) => !l.justificatif);
+  const sansJustif = n(pieceManquante);
   add(sansJustif ? "verifier" : "ok", 5, "Justificatifs", sansJustif ? `${sansJustif} ligne${sansJustif > 1 ? "s" : ""} sans justificatif. Les pièces se gardent 6 ans.` : "Aucune ligne sans justificatif.");
   const na = nonAttribues(dossier);
   if (na.lignes || na.biens) add("verifier", na.lignes ? 5 : 3, "Logement de chaque ligne", `Sans logement : ${[na.lignes ? pl(na.lignes, "ligne du journal", "lignes du journal") : "", na.biens ? pl(na.biens, "bien", "biens") : ""].filter(Boolean).join(" et ")}. La liasse reste juste, mais le détail par logement est incomplet.`);
@@ -2130,11 +2148,56 @@ function liasse(dossier, v, RG) {
   return L;
 }
 
+// site/js/categories-perso.js
+var PERSO_MAX = 40;
+var RE_PERSO = /^P\d{1,3}$/;
+var BASES = CATEGORIES.filter((c) => (c.type === "produit" || c.type === "charge") && c.id !== "alur");
+var basePermise = (id) => BASES.some((c) => c.id === id);
+var norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+var trouver = (d, id) => (d?.categoriesPerso || []).find((p2) => p2.id === id) || null;
+var valeurPerso = (id) => `perso:${id}`;
+function lireChoix(d, valeur2) {
+  const v = String(valeur2 ?? "");
+  if (!v.startsWith("perso:")) return { categorie: CAT[v] ? v : "", perso: "" };
+  const p2 = trouver(d, v.slice(6));
+  return p2 ? { categorie: p2.base, perso: p2.id } : { categorie: "", perso: "" };
+}
+var baseDe = (d, choix2) => String(choix2 ?? "").startsWith("perso:") ? lireChoix(d, choix2).categorie : choix2;
+var nomCategorieLigne = (d, l) => l.perso && trouver(d, l.perso)?.nom || CAT[l.categorie]?.label || "";
+var nomChoix = (d, choix2) => choix2 === "loyers+charges" ? "Loyer + charges" : String(choix2 ?? "").startsWith("perso:") ? trouver(d, choix2.slice(6))?.nom || "" : CAT[choix2]?.label || "";
+var choixLigne = (d, l) => l.perso && trouver(d, l.perso) ? valeurPerso(l.perso) : l.categorie || "";
+function ajouterPerso(d, { nom, base: base2 }) {
+  const n = String(nom || "").replace(/\s+/g, " ").trim().slice(0, 60), L = d.categoriesPerso || [];
+  if (n.length < 2) return { erreur: "Donnez-lui un nom." };
+  if (!basePermise(base2)) return { erreur: "Choisissez à quoi elle correspond : la liasse en a besoin." };
+  if (L.some((p2) => norm(p2.nom) === norm(n)) || CATEGORIES.some((c) => norm(c.label) === norm(n))) return { erreur: `« ${n} » existe déjà.` };
+  if (L.length >= PERSO_MAX) return { erreur: `${PERSO_MAX} catégories au plus.` };
+  let k2 = 1;
+  while (L.some((p2) => p2.id === `P${k2}`)) k2++;
+  d.categoriesPerso = [...L, { id: `P${k2}`, nom: n, base: base2 }];
+  return { id: `P${k2}` };
+}
+function supprimerPerso(d, id) {
+  if (!trouver(d, id)) return 0;
+  d.categoriesPerso = d.categoriesPerso.filter((p2) => p2.id !== id);
+  d.habitudes = (d.habitudes || []).filter((h) => h.c !== valeurPerso(id));
+  let n = 0;
+  for (const l of d.journal) if (l.perso === id) {
+    delete l.perso;
+    n++;
+  }
+  return n;
+}
+function normaliserPerso(liste3, texte2) {
+  const vus = /* @__PURE__ */ new Set(), noms2 = /* @__PURE__ */ new Set();
+  return liste3.map((p2) => ({ id: typeof p2.id === "string" && RE_PERSO.test(p2.id) ? p2.id : "", nom: texte2(p2.nom, 60).trim(), base: p2.base })).filter((p2) => p2.id && p2.nom && basePermise(p2.base) && !vus.has(p2.id) && !noms2.has(norm(p2.nom)) && vus.add(p2.id) && noms2.add(norm(p2.nom)));
+}
+
 // site/js/habitudes.js
 var HABITUDES_MAX = 500;
 var PREFIXE = "Importé du relevé bancaire";
-var norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
-var mot = (s) => norm(s).replace(/[^A-Z0-9]/g, "");
+var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var mot = (s) => norm2(s).replace(/[^A-Z0-9]/g, "");
 var BANQUE = new Set("VIR VIREMENT VIREMENTS VIRT VRT PRLV PRELEVEMENT PRELEVT PREL SEPA INSTANT INST INSTANTANE RECU RECUE EMIS EMISE FAVEUR DE DU DES LE LA VERS POUR PAR CB CARTE PAIEMENT PAIEMT ACHAT ACHATS FACTURE FACTURES CPTE COMPTE A EN WEB".split(" "));
 var MOIS = new Set("JANVIER FEVRIER MARS AVRIL MAI JUIN JUILLET AOUT SEPTEMBRE OCTOBRE NOVEMBRE DECEMBRE JANV FEV FEVR AVR JUIL SEPT OCT NOV DEC".split(" "));
 var CIVILITES = /* @__PURE__ */ new Set(["M", "MR", "MME", "MLLE", "MONSIEUR", "MADAME", "ET", "OU"]);
@@ -2161,12 +2224,12 @@ function motifOperation(libelle) {
 }
 function libelleJournal(libelle) {
   const nom = nomOperation(libelle), motif = motifOperation(libelle);
-  return motif && !norm(nom).includes(norm(motif)) ? `${nom} : ${motif}` : nom;
+  return motif && !norm2(nom).includes(norm2(motif)) ? `${nom} : ${motif}` : nom;
 }
 var remarqueImport = (libelle) => `${PREFIXE} : ${String(libelle || "").slice(0, 300)}`;
 var libelleBanque = (ligne) => typeof ligne?.remarque === "string" && ligne.remarque.startsWith(`${PREFIXE} : `) ? ligne.remarque.slice(PREFIXE.length + 3) : "";
 function cleOperation(libelle, montant5) {
-  const mots = norm(nomOperation(libelle)).split(/[^A-Z0-9]+/).filter((m) => m.length > 1 && !/\d/.test(m) && !MOIS.has(m) && !CIVILITES.has(m) && !BANQUE.has(m)).slice(0, 4);
+  const mots = norm2(nomOperation(libelle)).split(/[^A-Z0-9]+/).filter((m) => m.length > 1 && !/\d/.test(m) && !MOIS.has(m) && !CIVILITES.has(m) && !BANQUE.has(m)).slice(0, 4);
   return !montant5 || !mots.length || mots.every((m) => VAGUES.has(m)) ? "" : `${montant5 > 0 ? "+" : "-"}${mots.join(" ")}`;
 }
 function empreinte(s) {
@@ -2182,11 +2245,14 @@ function empreinte(s) {
 }
 var RE_EMPREINTE = /^[0-9a-z]{1,11}$/;
 var NON_RETENUES = ["achat_amortissable", "depot_garantie", "alur_utilise"];
-var categorieHabitude = (c) => c === "ignorer" || c === "loyers+charges" || !!CAT[c] && !NON_RETENUES.includes(c);
+var categorieHabitude = (c, dossier) => {
+  const b = baseDe(dossier, c);
+  return b === "ignorer" || b === "loyers+charges" || !!CAT[b] && !NON_RETENUES.includes(b);
+};
 var tropGros = (categorie, montant5) => ["petit_equipement", "entretien"].includes(categorie) && Math.abs(montant5) > 500;
 function apprendre(dossier, libelle, montant5, categorie) {
   const cle3 = cleOperation(libelle, montant5);
-  if (!cle3 || !categorieHabitude(categorie)) return false;
+  if (!cle3 || !categorieHabitude(categorie, dossier)) return false;
   const h = empreinte(cle3);
   dossier.habitudes = [...(dossier.habitudes || []).filter((x) => x.h !== h), { h, c: categorie }].slice(-HABITUDES_MAX);
   return true;
@@ -2195,11 +2261,11 @@ function habitude(dossier, libelle, montant5) {
   const cle3 = (dossier.habitudes || []).length ? cleOperation(libelle, montant5) : "";
   if (!cle3) return "";
   const h = empreinte(cle3), c = dossier.habitudes.find((x) => x.h === h)?.c || "";
-  return categorieHabitude(c) && !tropGros(c, montant5) ? c : "";
+  return c && categorieHabitude(c, dossier) && !tropGros(baseDe(dossier, c), montant5) ? c : "";
 }
-var memeOperation = (a, b, categorie) => {
+var memeOperation = (a, b, categorie, dossier) => {
   const k2 = cleOperation(a.libelle, a.montant);
-  return !!k2 && categorieHabitude(categorie) && k2 === cleOperation(b.libelle, b.montant) && !tropGros(categorie, b.montant);
+  return !!k2 && categorieHabitude(categorie, dossier) && k2 === cleOperation(b.libelle, b.montant) && !tropGros(baseDe(dossier, categorie), b.montant);
 };
 var montantBanque = (l) => (["produit", "hors_resultat"].includes(CAT[l.categorie]?.type) ? 1 : -1) * (Number(l.montant) || 0);
 
@@ -2556,6 +2622,8 @@ function normaliser(brut, avis = []) {
   d.bien.adresse = d.logements[0].adresse;
   const idsL = new Set(d.logements.map((l) => l.id));
   const logement = (x) => typeof x === "string" && idsL.has(x) ? x : "";
+  d.categoriesPerso = normaliserPerso(liste(brut.categoriesPerso, PERSO_MAX), txt);
+  const perso = (x, categorie) => d.categoriesPerso.some((p2) => p2.id === x && p2.base === categorie) ? { perso: x } : {};
   const vusJ = /* @__PURE__ */ new Set();
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({
     id: idSur(l.id, vusJ),
@@ -2566,6 +2634,8 @@ function normaliser(brut, avis = []) {
     justificatif: txt(l.justificatif, 500),
     remarque: txt(l.remarque, 500),
     logement: logement(l.logement),
+    ...l.enMain === true ? { enMain: true } : {},
+    ...perso(l.perso, l.categorie),
     // Mois concerné d'un loyer : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
     ...typeof l.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.mois) && [annee, annee - 1].includes(Number(l.mois.slice(0, 4))) ? { mois: l.mois } : {},
     ...typeof l.ref === "string" && /^R\d{1,5}\|\d{4}-\d{2}-\d{2}$/.test(l.ref) ? { ref: l.ref } : {}
@@ -2603,7 +2673,7 @@ function normaliser(brut, avis = []) {
     ...logement(r.logement) ? { logement: r.logement } : {}
   }));
   const vusH = /* @__PURE__ */ new Set();
-  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === "string" && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
+  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === "string" && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c, d) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
   const vusQ = /* @__PURE__ */ new Set(), moisVus = /* @__PURE__ */ new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ),
@@ -2785,7 +2855,7 @@ function lireEtat() {
   }
 }
 var ID = "[A-Za-z0-9_-]{1,40}";
-var CHAMPS_OPTIONNELS = /* @__PURE__ */ new Set(["premierReel", "sortie", "prixSortie", "dejaPossede", "nouveau", "aucun", "saisieFinie"]);
+var CHAMPS_OPTIONNELS = /* @__PURE__ */ new Set(["premierReel", "sortie", "prixSortie", "dejaPossede", "nouveau", "aucun", "saisieFinie", "enMain"]);
 var CHEMINS_MODIFIABLES = [
   /^annee$/,
   /^optionSuperSimplifiee$/,
@@ -2800,7 +2870,7 @@ var CHEMINS_MODIFIABLES = [
   /^reprise\.bilan\.[A-Za-z0-9]+$/,
   /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),
-  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement)$`),
+  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement|enMain)$`),
   new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie|dejaPossede)$`)
 ];
 var cheminModifiable = (chemin) => typeof chemin === "string" && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));
@@ -2855,7 +2925,7 @@ function ajouterLignesJournal(lignes3) {
     if (!l || typeof l.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || Number(l.date.slice(0, 4)) !== d.annee) return null;
     if (!CATEGORIES.some((c) => c.id === l.categorie) || !m || Math.abs(m) >= 1e9) return null;
     if (l.logement && !idsL.has(l.logement)) return null;
-    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: "", remarque: txt(l.remarque, 500), logement: l.logement || "" });
+    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: "", remarque: txt(l.remarque, 500), logement: l.logement || "", ...(d.categoriesPerso || []).some((p2) => p2.id === l.perso && p2.base === l.categorie) ? { perso: l.perso } : {} });
   }
   d.journal.push(...propres);
   changer();
@@ -3090,7 +3160,7 @@ function lireInscription() {
 }
 
 // site/js/justificatifs.js
-var SANS_JUSTIF2 = "Sans justificatif (récurrence)";
+var SANS_JUSTIF3 = "Sans justificatif (récurrence)";
 var TAILLE_MAX = 10 * 1024 * 1024;
 var LONGUEUR_MAX_NOM = 100;
 function nettoyerNom(texte2, longueurMax = LONGUEUR_MAX_NOM) {
@@ -3137,7 +3207,7 @@ function avecNumero(nom, i) {
   const m = String(nom).match(/^(.*?)(\.[^.]+)?$/);
   return `${m[1]} (${i})${m[2] || ""}`;
 }
-var aUnFichier = (l) => !!(l && l.justificatif && l.justificatif !== SANS_JUSTIF2);
+var aUnFichier = (l) => !!(l && l.justificatif && l.justificatif !== SANS_JUSTIF3);
 function lireRef(ligne) {
   const m = String(ligne?.ref || "").match(/^([^|]+)\|(\d{4}-\d{2}-\d{2})$/);
   return m ? { rec: m[1], echeance: m[2] } : null;
@@ -3176,7 +3246,7 @@ function appliquerJustificatif(dossier, ids, chemin, { periode: periode2 = true 
       if (vus.has(l.id)) continue;
       const r = lireRef(l);
       if (!r || r.rec !== rec.id) continue;
-      if (!l.justificatif || l.justificatif === SANS_JUSTIF2) {
+      if (!l.justificatif || l.justificatif === SANS_JUSTIF3) {
         l.justificatif = chemin;
         propagees++;
         vus.add(l.id);
@@ -3187,7 +3257,7 @@ function appliquerJustificatif(dossier, ids, chemin, { periode: periode2 = true 
 }
 function lignesSansJustificatif(dossier) {
   const an2 = String(dossier.annee);
-  return dossier.journal.filter((l) => !l.justificatif && (!l.date || l.date.startsWith(an2))).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  return dossier.journal.filter((l) => pieceManquante(l) && (!l.date || l.date.startsWith(an2))).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
 }
 function decouperChemin(chemin) {
   return String(chemin || "").split("/").map((s) => s.trim()).filter((s) => s && s !== "." && s !== "..");
@@ -3308,7 +3378,7 @@ var TYPES = {
   hors: ["hors_resultat"]
 };
 var sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var aJustificatif = (l) => !!l.justificatif && l.justificatif !== "Sans justificatif (récurrence)";
+var aJustificatif = (l) => etatPiece(l) === "joint" || l.enMain === true;
 function nettoyerFiltres(f = {}) {
   return {
     texte: String(f.texte || "").slice(0, 100),
@@ -3317,7 +3387,7 @@ function nettoyerFiltres(f = {}) {
     justif: f.justif === "avec" || f.justif === "sans" ? f.justif : ""
   };
 }
-function filtrerJournal(lignes3, filtres2) {
+function filtrerJournal(lignes3, filtres2, nomCategorie2 = (l) => CAT[l.categorie]?.label || "") {
   const f = nettoyerFiltres(filtres2);
   const q = sansAccents(f.texte.trim());
   return lignes3.filter((l) => {
@@ -3329,7 +3399,7 @@ function filtrerJournal(lignes3, filtres2) {
     if (f.justif === "avec" && !aJustificatif(l)) return false;
     if (f.justif === "sans" && aJustificatif(l)) return false;
     if (q) {
-      const champ2 = sansAccents(`${l.libelle} ${CAT[l.categorie]?.label || ""} ${l.remarque || ""}`);
+      const champ2 = sansAccents(`${l.libelle} ${nomCategorie2(l)} ${CAT[l.categorie]?.label || ""} ${l.remarque || ""}`);
       if (!champ2.includes(q)) return false;
     }
     return true;
@@ -3454,7 +3524,7 @@ function cibleControle(c, d, r) {
   if (t === "Dépense en double ?") return lignes(doublons(J.filter((l) => l.dansExercice && CAT[l.categorie]?.type === "charge" && Number(l.montant) > 0), (l) => [l.date, l.categorie, Number(l.montant), String(l.libelle || "").trim().toLowerCase(), l.logement || ""].join("|")), "libelle");
   if (t === "Deux loyers le même mois") return lignes(doublons(J.filter((l) => l.dansExercice && l.categorie === "loyers" && Number(l.montant) > 0), (l) => `${d.logements.length > 1 ? l.logement || "" : ""}|${typeof l.mois === "string" ? l.mois : String(l.date).slice(0, 7)}`), "date");
   if (t === "Justificatifs") {
-    const L = avec.filter((l) => !l.justificatif);
+    const L = avec.filter(pieceManquante);
     return L.length ? { etape: 5, sel: L.map((l) => `[data-action="j-preparer"][data-ligne="${texte(l.id)}"]`) } : AJOUT_LIGNE;
   }
   return { etape: typeof c.aller === "number" ? c.aller : c.etape };
@@ -3565,7 +3635,7 @@ function compteurs(d, r) {
     cfe: v.c243,
     pno: v.totCat.pno,
     // Journal : montant renseigné, justificatif vide (toutes les lignes, comme le classeur)
-    sansJustif: d.journal.filter((l) => !vide3(l.montant) && !l.justificatif).length,
+    sansJustif: d.journal.filter((l) => !vide3(l.montant) && pieceManquante(l)).length,
     // Journal : catégorie renseignée, montant vide, ligne de l'exercice (ou sans date)
     aCompleter: r.lignes.filter((l) => l.categorie && vide3(l.montant) && (!l.d || l.dansExercice)).length
   };
@@ -3610,7 +3680,7 @@ var accueil_default = {
     const prochaine = ETAPES.find(([n]) => !faites[n - 1]);
     const prenom = String(d.bien.prenom || "").trim().slice(0, 40);
     const salut = salutation();
-    const suite = prochaine ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span></button>` : `<p class="heros-suite fini">Tout est prêt : il ne reste plus qu'à déclarer.</p>`;
+    const suite2 = prochaine ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span></button>` : `<p class="heros-suite fini">Tout est prêt : il ne reste plus qu'à déclarer.</p>`;
     const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? "faite" : prochaine && prochaine[0] === n ? "ici" : ""}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? " (faite)" : ""}">${n}</button>`).join("");
     const carte2 = ([n, t]) => {
       const al = r.controles.filter((c) => (n === 6 || c.etape === n) && c.niveau === "alerte").length;
@@ -3646,7 +3716,7 @@ var accueil_default = {
         <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
       </div>
       <div class="heros-droite">
-        ${suite}
+        ${suite2}
         <div class="heros-chiffres">
           <div class="heros-tuile"><p>Recettes de l'année <span class="sr-only">(loyers, charges refacturées et autres recettes de la location)</span></p><strong>${entier(v.recettes)} €</strong></div>
           <div class="heros-tuile"><p>${v.rf < 0 ? "Déficit fiscal" : "Résultat fiscal"}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
@@ -3749,30 +3819,30 @@ var change = () => {
   return !!form && !!fen && JSON.stringify(lire(form)) !== fen.depart;
 };
 function dessiner(ctx2, focus = "#ra-libelle") {
-  const dlg3 = dialogue();
-  if (!dlg3.dataset.pret) {
-    dlg3.dataset.pret = "1";
-    dlg3.addEventListener("cancel", (e) => {
+  const dlg4 = dialogue();
+  if (!dlg4.dataset.pret) {
+    dlg4.dataset.pret = "1";
+    dlg4.addEventListener("cancel", (e) => {
       if (!quitter()) e.preventDefault();
     });
-    dlg3.addEventListener("click", (e) => {
-      if (e.target === dlg3 && quitter()) dlg3.close();
+    dlg4.addEventListener("click", (e) => {
+      if (e.target === dlg4 && quitter()) dlg4.close();
     });
-    dlg3.addEventListener("close", () => {
+    dlg4.addEventListener("close", () => {
       const id = fen?.id;
       fen = null;
       (document.querySelector(`#principal [data-action="recOuvrir"][data-id="${CSS.escape(id || "")}"]`) || document.querySelector('#principal [data-action="recAjouter"]'))?.focus();
     });
   }
-  ctx2.fenetre(dlg3, fen.g ? proposition(ctx2.dossier) : formulaire(ctx2.dossier));
+  ctx2.fenetre(dlg4, fen.g ? proposition(ctx2.dossier) : formulaire(ctx2.dossier));
   const form = document.getElementById("form-rec");
   if (form) {
     accorder(form);
     fen.depart ??= JSON.stringify(lire(form));
   }
-  if (!dlg3.open) dlg3.showModal();
-  dlg3.scrollTop = 0;
-  dlg3.querySelector(focus)?.focus();
+  if (!dlg4.open) dlg4.showModal();
+  dlg4.scrollTop = 0;
+  dlg4.querySelector(focus)?.focus();
 }
 var quitter = () => !change() || confirm("Fermer sans enregistrer vos changements ?");
 function ouvrir(ctx2, r) {
@@ -3835,8 +3905,8 @@ var recurrences_default = {
   reinitialiser() {
     limite = "";
     fen = null;
-    const dlg3 = dialogue();
-    if (dlg3?.open) dlg3.close();
+    const dlg4 = dialogue();
+    if (dlg4?.open) dlg4.close();
   },
   rendre(ctx2) {
     const d = ctx2.dossier;
@@ -3988,10 +4058,10 @@ function carteBail(ctx2) {
   const c = (chemin, o) => caseReglage(d, chemin, o);
   const recLoyer = (d.recurrences || []).find((r) => r.categorie === "loyers" && estActive(r));
   const mobilite = G.bailType === "Bail mobilité";
-  const pret = !!d.gestion.locNom && Number(G.loyerHC) > 0, avant = globalThis.document?.getElementById("carte-bail");
-  const ouverte = demande || (avant ? avant.open : !pret);
+  const pret2 = !!d.gestion.locNom && Number(G.loyerHC) > 0, avant = globalThis.document?.getElementById("carte-bail");
+  const ouverte = demande || (avant ? avant.open : !pret2);
   demande = false;
-  return `<details class="carte m-reglages" id="carte-bail" ${ouverte ? "open" : ""}><summary class="carte-tete"><h2>Locataire et bail</h2><span class="note">${pret ? `${esc(G.locNom)}, ${nombrePourSaisie(G.loyerHC)} € par mois` : "À remplir une fois"}</span></summary>
+  return `<details class="carte m-reglages" id="carte-bail" ${ouverte ? "open" : ""}><summary class="carte-tete"><h2>Locataire et bail</h2><span class="note">${pret2 ? `${esc(G.locNom)}, ${nombrePourSaisie(G.loyerHC)} € par mois` : "À remplir une fois"}</span></summary>
     <div class="carte-corps"><div class="champs">
       ${c("gestion.locNom")}
       ${c("gestion.locMail", { type: "email" })}
@@ -4095,6 +4165,69 @@ function lienExterne(s) {
   return { href: u.href, hote: u.hostname };
 }
 
+// site/js/vues/journal.js
+var MOIS2 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+var mois = (l) => l.date ? `${MOIS2[Number(l.date.slice(5, 7)) - 1]} ${l.date.slice(0, 4)}` : "Sans date";
+function montantSigne(l) {
+  if (typeof l.montant !== "number") return "";
+  const type = CAT[l.categorie]?.type, v = type === "produit" || type === "hors_resultat" || !type ? l.montant : -l.montant;
+  return `${v > 0 && type === "produit" ? "+" : ""}${euros(v, 2)}`;
+}
+var ouverts = /* @__PURE__ */ new Map();
+var oublierMois = () => ouverts.clear();
+var retenirMois = (cle3, ouvert) => ouverts.set(cle3, ouvert);
+var ouvrirTousLesMois = (lignes3, ouvert = true) => {
+  for (const l of lignes3) ouverts.set(cleMois(l), ouvert);
+};
+var cleMois = (l) => l.date ? l.date.slice(0, 7) : "";
+var total = (L, sens) => L.reduce((s, l) => {
+  const v = CAT[l.categorie]?.type === "produit" ? Number(l.montant) || 0 : ["charge", "immobilisation"].includes(CAT[l.categorie]?.type) ? -(Number(l.montant) || 0) : 0;
+  return Math.sign(v) === sens ? s + v : s;
+}, 0);
+function listeJournal(lignes3, d, { libelle, tout = false }) {
+  const groupes = /* @__PURE__ */ new Map();
+  for (const l of lignes3) {
+    const k2 = cleMois(l);
+    if (!groupes.has(k2)) groupes.set(k2, []);
+    groupes.get(k2).push(l);
+  }
+  const cles = [...groupes.keys()], dernier = cles.filter(Boolean).at(-1);
+  const ouvert = (k2) => tout || (ouverts.get(k2) ?? (cles.length <= 3 || k2 === dernier || !k2));
+  const plusieurs = d.logements.length > 1;
+  const ligne = (l) => {
+    const cat = nomCategorieLigne(d, l), mt = montantSigne(l);
+    const manque2 = [!l.date && "date", !cat && "catégorie", !mt && "montant"].filter(Boolean);
+    const quoi = [l.date ? `${l.date.slice(8, 10)}/${l.date.slice(5, 7)}` : "", cat, plusieurs ? libelle(l.logement) || "Logement à choisir" : ""].filter(Boolean).join(" · ");
+    const alerte = l.date && !l.date.startsWith(String(d.annee)) ? `Hors de ${d.annee}` : manque2.length ? `À compléter : ${manque2.join(", ")}` : "";
+    return `<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || "Sans libellé")}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ""}</span><span class="jl-montant${CAT[l.categorie]?.type === "produit" ? " credit" : ""}">${esc(mt || "—")}</span></button></li>`;
+  };
+  return `<div class="jl-liste">${cles.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${cles.some((k2) => !ouvert(k2))}">${cles.some((k2) => !ouvert(k2)) ? "Tout déplier" : "Tout replier"}</button></p>` : ""}
+    ${cles.map((k2) => {
+    const L = groupes.get(k2), plus = total(L, 1), moins = total(L, -1), m = L.filter(pieceManquante).length;
+    const infos = [`${L.length} ligne${L.length > 1 ? "s" : ""}`, m ? `${m} sans justificatif` : "justificatifs complets"].join(" · ");
+    return `<details class="jl-bloc" data-mois="${esc(k2)}" ${ouvert(k2) ? "open" : ""}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(mois(L[0]))}</strong><small>${infos}</small></span><span class="jl-mois-total">${plus ? `<span>+${esc(euros(plus, 2))}</span>` : ""}${moins ? `<span>${esc(euros(moins, 2))}</span>` : ""}</span></summary><ul>${L.map(ligne).join("")}</ul></details>`;
+  }).join("")}${legendePieces()}</div>`;
+}
+var caseJeLai = (l) => `<label class="je-lai"><input type="checkbox" data-bind="journal#${esc(l.id)}.enMain" ${l.enMain === true ? "checked" : ""} aria-label="J'ai le justificatif de ${esc(l.libelle || "cette ligne")}"> Je l'ai</label>`;
+function fenetreLigne(l, { categories, logements }) {
+  const p2 = `journal#${esc(l.id)}`, banque2 = libelleBanque(l), piece = etatPiece(l) === "joint";
+  const champ2 = (id, label, corps) => `<div class="champ"><label for="jl-${id}">${label}</label>${corps}</div>`;
+  return `<div class="dlg-tete"><h2 id="t-jl">${esc(l.libelle || "Votre ligne")}</h2><button type="button" class="dlg-fermer" data-fermer="dlg-jl" aria-label="Fermer">✕</button></div>
+    <div class="champs jl-champs">
+      ${champ2("libelle", "Libellé", `<input id="jl-libelle" data-bind="${p2}.libelle" value="${esc(l.libelle)}" maxlength="200">`)}
+      ${champ2("categorie", "Catégorie", `<select id="jl-categorie" data-bind="${p2}.categorie">${categories}</select><button type="button" class="lien-bouton jl-plus" data-cat-perso="${esc(l.id)}">+ Ajouter une catégorie</button>`)}
+      <div class="jl-deux">${champ2("date", "Date", `<input type="date" id="jl-date" data-bind="${p2}.date" value="${esc(l.date)}">`)}
+      ${champ2("montant", "Montant (€)", `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
+      ${logements ? champ2("logement", "Logement", `<select id="jl-logement" data-bind="${p2}.logement">${logements}</select>`) : ""}
+    </div>
+    <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
+    ${banque2 ? `<p class="note jl-banque">Sur le relevé : ${esc(banque2)}</p>` : ""}
+    <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? "lien vers un site" : l.justificatif.split("/").pop())}` : "Justificatif"}</span>
+      ${piece ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : caseJeLai(l)}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? "Remplacer" : "Joindre"}</button></div>
+    ${piece ? "" : `<p class="note">« Je l'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>`}
+    <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
+}
+
 // site/js/vues/justificatifs.js
 var etat = {
   fichier: null,
@@ -4134,8 +4267,8 @@ function idsCoches(d) {
   return [...etat.coches];
 }
 function etatJustif(l) {
-  if (!l.justificatif) return '<span class="j-etiquette manque">Sans justificatif</span>';
-  if (l.justificatif === SANS_JUSTIF2) return `<span class="j-etiquette neutre">${esc(SANS_JUSTIF2)}</span>`;
+  if (!l.justificatif) return l.enMain === true ? '<span class="j-etiquette neutre">Gardé chez vous</span>' : '<span class="j-etiquette manque">Sans justificatif</span>';
+  if (l.justificatif === SANS_JUSTIF3) return `<span class="j-etiquette neutre">${esc(SANS_JUSTIF3)}</span>`;
   const nom = String(l.justificatif).split("/").pop();
   return `<span class="j-etiquette ok">Joint</span> <span class="j-chemin">${esc(nom)}</span>`;
 }
@@ -4227,13 +4360,13 @@ function boutonOuvrir(l) {
 function carteSans(ctx2) {
   const d = ctx2.dossier;
   const sans = lignesSansJustificatif(d);
-  const parRec = d.journal.filter((l) => l.justificatif === SANS_JUSTIF2).length;
+  const parRec = d.journal.filter((l) => l.justificatif === SANS_JUSTIF3).length;
   const corps = sans.length ? `<div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${sans.map((l) => `<tr><td>${esc(dateFr(l.date) || "—")}</td><td>${esc(l.libelle || "(sans libellé)")}</td><td>${esc(nomCat(l.categorie))}</td><td class="num">${montant(l.montant)}</td>
-        <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || "cette ligne")} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? "Cochée" : "Cocher"}</button></td></tr>`).join("")}
+        <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || "cette ligne")} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? "Cochée" : "Cocher"}</button> ${caseJeLai(l)}</td></tr>`).join("")}
       </tbody></table></div>` : '<p class="vide">Toutes les lignes de l’exercice ont un justificatif.</p>';
   return `<section class="carte" id="j-sans"><div class="carte-tete"><h2>Lignes sans justificatif (${sans.length})</h2></div>${corps}
-    ${parRec ? `<p class="note j-pied">${parRec > 1 ? `${parRec} lignes portent` : "1 ligne porte"} la mention « ${esc(SANS_JUSTIF2)} » : la pièce existe ailleurs (le bail, les quittances).</p>` : ""}</section>`;
+    ${parRec ? `<p class="note j-pied">${parRec > 1 ? `${parRec} lignes portent` : "1 ligne porte"} la mention « ${esc(SANS_JUSTIF3)} » : la pièce existe ailleurs (le bail, les quittances).</p>` : ""}</section>`;
 }
 function carteJoints(ctx2) {
   const d = ctx2.dossier;
@@ -4434,7 +4567,7 @@ var justificatifs_default = {
     "j-ouvrir": (b, ctx2) => {
       const l = b.dataset.ligne ? ctx2.dossier.journal.find((x) => x.id === b.dataset.ligne) : null;
       const chemin = l ? l.justificatif : b.dataset.chemin;
-      if (!chemin || chemin === SANS_JUSTIF2) return ctx2.toast("Cette ligne n’a pas de justificatif.");
+      if (!chemin || chemin === SANS_JUSTIF3) return ctx2.toast("Cette ligne n’a pas de justificatif.");
       ouvrirChemin(chemin, ctx2);
     }
   },
@@ -4519,7 +4652,7 @@ var gris = (span = 1) => ({ t: "gris", span });
 var vide4 = (span = 1) => ({ t: "vide", span });
 var sec = (...cols) => ({ type: "sec", cols });
 var sub = (texte2) => ({ type: "sub", texte: texte2 });
-var row = (cells, { total: total2 = false, retrait = false } = {}) => ({ type: "row", cells, total: total2, retrait });
+var row = (cells, { total: total3 = false, retrait = false } = {}) => ({ type: "row", cells, total: total3, retrait });
 var blanc = () => ({ type: "blanc" });
 var note = (texte2) => ({ type: "note", texte: texte2 });
 var FORMULAIRE_EXEMPLE = "2033-C";
@@ -4600,7 +4733,7 @@ function formulaires(ctx2) {
     const [c1, c23] = KA[cle3];
     return row([lib(l), cs(c1), val(v.clo[cle3], `2033-A:${c1}`), cs(c23), vide4(), vide4(), val(v.clo[cle3], `net:${c1}`)]);
   };
-  const passif = (l, k2, x, controle2, total2 = false) => row([lib(l), gris(), gris(), gris(), gris(), cs(KP[k2]), val(x, controle2 ? `2033-A:${KP[k2]}` : "")], { total: total2 });
+  const passif = (l, k2, x, controle2, total3 = false) => row([lib(l), gris(), gris(), gris(), gris(), cs(KP[k2]), val(x, controle2 ? `2033-A:${KP[k2]}` : "")], { total: total3 });
   const f2033A = {
     id: "2033-A",
     onglet: "2033-A",
@@ -4782,7 +4915,7 @@ function formulaires(ctx2) {
     ]
   };
   const detail2 = (ligne) => CATEGORIES.filter((c) => c.ligne === ligne).map((c) => row([lib(c.label), vide4(), val(v.totCat[c.id], "", f2)]));
-  const a3 = (l, c, x, cle3, total2 = true) => row([lib(l), c ? cs(c) : vide4(), val(x, cle3)], { total: total2 });
+  const a3 = (l, c, x, cle3, total3 = true) => row([lib(l), c ? cs(c) : vide4(), val(x, cle3)], { total: total3 });
   const kc = (ligne) => KB[POSTE_2033B[ligne]];
   const fA1 = {
     id: "annexe-1",
@@ -5334,8 +5467,56 @@ Créer quand même le dossier ${d.annee + 1} ?`)) return;
   }
 };
 
+// site/js/categorie-fenetre.js
+var suite = null;
+var dlg = () => $("#dlg-cat-perso");
+function ouvrirAjoutCategorie({ sens = "depense", apres }) {
+  preparer();
+  suite = apres;
+  const types = sens === "recette" ? ["produit", "charge"] : ["charge", "produit"];
+  $("#cp-base").replaceChildren(new Option("Choisir…", ""), ...types.map((t) => {
+    const g = document.createElement("optgroup");
+    g.label = t === "produit" ? "Recettes" : "Dépenses";
+    g.append(...BASES.filter((c) => c.type === t).map((c) => new Option(c.label, c.id)));
+    return g;
+  }));
+  $("#cp-nom").value = "";
+  $("#cp-erreur").textContent = "";
+  dlg().showModal();
+  $("#cp-nom").focus();
+}
+var pret = false;
+function preparer() {
+  if (pret) return;
+  pret = true;
+  $("#form-cat-perso").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const r = ajouterPerso(store.dossier, { nom: $("#cp-nom").value, base: $("#cp-base").value });
+    if (r.erreur) {
+      $("#cp-erreur").textContent = r.erreur;
+      ($("#cp-nom").value.trim().length < 2 ? $("#cp-nom") : $("#cp-base")).focus();
+      return;
+    }
+    const f = suite;
+    suite = null;
+    dlg().close();
+    f?.(r.id);
+  });
+  $("#form-cat-perso").addEventListener("input", () => {
+    $("#cp-erreur").textContent = "";
+  });
+  dlg().addEventListener("click", (e) => {
+    if (e.target === dlg()) dlg().close();
+  });
+}
+
 // site/js/vues/categories.js
 var TYPES3 = { produit: "Recette", charge: "Dépense", fiscal: "Fiscal", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" };
+function miennes(d) {
+  const L = d.categoriesPerso || [], total3 = (id) => d.journal.filter((l) => l.perso === id && String(l.date).startsWith(String(d.annee))).reduce((s, l) => s + (Number(l.montant) || 0), 0);
+  return `<section class="carte"><div class="carte-tete"><h2>Vos catégories</h2><button type="button" class="bouton plein" data-action="catAjouter">+ Ajouter une catégorie</button></div>
+    ${L.length ? `<ul class="c-miennes">${L.map((p2) => `<li><span><strong>${esc(p2.nom)}</strong><small>compte comme : ${esc(CAT[p2.base].label)}</small></span><span class="c-total">${euros(total3(p2.id), 2)}</span><button type="button" class="bouton petit danger" data-action="catSupprimer" data-id="${esc(p2.id)}" aria-label="Supprimer la catégorie ${esc(p2.nom)}">Supprimer</button></li>`).join("")}</ul>` : '<p class="vide">Un nom à vous, par exemple « Ménage entre deux locataires ». Il sert à vous y retrouver : la liasse utilise la catégorie à laquelle vous le rattachez.</p>'}</section>`;
+}
 var ouiNon = (b) => b ? '<span class="c-oui">Oui</span>' : '<span class="c-non">Non</span>';
 var categories_default = {
   id: "categories",
@@ -5359,6 +5540,7 @@ var categories_default = {
     }).join("");
     return `<div class="m-categories">
     ${entete("Outils", "Catégories du journal", "Chaque catégorie est rattachée à une ligne du compte de résultat (2033-B). Vous choisissez la catégorie dans le journal : l’appli range le montant dans la bonne case de la liasse.")}
+    ${miennes(ctx2.dossier)}
     <section class="carte"><div class="carte-tete"><h2>Les ${CATEGORIES.length} catégories et leur total ${esc(an2)}</h2></div>
       <div class="defile"><table class="grille c-table">
         <caption class="sr-only">Catégories du journal : type, ligne de la 2033-B, plafond 39 C, réintégration, usage et total de l’exercice ${esc(an2)}</caption>
@@ -5368,6 +5550,18 @@ var categories_default = {
       <p class="c-note"><strong>Intérêts d’emprunt et assurance emprunteur :</strong> ils se saisissent à l’étape 4 « L’emprunt », pas dans le journal. <button type="button" class="bouton petit" data-etape="4">Aller à l’étape 4</button></p>
     </section>
     </div>`;
+  },
+  actions: {
+    catAjouter: (b, ctx2) => ouvrirAjoutCategorie({ apres: () => ctx2.changer() }),
+    catSupprimer: (b, ctx2) => {
+      const p2 = (ctx2.dossier.categoriesPerso || []).find((x) => x.id === b.dataset.id);
+      if (!p2) return;
+      const n = ctx2.dossier.journal.filter((l) => l.perso === p2.id).length;
+      if (!confirm(`Supprimer la catégorie « ${p2.nom} » ?${n ? ` ${n} ligne${n > 1 ? "s" : ""} du journal ${n > 1 ? "resteront" : "restera"}, dans « ${CAT[p2.base].label} ». La liasse ne change pas.` : ""}`)) return;
+      supprimerPerso(ctx2.dossier, p2.id);
+      ctx2.changer();
+      ctx2.toast("Catégorie supprimée.");
+    }
   },
   aside(ctx2) {
     const KB = regles(ctx2?.dossier?.annee).cases["2033-B"];
@@ -5610,12 +5804,12 @@ function valider2(d, saisie, { aujourdhui: aujourdhui5 = (/* @__PURE__ */ new Da
     const lignes3 = d.journal.filter((l) => l.categorie === categorie && dansLeMois(l));
     const existante = lignes3[0];
     if (existante) {
-      const total2 = arrondi2(lignes3.reduce((s, l) => s + (Number(l.montant) || 0), 0));
+      const total3 = arrondi2(lignes3.reduce((s, l) => s + (Number(l.montant) || 0), 0));
       q.lignes.push(...lignes3.map((l) => l.id));
       reprises.push(existante);
       if (apres) dejaDansLAnnee.push(existante);
       if (q.mois.endsWith("-01") && typeof existante.mois !== "string" && (Number(d.reprise?.bilan?.clients) || 0) > 0) peutEtreDecembre.push(existante);
-      if (total2 !== montant5) ecarts.push({ libelle: existante.libelle, journal: total2, quittance: montant5 });
+      if (total3 !== montant5) ecarts.push({ libelle: existante.libelle, journal: total3, quittance: montant5 });
     } else if (apres) {
       q.aRecevoir = arrondi2((q.aRecevoir || 0) + montant5);
     } else {
@@ -5640,8 +5834,8 @@ function destinataire(d, q) {
 var uneLigne = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 function phraseQuittance(d, q) {
   const B = d.bien || {}, qui = destinataire(d, q);
-  const total2 = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
-  return `Je soussigné(e) ${uneLigne(nomLoueur(B))}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total2)} au titre du loyer${Number(q.charges) > 0 ? " et des charges" : ""} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+  const total3 = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
+  return `Je soussigné(e) ${uneLigne(nomLoueur(B))}, bailleur du logement désigné ci-dessus, déclare avoir reçu de ${uneLigne(qui.nom)} la somme de ${euros2(total3)} au titre du loyer${Number(q.charges) > 0 ? " et des charges" : ""} de la période ${periode(q.mois)}, et lui en donne quittance, sous réserve de tous mes droits.`;
 }
 function alertesTexte(d) {
   const B = d.bien || {}, G = d.gestion || {};
@@ -5654,7 +5848,7 @@ function alertesTexte(d) {
 }
 function pdfQuittance(d, q) {
   const B = d.bien || {}, G = d.gestion || {}, qui = destinataire(d, q);
-  const total2 = arrondi2(q.loyer + q.charges);
+  const total3 = arrondi2(q.loyer + q.charges);
   const libCharges = G.chargesMode === "Forfait" ? "Charges (forfait)" : G.chargesMode === "Provision" ? "Provision pour charges" : "Charges";
   const E = [];
   const t = (x, y2, texte2, o = {}) => E.push({ t: "texte", x, y: y2, texte: texte2, ...o });
@@ -5689,7 +5883,7 @@ function pdfQuittance(d, q) {
   }
   trait(y - 8);
   t(60, y + 6, "Total reçu", { taille: 12, gras: true });
-  t(535, y + 6, euros2(total2), { taille: 12, gras: true, droite: true });
+  t(535, y + 6, euros2(total3), { taille: 12, gras: true, droite: true });
   y += 34;
   t(60, y, `Paiement reçu le ${dateFr3(q.paiement)}.`, { taille: 10.5 });
   y += 30;
@@ -5819,7 +6013,7 @@ async function ranger(d, q) {
   return { range: true, chemin };
 }
 function apercuHtml(d, s) {
-  const total2 = (Number(s.loyer) || 0) + (Number(s.charges) || 0);
+  const total3 = (Number(s.loyer) || 0) + (Number(s.charges) || 0);
   return `<div class="q-apercu" aria-label="Aperçu de la quittance">
     <p class="q-titre">Quittance de loyer</p>
     <p>Période ${esc(periode(s.mois))}</p>
@@ -5828,7 +6022,7 @@ function apercuHtml(d, s) {
     <table class="q-detail"><tbody>
       <tr><th scope="row">Loyer hors charges</th><td>${euros(s.loyer, 2)}</td></tr>
       ${Number(s.charges) > 0 ? `<tr><th scope="row">Charges</th><td>${euros(s.charges, 2)}</td></tr>` : ""}
-      <tr class="q-total"><th scope="row">Total reçu</th><td>${euros(total2, 2)}</td></tr>
+      <tr class="q-total"><th scope="row">Total reçu</th><td>${euros(total3, 2)}</td></tr>
     </tbody></table>
     <p>Paiement reçu le ${esc(dateFr(s.paiement))}.</p>
     <p class="q-phrase"><strong>Le texte que vous signez</strong><br>${esc(phraseQuittance(d, s))}</p>
@@ -5838,7 +6032,7 @@ function apercuHtml(d, s) {
 }
 var accessible = (ctx2) => !ctx2.acces || ctx2.acces.quittances === true;
 var reserver = (actions) => Object.fromEntries(Object.entries(actions).map(([nom, f]) => [nom, (b, ctx2, e) => accessible(ctx2) ? f(b, ctx2, e) : ctx2.rendre()]));
-var trouver = (b, ctx2) => (ctx2.dossier.quittances || []).find((x) => x.id === b.dataset.q);
+var trouver2 = (b, ctx2) => (ctx2.dossier.quittances || []).find((x) => x.id === b.dataset.q);
 function montrerEnvoi() {
   setTimeout(() => {
     const t = document.getElementById("t-envoi");
@@ -6028,11 +6222,11 @@ Annuler : non, c'était quelqu'un d'autre.`)) return ctx2.toast(PERDU, { duree: 
       ctx2.rendre();
     },
     "q-partager": (b, ctx2) => {
-      const q = trouver(b, ctx2);
+      const q = trouver2(b, ctx2);
       if (q) partager(ctx2.dossier, q, ctx2);
     },
     "q-message": (b, ctx2) => {
-      const q = trouver(b, ctx2);
+      const q = trouver2(b, ctx2);
       if (q) ouvrirMessage(ctx2.dossier, q, ctx2);
     },
     "q-plus-tard": (b, ctx2) => {
@@ -6040,7 +6234,7 @@ Annuler : non, c'était quelqu'un d'autre.`)) return ctx2.toast(PERDU, { duree: 
       ctx2.rendre();
     },
     "q-envoyee": (b, ctx2) => {
-      const q = trouver(b, ctx2);
+      const q = trouver2(b, ctx2);
       if (!q) return;
       q.envoyee = aujourdhui3();
       etat2.envoi = "";
@@ -6156,7 +6350,7 @@ function typographie() {
 }
 
 // site/js/loyers.js
-var MOIS2 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+var MOIS3 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var moisDuLoyer = (l, an2) => {
   if (l.categorie !== "loyers") return 0;
   const m = /^(\d{4})-(\d{2})$/.exec(l.mois || "") || /^(\d{4})-(\d{2})-\d{2}$/.exec(l.date || "");
@@ -6173,8 +6367,8 @@ function creerLoyersAnnee(d, { hc, ch = 0, jour = 5, debut = 1, uid: uid2, logem
   for (let m = m0; m <= 12; m++) {
     if (dejaFaits.has(m)) continue;
     const date2 = `${an2}-${String(m).padStart(2, "0")}-${String(j).padStart(2, "0")}`;
-    d.journal.push({ id: uid2(), date: date2, libelle: `Loyer — ${MOIS2[m - 1]} ${an2}`, categorie: "loyers", montant: hc, justificatif: "", remarque: "", logement });
-    if (charges) d.journal.push({ id: uid2(), date: date2, libelle: `Charges — ${MOIS2[m - 1]} ${an2}`, categorie: "charges_refact", montant: charges, justificatif: "", remarque: "", logement });
+    d.journal.push({ id: uid2(), date: date2, libelle: `Loyer — ${MOIS3[m - 1]} ${an2}`, categorie: "loyers", montant: hc, justificatif: "", remarque: "", logement });
+    if (charges) d.journal.push({ id: uid2(), date: date2, libelle: `Charges — ${MOIS3[m - 1]} ${an2}`, categorie: "charges_refact", montant: charges, justificatif: "", remarque: "", logement });
     n++;
   }
   return n;
@@ -6188,7 +6382,7 @@ function moisACreer(d, debut = 1, logement = "") {
 }
 
 // site/js/nouvelle-ligne.js
-var MOIS3 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+var MOIS4 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 var TUILES = {
   depense: [
     ["taxe_fonciere", "Taxe foncière", "L'avis de septembre, montant total"],
@@ -6228,10 +6422,10 @@ function logementChoisi(ctx2) {
   return L.some((l) => l.id === etat3.logement) ? etat3.logement : null;
 }
 function rendre(ctx2) {
-  const dlg3 = document.getElementById("dlg-ligne");
+  const dlg4 = document.getElementById("dlg-ligne");
   const sensLib = etat3.sens === "recette" ? "Recette" : "Dépense";
   if (etat3.pas === 1) {
-    dlg3.innerHTML = `<div class="nl">
+    dlg4.innerHTML = `<div class="nl">
       ${tete2(1, "Nouvelle ligne : recette ou dépense ?")}
       <div class="nl-choix-sens">
         <button type="button" class="nl-gros" data-nl-sens="recette"><strong>Recette</strong><span>De l'argent qui rentre : loyer, charges payées par le locataire…</span></button>
@@ -6242,10 +6436,13 @@ function rendre(ctx2) {
     return;
   }
   if (etat3.pas === 2) {
-    const tuiles = TUILES[etat3.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat3.categorie === id}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join("");
+    const tuiles = TUILES[etat3.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat3.categorie === id && !etat3.perso}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join("");
+    const miennes2 = (ctx2.dossier.categoriesPerso || []).filter((p2) => CAT[p2.base].type === "produit" === (etat3.sens === "recette")).map((p2) => `<button type="button" class="nl-tuile" data-nl-cat="${esc(valeurPerso(p2.id))}" aria-pressed="${etat3.perso === p2.id}"><strong>${esc(p2.nom)}</strong><span>${esc(CAT[p2.base].label)}</span></button>`).join("");
     const autres = CATEGORIES.filter((c) => (etat3.sens === "recette" ? c.type === "produit" || c.id === "depot_garantie" : c.type !== "produit") && !TUILES[etat3.sens].some(([id]) => id === c.id));
-    dlg3.innerHTML = `<div class="nl">
+    dlg4.innerHTML = `<div class="nl">
       ${tete2(2, `${sensLib} : c'est quoi ?`)}
+      <p class="nl-ajout"><button type="button" class="bouton" data-nl="categorie">+ Ajouter une catégorie</button></p>
+      ${miennes2 ? `<div class="nl-grille" role="group" aria-label="Vos catégories">${miennes2}</div>` : ""}
       <div class="nl-grille" role="group" aria-label="C'est quoi ?">${tuiles}</div>
       <label class="nl-autre">Autre catégorie
         <select id="nl-autre"><option value="">—</option>${autres.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join("")}</select></label>
@@ -6254,7 +6451,8 @@ function rendre(ctx2) {
     return;
   }
   const aide = etat3.categorie && CAT[etat3.categorie] ? CAT[etat3.categorie].aide : "";
-  const nomCat2 = TUILES[etat3.sens].find(([id]) => id === etat3.categorie)?.[1] || CAT[etat3.categorie]?.label || "";
+  const mienne = (ctx2.dossier.categoriesPerso || []).find((p2) => p2.id === etat3.perso);
+  const nomCat2 = mienne?.nom || TUILES[etat3.sens].find(([id]) => id === etat3.categorie)?.[1] || CAT[etat3.categorie]?.label || "";
   const loyer = etat3.categorie === "loyers";
   const recap2 = `<p class="nl-recap"><span>${esc(sensLib)}</span><span>${esc(nomCat2)}</span><button type="button" class="nl-lien" data-nl="retour">Changer</button></p>`;
   const periode2 = loyer ? `<fieldset class="nl-quand"><legend>Pour quelle période ?</legend>
@@ -6264,7 +6462,7 @@ function rendre(ctx2) {
   if (loyer && etat3.periode === "annee") {
     const debut = Number(etat3.debut) || 1;
     const lg = logementChoisi(ctx2), n = lg === null ? 13 - debut : moisACreer(ctx2.dossier, debut, (ctx2.dossier.logements || []).length > 1 ? lg : "");
-    dlg3.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
+    dlg4.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
     ${tete2(3, "Les informations")}
     ${recap2}
     ${periode2}
@@ -6275,7 +6473,7 @@ function rendre(ctx2) {
     </div>
     <div class="nl-deux">
       <div class="champ"><label for="nl-jour">Jour du paiement</label><input id="nl-jour" type="number" min="1" max="28" value="${esc(etat3.jour)}"></div>
-      <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS3.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+      <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS4.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></div>
     </div>
     <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">remplissez le bail</button>.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat3.erreur || "")}</p>
@@ -6283,7 +6481,7 @@ function rendre(ctx2) {
   </form>`;
     return;
   }
-  dlg3.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
+  dlg4.innerHTML = `<form method="dialog" class="nl" id="form-nl" novalidate>
     ${tete2(3, "Les informations")}
     ${recap2}
     ${periode2}
@@ -6301,16 +6499,18 @@ function rendre(ctx2) {
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
   </form>`;
 }
-function choisirCategorie(id) {
+function choisirCategorie(id, dossier) {
   lireFormulaire();
-  const avant = TUILES[etat3.sens]?.find(([x]) => x === etat3.categorie)?.[1] || CAT[etat3.categorie]?.label;
+  const P = dossier?.categoriesPerso || [], mienne = P.find((p2) => valeurPerso(p2.id) === id), avant = P.find((p2) => p2.id === etat3.perso)?.nom || TUILES[etat3.sens]?.find(([x]) => x === etat3.categorie)?.[1] || CAT[etat3.categorie]?.label;
+  etat3.perso = mienne?.id || "";
+  if (mienne) id = mienne.base;
   etat3.categorie = id;
-  if (!etat3.libelle || etat3.libelle === avant) etat3.libelle = TUILES[etat3.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
+  if (!etat3.libelle || etat3.libelle === avant) etat3.libelle = mienne?.nom || TUILES[etat3.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
   etat3.erreur = "";
   etat3.pas = 3;
 }
-function focusPas(dlg3) {
-  const cible = etat3.pas === 1 ? dlg3.querySelector(".nl-gros") : etat3.pas === 2 ? dlg3.querySelector('.nl-tuile[aria-pressed="true"]') || dlg3.querySelector(".nl-tuile") : dlg3.querySelector("#nl-hc") || dlg3.querySelector("#nl-montant");
+function focusPas(dlg4) {
+  const cible = etat3.pas === 1 ? dlg4.querySelector(".nl-gros") : etat3.pas === 2 ? dlg4.querySelector('.nl-tuile[aria-pressed="true"]') || dlg4.querySelector(".nl-tuile") : dlg4.querySelector("#nl-hc") || dlg4.querySelector("#nl-montant");
   cible?.focus();
 }
 var MOIS_NOMS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -6341,69 +6541,75 @@ function lireFormulaire() {
   if (f) etat3.justif = f.name;
 }
 function ouvrirNouvelleLigne(ctx2) {
-  let dlg3 = document.getElementById("dlg-ligne");
-  if (!dlg3) {
-    dlg3 = document.createElement("dialog");
-    dlg3.id = "dlg-ligne";
-    dlg3.className = "dlg";
-    dlg3.setAttribute("aria-labelledby", "nl-titre");
-    document.body.append(dlg3);
-    dlg3.addEventListener("click", (e) => {
+  let dlg4 = document.getElementById("dlg-ligne");
+  if (!dlg4) {
+    dlg4 = document.createElement("dialog");
+    dlg4.id = "dlg-ligne";
+    dlg4.className = "dlg";
+    dlg4.setAttribute("aria-labelledby", "nl-titre");
+    document.body.append(dlg4);
+    dlg4.addEventListener("click", (e) => {
       const t = e.target.closest("button");
-      if (e.target === dlg3) return dlg3.close();
+      if (e.target === dlg4) return dlg4.close();
       if (!t) return;
-      if (t.dataset.nl === "fermer") return dlg3.close();
+      if (t.dataset.nl === "fermer") return dlg4.close();
       if (t.dataset.nl === "retour") {
         lireFormulaire();
         etat3.erreur = "";
         etat3.pas = Math.max(1, etat3.pas - 1);
         rendre(ctx2);
-        return focusPas(dlg3);
+        return focusPas(dlg4);
       }
       if (t.dataset.nlSens) {
-        if (t.dataset.nlSens !== etat3.sens) etat3.categorie = "";
+        if (t.dataset.nlSens !== etat3.sens) etat3.categorie = etat3.perso = "";
         etat3.sens = t.dataset.nlSens;
         etat3.erreur = "";
         etat3.pas = 2;
         rendre(ctx2);
-        return focusPas(dlg3);
+        return focusPas(dlg4);
       }
       if (t.dataset.nlCat) {
-        choisirCategorie(t.dataset.nlCat);
+        choisirCategorie(t.dataset.nlCat, ctx2.dossier);
         rendre(ctx2);
-        return focusPas(dlg3);
+        return focusPas(dlg4);
       }
+      if (t.dataset.nl === "categorie") return ouvrirAjoutCategorie({ sens: etat3.sens, apres: (id) => {
+        ctx2.changer();
+        choisirCategorie(valeurPerso(id), ctx2.dossier);
+        rendre(ctx2);
+        focusPas(dlg4);
+      } });
       if (t.dataset.nl === "bail") {
-        dlg3.close();
+        dlg4.close();
         return ctx2.aller("reglages");
       }
     });
-    dlg3.addEventListener("change", (e) => {
+    dlg4.addEventListener("change", (e) => {
       if (e.target.id === "nl-autre" && CAT[e.target.value]) {
         choisirCategorie(e.target.value);
         rendre(ctx2);
-        focusPas(dlg3);
+        focusPas(dlg4);
       }
       if (e.target.name === "nl-periode") {
         lireFormulaire();
         etat3.periode = e.target.value === "annee" ? "annee" : "mois";
         etat3.erreur = "";
         rendre(ctx2);
-        dlg3.querySelector('input[name="nl-periode"]:checked')?.focus();
+        dlg4.querySelector('input[name="nl-periode"]:checked')?.focus();
       }
       if (e.target.id === "nl-debut" || e.target.id === "nl-logement" && etat3.periode === "annee") {
         const id = e.target.id;
         lireFormulaire();
         rendre(ctx2);
-        dlg3.querySelector("#" + id)?.focus();
+        dlg4.querySelector("#" + id)?.focus();
       }
       if (e.target.id === "nl-mois") etat3.moisChoisi = true;
       if (e.target.id === "nl-date" && !etat3.moisChoisi) {
-        const sel = dlg3.querySelector("#nl-mois"), m = String(e.target.value || "").slice(0, 7);
+        const sel = dlg4.querySelector("#nl-mois"), m = String(e.target.value || "").slice(0, 7);
         if (sel && [...sel.options].some((o) => o.value === m)) sel.value = m;
       }
     });
-    dlg3.addEventListener("submit", (e) => {
+    dlg4.addEventListener("submit", (e) => {
       e.preventDefault();
       lireFormulaire();
       if (etat3.categorie === "loyers" && etat3.periode === "annee") {
@@ -6425,7 +6631,7 @@ function ouvrirNouvelleLigne(ctx2) {
           return;
         }
         const n = creerLoyersAnnee(ctx2.dossier, { hc, ch: typeof ch === "number" ? ch : 0, jour: etat3.jour, debut: etat3.debut, uid: ctx2.uid, logement: lg });
-        dlg3.close();
+        dlg4.close();
         ctx2.toast(n ? `${n} mois ajoutés au journal.` : "Tous les mois sont déjà saisis.");
         ctx2.changer();
         return;
@@ -6452,10 +6658,11 @@ function ouvrirNouvelleLigne(ctx2) {
         justificatif: etat3.justif || "",
         remarque: "",
         logement: logementChoisi(ctx2),
+        ...etat3.perso ? { perso: etat3.perso } : {},
         // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...["loyers", "charges_refact"].includes(etat3.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat3.mois || "") && etat3.mois !== String(etat3.date).slice(0, 7) ? { mois: etat3.mois } : {}
       });
-      dlg3.close();
+      dlg4.close();
       ctx2.changer();
       const aVoir = etat3.categorie === "achat_amortissable" && ctx2.resultat.controles.some((c) => c.titre === "Achats amortissables reportés" && c.niveau === "alerte" && c.etape === 3);
       if (aVoir) ctx2.toast(ctx2.resultat.valeurs.acq > 0 ? "Ligne ajoutée. Vérifiez vos biens à l'étape 3 : le total des achats de l'année n'est pas le même." : "Ligne ajoutée. Il reste à ajouter le bien à l'étape 3.", { action: { libelle: "Ouvrir l'étape 3", fn: () => ctx2.aller(3) } });
@@ -6464,10 +6671,10 @@ function ouvrirNouvelleLigne(ctx2) {
   }
   const Ls = ctx2.dossier.logements || [];
   const periode2 = (Ls.length > 1 ? Ls.some((l) => moisACreer(ctx2.dossier, 1, l.id) === 12) : moisACreer(ctx2.dossier, 1) === 12) ? "annee" : "mois";
-  etat3 = { mois: "", moisChoisi: false, logement: "", pas: 1, sens: "", categorie: "", date: aujourdhui4(ctx2.dossier.annee), montant: "", libelle: "", justif: "", erreur: "", periode: periode2, hc: "", ch: "0", jour: "5", debut: "1" };
+  etat3 = { perso: "", mois: "", moisChoisi: false, logement: "", pas: 1, sens: "", categorie: "", date: aujourdhui4(ctx2.dossier.annee), montant: "", libelle: "", justif: "", erreur: "", periode: periode2, hc: "", ch: "0", jour: "5", debut: "1" };
   rendre(ctx2);
-  dlg3.showModal();
-  focusPas(dlg3);
+  dlg4.showModal();
+  focusPas(dlg4);
 }
 
 // site/js/emprunt-collage.js
@@ -7318,7 +7525,7 @@ var c22 = (x) => Math.round(x * 100) / 100;
 var cts3 = (x) => Math.round(x * 100);
 var eurosTxt2 = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " €";
 var ESPACES2 = /[\u00a0\u202f\u2007\u2009]/g;
-var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var norm3 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var iso = (d) => `${d.a}-${String(d.m).padStart(2, "0")}-${String(d.j).padStart(2, "0")}`;
 var NUM_JOUR = /* @__PURE__ */ new Map();
 var numJour = (a) => {
@@ -7401,7 +7608,7 @@ var ROLES_TITRES = [
   ["libelle", /libell|description|op[ée]ration|d[ée]tail|intitul|nature|label|motif|r[ée]f[ée]rence|tiers|b[ée]n[ée]ficiaire/]
 ];
 var roleTitre = (t) => {
-  const x = norm2(t).toLowerCase().trim();
+  const x = norm3(t).toLowerCase().trim();
   for (const [r, re] of ROLES_TITRES) if (re.test(x)) return r;
   return null;
 };
@@ -7413,10 +7620,10 @@ var estDate = (s) => {
   return d && !/[\p{L}\d]/u.test(d.reste) && d.date.m <= 12 && d.date.j && d.date.j <= finDeMois(d.date.a, d.date.m) ? d.date : null;
 };
 var SENS = (s) => {
-  const x = norm2(s).trim().replace(/\.$/, "");
+  const x = norm3(s).trim().replace(/\.$/, "");
   return /^(D|DB|DEBIT|-)$/.test(x) ? -1 : /^(C|CR|CREDIT|\+)$/.test(x) ? 1 : 0;
 };
-var SENS_LETTRE = (s) => /[A-Z]/.test(norm2(s)) ? SENS(s) : 0;
+var SENS_LETTRE = (s) => /[A-Z]/.test(norm3(s)) ? SENS(s) : 0;
 var RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
 var estNombre = (s) => {
   const t = String(s || "").replace(/€|eur\b/gi, "").trim();
@@ -7459,7 +7666,7 @@ function lireReleve(texte2, { roles = null } = {}) {
     r = r.map((x, k3) => ["debit", "credit", "montant"].includes(x) && type[k3] === "texte" ? null : x);
     const mt = r.map((x, k3) => x === "montant" ? k3 : -1).filter((k3) => k3 >= 0);
     if (mt.length > 1) {
-      const t2 = (k3) => norm2(titres.c[k3] || "");
+      const t2 = (k3) => norm3(titres.c[k3] || "");
       const garde = mt.find((k3) => /\bEUR|€/.test(t2(k3))) ?? mt.find((k3) => !/DEVISE|ORIGINE/.test(t2(k3))) ?? mt[0];
       r = r.map((x, k3) => x === "montant" && k3 !== garde ? null : x);
     }
@@ -7527,7 +7734,7 @@ function lireReleve(texte2, { roles = null } = {}) {
     if (!d && montant5 === null && !l.c.some(estDate)) {
       const pleines = l.c.map((x, i) => x ? i : -1).filter((i) => i >= 0);
       const prec = ops.at(-1);
-      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm2(l.c[pleines[0]]))) {
+      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm3(l.c[pleines[0]]))) {
         prec.base ??= prec.libelle;
         prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200);
       }
@@ -7535,7 +7742,7 @@ function lireReleve(texte2, { roles = null } = {}) {
       continue;
     }
     const libelle = String(lib2 || "").slice(0, 200);
-    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant5 === null ? null : c22(montant5), brut: l.brut.slice(0, 300), ...RE_RESUME.test(norm2(libelle)) ? { resume: true } : {} });
+    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant5 === null ? null : c22(montant5), brut: l.brut.slice(0, 300), ...RE_RESUME.test(norm3(libelle)) ? { resume: true } : {} });
   }
   ops.slice(0, -1).forEach((o) => {
     delete o.base;
@@ -7557,7 +7764,7 @@ function lireEspaces(lignes3) {
     const m = montants[0];
     const n = lireNombre(m[0].replace("−", "-").replace(/\s/g, "").replace(/^\+/, ""));
     const libelle = (reste.slice(0, m.index) + " " + reste.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim().slice(0, 200);
-    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm2(libelle)) ? { resume: true } : {} });
+    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm3(libelle)) ? { resume: true } : {} });
   }
   if (!ops.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque.", ops: [] };
   return { format: "texte", ops, colonnes: null };
@@ -7597,7 +7804,7 @@ function analyserReleve(lecture, dossier) {
   const vus = /* @__PURE__ */ new Map();
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === "string" && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === "" || l.montant === void 0));
   const proposition2 = (o) => {
-    const L = norm2(o.base ?? o.libelle);
+    const L = norm3(o.base ?? o.libelle);
     const dg = REGLES.find((x) => x.cat === "depot_garantie" && (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (dg) return { categorie: dg.cat, note: "" };
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
@@ -7624,7 +7831,7 @@ function analyserReleve(lecture, dossier) {
       o.note = "Montant nul.";
       continue;
     }
-    const cle3 = `${o.date}|${norm2(o.libelle)}|${o.montant}|${o.rang || 0}`;
+    const cle3 = `${o.date}|${norm3(o.libelle)}|${o.montant}|${o.rang || 0}`;
     if (vus.has(cle3)) {
       o.statut = "doublon";
       o.note = `Identique à la ligne ${vus.get(cle3)} du relevé.`;
@@ -7650,7 +7857,7 @@ function analyserReleve(lecture, dossier) {
   const paires = [];
   for (const o of aRapprocher) for (const l of parMontant.get(cts3(o.montant)) || []) {
     const dj = Math.abs(jours(l.date, o.date));
-    if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: o.prop?.categorie === l.categorie || o.prop?.categorie === "loyers+charges" && l.categorie === "loyers" ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
+    if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: baseDe(dossier, o.prop?.categorie) === l.categorie || o.prop?.categorie === "loyers+charges" && l.categorie === "loyers" ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
   }
   paires.sort((a, b) => a.dj - b.dj || a.memeCat - b.memeCat || a.sensNormal - b.sensNormal || a.o.n - b.o.n);
   for (const { o, l } of paires) {
@@ -7659,14 +7866,14 @@ function analyserReleve(lecture, dossier) {
     o.rapprochee = [l.id];
     prises.add(l.id);
     o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split("-").reverse().join("/")}.`;
-    if (o.prop?.categorie && o.prop.categorie !== "ignorer" && o.prop.categorie !== l.categorie && !(o.prop.categorie === "loyers+charges" && l.categorie === "loyers")) {
-      o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${CAT[o.prop.categorie]?.label || "loyer + charges"} ». Vérifiez que c'est la même opération.`;
+    if (o.prop?.categorie && o.prop.categorie !== "ignorer" && baseDe(dossier, o.prop.categorie) !== l.categorie && !(o.prop.categorie === "loyers+charges" && l.categorie === "loyers")) {
+      o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${nomChoix(dossier, o.prop.categorie) || "loyer + charges"} ». Vérifiez que c'est la même opération.`;
       o.douteux = true;
     }
   }
   for (const o of lignes3) {
     if (o.statut !== "doublon" && o.statut !== "resume") continue;
-    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts3(x.montant) * signe(x) === cts3(o.montant) && norm2(libelleBanque(x) || x.libelle) === norm2(o.libelle));
+    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts3(x.montant) * signe(x) === cts3(o.montant) && norm3(libelleBanque(x) || x.libelle) === norm3(o.libelle));
     if (l) {
       prises.add(l.id);
       o.statut = "deja";
@@ -7693,9 +7900,9 @@ function analyserReleve(lecture, dossier) {
       }
     }
     const mo = Number(o.date.slice(5, 7)) - 1;
-    const autreChose = o.prop?.categorie && o.prop.categorie !== "ignorer" && !RE_EMPRUNT.test(norm2(o.libelle));
+    const autreChose = o.prop?.categorie && o.prop.categorie !== "ignorer" && !RE_EMPRUNT.test(norm3(o.libelle));
     const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
-    const L = norm2(o.libelle);
+    const L = norm3(o.libelle);
     if (ech || o.montant < 0 && RE_EMPRUNT.test(L)) {
       if (ech) echPrises.add(ech.i);
       o.statut = "emprunt";
@@ -7712,7 +7919,7 @@ function analyserReleve(lecture, dossier) {
       if (o.prop.habitude) o.habitude = true;
       o.note = [o.note, o.prop.note].filter(Boolean).join(" ");
     } else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? "Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l'étape 3)." : "Achat : petit équipement ou entretien ?";
-    const vide7 = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || o.categorie === "loyers+charges" && l.categorie === "loyers"));
+    const vide7 = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === baseDe(dossier, o.categorie) || o.categorie === "loyers+charges" && l.categorie === "loyers"));
     if (vide7) {
       o.note = `${o.note ? o.note + " " : ""}Le journal a une ligne sans montant proche (« ${vide7.libelle} » du ${vide7.date.split("-").reverse().join("/")}) : complétez-la plutôt que d'importer, ou supprimez-la après.`;
       o.ligneVide = true;
@@ -7756,13 +7963,13 @@ function lignesAEcrire(analyse, choix2, dossier, logement) {
   const lg = logements.includes(logement) ? logement : logements[0] || "";
   for (const o of analyse.lignes) {
     if (o.statut !== "nouvelle" && !((o.douteux || ["doublon", "resume", "emprunt"].includes(o.statut)) && choix2[o.n] && choix2[o.n] !== "ignorer")) continue;
-    const c = choix2[o.n] ?? o.categorie;
+    const brut = choix2[o.n] ?? o.categorie, c = baseDe(dossier, brut), { perso } = lireChoix(dossier, brut);
     if (!c) {
       erreurs.push(`Opération du ${o.date.split("-").reverse().join("/")} (${o.libelle || "sans libellé"}, ${eurosTxt2(o.montant)}) : choisissez une catégorie, ou « Ne pas importer ».`);
       continue;
     }
     if (c === "ignorer") continue;
-    const base2 = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg };
+    const base2 = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg, ...perso ? { perso } : {} };
     if (c === "loyers+charges") {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
       if (cts3(hc + chg) !== cts3(o.montant)) {
@@ -7858,8 +8065,8 @@ function parColonnes(pages) {
   const out = [];
   let conflit = false, entete3 = false;
   for (const R of pages) R.forEach((r, i) => {
-    const utiles = r.cellules.filter((c) => c.date || c.nombre || TIRET.test(c.s)), total2 = TOTAL.test(r.cellules.map((c) => c.s).join(" "));
-    const garde = reference2.includes(r) || total2 && nb2(r) >= 1 || r.cellules.some((c) => c.date) && r.cellules.every((c) => c.date || c.nombre);
+    const utiles = r.cellules.filter((c) => c.date || c.nombre || TIRET.test(c.s)), total3 = TOTAL.test(r.cellules.map((c) => c.s).join(" "));
+    const garde = reference2.includes(r) || total3 && nb2(r) >= 1 || r.cellules.some((c) => c.date) && r.cellules.every((c) => c.date || c.nombre);
     if (!garde) return;
     if (!entete3) {
       entete3 = true;
@@ -7878,7 +8085,7 @@ function parColonnes(pages) {
       if (cases2[k2]) conflit = true;
       cases2[k2] = c.s;
     }
-    if (total2) {
+    if (total3) {
       const k2 = cases2.findIndex((x) => !x);
       const mot2 = propre(r.cellules.filter((c) => !c.nombre && !c.date).map((c) => c.s).join(" "));
       if (k2 >= 0) cases2[k2] = mot2;
@@ -7967,8 +8174,8 @@ async function ouvrirFichierBanque(f) {
 
 // site/js/emprunt-fenetre.js
 var etat4 = { roles: null, debut: null, analyse: null, texteLu: "" };
-var dlg = () => $("#dlg-emprunt");
-var mode = () => (dlg().querySelector('input[name="emp-mode"]:checked') || {}).value || "remplacer";
+var dlg2 = () => $("#dlg-emprunt");
+var mode = () => (dlg2().querySelector('input[name="emp-mode"]:checked') || {}).value || "remplacer";
 var crdAttendu = () => {
   const d = store.dossier;
   return (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
@@ -7982,10 +8189,10 @@ function ouvrirCollageEmprunt() {
     $("#emp-contenu").replaceChildren();
   }
   const d = store.dossier;
-  dlg().querySelectorAll("[data-emp-annee]").forEach((x) => {
+  dlg2().querySelectorAll("[data-emp-annee]").forEach((x) => {
     x.textContent = String(d.annee);
   });
-  dlg().querySelectorAll("[data-emp-annee-suivante]").forEach((x) => {
+  dlg2().querySelectorAll("[data-emp-annee-suivante]").forEach((x) => {
     x.textContent = String(d.annee + 1);
   });
   $("#emp-mode").hidden = !dejaSaisi(d);
@@ -7993,7 +8200,7 @@ function ouvrirCollageEmprunt() {
   $("#emp-fichier").value = "";
   attente("");
   montrer("collage");
-  dlg().showModal();
+  dlg2().showModal();
   $("#emp-fichier").focus();
 }
 function montrer(vue2) {
@@ -8012,7 +8219,7 @@ async function lireFichier(f) {
   try {
     const { octets: octets2, pdf } = await ouvrirFichierBanque(f);
     const lectures = pdf ? await lirePdf(octets2) : [decoderFichier(octets2)];
-    if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
+    if (moi !== lectureEnCours || !dlg2().open || store.dossier !== dossier) return;
     const notes = lectures.map((t) => {
       const a = analyser(t, null, null), nb2 = (n) => a.constats.filter((c) => c.niveau === n).length;
       return (a.ok && a.mois ? 0 : 1e3) + (a.colonnes.length ? 0 : 1e3) + nb2("erreur") * 20 + nb2("avertissement");
@@ -8113,7 +8320,7 @@ function valider3() {
   const m = mode();
   const props = propositions(a, store.dossier, m);
   if (!props.length) {
-    dlg().close();
+    dlg2().close();
     toast("L'étape 4 contenait déjà ces montants : rien n'a changé.");
     return;
   }
@@ -8125,7 +8332,7 @@ function valider3() {
     $("#emp-contenu").append(p2);
     return;
   }
-  dlg().close();
+  dlg2().close();
   $("#emp-texte").value = "";
   etat4.texteLu = "";
   const dossier = store.dossier;
@@ -8139,7 +8346,7 @@ function valider3() {
     } }
   });
 }
-dlg().addEventListener("click", (e) => {
+dlg2().addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.id === "emp-lire") lire4();
@@ -8150,7 +8357,7 @@ dlg().addEventListener("click", (e) => {
   }
   if (b.id === "emp-valider") valider3();
 });
-dlg().addEventListener("change", (e) => {
+dlg2().addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "emp-fichier") {
     if (t.files[0]) lireFichier(t.files[0]);
@@ -8162,7 +8369,7 @@ dlg().addEventListener("change", (e) => {
     return;
   }
   if (t.dataset.empRole !== void 0) {
-    etat4.roles = [...dlg().querySelectorAll("[data-emp-role]")].map((s) => s.value === "ignorer" ? null : s.value);
+    etat4.roles = [...dlg2().querySelectorAll("[data-emp-role]")].map((s) => s.value === "ignorer" ? null : s.value);
     return lire4();
   }
   if (t.id === "emp-debut-m" || t.id === "emp-debut-a") {
@@ -8172,13 +8379,13 @@ dlg().addEventListener("change", (e) => {
   }
 });
 $("#emp-texte").addEventListener("paste", () => setTimeout(lire4, 0));
-for (const ev of ["dragenter", "dragover", "dragleave", "drop"]) dlg().addEventListener(ev, (e) => {
+for (const ev of ["dragenter", "dragover", "dragleave", "drop"]) dlg2().addEventListener(ev, (e) => {
   if (![...e.dataTransfer?.types || []].includes("Files")) return;
   e.preventDefault();
   $("#emp-depot").classList.toggle("survol", ev === "dragenter" || ev === "dragover");
   if (ev === "drop" && e.dataTransfer.files[0] && !$("#emp-collage").hidden) lireFichier(e.dataTransfer.files[0]);
 });
-dlg().addEventListener("close", () => {
+dlg2().addEventListener("close", () => {
   lectureEnCours++;
   attente("");
 });
@@ -8256,7 +8463,7 @@ var COMPTE_CATEGORIE = {
   depot_garantie: null,
   alur_utilise: null
 };
-var MOIS4 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+var MOIS5 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
 var cts4 = (x) => Math.round((Number(x) || 0) * 100);
 var deux = (n) => String(n).padStart(2, "0");
 var dateFEC = (a, m, j) => `${a}${deux(m)}${deux(j)}`;
@@ -8363,7 +8570,7 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
       "BQ",
       dateFEC(annee, i + 1, finDeMois2(annee, i + 1)),
       `EMP${deux(i + 1)}`,
-      `Echeance d'emprunt ${MOIS4[i]} ${annee}`,
+      `Echeance d'emprunt ${MOIS5[i]} ${annee}`,
       [D(COMPTES.emprunt, cap), D(COMPTES.interets, int), D(COMPTES.assuranceEmprunt, ass), C(COMPTES.dispo, cap + int + ass)]
     );
   });
@@ -8588,10 +8795,10 @@ var CONSEILS2 = {
   scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en CSV ou OFX.",
   autrement: "exportez plutôt les opérations en CSV ou OFX depuis le site de votre banque"
 };
-var norm3 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var norm4 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var euros3 = (c) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100)} €`;
 var dateFr4 = (d) => d.split("-").reverse().join("/");
-var MOIS5 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+var MOIS6 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
 var RE_DATE = /^(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)(?:[ ./-](\d{4}|\d{2}))?$/;
 var RE_DATE_TEXTE = /\b(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)[ ./-](\d{4}|\d{2})\b/g;
 var iso2 = (a, m, j) => {
@@ -8600,13 +8807,13 @@ var iso2 = (a, m, j) => {
 };
 var decaler = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 function lireDate2(s) {
-  const x = RE_DATE.exec(norm3(s).trim());
+  const x = RE_DATE.exec(norm4(s).trim());
   if (!x) return null;
-  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS5.findIndex((k2) => x[2].startsWith(k2)) + 1;
+  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS6.findIndex((k2) => x[2].startsWith(k2)) + 1;
   const a = x[3] ? Number(x[3]) + (x[3].length === 2 ? 2e3 : 0) : null, j = Number(x[1]);
   return m >= 1 && m <= 12 && (a === null || a >= 1990 && a <= 2100) && iso2(a ?? 2024, m, j) ? { j, m, a } : null;
 }
-var datesDu = (texte2) => [...norm3(texte2).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
+var datesDu = (texte2) => [...norm4(texte2).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
 var RE_MONTANT = /^([+\-–−(]?)\s?(\d{1,3}(?:[ .]\d{3})+|\d+)[,.](\d{2})\s?([-−)]?)\s?(?:€|EUR)?\s?\*?$/i;
 function lireMontant(s) {
   const x = RE_MONTANT.exec(String(s).replace(/[\u00a0\u202f]/g, " ").trim());
@@ -8625,7 +8832,7 @@ function colonnesDe(r) {
   if (r.cellules.some((c) => lireMontant(c.s) !== null)) return null;
   const cols = {};
   const poser = (s, x, f) => {
-    const t = norm3(s).replace(/^[^A-Z]+/, "");
+    const t = norm4(s).replace(/^[^A-Z]+/, "");
     if (t.length > 30) return;
     const k2 = TITRES.find(([, re]) => re.test(t));
     if (k2 && !cols[k2[0]]) cols[k2[0]] = { x, f };
@@ -8636,7 +8843,7 @@ function colonnesDe(r) {
     delete cols.montant;
     return cols;
   }
-  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm3(c.s))) ? cols : null;
+  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm4(c.s))) ? cols : null;
 }
 var RE_SOLDE = /^(VOTRE |LE )?((ANCIEN|NOUVEAU|PRECEDENT|DERNIER) )?SOLDE\b(?=$| *:| (CREDITEUR|DEBITEUR|PRECEDENT|INITIAL|FINAL|ANTERIEUR|ACTUEL|INTERMEDIAIRE|EN|AU|DU|DE|A|D)\b| ?\d)/;
 var RE_OUVRE = /\b(ANCIEN|PRECEDENT|INITIAL|ANTERIEUR|DEBUT|OUVERTURE)\b/;
@@ -8694,7 +8901,7 @@ function lireRelevePages(pages) {
       const V = cols.valeur;
       if (date2) mots = mots.filter((m, i) => !(lireDate2(m.s) && (i === 0 || V && m.f > V.x - h && m.x < V.f + h)));
       const libelle = mots.map((m, i) => (i && m.x - mots[i - 1].f > m.h * 0.08 ? " " : "") + m.s).join("").trim();
-      const T = norm3(libelle).replace(/^[^A-Z\d]+/, "");
+      const T = norm4(libelle).replace(/^[^A-Z\d]+/, "");
       if (RE_SOLDE.test(T)) {
         courant = null;
         const m = utiles.at(-1) || montants.at(-1);
@@ -8739,8 +8946,8 @@ function lireRelevePages(pages) {
         if (utiles.length && marge === null) marge = r.mots[0].x;
         continue;
       }
-      const suite = courant && r.y - courant.y < Math.max(h, courant.h) * 1.9;
-      if (suite && utiles.length && courant.montant === null && reels.length === 1) {
+      const suite2 = courant && r.y - courant.y < Math.max(h, courant.h) * 1.9;
+      if (suite2 && utiles.length && courant.montant === null && reels.length === 1) {
         courant.montant = montant5;
         courant.libelle = `${courant.libelle} ${libelle}`.trim();
         courant.y = r.y;
@@ -8751,7 +8958,7 @@ function lireRelevePages(pages) {
         courant = null;
         continue;
       }
-      if (suite && mots.length && mots[0].x > courant.x - h) {
+      if (suite2 && mots.length && mots[0].x > courant.x - h) {
         courant.libelle = `${courant.libelle} ${libelle}`.trim().slice(0, 600);
         courant.y = r.y;
       } else courant = null;
@@ -8762,11 +8969,11 @@ function lireRelevePages(pages) {
   if (!avec.length) return { erreur: "aucune opération datée n'a été trouvée" };
   const texte2 = P.map((R) => R.map(texteDe).join("\n")).join("\n");
   const jour = "(\\d{1,2}(?:ER)?[ ./-](?:\\d{1,2}|[A-Z]{3,9}\\.?)[ ./-](?:\\d{4}|\\d{2}))";
-  const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm3(texte2));
+  const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm4(texte2));
   const entieres = avec.flatMap((c) => c.ops).filter((o) => o.d.a).map((o) => iso2(o.d.a, o.d.m, o.d.j)).sort();
   let bornes = x ? [datesDu(x[1])[0], datesDu(x[2])[0]] : [];
   if (!bornes[0] || !bornes[1] || bornes[0] > bornes[1]) bornes = datesSolde.length ? datesSolde.slice().sort() : entieres;
-  if (!bornes.length) bornes = [...norm3(texte2).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
+  if (!bornes.length) bornes = [...norm4(texte2).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
   if (!bornes.length) return { erreur: "l'année des opérations n'est pas écrite" };
   const fin = bornes.at(-1), debut = bornes.length > 1 && bornes[0] < fin ? bornes[0] : null;
   const dater = (d) => {
@@ -8835,7 +9042,7 @@ async function lireRelevePdf(octets2, nom) {
 
 // site/js/releve-fenetre.js
 var etat5 = { texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {}, onglet: "aclasser", page: 1, lu: false, avant: null, enCours: 0 };
-var dlg2 = () => $("#dlg-releve");
+var dlg3 = () => $("#dlg-releve");
 function ouvrirReleve() {
   if (etat5.generation !== store.generation) {
     Object.assign(etat5, { generation: store.generation, texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {}, logement: "" });
@@ -8846,7 +9053,7 @@ function ouvrirReleve() {
   $("#rel-fichier").value = "";
   attente2("");
   montrer2("saisie");
-  dlg2().showModal();
+  dlg3().showModal();
   $("#rel-fichier").focus();
 }
 function montrer2(vue2) {
@@ -8883,7 +9090,7 @@ var dateFr5 = (d) => d ? d.split("-").reverse().join("/") : "—";
 var LIBELLE_STATUT = { deja: "Déjà dans le journal", emprunt: "Échéance d'emprunt (étape 4)", illisible: "Illisible", doublon: "Doublon probable", resume: "Solde ou total ?" };
 var AU_CHOIX = ["doublon", "resume", "emprunt"];
 var auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
-var nomCategorie = (c) => c === "loyers+charges" ? "Loyer + charges" : CAT[c]?.label || "";
+var nomCategorie = (c) => nomChoix(store.dossier, c);
 var PAR_PAGE = 100;
 var ONGLETS = [["aclasser", "À classer"], ["ajouter", "À ajouter"], ["ecartees", "Écartées"], ["apart", "À part"]];
 function ouVa(o) {
@@ -8956,7 +9163,7 @@ function classer(o, categorie) {
   const avant = { ...etat5.choix }, onglet = etat5.onglet, rang = dans(onglet).indexOf(o);
   etat5.choix[o.n] = categorie;
   let autres = 0;
-  for (const x of dans("aclasser")) if (x !== o && memeOperation(o, x, categorie)) {
+  for (const x of dans("aclasser")) if (x !== o && memeOperation(o, x, categorie, store.dossier)) {
     etat5.choix[x.n] = categorie;
     autres++;
   }
@@ -8980,10 +9187,12 @@ function ouvrirCategories(o) {
   const grille = (ids) => `<div class="nl-grille rel-tuiles">${ids.map((id) => tuile(id)).join("")}</div>`;
   const C = COURANTES[recette ? "recette" : "depense"];
   const types = recette ? [["charge", "immobilisation"], "Remboursement d'une dépense"] : [["produit"], "Remboursement d'une recette"];
-  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id);
+  const persos = (t) => (store.dossier.categoriesPerso || []).filter((p2) => t.includes(CAT[p2.base].type)).map((p2) => valeurPerso(p2.id)), miennes2 = persos(recette ? ["produit"] : ["charge"]);
+  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id).concat(persos(types[0]));
   $("#rel-cat-corps").innerHTML = `<p class="rel-cat-quoi"><strong>${esc(nomOperation(o.libelle) || "Sans libellé")}</strong> <span class="rel-montant${recette ? " credit" : ""}">${esc(montantTexte(o))}</span></p>
     <p class="note rel-cat-banque">${esc(dateFr5(o.date))} · ${esc(o.libelle)}</p>
-    <button type="button" class="bouton rel-non" data-rel-cat="ignorer">Pas pour le logement</button>
+    <div class="rel-haut"><button type="button" class="bouton" data-rel-cat="ignorer">Pas pour le logement</button><button type="button" class="bouton" id="rel-cat-ajouter">+ Ajouter une catégorie</button></div>
+    ${miennes2.length ? `<p class="rel-cat-titre">Vos catégories</p>${grille(miennes2)}<p class="rel-cat-titre">Les plus courantes</p>` : ""}
     ${recette && G.loyerHC && G.charges ? `<div class="rel-tuiles">${tuile("loyers+charges", "Loyer + charges", "Comme dans votre bail : deux lignes")}</div>` : ""}
     ${grille(C)}
     ${autres.length ? `<details ${autres.includes(choisi) ? "open" : ""}><summary>Autres catégories</summary>${grille(autres)}</details>` : ""}
@@ -8993,6 +9202,14 @@ function ouvrirCategories(o) {
 }
 dlgCat().addEventListener("click", (e) => {
   if (e.target === dlgCat()) return dlgCat().close();
+  if (e.target.closest("#rel-cat-ajouter")) {
+    const x = parN(etat5.enCours);
+    return ouvrirAjoutCategorie({ sens: x.montant > 0 ? "recette" : "depense", apres: (id) => {
+      changer();
+      dlgCat().close();
+      classer(x, valeurPerso(id));
+    } });
+  }
   const b = e.target.closest("[data-rel-cat]"), o = b && parN(etat5.enCours);
   if (!o) return;
   dlgCat().close();
@@ -9010,12 +9227,12 @@ function valider4() {
   const avant = d.habitudes || [];
   for (const o of a.lignes) {
     const ou = ouVa(o), l = o.statut === "deja" && !o.douteux && o.rapprochee?.length === 1 ? d.journal.find((x) => x.id === o.rapprochee[0]) : null;
-    if (l) apprendre(d, o.libelle, o.montant, l.categorie);
+    if (l) apprendre(d, o.libelle, o.montant, choixLigne(d, l));
     else if (ou === "ajouter" || ou === "ecartees") apprendre(d, o.libelle, o.montant, etat5.choix[o.n] ?? o.categorie);
   }
   if (!w.lignes.length) {
     changer();
-    dlg2().close();
+    dlg3().close();
     toast("Rien à ajouter : tout est déjà dans le journal ou écarté.");
     return;
   }
@@ -9028,7 +9245,7 @@ function valider4() {
   etat5.choix = {};
   etat5.texte = "";
   $("#rel-texte").value = "";
-  dlg2().close();
+  dlg3().close();
   const avoirs = w.lignes.filter((x) => x.sensContraire).length;
   toast(`${ids.length} ligne${ids.length > 1 ? "s" : ""} ajoutée${ids.length > 1 ? "s" : ""} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ""}.`, {
     duree: 12e3,
@@ -9039,7 +9256,7 @@ function valider4() {
     } }
   });
 }
-dlg2().addEventListener("click", (e) => {
+dlg3().addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.id === "rel-lire") lireCollage();
@@ -9072,7 +9289,7 @@ dlg2().addEventListener("click", (e) => {
   if (o && b.dataset.rel === "oui") classer(o, o.categorie);
   if (o && b.dataset.rel === "choisir") ouvrirCategories(o);
 });
-dlg2().addEventListener("change", (e) => {
+dlg3().addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "rel-lu") {
     etat5.lu = t.checked;
@@ -9083,7 +9300,7 @@ dlg2().addEventListener("change", (e) => {
     return;
   }
   if (t.dataset.relRole !== void 0) {
-    etat5.roles = [...dlg2().querySelectorAll("[data-rel-role]")].map((s) => s.value || null);
+    etat5.roles = [...dlg3().querySelectorAll("[data-rel-role]")].map((s) => s.value || null);
     etat5.choix = {};
     etat5.lecture = lireReleve(etat5.texte, { roles: etat5.roles });
     etat5.analyse = analyserReleve(etat5.lecture, store.dossier);
@@ -9115,7 +9332,7 @@ async function lireFichiers(fichiers) {
         throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
       }));
       else texte2 = decoderFichier(octets2);
-      if (moi !== lectureEnCours2 || !dlg2().open || store.dossier !== dossier) return;
+      if (moi !== lectureEnCours2 || !dlg3().open || store.dossier !== dossier) return;
     }
     if (texte2 !== null) return lire5(texte2, `fichier ${fichiers[0].name.slice(0, 80)}`);
     Object.assign(etat5, { texte: "", roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
@@ -9130,13 +9347,13 @@ async function lireFichiers(fichiers) {
     }
   }
 }
-for (const ev of ["dragenter", "dragover", "dragleave", "drop"]) dlg2().addEventListener(ev, (e) => {
+for (const ev of ["dragenter", "dragover", "dragleave", "drop"]) dlg3().addEventListener(ev, (e) => {
   if (![...e.dataTransfer?.types || []].includes("Files")) return;
   e.preventDefault();
   $("#rel-depot").classList.toggle("survol", ev === "dragenter" || ev === "dragover");
   if (ev === "drop" && e.dataTransfer.files[0] && !$("#rel-saisie").hidden) lireFichiers([...e.dataTransfer.files]);
 });
-dlg2().addEventListener("close", () => {
+dlg3().addEventListener("close", () => {
   lectureEnCours2++;
   attente2("");
 });
@@ -9150,43 +9367,6 @@ function lireCollage() {
   lire5(t.value, "tableau collé");
 }
 $("#rel-texte").addEventListener("paste", () => setTimeout(lireCollage, 0));
-
-// site/js/vues/journal.js
-var MOIS6 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-var mois = (l) => l.date ? `${MOIS6[Number(l.date.slice(5, 7)) - 1]} ${l.date.slice(0, 4)}` : "Sans date";
-function montantSigne(l) {
-  if (typeof l.montant !== "number") return "";
-  const type = CAT[l.categorie]?.type, v = type === "produit" || type === "hors_resultat" || !type ? l.montant : -l.montant;
-  return `${v > 0 && type === "produit" ? "+" : ""}${euros(v, 2)}`;
-}
-function listeJournal(lignes3, { annee, plusieurs, libelle }) {
-  let courant = null;
-  return `<ul class="jl-liste">${lignes3.map((l) => {
-    const m = mois(l), titre = m === courant ? "" : `<li class="jl-mois">${esc(m)}</li>`, cat = CAT[l.categorie], mt = montantSigne(l);
-    courant = m;
-    const manque2 = [!l.date && "date", !cat && "catégorie", !mt && "montant"].filter(Boolean);
-    const quoi = [l.date ? l.date.slice(8, 10) + "/" + l.date.slice(5, 7) : "", cat?.label || "", plusieurs ? libelle(l.logement) || "Logement à choisir" : ""].filter(Boolean).join(" · ");
-    const alerte = l.date && !l.date.startsWith(String(annee)) ? `Hors de ${annee}` : manque2.length ? `À compléter : ${manque2.join(", ")}` : "";
-    return `${titre}<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog"><span class="jl-qui"><strong>${esc(l.libelle || "Sans libellé")}</strong><small>${esc(quoi)}${aJustificatif(l) ? ' · <span class="jl-piece">justificatif</span>' : ""}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ""}</span><span class="jl-montant${cat?.type === "produit" ? " credit" : ""}">${esc(mt || "—")}</span></button></li>`;
-  }).join("")}</ul>`;
-}
-function fenetreLigne(l, { categories, logements }) {
-  const p2 = `journal#${esc(l.id)}`, banque2 = libelleBanque(l), piece = aJustificatif(l);
-  const champ2 = (id, label, corps) => `<div class="champ"><label for="jl-${id}">${label}</label>${corps}</div>`;
-  return `<div class="dlg-tete"><h2 id="t-jl">${esc(l.libelle || "Votre ligne")}</h2><button type="button" class="dlg-fermer" data-fermer="dlg-jl" aria-label="Fermer">✕</button></div>
-    <div class="champs jl-champs">
-      ${champ2("libelle", "Libellé", `<input id="jl-libelle" data-bind="${p2}.libelle" value="${esc(l.libelle)}" maxlength="200">`)}
-      ${champ2("categorie", "Catégorie", `<select id="jl-categorie" data-bind="${p2}.categorie">${categories}</select>`)}
-      <div class="jl-deux">${champ2("date", "Date", `<input type="date" id="jl-date" data-bind="${p2}.date" value="${esc(l.date)}">`)}
-      ${champ2("montant", "Montant (€)", `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
-      ${logements ? champ2("logement", "Logement", `<select id="jl-logement" data-bind="${p2}.logement">${logements}</select>`) : ""}
-    </div>
-    <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
-    ${banque2 ? `<p class="note jl-banque">Sur le relevé : ${esc(banque2)}</p>` : ""}
-    <div class="jl-justif"><span>${piece ? `Justificatif : ${esc(lienExterne(l.justificatif) ? "lien vers un site" : l.justificatif)}` : "Pas de justificatif."}</span>
-      ${piece ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : ""}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? "Remplacer" : "Joindre"}</button></div>
-    <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
-}
 
 // site/js/app.js
 var encadree = true;
@@ -9364,7 +9544,8 @@ function vueReprise() {
   <section class="carte"><div class="carte-tete"><h2>Déficits non encore déduits, par année</h2></div><div class="carte-corps">${blocDeficits()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Ce qui se reporte d'une année sur l'autre</h2></div><div class="carte-corps champs">${blocSuivis()}</div></section>` + navigation();
 }
-var optsCategorie = (sel) => `<option value="">Choisir…</option>` + ["produit", "charge", "fiscal", "immobilisation", "hors_resultat"].map((t) => {
+var optsMiennes = (sel) => store.dossier.categoriesPerso?.length ? `<optgroup label="Vos catégories">${store.dossier.categoriesPerso.map((p2) => `<option value="${esc(valeurPerso(p2.id))}" ${valeurPerso(p2.id) === sel ? "selected" : ""}>${esc(p2.nom)}</option>`).join("")}</optgroup>` : "";
+var optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMiennes(sel)}` + ["produit", "charge", "fiscal", "immobilisation", "hors_resultat"].map((t) => {
   const lab = { produit: "Recettes", charge: "Dépenses", fiscal: "Fonds ALUR", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" }[t];
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>";
 }).join("");
@@ -9374,7 +9555,7 @@ function vueJournal() {
   const SEUILS2 = regles(d.annee).seuils;
   const lignes3 = [...d.journal].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
   const toutes = lignes3.length;
-  const visibles = filtrerJournal(lignes3, filtres);
+  const visibles = filtrerJournal(lignes3, filtres, (l) => nomCategorieLigne(d, l));
   const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
     const p2 = `journal#${esc(l.id)}`;
@@ -9382,10 +9563,10 @@ function vueJournal() {
     return `<tr class="${hors ? "hors" : ""}">
       <td><input type="date" aria-label="Date" data-bind="${p2}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p2}.libelle" value="${esc(l.libelle)}"></td>
-      <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${optsCategorie(l.categorie)}</select></td>${plusieurs ? `
+      <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p2}.logement">${optsLogement(l.logement)}</select></td>` : ""}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
-      <td class="justif">${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : l.justificatif ? '<span class="note">Sans justificatif</span> ' : ""}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
+      <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join("");
   return entete2("Recettes et dépenses", "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
@@ -9406,7 +9587,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[["", "Tous"], ["avec", "Avec justificatif"], ["sans", "Sans justificatif"]].map(([v2, t]) => `<option value="${v2}" ${filtres.justif === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     </form></div>` : ""}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ""}
-    ${visibles.length ? `${listeJournal(visibles, { annee: d.annee, plusieurs, libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
+    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
   </section>` + navigation();
 }
 function questionPret() {
@@ -9491,6 +9672,7 @@ function montrerCase(t) {
   document.querySelectorAll("dialog[open]").forEach((x) => x.close());
   if (t.vue) return allerA(t.vue);
   if (t.logement) logementActif = t.logement;
+  if (t.etape === 5) ouvrirTousLesMois(store.dossier.journal);
   if (t.etape === 5) filtres = { ...FILTRES_VIDES };
   allerA(t.etape);
   if (t.ouvrir === "reprise") {
@@ -9567,16 +9749,16 @@ function majAcces() {
 function blocDeblocage(produit = "declaration") {
   const d = store.dossier, P = VENTE.produits, prix = esc(prixDuJour(P[produit])), offre = phraseLancement(P[produit]);
   const declaration = produit === "declaration";
-  const pret = !declaration || etapeFaite2(6, resultat);
+  const pret2 = !declaration || etapeFaite2(6, resultat);
   const titre = declaration ? `Débloquer la déclaration ${esc(d.annee)}` : `Option Quittances ${esc(d.annee)}`;
   const texte2 = declaration ? `Vous voyez un aperçu : le formulaire ${esc(FORMULAIRE_EXEMPLE)} est complet, les montants des autres sont cachés. Pour ${prix} €, vous avez toutes les cases, les PDF et le FEC de cette année. Vous pouvez corriger et réimprimer autant de fois que vous voulez.` : `Pour ${prix} €, l'option ouvre toutes les quittances de l'année ${esc(d.annee)} : les loyers à confirmer, la quittance en PDF, l'envoi au locataire et le suivi des envois.`;
-  const suite = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>` : !pret ? `<p>Pas encore terminé : ${esc(etapesOuvertes())}. Finissez avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>` : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
+  const suite2 = !acces.reference ? acces.raison ? "" : `<p>Le code est lié à votre SIRET : indiquez-le d'abord. <button type="button" class="bouton petit" data-etape="1">Aller à l'étape 1</button></p>` : !enVente(VENTE, produit, d.annee) ? `<p><strong>La déclaration ${esc(d.annee)} n'est pas encore en vente.</strong> Elle le sera quand les formulaires officiels de l'année seront parus et vérifiés dans l'appli. En attendant, vous pouvez tout saisir.</p>` : !pret2 ? `<p>Pas encore terminé : ${esc(etapesOuvertes())}. Finissez avant de payer : vous achetez une déclaration prête à déposer. <button type="button" class="bouton petit" data-etape="6">Voir les vérifications</button></p>` : `<p>Référence de votre dossier : <strong class="ref-licence">${esc(afficherReference(acces.reference))}</strong></p>
       <p class="boutons"><a class="bouton plein" href="${esc(adressePaiement(VENTE, acces.reference, d.annee, produit))}" target="_blank" rel="noopener noreferrer">Payer ${prix} €</a></p>
       ${offre ? `<p class="note">${esc(offre)}</p>` : ""}
       <p class="aide">La page de paiement reçoit cette référence, calculée à partir de votre SIRET, et l'année. Jamais vos chiffres.${declaration && estPayant(VENTE, "quittances") && enVente(VENTE, "quittances", d.annee) && !acces.quittances ? ` Vous pourrez y ajouter l'option Quittances (${esc(prixDuJour(P.quittances))} €).` : ""}</p>`;
   return `<section class="carte deblocage" aria-labelledby="t-deblocage"><div class="carte-tete"><h2 id="t-deblocage">${titre}</h2></div>
     <div class="carte-corps"><p>${texte2}</p>
-    ${suite}
+    ${suite2}
     <form id="form-licence" class="form-licence"><label for="licence-code">Votre code</label>
       <div class="ligne-licence champ"><input type="text" id="licence-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="LMNP1.…" ${acces.raison ? 'aria-invalid="true" aria-describedby="licence-message"' : ""}><button type="submit" class="bouton">Débloquer</button></div>
       <p class="licence-message" id="licence-message" role="status">${esc(acces.raison)}</p></form>
@@ -9608,9 +9790,9 @@ document.addEventListener("submit", async (e) => {
   const place = Math.max(0, MAX_CODES - utiles.length - nouveaux.length);
   store.dossier.licences = [...place ? autres.slice(-place) : [], ...utiles, ...nouveaux].slice(-MAX_CODES);
   changer();
-  const ouverts = [...new Set(lus.filter((v, i) => nouveaux.includes(colles[i])).flatMap((v) => v.produits))];
+  const ouverts2 = [...new Set(lus.filter((v, i) => nouveaux.includes(colles[i])).flatMap((v) => v.produits))];
   const reste = colles.length - bons.length;
-  toast(`Débloqué pour ${annee} : ${ouverts.map((p2) => VENTE.produits[p2].nom).join(", ")}. ${nouveaux.length > 1 ? "Les codes sont gardés" : "Le code est gardé"} dans votre dossier : enregistrez-le.${reste ? ` ${reste > 1 ? `${reste} autres codes collés ne sont` : "Un autre code collé n'est"} pas pour ce dossier : à coller dans le dossier de son année et de son SIRET.` : ""}`, { duree: reste ? 1e4 : 6e3 });
+  toast(`Débloqué pour ${annee} : ${ouverts2.map((p2) => VENTE.produits[p2].nom).join(", ")}. ${nouveaux.length > 1 ? "Les codes sont gardés" : "Le code est gardé"} dans votre dossier : enregistrez-le.${reste ? ` ${reste > 1 ? `${reste} autres codes collés ne sont` : "Un autre code collé n'est"} pas pour ce dossier : à coller dans le dossier de son année et de son SIRET.` : ""}`, { duree: reste ? 1e4 : 6e3 });
 });
 function vueLiasse() {
   const d = store.dossier;
@@ -9734,9 +9916,9 @@ function filEtapes(mod) {
   }).join("");
   const tel = `<details class="fil-outils-tel"><summary><span class="fil-tel-nom">Étape ${n} sur 7</span><span class="sr-only">, choisir une autre étape</span></summary><div class="fil-etapes-liste">${lignes3}</div></details>
     <div class="fil-traits" aria-hidden="true">${ETAPES2.map((e) => `<i class="${e.n === n ? "ici" : ""}${etapeFaite2(e.n, resultat) ? " faite" : ""}"></i>`).join("")}</div>`;
-  const suite = mod ? `<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l'étape 7</button>` : etape < 7 ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES2[etape].titre)}">${esc(ETAPES2[etape].titre)}</button>` : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : "";
+  const suite2 = mod ? `<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l'étape 7</button>` : etape < 7 ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES2[etape].titre)}">${esc(ETAPES2[etape].titre)}</button>` : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : "";
   return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-etapes" aria-label="Étapes">${RETOUR}
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>${tel}${suite}</nav></div>`;
+    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>${tel}${suite2}</nav></div>`;
 }
 var nBulle = 0;
 function garderBulle(racine) {
@@ -9942,6 +10124,7 @@ function rendre2() {
     generationVue = store.generation;
     filtres = { ...FILTRES_VIDES };
     ongletLiasse = "2033-B";
+    oublierMois();
     for (const m of MODULES) if (typeof m.reinitialiser === "function") m.reinitialiser();
   }
   resultat = calculer(store.dossier);
@@ -10019,6 +10202,10 @@ function majFiltre(e) {
 document.addEventListener("input", (e) => {
   if (e.target.id === "f-rech") majFiltre(e);
 });
+document.addEventListener("click", (e) => {
+  const m = e.target.closest(".jl-mois")?.parentElement;
+  if (m && !filtresActifs(filtres)) retenirMois(m.dataset.mois, !m.open);
+});
 document.addEventListener("submit", (e) => {
   if (e.target.id === "filtres-journal") e.preventDefault();
 }, true);
@@ -10083,11 +10270,17 @@ function surChangement(e) {
     }
     el2.removeAttribute("aria-invalid");
     v = s;
-  } else if (chemin.endsWith(".dejaPossede")) v = el2.checked;
+  } else if (chemin.endsWith(".dejaPossede") || chemin.endsWith(".enMain")) v = el2.checked;
   else if (chemin === "reprise.premierReel" || chemin === "emprunt.aucun") v = v === "true";
   if (chemin === "reprise.ard") store.dossier.reprise.ardImm = null;
   const ligne = /^journal#(.+)\.categorie$/.exec(chemin), l = ligne && store.dossier.journal.find((x) => x.id === ligne[1]);
-  if (l && v && libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque(l), v);
+  if (l) {
+    const choix2 = v, { categorie, perso } = lireChoix(store.dossier, v);
+    delete l.perso;
+    if (perso) l.perso = perso;
+    v = categorie;
+    if (v && libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque({ ...l, categorie: v }), choix2);
+  }
   modifier(chemin, v);
 }
 function supprimerElement(liste3, id, message2, question) {
@@ -10157,6 +10350,25 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
+  if (b.id === "jl-tout") {
+    ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === "true");
+    rendre2();
+    $("#jl-tout")?.focus();
+    return;
+  }
+  if (b.dataset.catPerso !== void 0) {
+    const l = store.dossier.journal.find((x) => x.id === b.dataset.catPerso);
+    return ouvrirAjoutCategorie({ sens: CAT[l?.categorie]?.type === "produit" ? "recette" : "depense", apres: (id) => {
+      const p2 = store.dossier.categoriesPerso.find((x) => x.id === id);
+      if (l) {
+        l.perso = id;
+        l.categorie = p2.base;
+        if (libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque(l), valeurPerso(id));
+      }
+      changer();
+      toast(`Catégorie « ${p2.nom} » ajoutée.`);
+    } });
+  }
   if (b.id === "import-releve") return ouvrirReleve();
   if (b.dataset.logement !== void 0 && b.classList.contains("bien-onglet")) {
     logementActif = b.dataset.logement;
@@ -10235,14 +10447,14 @@ var FIN = {
   6: "Avez-vous relu tous les points ?"
 };
 var validation = null;
-function ouvrirValidation(n, suite = 0) {
+function ouvrirValidation(n, suite2 = 0) {
   const d = store.dossier, m = pointsManquants(n, d, resultat), rap = rappels(n, d, resultat);
-  validation = { n, suite, cibles: (m.length ? m : rap).map((x) => x.cible) };
+  validation = { n, suite: suite2, cibles: (m.length ? m : rap).map((x) => x.cible) };
   const voir = (t, i) => t && (t.sel || t.ouvrir || t.vue || t.etape !== n) ? `<button type="button" class="bouton petit" data-voir-point="${i}">${t.vue ? "Ouvrir" : libelleVoir(t)}</button>` : "";
   const liste3 = (L) => `<ul class="valider-liste">${L.join("")}</ul>`;
   const corps = m.length ? `<p class="dlg-intro">Sans cela, l'étape ${n} n'est pas terminée. Vous pouvez y revenir plus tard.</p>${liste3(m.map((x, i) => `<li><span>${esc(x.texte)}</span>${voir(x.cible, i)}</li>`))}` : `<p class="dlg-intro">${rap.length ? `${rap.length > 1 ? `${rap.length} points à regarder` : "Un point à regarder"} une dernière fois. Cela peut être normal, vous seul le savez.` : "Rien d'indispensable ne manque. Vous seul savez si tout y est."}</p>
       ${rap.length ? liste3(rap.map((x, i) => `<li><span><strong>${esc(x.titre)}</strong> ${esc(x.detail)}</span>${voir(x.cible, i)}</li>`)) : ""}`;
-  const boutons = m.length ? `${suite ? '<button type="button" class="bouton" data-validation="passer">Passer à la suite</button>' : ""}<button type="button" class="bouton citron" data-validation="non">Je complète</button>` : `${suite ? '<button type="button" class="bouton" data-validation="passer">Continuer sans confirmer</button>' : ""}<button type="button" class="bouton" data-validation="non">Non, pas encore</button><button type="button" class="bouton citron" data-validation="oui">Oui, c'est terminé</button>`;
+  const boutons = m.length ? `${suite2 ? '<button type="button" class="bouton" data-validation="passer">Passer à la suite</button>' : ""}<button type="button" class="bouton citron" data-validation="non">Je complète</button>` : `${suite2 ? '<button type="button" class="bouton" data-validation="passer">Continuer sans confirmer</button>' : ""}<button type="button" class="bouton" data-validation="non">Non, pas encore</button><button type="button" class="bouton citron" data-validation="oui">Oui, c'est terminé</button>`;
   $("#dlg-valider").innerHTML = `<div class="dlg-tete"><h2 id="t-valider" tabindex="-1">${m.length ? "Il manque encore quelque chose" : esc(FIN[n])}</h2><button type="button" class="dlg-fermer" data-fermer="dlg-valider" aria-label="Fermer">✕</button></div>
     ${corps}<div class="dlg-actions">${boutons}</div>`;
   $("#dlg-valider").showModal();
@@ -10258,7 +10470,7 @@ $("#dlg-valider").addEventListener("click", (e) => {
   }
   const b = e.target.closest("[data-validation]");
   if (!b || !validation) return;
-  const { n, suite } = validation;
+  const { n, suite: suite2 } = validation;
   validation = null;
   $("#dlg-valider").close();
   const oui = b.dataset.validation === "oui" && valider(n, store.dossier, resultat);
@@ -10266,7 +10478,7 @@ $("#dlg-valider").addEventListener("click", (e) => {
     changer();
     toast(`Étape ${n} terminée.`);
   }
-  if (b.dataset.validation !== "non" && suite) allerA(suite);
+  if (b.dataset.validation !== "non" && suite2) allerA(suite2);
   else if (oui) $(".validation button")?.focus();
 });
 $("#btn-enregistrer").addEventListener("click", () => {
@@ -10335,23 +10547,23 @@ $("#form-enreg").addEventListener("submit", async (e) => {
   }
 });
 surMotDePasse((erreur) => new Promise((repondre) => {
-  const dlg3 = $("#dlg-mdp"), champ2 = $("#mdp-ouvrir");
+  const dlg4 = $("#dlg-mdp"), champ2 = $("#mdp-ouvrir");
   let reponse = null;
   const envoyer = (e) => {
     e.preventDefault();
     if (!champ2.value) return;
     reponse = champ2.value;
-    dlg3.close();
+    dlg4.close();
   };
   $("#form-mdp").addEventListener("submit", envoyer);
-  dlg3.addEventListener("close", () => {
+  dlg4.addEventListener("close", () => {
     $("#form-mdp").removeEventListener("submit", envoyer);
     champ2.value = "";
     repondre(reponse);
   }, { once: true });
   $("#mdp-erreur").textContent = erreur;
   champ2.value = "";
-  dlg3.showModal();
+  dlg4.showModal();
   champ2.focus();
 }));
 for (const [champ2, erreur] of [["#mdp-ouvrir", "#mdp-erreur"], ["#enreg-mdp-1", "#enreg-mdp-erreur"], ["#enreg-mdp-2", "#enreg-mdp-erreur"]]) $(champ2).addEventListener("input", () => {
@@ -10362,9 +10574,9 @@ $("#btn-boite").addEventListener("click", () => $("#dlg-boite").showModal());
 $("#dlg-boite").addEventListener("click", (e) => {
   if (e.target.closest("[data-vue]")) $("#dlg-boite").close();
 });
-for (const dlg3 of document.querySelectorAll("dialog.dlg-boite, dialog.dlg-enreg:not(#dlg-rec)")) {
-  dlg3.addEventListener("click", (e) => {
-    if (e.target === dlg3) dlg3.close();
+for (const dlg4 of document.querySelectorAll("dialog.dlg-boite, dialog.dlg-enreg:not(#dlg-rec)")) {
+  dlg4.addEventListener("click", (e) => {
+    if (e.target === dlg4) dlg4.close();
   });
 }
 document.addEventListener("click", (e) => {
@@ -10454,24 +10666,24 @@ function biensReprise() {
 var bienOuvert = null;
 function ouvrirBien(id, { sortie = false } = {}) {
   bienOuvert = id;
-  const dlg3 = $("#dlg-bien");
+  const dlg4 = $("#dlg-bien");
   rendreBien(sortie);
-  if (!dlg3.open && bienOuvert) dlg3.showModal();
-  dlg3.scrollTop = 0;
-  dlg3.querySelector('[data-bind$=".designation"]')?.focus();
+  if (!dlg4.open && bienOuvert) dlg4.showModal();
+  dlg4.scrollTop = 0;
+  dlg4.querySelector('[data-bind$=".designation"]')?.focus();
 }
 function rendreBien(sortie = false) {
-  const dlg3 = $("#dlg-bien");
+  const dlg4 = $("#dlg-bien");
   if (!bienOuvert) return;
   const im = calculerImmos(store.dossier).find((x) => x.id === bienOuvert);
   if (!im) {
     bienOuvert = null;
-    if (dlg3.open) dlg3.close();
+    if (dlg4.open) dlg4.close();
     return;
   }
-  const rouvrirBulle = garderBulle(dlg3);
-  redessiner(dlg3, dlg3, () => fenetreBien(im, store.dossier, { options: optsLogement, sortie: sortie || !!dlg3.querySelector(".bien-sortie")?.open && dlg3.open }));
-  bullesAide(dlg3);
+  const rouvrirBulle = garderBulle(dlg4);
+  redessiner(dlg4, dlg4, () => fenetreBien(im, store.dossier, { options: optsLogement, sortie: sortie || !!dlg4.querySelector(".bien-sortie")?.open && dlg4.open }));
+  bullesAide(dlg4);
   rouvrirBulle();
   marquerCases();
 }
@@ -10494,21 +10706,21 @@ $("#dlg-bien").addEventListener("close", () => {
 var ligneOuverte = null;
 function ouvrirLigne(id) {
   ligneOuverte = id;
-  const dlg3 = $("#dlg-jl");
+  const dlg4 = $("#dlg-jl");
   rendreLigne2();
-  if (!dlg3.open && ligneOuverte) dlg3.showModal();
-  dlg3.scrollTop = 0;
+  if (!dlg4.open && ligneOuverte) dlg4.showModal();
+  dlg4.scrollTop = 0;
 }
 function rendreLigne2() {
-  const dlg3 = $("#dlg-jl");
+  const dlg4 = $("#dlg-jl");
   if (!ligneOuverte) return;
   const d = store.dossier, l = d.journal.find((x) => x.id === ligneOuverte);
   if (!l) {
     ligneOuverte = null;
-    if (dlg3.open) dlg3.close();
+    if (dlg4.open) dlg4.close();
     return;
   }
-  redessiner(dlg3, dlg3, () => fenetreLigne(l, { categories: optsCategorie(l.categorie), logements: d.logements.length > 1 ? optsLogement(l.logement) : "" }));
+  redessiner(dlg4, dlg4, () => fenetreLigne(l, { categories: optsCategorie(choixLigne(d, l)), logements: d.logements.length > 1 ? optsLogement(l.logement) : "" }));
   marquerCases();
 }
 $("#dlg-jl").addEventListener("click", (e) => {
@@ -10520,7 +10732,7 @@ $("#dlg-jl").addEventListener("close", () => {
   if (id) document.querySelector(`[data-jl="${CSS.escape(id)}"]`)?.focus();
 });
 function corpsReprise() {
-  const n = store.dossier.annee - 1, i = pasReprise, total2 = PAS_REPRISE.length;
+  const n = store.dossier.annee - 1, i = pasReprise, total3 = PAS_REPRISE.length;
   const erreur = controleReprise(i);
   const contenu = [
     () => `<p>Vous allez recopier votre liasse ${n} (faite par vous, un comptable ou un autre logiciel). Gardez ces documents sous la main :</p>
@@ -10541,22 +10753,22 @@ function corpsReprise() {
     }
   ][i]();
   return `<div class="nl">
-    <div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${i + 1} sur ${total2}</p><h2 id="t-reprise">${esc(PAS_REPRISE[i].titre)}</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-reprise" aria-label="Fermer (vos saisies sont gardées)">✕</button></div>
-    <div class="nl-progres nl-progres-${total2}" aria-hidden="true">${PAS_REPRISE.map((_, k2) => `<i class="${k2 <= i ? "fait" : ""}"></i>`).join("")}</div>
-    <p class="sr-only">Étape ${i + 1} sur ${total2}.</p>
+    <div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${i + 1} sur ${total3}</p><h2 id="t-reprise">${esc(PAS_REPRISE[i].titre)}</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-reprise" aria-label="Fermer (vos saisies sont gardées)">✕</button></div>
+    <div class="nl-progres nl-progres-${total3}" aria-hidden="true">${PAS_REPRISE.map((_, k2) => `<i class="${k2 <= i ? "fait" : ""}"></i>`).join("")}</div>
+    <p class="sr-only">Étape ${i + 1} sur ${total3}.</p>
     <div class="reprise-contenu">${contenu}</div>
     <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ""}
     <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">Retour</button>' : "<span></span>"}
-      ${i < total2 - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ""}>${i === 0 ? "C'est parti" : "Suivant"}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
+      ${i < total3 - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ""}>${i === 0 ? "C'est parti" : "Suivant"}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
 }
-function redessiner(dlg3, zone2, html) {
+function redessiner(dlg4, zone2, html) {
   const a = document.activeElement;
-  const garde = a && dlg3.contains(a) ? { bind: a.dataset.bind, radio: a.type === "radio" ? a.value : null, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd, valeur: a.tagName === "INPUT" ? a.value : null, defaut: a.tagName === "INPUT" ? a.defaultValue : null } : null;
+  const garde = a && dlg4.contains(a) ? { bind: a.dataset.bind, radio: a.type === "radio" ? a.value : null, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd, valeur: a.tagName === "INPUT" ? a.value : null, defaut: a.tagName === "INPUT" ? a.defaultValue : null } : null;
   zone2.innerHTML = html();
   if (garde) {
     const sel = garde.bind ? `[data-bind="${CSS.escape(garde.bind)}"]${garde.radio === null ? "" : `[value="${CSS.escape(garde.radio)}"]`}` : garde.deficit ? `[data-deficit="${CSS.escape(garde.deficit)}"]` : garde.rep ? `[data-reprise="${CSS.escape(garde.rep)}"]` : null;
-    const el2 = sel && dlg3.querySelector(sel);
+    const el2 = sel && dlg4.querySelector(sel);
     if (el2) {
       if (garde.valeur !== null && garde.valeur !== garde.defaut && el2.tagName === "INPUT") el2.value = garde.valeur;
       el2.focus({ preventScroll: true });
@@ -10570,8 +10782,8 @@ function redessiner(dlg3, zone2, html) {
   }
 }
 function rendreReprise() {
-  const dlg3 = $("#dlg-reprise");
-  if (dlg3.open) redessiner(dlg3, $("#reprise-corps"), corpsReprise);
+  const dlg4 = $("#dlg-reprise");
+  if (dlg4.open) redessiner(dlg4, $("#reprise-corps"), corpsReprise);
 }
 function ouvrirReprise() {
   pasReprise = 0;
@@ -10582,25 +10794,25 @@ function ouvrirReprise() {
 $("#dlg-reprise").addEventListener("click", (e) => {
   const b = e.target.closest("[data-reprise]");
   if (!b) return;
-  const dlg3 = $("#dlg-reprise");
+  const dlg4 = $("#dlg-reprise");
   if (b.dataset.reprise === "retour") pasReprise = Math.max(0, pasReprise - 1);
   if (b.dataset.reprise === "suivant") {
     const err = controleReprise(pasReprise);
     if (err) {
-      dlg3.querySelector(".nl-erreur")?.focus();
+      dlg4.querySelector(".nl-erreur")?.focus();
       return toast(err);
     }
     pasReprise = Math.min(PAS_REPRISE.length - 1, pasReprise + 1);
   }
   if (b.dataset.reprise === "fin") {
-    dlg3.close();
+    dlg4.close();
     allerA(3);
     toast(`Liasse ${store.dossier.annee - 1} reprise. Relisez vos biens et ajoutez ceux achetés en ${store.dossier.annee}.`);
     return;
   }
   rendreReprise();
-  dlg3.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
-  dlg3.scrollTop = 0;
+  dlg4.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
+  dlg4.scrollTop = 0;
 });
 var apresOuverture = null;
 function suiteOuverture() {
@@ -10626,14 +10838,14 @@ function ouvrirDepart() {
   $("#dlg-depart").showModal();
 }
 $("#dlg-depart").addEventListener("click", (e) => {
-  const dlg3 = $("#dlg-depart");
-  if (e.target === dlg3) return dlg3.close();
+  const dlg4 = $("#dlg-depart");
+  if (e.target === dlg4) return dlg4.close();
   const b = e.target.closest("[data-depart]");
   if (!b) return;
   const choix2 = b.dataset.depart;
   const vierge = !store.depuisBrouillon && !store.fichier && !store.modifie;
   if ((choix2 === "nouveau" || choix2 === "liasse") && store.modifie && !confirm("Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?")) return;
-  dlg3.close();
+  dlg4.close();
   if (choix2 === "nouveau") {
     remplacer(dossierDepart());
     allerA(1);
@@ -10734,9 +10946,9 @@ var ctx = {
   aller: (cible) => allerA(cible),
   rendre: () => rendre2(),
   enregistrer,
-  fenetre: (dlg3, html) => {
-    redessiner(dlg3, dlg3, () => html);
-    bullesAide(dlg3);
+  fenetre: (dlg4, html) => {
+    redessiner(dlg4, dlg4, () => html);
+    bullesAide(dlg4);
   }
 };
 var boutonEnfonce = false;
@@ -10904,7 +11116,7 @@ function fermer() {
   retour?.focus?.();
 }
 var p = (t, c = "") => el("p", { className: c, textContent: t });
-var total = (l) => l.reduce((s, k2) => s + prixDuJour(VENTE.produits[k2]), 0);
+var total2 = (l) => l.reduce((s, k2) => s + prixDuJour(VENTE.produits[k2]), 0);
 var noms = (l) => l.map((k2) => VENTE.produits[k2].nom).join(" + ");
 function choix(c, erreur) {
   const cases2 = Object.entries(VENTE.produits).map(([k2, x]) => el("label", { className: "choix" }, el("input", { type: "checkbox", value: k2, checked: c.produits.includes(k2) }), el("strong", { textContent: `${x.nom} ${c.annee} : ${prixDuJour(x)} €` }), el("br"), el("span", { className: "petit", textContent: DETAIL[k2] || "" })));
@@ -10924,17 +11136,17 @@ function recap(c, erreur) {
   const mail = el("input", { type: "email", id: "ess-mail", value: c.mail || "essai@exemple.fr", maxLength: 254 });
   const cgv = el("input", { type: "checkbox", id: "ess-cgv" }), accord = el("input", { type: "checkbox", id: "ess-accord" });
   page(
-    `Payer ${total(c.produits)} €`,
+    `Payer ${total2(c.produits)} €`,
     ...erreur ? [p(erreur, "erreur")] : [],
     el("ul", {}, ...c.produits.map((k2) => el("li", {}, `${VENTE.produits[k2].nom} ${c.annee} : `, el("strong", { textContent: prixDuJour(VENTE.produits[k2]) + " €" })))),
     ...c.produits.map((k2) => phraseLancement(VENTE.produits[k2])).filter(Boolean).map((t) => p(t, "petit")),
-    p(`Total : ${total(c.produits)} €`, "prix"),
+    p(`Total : ${total2(c.produits)} €`, "prix"),
     p("Pour un SIRET et une année. Aucun renouvellement automatique."),
     p(`Référence : ${afficherReference(c.ref)}`, "petit"),
     el("label", {}, "Votre adresse mail, pour recevoir le code", mail),
     el("label", {}, cgv, "J'ai lu et j'accepte les conditions de vente."),
     el("label", {}, accord, "Je demande à recevoir mon code tout de suite, avant la fin du délai de rétractation de 14 jours. Je reconnais que je perdrai mon droit de rétractation dès que le code m'aura été fourni."),
-    el("p", {}, el("button", { className: "p", textContent: `Commander et payer ${total(c.produits)} €`, onclick: () => {
+    el("p", {}, el("button", { className: "p", textContent: `Commander et payer ${total2(c.produits)} €`, onclick: () => {
       const d = { ...c, mail: mail.value.trim() };
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(d.mail)) return recap(d, "Vérifiez l'adresse mail : c'est là que le code est envoyé.");
       if (!cgv.checked || !accord.checked) return recap(d, "Cochez les deux cases pour continuer.");
@@ -10950,7 +11162,7 @@ function banque(c) {
   page(
     "Paiement simulé",
     p("Ici, le vrai prestataire demandera la carte. Choisissez ce qui se passe."),
-    p(`${total(c.produits)} €`, "prix"),
+    p(`${total2(c.produits)} €`, "prix"),
     el(
       "p",
       {},

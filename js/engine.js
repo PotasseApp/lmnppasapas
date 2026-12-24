@@ -5,6 +5,7 @@
 import { pl } from './mots.js';
 import { CATEGORIES, CAT } from './categories.js';
 import { probleme as problemeRecurrence } from './recurrences.js';
+import { pieceManquante } from './pieces.js';
 import { imputerDeficits, nettoyerDeficits, utilisable, DUREE_REPORT } from './deficits.js';
 import { nonAttribues } from './logements.js';
 import { regles } from './millesimes/index.js';
@@ -103,6 +104,8 @@ export function dossierVide(annee = anneeParDefaut()) {
     recurrences: [],
     // Catégories déjà choisies pour les opérations de la banque : { h: empreinte du nom, c: catégorie ou 'ignorer' } (js/habitudes.js)
     habitudes: [],
+    // Catégories ajoutées par l'utilisateur : { id: 'P1', nom, base: catégorie de rattachement } (js/categories-perso.js)
+    categoriesPerso: [],
     // Quittances validées par le bailleur : { id, mois:'AAAA-MM', loyer, charges, paiement, emise, lignes:[ids du journal], fichier }
     quittances: [],
     // Lien avec le dossier de l'année précédente (rempli par « Créer l'année suivante »)
@@ -537,7 +540,7 @@ function controler(dossier, v, lignes, immos, RG) {
   add(illisibles ? 'alerte' : 'ok', 5, 'Montants illisibles', illisibles ? `${illisibles} montant${illisibles > 1 ? 's' : ''} à ressaisir en chiffres.` : 'Aucun.');
   const negatifs = lignes.filter((l) => Number(l.montant) < 0 && l.categorie !== 'depot_garantie').length;   // un dépôt rendu est normalement négatif
   add(negatifs ? 'verifier' : 'ok', 5, 'Montants négatifs', negatifs ? `${negatifs} montant${negatifs > 1 ? 's' : ''} en négatif. C'est normal seulement pour un remboursement reçu ou un trop-perçu de charges rendu au locataire.` : 'Aucun.');
-  const sansJustif = n((l) => !l.justificatif);
+  const sansJustif = n(pieceManquante);
   add(sansJustif ? 'verifier' : 'ok', 5, 'Justificatifs', sansJustif ? `${sansJustif} ligne${sansJustif > 1 ? 's' : ''} sans justificatif. Les pièces se gardent 6 ans.` : 'Aucune ligne sans justificatif.');
   const na = nonAttribues(dossier);
   if (na.lignes || na.biens) add('verifier', na.lignes ? 5 : 3, 'Logement de chaque ligne', `Sans logement : ${[na.lignes ? pl(na.lignes, 'ligne du journal', 'lignes du journal') : '', na.biens ? pl(na.biens, 'bien', 'biens') : ''].filter(Boolean).join(' et ')}. La liasse reste juste, mais le détail par logement est incomplet.`);

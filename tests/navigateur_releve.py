@@ -49,10 +49,26 @@ try:
             ouvrir(); coller('Date;Libellé;Débit;Crédit\n05/04/2026;CB PLOMBERIE MARTIN;80,00;\n06/05/2026;CB PLOMBERIE MARTIN;90,00;\n07/06/2026;CB BOULANGERIE;9,00;'); op('PLOMBERIE').locator('[data-rel=choisir]').click(); pg.click('#dlg-rel-cat [data-rel-cat=entretien]'); assert (compte('aclasser'), compte('ajouter')) == (1, 2); op('BOULANGERIE').locator('[data-rel=non]').click(); pg.click('#rel-valider'); pg.wait_for_timeout(200)
             # Journal : tableau sur ordinateur ; sur téléphone, une ligne par opération et sa fenêtre.
             if tactile:
-                assert not pg.locator('table.journal').is_visible() and pg.locator('.jl-ligne').count() == 8; pg.locator('.jl-liste').scroll_into_view_if_needed(); photo('journal-1')
-                pg.locator('.jl-ligne', has_text='PLOMBERIE').first.click(); photo('journal-2'); pg.fill('#jl-montant', '85'); pg.press('#jl-montant', 'Tab'); pg.select_option('#jl-categorie', 'copro'); pg.wait_for_timeout(150); pg.click('#dlg-jl .plein'); assert '-85,00' in pg.locator('.jl-ligne', has_text='PLOMBERIE').first.inner_text().replace('−', '-')
-                pg.click('#jl-filtrer'); pg.fill('#f-rech', 'edf'); pg.wait_for_timeout(100); assert pg.locator('.jl-ligne').count() == 2; pg.click('#jl-filtrer'); assert pg.locator('.jl-ligne').count() == 8
-                pg.once('dialog', lambda q: q.accept()); pg.locator('.jl-ligne').first.click(); pg.click('#dlg-jl .danger'); pg.wait_for_timeout(200); assert pg.locator('.jl-ligne').count() == 7 and not pg.locator('#dlg-jl').evaluate('d=>d.open')
+                mois = lambda n: pg.locator(f'.jl-bloc[data-mois="{n}"]')
+                assert not pg.locator('table.journal').is_visible() and pg.locator('.jl-ligne').count() == 8 and pg.locator('.jl-bloc').count() == 5 and pg.locator('.jl-bloc[open]').count() == 1; pg.locator('.jl-liste').evaluate('t=>t.scrollIntoView()'); photo('journal-0')
+                mois('2026-04').locator('summary').click(); assert pg.locator('.jl-bloc[open]').count() == 2
+                pg.locator('.jl-ligne:visible', has_text='PLOMBERIE').first.click(); photo('journal-2')
+                pg.fill('#jl-montant', '85'); pg.press('#jl-montant', 'Tab'); pg.check('#dlg-jl .je-lai input'); pg.wait_for_timeout(150); assert pg.locator('#dlg-jl .piece-garde').count() == 1
+                # Une catégorie à soi : son nom sur la ligne, sa catégorie de rattachement dans la liasse.
+                pg.click('#dlg-jl .jl-plus'); pg.click('#form-cat-perso [type=submit]'); assert 'nom' in pg.inner_text('#cp-erreur'); pg.fill('#cp-nom', 'Ménage'); pg.select_option('#cp-base', 'entretien'); photo('journal-3-categorie'); pg.click('#form-cat-perso [type=submit]'); pg.wait_for_timeout(150)
+                assert pg.locator('#jl-categorie option:checked').inner_text() == 'Ménage'; pg.click('#dlg-jl .plein')
+                l = pg.locator('.jl-ligne:visible', has_text='PLOMBERIE').first; t = l.inner_text(); assert '85,00' in t and 'Ménage' in t and l.locator('.piece-garde').count() == 1, t
+                assert mois('2026-04').evaluate('d=>d.open'), 'le mois ouvert le reste'
+                pg.click('#jl-tout'); assert pg.locator('.jl-bloc[open]').count() == 5; pg.locator('.jl-liste').evaluate('t=>t.scrollIntoView()'); photo('journal-1')
+                pg.click('#jl-filtrer'); pg.fill('#f-rech', 'menage'); pg.wait_for_timeout(100); assert pg.locator('.jl-ligne:visible').count() == 1; pg.click('#jl-filtrer'); assert pg.locator('.jl-ligne').count() == 8
+                pg.once('dialog', lambda q: q.accept()); pg.locator('.jl-ligne:visible').first.click(); pg.click('#dlg-jl .danger'); pg.wait_for_timeout(200); assert pg.locator('.jl-ligne').count() == 7 and not pg.locator('#dlg-jl').evaluate('d=>d.open')
+                # La catégorie ajoutée se propose dans le relevé, et revient seule pour le même nom.
+                ouvrir(); coller('Date;Libellé;Débit;Crédit\n05/07/2026;CB PLOMBERIE MARTIN;70,00;\n06/07/2026;CB VITRERIE;60,00;'); assert (compte('aclasser'), compte('ajouter')) == (1, 1), 'même nom : rangé seul'
+                op('VITRERIE').locator('[data-rel=choisir]').click(); photo('releve-7-mes-categories'); pg.click('#rel-cat-ajouter'); pg.fill('#cp-nom', 'Vitres'); pg.select_option('#cp-base', 'entretien'); pg.click('#form-cat-perso [type=submit]'); assert compte('ajouter') == 2 and 'Vitres' in pg.inner_text('#rel-contenu') and 'Ménage' in pg.inner_text('#rel-contenu')
+                pg.check('#rel-lu'); pg.click('#rel-valider'); pg.wait_for_timeout(200)
+                pg.click('#ajout-journal'); pg.click('[data-nl-sens=depense]'); photo('nouvelle-ligne'); pg.locator('.nl-tuile', has_text='Vitres').click(); pg.fill('#nl-montant', '12'); pg.locator('#form-nl [type=submit]').click(); pg.wait_for_timeout(150)
+                pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-categories'); pg.reload(); pg.wait_for_timeout(400); assert '72,00' in pg.locator('.c-miennes li', has_text='Vitres').inner_text(); photo('categories')
+                pg.once('dialog', lambda q: q.accept()); pg.locator('.c-miennes li', has_text='Vitres').locator('button').click(); pg.wait_for_timeout(150); assert pg.locator('.c-miennes li').count() == 1
             else: assert pg.locator('table.journal').is_visible() and not pg.locator('.jl-liste').is_visible(); photo('journal-1')
             x.close()
     assert not errs, errs

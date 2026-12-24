@@ -2,6 +2,8 @@
 import { CATEGORIES, CAT } from './categories.js';
 import { esc, lireNombre } from './ui.js';
 import { creerLoyersAnnee, moisACreer } from './loyers.js';
+import { valeurPerso } from './categories-perso.js';
+import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -66,10 +68,13 @@ function rendre(ctx) {
     return;
   }
   if (etat.pas === 2) {
-    const tuiles = TUILES[etat.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat.categorie === id}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join('');
+    const tuiles = TUILES[etat.sens].map(([id, t, d]) => `<button type="button" class="nl-tuile" data-nl-cat="${id}" aria-pressed="${etat.categorie === id && !etat.perso}"><strong>${esc(t)}</strong><span>${esc(d)}</span></button>`).join('');
+    const miennes = (ctx.dossier.categoriesPerso || []).filter((p) => (CAT[p.base].type === 'produit') === (etat.sens === 'recette')).map((p) => `<button type="button" class="nl-tuile" data-nl-cat="${esc(valeurPerso(p.id))}" aria-pressed="${etat.perso === p.id}"><strong>${esc(p.nom)}</strong><span>${esc(CAT[p.base].label)}</span></button>`).join('');
     const autres = CATEGORIES.filter((c) => (etat.sens === 'recette' ? c.type === 'produit' || c.id === 'depot_garantie' : c.type !== 'produit') && !TUILES[etat.sens].some(([id]) => id === c.id));
     dlg.innerHTML = `<div class="nl">
       ${tete(2, `${sensLib} : c'est quoi ?`)}
+      <p class="nl-ajout"><button type="button" class="bouton" data-nl="categorie">+ Ajouter une catégorie</button></p>
+      ${miennes ? `<div class="nl-grille" role="group" aria-label="Vos catégories">${miennes}</div>` : ''}
       <div class="nl-grille" role="group" aria-label="C'est quoi ?">${tuiles}</div>
       <label class="nl-autre">Autre catégorie
         <select id="nl-autre"><option value="">—</option>${autres.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
@@ -78,7 +83,8 @@ function rendre(ctx) {
     return;
   }
   const aide = etat.categorie && CAT[etat.categorie] ? CAT[etat.categorie].aide : '';
-  const nomCat = TUILES[etat.sens].find(([id]) => id === etat.categorie)?.[1] || CAT[etat.categorie]?.label || '';
+  const mienne = (ctx.dossier.categoriesPerso || []).find((p) => p.id === etat.perso);
+  const nomCat = mienne?.nom || TUILES[etat.sens].find(([id]) => id === etat.categorie)?.[1] || CAT[etat.categorie]?.label || '';
   const loyer = etat.categorie === 'loyers';
   const recap = `<p class="nl-recap"><span>${esc(sensLib)}</span><span>${esc(nomCat)}</span><button type="button" class="nl-lien" data-nl="retour">Changer</button></p>`;
   const periode = loyer ? `<fieldset class="nl-quand"><legend>Pour quelle période ?</legend>
@@ -127,11 +133,13 @@ function rendre(ctx) {
   </form>`;
 }
 
-function choisirCategorie(id) {
+function choisirCategorie(id, dossier) {
   lireFormulaire();
-  const avant = TUILES[etat.sens]?.find(([x]) => x === etat.categorie)?.[1] || CAT[etat.categorie]?.label;
+  const P = dossier?.categoriesPerso || [], mienne = P.find((p) => valeurPerso(p.id) === id), avant = P.find((p) => p.id === etat.perso)?.nom || TUILES[etat.sens]?.find(([x]) => x === etat.categorie)?.[1] || CAT[etat.categorie]?.label;
+  etat.perso = mienne?.id || '';
+  if (mienne) id = mienne.base;
   etat.categorie = id;
-  if (!etat.libelle || etat.libelle === avant) etat.libelle = TUILES[etat.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
+  if (!etat.libelle || etat.libelle === avant) etat.libelle = mienne?.nom || TUILES[etat.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
   etat.erreur = '';
   etat.pas = 3;
 }
@@ -181,10 +189,11 @@ export function ouvrirNouvelleLigne(ctx) {
       if (t.dataset.nl === 'fermer') return dlg.close();
       if (t.dataset.nl === 'retour') { lireFormulaire(); etat.erreur = ''; etat.pas = Math.max(1, etat.pas - 1); rendre(ctx); return focusPas(dlg); }
       if (t.dataset.nlSens) {
-        if (t.dataset.nlSens !== etat.sens) etat.categorie = '';
+        if (t.dataset.nlSens !== etat.sens) etat.categorie = etat.perso = '';
         etat.sens = t.dataset.nlSens; etat.erreur = ''; etat.pas = 2; rendre(ctx); return focusPas(dlg);
       }
-      if (t.dataset.nlCat) { choisirCategorie(t.dataset.nlCat); rendre(ctx); return focusPas(dlg); }
+      if (t.dataset.nlCat) { choisirCategorie(t.dataset.nlCat, ctx.dossier); rendre(ctx); return focusPas(dlg); }
+      if (t.dataset.nl === 'categorie') return ouvrirAjoutCategorie({ sens: etat.sens, apres: (id) => { ctx.changer(); choisirCategorie(valeurPerso(id), ctx.dossier); rendre(ctx); focusPas(dlg); } });
       if (t.dataset.nl === 'bail') { dlg.close(); return ctx.aller('reglages'); }
     });
     dlg.addEventListener('change', (e) => {
@@ -223,7 +232,7 @@ export function ouvrirNouvelleLigne(ctx) {
       else if (m < 0 && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
-      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx),
+      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx), ...(etat.perso ? { perso: etat.perso } : {}),
         // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') && etat.mois !== String(etat.date).slice(0, 7) ? { mois: etat.mois } : {}) });
       dlg.close();
@@ -237,7 +246,7 @@ export function ouvrirNouvelleLigne(ctx) {
   // Pour les loyers : « Tous les mois de l'année » est proposé d'office tant qu'aucun loyer de l'année n'est saisi.
   const Ls = ctx.dossier.logements || [];
   const periode = (Ls.length > 1 ? Ls.some((l) => moisACreer(ctx.dossier, 1, l.id) === 12) : moisACreer(ctx.dossier, 1) === 12) ? 'annee' : 'mois';
-  etat = { mois: '', moisChoisi: false, logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
+  etat = { perso: '', mois: '', moisChoisi: false, logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
   rendre(ctx);
   dlg.showModal();
   focusPas(dlg);

@@ -2524,6 +2524,23 @@ input[type=radio] {
 #rel-cat-corps p {
   margin: 0;
 }
+.rel-haut {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rel-cat-titre {
+  font-weight: 700;
+  color: var(--canard);
+}
+.nl-ajout {
+  margin: 0 0 10px;
+}
+.nl-grille + .nl-grille {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--brume);
+}
 .rel-cat-quoi {
   font-size: 18px;
 }
@@ -2602,16 +2619,144 @@ input[type=radio] {
   margin: 0;
   padding: 0;
 }
+.jl-liste ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.jl-tout {
+  margin: 0;
+  padding: 0 18px 10px;
+  text-align: right;
+}
+.jl-bloc {
+  margin-bottom: 6px;
+}
 .jl-mois {
-  padding: 12px 18px 6px;
-  background: #F7FBFB;
-  color: var(--gris);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 18px;
+  background: var(--canard);
+  color: #fff;
+  cursor: pointer;
+  list-style: none;
+}
+.jl-mois::-webkit-details-marker {
+  display: none;
+}
+.jl-mois::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  margin: -5px 4px 0;
+  border: solid var(--citron);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.jl-bloc[open] > .jl-mois::after {
+  margin-top: 5px;
+  transform: rotate(-135deg);
+}
+.jl-mois:focus-visible {
+  outline: 3px solid var(--citron);
+  outline-offset: -4px;
+}
+.jl-mois strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.jl-mois small {
   font-size: 14px;
+}
+.jl-mois-total {
+  display: grid;
+  justify-items: end;
+  font-size: 15px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.piece {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.piece-joint {
+  background: var(--canard);
+  color: #fff;
+}
+.piece-garde {
+  background: var(--ok-fond);
+  color: var(--ok);
+}
+.piece-manque {
+  background: var(--verif-fond);
+  color: var(--verif);
+}
+.je-lai {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.je-lai input {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  accent-color: var(--canard);
+}
+table.journal td.justif > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.jl-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px 18px;
+  font-size: 14px;
+  color: var(--gris);
+}
+.jl-legende > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.jl-legende .piece {
+  width: 24px;
+  height: 24px;
+}
+.jl-legende svg {
+  width: 14px;
+  height: 14px;
+}
+table.journal .piece {
+  width: 28px;
+  height: 28px;
+}
+.jl-plus {
+  justify-self: start;
+  margin-top: 6px;
 }
 .jl-ligne {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -2639,9 +2784,6 @@ input[type=radio] {
   display: block;
   font-size: 14px;
   color: var(--gris);
-}
-.jl-piece {
-  color: var(--ok);
 }
 .jl-alerte {
   display: inline-block;
@@ -2679,8 +2821,8 @@ input[type=radio] {
   padding: 10px 0;
   border-top: 1px solid var(--brume);
 }
-.jl-justif span {
-  flex: 1 1 120px;
+.jl-justif-quoi {
+  flex: 1 1 72px;
   overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
@@ -5311,6 +5453,27 @@ dialog textarea {
 }
 .m-categories .c-note .bouton {
   min-height: 44px;
+}
+.m-categories .c-miennes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.m-categories .c-miennes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 18px;
+  border-top: 1px solid var(--brume);
+}
+.m-categories .c-miennes strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.m-categories .c-miennes small {
+  color: var(--gris);
+  font-size: 14px;
 }
 
 /* src/essai.css */

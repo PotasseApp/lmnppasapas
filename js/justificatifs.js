@@ -3,6 +3,7 @@
 // La partie « pure » (en haut) n'utilise aucune API du navigateur : elle se teste sous Node.
 // Rien n'est envoyé sur Internet : le fichier est copié d'un dossier de l'ordinateur à un autre.
 
+import { pieceManquante } from './pieces.js';
 import { CAT } from './categories.js';
 
 /** Mention écrite par une récurrence de type « aucun justificatif ». */
@@ -151,11 +152,11 @@ export function appliquerJustificatif(dossier, ids, chemin, { periode = true } =
   return { lignes, propagees, recurrences: recs.map((r) => r.libelle || r.id) };
 }
 
-/** Lignes de l'exercice sans justificatif (même règle que le contrôle de l'étape 6 : colonne vide). */
+/** Lignes de l'exercice sans justificatif (même règle que le contrôle de l'étape 6 : js/pieces.js). */
 export function lignesSansJustificatif(dossier) {
   const an = String(dossier.annee);
   return dossier.journal
-    .filter((l) => !l.justificatif && (!l.date || l.date.startsWith(an)))
+    .filter((l) => pieceManquante(l) && (!l.date || l.date.startsWith(an)))
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 }
 

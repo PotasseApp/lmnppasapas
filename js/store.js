@@ -2,6 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut,
 // chiffré s'il a choisi un mot de passe (js/chiffre.js).
 
+import { PERSO_MAX, normaliserPerso } from './categories-perso.js';
 import { HABITUDES_MAX, RE_EMPREINTE, categorieHabitude } from './habitudes.js';
 import { pl, nomLoueur, nomSeul } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
@@ -193,10 +194,13 @@ export function normaliser(brut, avis = []) {
   d.bien.adresse = d.logements[0].adresse;
   const idsL = new Set(d.logements.map((l) => l.id));
   const logement = (x) => (typeof x === 'string' && idsL.has(x) ? x : '');
+  d.categoriesPerso = normaliserPerso(liste(brut.categoriesPerso, PERSO_MAX), txt);
+  const perso = (x, categorie) => (d.categoriesPerso.some((p) => p.id === x && p.base === categorie) ? { perso: x } : {});
   const vusJ = new Set();
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({
     id: idSur(l.id, vusJ), date: date(l.date), libelle: txt(l.libelle, 200), categorie: choixDe(l.categorie, CATEGORIES.map((c) => c.id)),
     montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500), logement: logement(l.logement),
+    ...(l.enMain === true ? { enMain: true } : {}), ...perso(l.perso, l.categorie),
     // Mois concerné d'un loyer : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
     ...(typeof l.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.mois) && [annee, annee - 1].includes(Number(l.mois.slice(0, 4))) ? { mois: l.mois } : {}),
     ...(typeof l.ref === 'string' && /^R\d{1,5}\|\d{4}-\d{2}-\d{2}$/.test(l.ref) ? { ref: l.ref } : {}),
@@ -217,7 +221,7 @@ export function normaliser(brut, avis = []) {
     lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua), ...(logement(r.logement) ? { logement: r.logement } : {}),
   }));
   const vusH = new Set();
-  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === 'string' && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
+  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === 'string' && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c, d) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
   const vusQ = new Set(), moisVus = new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ), mois: typeof q.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois) ? q.mois : '',
@@ -369,7 +373,7 @@ function lireEtat() {
 // groupe existant (bien, reprise, gestion) passe sans rien changer ici ; un nouveau groupe s'ajoute à cette liste.
 const ID = '[A-Za-z0-9_-]{1,40}';
 /** Champs v0.11 qu'un dossier construit en mémoire peut ne pas encore avoir (voir modifier()). */
-const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'dejaPossede', 'nouveau', 'aucun', 'saisieFinie']);
+const CHAMPS_OPTIONNELS = new Set(['premierReel', 'sortie', 'prixSortie', 'dejaPossede', 'nouveau', 'aucun', 'saisieFinie', 'enMain']);
 const CHEMINS_MODIFIABLES = [
   /^annee$/, /^optionSuperSimplifiee$/, /^saisieFinie$/,
   /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
@@ -378,7 +382,7 @@ const CHEMINS_MODIFIABLES = [
   // v0.11 : autres postes du bilan d'ouverture et de clôture (clés de POSTES_BILAN), logements, sorties de biens.
   /^reprise\.bilan\.[A-Za-z0-9]+$/, /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),
-  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement)$`),
+  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement|enMain)$`),
   new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie|dejaPossede)$`),
 ];
 /** Le chemin désigne-t-il un champ que l'interface peut modifier ? Exportée pour les tests. */
@@ -446,7 +450,7 @@ export function ajouterLignesJournal(lignes) {
     if (!l || typeof l.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || Number(l.date.slice(0, 4)) !== d.annee) return null;
     if (!CATEGORIES.some((c) => c.id === l.categorie) || !m || Math.abs(m) >= 1e9) return null;
     if (l.logement && !idsL.has(l.logement)) return null;
-    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: '', remarque: txt(l.remarque, 500), logement: l.logement || '' });
+    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: '', remarque: txt(l.remarque, 500), logement: l.logement || '', ...((d.categoriesPerso || []).some((p) => p.id === l.perso && p.base === l.categorie) ? { perso: l.perso } : {}) });
   }
   d.journal.push(...propres);
   changer();

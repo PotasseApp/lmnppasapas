@@ -11,6 +11,7 @@
 import { lireNombre } from './ui.js';
 import { trouverDate } from './emprunt-collage.js';
 import { CAT, CATEGORIES } from './categories.js';
+import { baseDe, lireChoix, nomChoix } from './categories-perso.js';
 import { habitude, libelleJournal, remarqueImport, libelleBanque } from './habitudes.js';
 
 export const LIMITE_CARACTERES = 2000000;   // un relevé d'un an : quelques dizaines de Ko ; 2 Mo au plus
@@ -355,15 +356,15 @@ export function analyserReleve(lecture, dossier) {
   const paires = [];
   for (const o of aRapprocher) for (const l of parMontant.get(cts(o.montant)) || []) {
     const dj = Math.abs(jours(l.date, o.date));
-    if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: o.prop?.categorie === l.categorie || (o.prop?.categorie === 'loyers+charges' && l.categorie === 'loyers') ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
+    if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: baseDe(dossier, o.prop?.categorie) === l.categorie || (o.prop?.categorie === 'loyers+charges' && l.categorie === 'loyers') ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
   }
   paires.sort((a, b) => a.dj - b.dj || a.memeCat - b.memeCat || a.sensNormal - b.sensNormal || a.o.n - b.o.n);
   for (const { o, l } of paires) {
     if (o.statut || prises.has(l.id)) continue;
     o.statut = 'deja'; o.rapprochee = [l.id]; prises.add(l.id);
     o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split('-').reverse().join('/')}.`;
-    if (o.prop?.categorie && o.prop.categorie !== 'ignorer' && o.prop.categorie !== l.categorie && !(o.prop.categorie === 'loyers+charges' && l.categorie === 'loyers')) {
-      o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${CAT[o.prop.categorie]?.label || 'loyer + charges'} ». Vérifiez que c'est la même opération.`;
+    if (o.prop?.categorie && o.prop.categorie !== 'ignorer' && baseDe(dossier, o.prop.categorie) !== l.categorie && !(o.prop.categorie === 'loyers+charges' && l.categorie === 'loyers')) {
+      o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${nomChoix(dossier, o.prop.categorie) || 'loyer + charges'} ». Vérifiez que c'est la même opération.`;
       o.douteux = true;
     }
   }
@@ -407,7 +408,7 @@ export function analyserReleve(lecture, dossier) {
     if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
     if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; if (o.prop.habitude) o.habitude = true; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
     else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? 'Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l\'étape 3).' : 'Achat : petit équipement ou entretien ?';
-    const vide = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || (o.categorie === 'loyers+charges' && l.categorie === 'loyers')));
+    const vide = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === baseDe(dossier, o.categorie) || (o.categorie === 'loyers+charges' && l.categorie === 'loyers')));
     if (vide) { o.note = `${o.note ? o.note + ' ' : ''}Le journal a une ligne sans montant proche (« ${vide.libelle} » du ${vide.date.split('-').reverse().join('/')}) : complétez-la plutôt que d'importer, ou supprimez-la après.`; o.ligneVide = true; }
   }
   for (const o of lignes) delete o.prop;
@@ -459,10 +460,10 @@ export function lignesAEcrire(analyse, choix, dossier, logement) {
   for (const o of analyse.lignes) {
     // Doublon, ligne de solde ou échéance d'emprunt : importés seulement si l'utilisateur leur choisit une catégorie.
     if (o.statut !== 'nouvelle' && !((o.douteux || ['doublon', 'resume', 'emprunt'].includes(o.statut)) && choix[o.n] && choix[o.n] !== 'ignorer')) continue;
-    const c = choix[o.n] ?? o.categorie;
+    const brut = choix[o.n] ?? o.categorie, c = baseDe(dossier, brut), { perso } = lireChoix(dossier, brut);
     if (!c) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} (${o.libelle || 'sans libellé'}, ${eurosTxt(o.montant)}) : choisissez une catégorie, ou « Ne pas importer ».`); continue; }
     if (c === 'ignorer') continue;
-    const base = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg };
+    const base = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg, ...(perso ? { perso } : {}) };
     if (c === 'loyers+charges') {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
       if (cts(hc + chg) !== cts(o.montant)) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} : loyer + charges ne font plus ${eurosTxt(o.montant)} (bail modifié ?).`); continue; }

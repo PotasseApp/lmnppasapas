@@ -28,7 +28,10 @@ import { reference, afficherReference, verifierCode, lireCodes, adressePaiement,
 import { VENTE } from './licence-cles.js';
 import { prixDuJour, phraseLancement } from './prix.js';
 import { ouvrirReleve } from './releve-fenetre.js';
-import { listeJournal, fenetreLigne } from './vues/journal.js';
+import { listeJournal, fenetreLigne, caseJeLai, oublierMois, retenirMois, ouvrirTousLesMois } from './vues/journal.js';
+import { logoPiece } from './pieces.js';
+import { lireChoix, choixLigne, valeurPerso, nomCategorieLigne } from './categories-perso.js';
+import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { apprendre, libelleBanque, montantBanque } from './habitudes.js';
 import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
 export { lireNombre };
@@ -221,7 +224,8 @@ function vueReprise() {
 }
 
 // ---- étape 5
-const optsCategorie = (sel) => `<option value="">Choisir…</option>` + ['produit', 'charge', 'fiscal', 'immobilisation', 'hors_resultat'].map((t) => {
+const optsMiennes = (sel) => (store.dossier.categoriesPerso?.length ? `<optgroup label="Vos catégories">${store.dossier.categoriesPerso.map((p) => `<option value="${esc(valeurPerso(p.id))}" ${valeurPerso(p.id) === sel ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</optgroup>` : '');
+const optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMiennes(sel)}` + ['produit', 'charge', 'fiscal', 'immobilisation', 'hors_resultat'].map((t) => {
   const lab = { produit: 'Recettes', charge: 'Dépenses', fiscal: 'Fonds ALUR', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' }[t];
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
 }).join('');
@@ -231,7 +235,7 @@ function vueJournal() {
   const SEUILS = regles(d.annee).seuils;   // seuils du millésime de l'année du dossier (js/millesimes)
   const lignes = [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const toutes = lignes.length;
-  const visibles = filtrerJournal(lignes, filtres);
+  const visibles = filtrerJournal(lignes, filtres, (l) => nomCategorieLigne(d, l));
   const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
     const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier
@@ -239,12 +243,12 @@ function vueJournal() {
     return `<tr class="${hors ? 'hors' : ''}">
       <td><input type="date" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p}.libelle" value="${esc(l.libelle)}"></td>
-      <td><select aria-label="Catégorie" data-bind="${p}.categorie">${optsCategorie(l.categorie)}</select></td>${plusieurs ? `
+      <td><select aria-label="Catégorie" data-bind="${p}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
-      <td class="justif">${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
+      <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
         ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
-        : (l.justificatif ? '<span class="note">Sans justificatif</span> ' : '')}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
+        : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
@@ -262,7 +266,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </form></div>` : ''}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
-    ${visibles.length ? `${listeJournal(visibles, { annee: d.annee, plusieurs, libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
@@ -361,6 +365,7 @@ function montrerCase(t) {
   document.querySelectorAll('dialog[open]').forEach((x) => x.close());
   if (t.vue) return allerA(t.vue);
   if (t.logement) logementActif = t.logement;
+  if (t.etape === 5) ouvrirTousLesMois(store.dossier.journal);
   if (t.etape === 5) filtres = { ...FILTRES_VIDES };   // une ligne filtrée resterait introuvable
   allerA(t.etape);
   if (t.ouvrir === 'reprise') { if (!$('#dlg-choix-reprise').open) $('#dlg-choix-reprise').showModal(); return; }
@@ -794,6 +799,7 @@ function rendre() {
     generationVue = store.generation;
     filtres = { ...FILTRES_VIDES };
     ongletLiasse = '2033-B';
+    oublierMois();
     for (const m of MODULES) if (typeof m.reinitialiser === 'function') m.reinitialiser();
   }
   resultat = calculer(store.dossier);
@@ -868,6 +874,8 @@ function majFiltre(e) {
   return true;
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'f-rech') majFiltre(e); });
+// Un clic (ou Entrée) sur un mois : son état est retenu. « toggle » ne convient pas : il part aussi quand l'écran se redessine.
+document.addEventListener('click', (e) => { const m = e.target.closest('.jl-mois')?.parentElement; if (m && !filtresActifs(filtres)) retenirMois(m.dataset.mois, !m.open); });
 document.addEventListener('submit', (e) => { if (e.target.id === 'filtres-journal') e.preventDefault(); }, true);
 function montantValide(el) {
   const v = lireNombre(el.value);
@@ -923,12 +931,18 @@ function surChangement(e) {
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
   }
-  else if (chemin.endsWith('.dejaPossede')) v = el.checked;
+  else if (chemin.endsWith('.dejaPossede') || chemin.endsWith('.enMain')) v = el.checked;
   else if (chemin === 'reprise.premierReel' || chemin === 'emprunt.aucun') v = v === 'true';
   if (chemin === 'reprise.ard') store.dossier.reprise.ardImm = null;   // montant corrigé à la main : la part de l'immeuble n'est plus connue
   // Catégorie corrigée sur une ligne importée du relevé : c'est elle qui sera proposée la prochaine fois.
   const ligne = /^journal#(.+)\.categorie$/.exec(chemin), l = ligne && store.dossier.journal.find((x) => x.id === ligne[1]);
-  if (l && v && libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque(l), v);
+  if (l) {
+    const choix = v, { categorie, perso } = lireChoix(store.dossier, v);
+    delete l.perso;
+    if (perso) l.perso = perso;   // une catégorie ajoutée : son nom sur la ligne, sa catégorie de rattachement pour la liasse
+    v = categorie;
+    if (v && libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque({ ...l, categorie: v }), choix);
+  }
   modifier(chemin, v);
 }
 
@@ -981,6 +995,19 @@ document.addEventListener('click', (e) => {
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
   if (b.id === 'jl-filtrer') { filtresOuverts = !filtresOuverts; if (!filtresOuverts) filtres = { ...FILTRES_VIDES }; rendre(); return; }
   if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
+  if (b.id === 'jl-tout') { ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === 'true'); rendre(); $('#jl-tout')?.focus(); return; }
+  if (b.dataset.catPerso !== undefined) {
+    const l = store.dossier.journal.find((x) => x.id === b.dataset.catPerso);
+    return ouvrirAjoutCategorie({ sens: CAT[l?.categorie]?.type === 'produit' ? 'recette' : 'depense', apres: (id) => {
+      const p = store.dossier.categoriesPerso.find((x) => x.id === id);
+      if (l) {
+        l.perso = id; l.categorie = p.base;
+        if (libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque(l), valeurPerso(id));
+      }
+      changer();
+      toast(`Catégorie « ${p.nom} » ajoutée.`);
+    } });
+  }
   if (b.id === 'import-releve') return ouvrirReleve();
   if (b.dataset.logement !== undefined && b.classList.contains('bien-onglet')) {
     logementActif = b.dataset.logement;
@@ -1273,7 +1300,7 @@ function rendreLigne() {
   if (!ligneOuverte) return;
   const d = store.dossier, l = d.journal.find((x) => x.id === ligneOuverte);
   if (!l) { ligneOuverte = null; if (dlg.open) dlg.close(); return; }   // supprimée, ou autre dossier ouvert
-  redessiner(dlg, dlg, () => fenetreLigne(l, { categories: optsCategorie(l.categorie), logements: d.logements.length > 1 ? optsLogement(l.logement) : '' }));
+  redessiner(dlg, dlg, () => fenetreLigne(l, { categories: optsCategorie(choixLigne(d, l)), logements: d.logements.length > 1 ? optsLogement(l.logement) : '' }));
   marquerCases();
 }
 // « Joindre » mène à l'écran des justificatifs : la fenêtre se ferme avant.

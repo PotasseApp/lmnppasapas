@@ -1,10 +1,19 @@
 // Module « Catégories » : aide-mémoire du journal, comme l'onglet « Catégories » du classeur.
 // Chaque catégorie est rattachée à une ligne du compte de résultat (2033-B).
 import { entete, esc, euros } from '../ui.js';
-import { CATEGORIES, POSTE_2033B } from '../categories.js';
+import { CATEGORIES, CAT, POSTE_2033B } from '../categories.js';
 import { regles } from '../millesimes/index.js';
+import { supprimerPerso } from '../categories-perso.js';
+import { ouvrirAjoutCategorie } from '../categorie-fenetre.js';
 
 const TYPES = { produit: 'Recette', charge: 'Dépense', fiscal: 'Fiscal', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' };
+/** Catégories ajoutées par la personne, avec leur rattachement et leur total. */
+function miennes(d) {
+  const L = d.categoriesPerso || [], total = (id) => d.journal.filter((l) => l.perso === id && String(l.date).startsWith(String(d.annee))).reduce((s, l) => s + (Number(l.montant) || 0), 0);
+  return `<section class="carte"><div class="carte-tete"><h2>Vos catégories</h2><button type="button" class="bouton plein" data-action="catAjouter">+ Ajouter une catégorie</button></div>
+    ${L.length ? `<ul class="c-miennes">${L.map((p) => `<li><span><strong>${esc(p.nom)}</strong><small>compte comme : ${esc(CAT[p.base].label)}</small></span><span class="c-total">${euros(total(p.id), 2)}</span><button type="button" class="bouton petit danger" data-action="catSupprimer" data-id="${esc(p.id)}" aria-label="Supprimer la catégorie ${esc(p.nom)}">Supprimer</button></li>`).join('')}</ul>`
+    : '<p class="vide">Un nom à vous, par exemple « Ménage entre deux locataires ». Il sert à vous y retrouver : la liasse utilise la catégorie à laquelle vous le rattachez.</p>'}</section>`;
+}
 const ouiNon = (b) => (b ? '<span class="c-oui">Oui</span>' : '<span class="c-non">Non</span>');
 
 export default {
@@ -29,6 +38,7 @@ export default {
     }).join('');
     return `<div class="m-categories">
     ${entete('Outils', 'Catégories du journal', 'Chaque catégorie est rattachée à une ligne du compte de résultat (2033-B). Vous choisissez la catégorie dans le journal : l’appli range le montant dans la bonne case de la liasse.')}
+    ${miennes(ctx.dossier)}
     <section class="carte"><div class="carte-tete"><h2>Les ${CATEGORIES.length} catégories et leur total ${esc(an)}</h2></div>
       <div class="defile"><table class="grille c-table">
         <caption class="sr-only">Catégories du journal : type, ligne de la 2033-B, plafond 39 C, réintégration, usage et total de l’exercice ${esc(an)}</caption>
@@ -38,6 +48,18 @@ export default {
       <p class="c-note"><strong>Intérêts d’emprunt et assurance emprunteur :</strong> ils se saisissent à l’étape 4 « L’emprunt », pas dans le journal. <button type="button" class="bouton petit" data-etape="4">Aller à l’étape 4</button></p>
     </section>
     </div>`;
+  },
+  actions: {
+    catAjouter: (b, ctx) => ouvrirAjoutCategorie({ apres: () => ctx.changer() }),
+    catSupprimer: (b, ctx) => {
+      const p = (ctx.dossier.categoriesPerso || []).find((x) => x.id === b.dataset.id);
+      if (!p) return;
+      const n = ctx.dossier.journal.filter((l) => l.perso === p.id).length;
+      if (!confirm(`Supprimer la catégorie « ${p.nom} » ?${n ? ` ${n} ligne${n > 1 ? 's' : ''} du journal ${n > 1 ? 'resteront' : 'restera'}, dans « ${CAT[p.base].label} ». La liasse ne change pas.` : ''}`)) return;
+      supprimerPerso(ctx.dossier, p.id);
+      ctx.changer();
+      ctx.toast('Catégorie supprimée.');
+    },
   },
   aside(ctx) {
     const KB = regles(ctx?.dossier?.annee).cases['2033-B'];

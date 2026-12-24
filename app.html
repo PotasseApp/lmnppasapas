@@ -9,22 +9,22 @@
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.35.0"></script>
+<script src="js/anti-cadrage.js?v=0.36.0"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-annee.css?v=0.35.0">
-<link rel="stylesheet" href="css/m-categories.css?v=0.35.0">
-<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.35.0"></noscript>
-<script type="module" src="js/app.js?v=0.35.0"></script>
+<link rel="stylesheet" href="css/app.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-annee.css?v=0.36.0">
+<link rel="stylesheet" href="css/m-categories.css?v=0.36.0">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.36.0"></noscript>
+<script type="module" src="js/app.js?v=0.36.0"></script>
 </head>
 <body>
 <header class="entete">
@@ -162,6 +162,17 @@
   <div class="dlg-tete"><h2 id="t-rel-cat">Quelle catégorie ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-rel-cat" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="rel-cat-corps"></div>
 </dialog>
+<dialog class="dlg dlg-enreg dlg-bien" id="dlg-cat-perso" aria-labelledby="t-cat-perso">
+  <div class="dlg-tete"><h2 id="t-cat-perso">Ajouter une catégorie</h2><button type="button" class="dlg-fermer" data-fermer="dlg-cat-perso" aria-label="Fermer sans rien ajouter">✕</button></div>
+  <form id="form-cat-perso" novalidate>
+    <div class="champs jl-champs">
+      <div class="champ"><label for="cp-nom">Son nom</label><input id="cp-nom" maxlength="60" autocomplete="off" placeholder="Ex. ménage entre deux locataires"></div>
+      <div class="champ"><label for="cp-base">Elle compte comme</label><select id="cp-base"></select><span class="aide">Votre nom sert à vous y retrouver. Dans la liasse, le montant va dans la case de la catégorie choisie ici.</span></div>
+    </div>
+    <p class="nl-erreur" id="cp-erreur" role="alert"></p>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-cat-perso">Annuler</button><button type="submit" class="bouton plein">Ajouter</button></div>
+  </form>
+</dialog>
 <dialog class="dlg dlg-enreg dlg-bien" id="dlg-jl" aria-labelledby="t-jl"></dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
@@ -256,7 +267,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.35.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.36.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>

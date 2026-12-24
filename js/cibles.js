@@ -1,6 +1,7 @@
 // « Voir la case » : pour un point à corriger, où l'appli emmène la personne et quelles cases elle met en évidence.
 // Une cible : { etape, sel?: [sélecteurs], bien?: identifiant, logement?: identifiant, ouvrir?: 'reprise', vue?: écran }.
 // Point sans case précise : seulement l'étape. Aucune donnée du dossier n'entre dans un sélecteur sans être protégée.
+import { pieceManquante } from './pieces.js';
 import { POSTES_BILAN } from './engine.js';
 import { CAT } from './categories.js';
 import { regles } from './millesimes/index.js';
@@ -88,7 +89,7 @@ export function cibleControle(c, d, r) {
   if (t.startsWith('Petit équipement de plus de')) return lignes(J.filter((l) => l.dansExercice && l.categorie === 'petit_equipement' && Number(l.montant) > regles(d.annee).seuils.immo), 'categorie');
   if (t === 'Dépense en double ?') return lignes(doublons(J.filter((l) => l.dansExercice && CAT[l.categorie]?.type === 'charge' && Number(l.montant) > 0), (l) => [l.date, l.categorie, Number(l.montant), String(l.libelle || '').trim().toLowerCase(), l.logement || ''].join('|')), 'libelle');
   if (t === 'Deux loyers le même mois') return lignes(doublons(J.filter((l) => l.dansExercice && l.categorie === 'loyers' && Number(l.montant) > 0), (l) => `${d.logements.length > 1 ? l.logement || '' : ''}|${typeof l.mois === 'string' ? l.mois : String(l.date).slice(0, 7)}`), 'date');
-  if (t === 'Justificatifs') { const L = avec.filter((l) => !l.justificatif); return L.length ? { etape: 5, sel: L.map((l) => `[data-action="j-preparer"][data-ligne="${texte(l.id)}"]`) } : AJOUT_LIGNE; }
+  if (t === 'Justificatifs') { const L = avec.filter(pieceManquante); return L.length ? { etape: 5, sel: L.map((l) => `[data-action="j-preparer"][data-ligne="${texte(l.id)}"]`) } : AJOUT_LIGNE; }
   return { etape: typeof c.aller === 'number' ? c.aller : c.etape };
 }
 export { cases };
