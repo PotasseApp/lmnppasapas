@@ -167,8 +167,10 @@ export function decouperChemin(chemin) {
 
 // ---------------------------------------------------------------- navigateur
 
+/** Téléphone ou tablette : certains navigateurs y laissent choisir un dossier, puis refusent d'y écrire. L'appli ne le propose donc pas. */
+export const surTelephone = () => typeof navigator !== 'undefined' && (navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''));
 /** L'appli peut-elle ranger elle-même les fichiers ? (Chrome et Edge sur ordinateur) */
-export const apiDossierDisponible = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && typeof indexedDB !== 'undefined';
+export const apiDossierDisponible = () => typeof window !== 'undefined' && !surTelephone() && 'showDirectoryPicker' in window && typeof indexedDB !== 'undefined';
 
 const BASE = 'lmnp-pas-a-pas', MAGASIN = 'poignees', CLE = 'justificatifs';
 
@@ -249,6 +251,15 @@ export async function copierDansDossier(racine, dossiers, nom, fichier) {
   return [...dossiers, nom].join('/');
 }
 
+/** Sans dossier : copie bien nommée dans les téléchargements de l'appareil. Le navigateur ne dit pas à l'appli où elle arrive. */
+export function telechargerCopie(fichier, nom) {
+  const url = URL.createObjectURL(new Blob([fichier], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = nom; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 /** Relit un justificatif rangé dans le dossier. Renvoie un File, ou lève une erreur lisible. */
 export async function lireDansDossier(racine, chemin) {
   const morceaux = decouperChemin(chemin);
@@ -258,7 +269,7 @@ export async function lireDansDossier(racine, chemin) {
     for (const d of morceaux.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
     return await (await dir.getFileHandle(morceaux.at(-1))).getFile();
   } catch {
-    throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}`);
+    throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}.${morceaux.length === 1 ? ' Il est peut-être dans vos téléchargements.' : ''}`);
   }
 }
 

@@ -29,7 +29,7 @@ import { VENTE } from './licence-cles.js';
 import { prixDuJour, phraseLancement } from './prix.js';
 import { ouvrirReleve } from './releve-fenetre.js';
 import { listeJournal, fenetreLigne, caseJeLai, oublierMois, retenirMois, ouvrirTousLesMois } from './vues/journal.js';
-import { logoPiece } from './pieces.js';
+import { etatPiece, logoPiece } from './pieces.js';
 import { lireChoix, choixLigne, valeurPerso, nomCategorieLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { apprendre, libelleBanque, montantBanque } from './habitudes.js';
@@ -248,7 +248,7 @@ function vueJournal() {
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
         ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
-        : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></div></td>
+        : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Remplacer le justificatif de' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? 'Remplacer' : 'Joindre'}</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
@@ -1303,8 +1303,7 @@ function rendreLigne() {
   redessiner(dlg, dlg, () => fenetreLigne(l, { categories: optsCategorie(choixLigne(d, l)), logements: d.logements.length > 1 ? optsLogement(l.logement) : '' }));
   marquerCases();
 }
-// « Joindre » mène à l'écran des justificatifs : la fenêtre se ferme avant.
-$('#dlg-jl').addEventListener('click', (e) => { if (e.target === e.currentTarget || e.target.closest('[data-action="j-preparer"]')) e.currentTarget.close(); });
+$('#dlg-jl').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#dlg-jl').addEventListener('close', () => {
   const id = ligneOuverte;
   ligneOuverte = null;

@@ -57,9 +57,13 @@ export function toast(msg, { action = null, duree = 2600 } = {}) {
     b.addEventListener('click', () => { clearTimeout(toast.h); t.classList.remove('visible', 'avec-action'); t.textContent = ''; action.fn(); });
     t.append(' ', b);
   }
+  // Une fenêtre ouverte passe au-dessus de toute la page : le message doit passer au-dessus d'elle.
+  t.removeAttribute('popover');
+  if (t.showPopover && document.querySelector('dialog:modal')) { t.setAttribute('popover', 'manual'); t.showPopover(); }
   t.classList.add('visible');
   clearTimeout(toast.h);
   toast.h = setTimeout(() => {
+    t.removeAttribute('popover');
     t.classList.remove('visible', 'avec-action');
     if (action) t.textContent = msg;   // le bouton ne reste pas atteignable au clavier une fois le message effacé
   }, action ? Math.max(duree, 10000) : duree);

@@ -9,22 +9,22 @@
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.36.3"></script>
+<script src="js/anti-cadrage.js?v=0.37.0"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-annee.css?v=0.36.3">
-<link rel="stylesheet" href="css/m-categories.css?v=0.36.3">
-<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.36.3"></noscript>
-<script type="module" src="js/app.js?v=0.36.3"></script>
+<link rel="stylesheet" href="css/app.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-annee.css?v=0.37.0">
+<link rel="stylesheet" href="css/m-categories.css?v=0.37.0">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.37.0"></noscript>
+<script type="module" src="js/app.js?v=0.37.0"></script>
 </head>
 <body>
 <header class="entete">
@@ -174,6 +174,14 @@
   </form>
 </dialog>
 <dialog class="dlg dlg-enreg dlg-bien" id="dlg-jl" aria-labelledby="t-jl"></dialog>
+<dialog class="dlg dlg-enreg dlg-bien" id="dlg-ranger" aria-labelledby="t-ranger">
+  <div class="dlg-tete"><h2 id="t-ranger">Où ranger ce justificatif ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-ranger" aria-label="Fermer sans joindre">✕</button></div>
+  <p class="rg-quoi" id="rg-quoi"></p>
+  <p class="nl-erreur" id="rg-erreur" role="alert"></p>
+  <p><strong>Dans un dossier à vous</strong> : l'appli y copie chaque pièce, par année et par catégorie, et sait la rouvrir. Vous le choisissez une seule fois.</p>
+  <p><strong>Dans vos téléchargements</strong> : la copie porte un nom clair, et c'est vous qui la retrouvez.</p>
+  <div class="dlg-actions"><button type="button" class="bouton" id="rg-telecharger">Mes téléchargements</button><button type="button" class="bouton plein" id="rg-dossier">Choisir un dossier</button></div>
+</dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
@@ -267,7 +275,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.36.3</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.37.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>

@@ -176,6 +176,14 @@
   </form>
 </dialog>
 <dialog class="dlg dlg-enreg dlg-bien" id="dlg-jl" aria-labelledby="t-jl"></dialog>
+<dialog class="dlg dlg-enreg dlg-bien" id="dlg-ranger" aria-labelledby="t-ranger">
+  <div class="dlg-tete"><h2 id="t-ranger">Où ranger ce justificatif ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-ranger" aria-label="Fermer sans joindre">✕</button></div>
+  <p class="rg-quoi" id="rg-quoi"></p>
+  <p class="nl-erreur" id="rg-erreur" role="alert"></p>
+  <p><strong>Dans un dossier à vous</strong> : l'appli y copie chaque pièce, par année et par catégorie, et sait la rouvrir. Vous le choisissez une seule fois.</p>
+  <p><strong>Dans vos téléchargements</strong> : la copie porte un nom clair, et c'est vous qui la retrouvez.</p>
+  <div class="dlg-actions"><button type="button" class="bouton" id="rg-telecharger">Mes téléchargements</button><button type="button" class="bouton plein" id="rg-dossier">Choisir un dossier</button></div>
+</dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
@@ -269,7 +277,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.36.3</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.37.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

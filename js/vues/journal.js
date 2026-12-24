@@ -4,6 +4,7 @@ import { esc, euros, nombrePourSaisie } from '../ui.js';
 import { CAT } from '../categories.js';
 import { lienExterne } from '../securite.js';
 import { etatPiece, pieceManquante, logoPiece, legendePieces } from '../pieces.js';
+import { apiDossierDisponible } from '../justificatifs.js';
 import { nomCategorieLigne } from '../categories-perso.js';
 import { libelleBanque } from '../habitudes.js';
 
@@ -64,7 +65,7 @@ export function fenetreLigne(l, { categories, logements }) {
     <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
     ${banque ? `<p class="note jl-banque">Sur le relevé : ${esc(banque)}</p>` : ''}
     <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? 'lien vers un site' : l.justificatif.split('/').pop())}` : 'Justificatif'}</span>
-      ${piece ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : caseJeLai(l)}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? 'Remplacer' : 'Joindre'}</button></div>
-    ${piece ? '' : '<p class="note">« Je l\'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>'}
+      ${!piece ? caseJeLai(l) : apiDossierDisponible() || lienExterne(l.justificatif) ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : ''}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? 'Remplacer' : 'Joindre'}</button></div>
+    ${piece ? (lienExterne(l.justificatif) || l.justificatif.includes('/') ? '' : '<p class="note">Sa copie est dans les téléchargements de votre appareil, sous ce nom. Gardez-la 6 ans.</p>') : '<p class="note">« Je l\'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>'}
     <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
 }

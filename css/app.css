@@ -183,6 +183,7 @@ table.grille { border-collapse: collapse; width: 100%; }
 .note { font-size: 14px; color: var(--gris); }
 .toast { position: fixed; z-index: 40; bottom: 20px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; background: var(--encre); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.visible { opacity: 1; }
+.toast[popover] { inset: auto auto 20px 50%; margin: 0; border: 0; overflow: visible; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @media print {
@@ -791,3 +792,5 @@ dialog input[type="file"], dialog select, dialog textarea { max-width: 100%; box
   .prets .nombre { width: 74px; min-width: 0; padding: 6px; border-color: #9CC3C1; }
   .prets tfoot td { font-size: 14px; white-space: nowrap; }
 }
+@media (max-width: 640px) { .toast[popover] { left: 12px; } }
+.rg-quoi { font-weight: 700; overflow-wrap: anywhere; }

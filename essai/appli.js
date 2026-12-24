@@ -638,9 +638,15 @@ function toast(msg, { action = null, duree = 2600 } = {}) {
     });
     t.append(" ", b);
   }
+  t.removeAttribute("popover");
+  if (t.showPopover && document.querySelector("dialog:modal")) {
+    t.setAttribute("popover", "manual");
+    t.showPopover();
+  }
   t.classList.add("visible");
   clearTimeout(toast.h);
   toast.h = setTimeout(() => {
+    t.removeAttribute("popover");
     t.classList.remove("visible", "avec-action");
     if (action) t.textContent = msg;
   }, action ? Math.max(duree, 1e4) : duree);
@@ -3262,7 +3268,8 @@ function lignesSansJustificatif(dossier) {
 function decouperChemin(chemin) {
   return String(chemin || "").split("/").map((s) => s.trim()).filter((s) => s && s !== "." && s !== "..");
 }
-var apiDossierDisponible = () => typeof window !== "undefined" && "showDirectoryPicker" in window && typeof indexedDB !== "undefined";
+var surTelephone = () => typeof navigator !== "undefined" && (navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
+var apiDossierDisponible = () => typeof window !== "undefined" && !surTelephone() && "showDirectoryPicker" in window && typeof indexedDB !== "undefined";
 var BASE = "lmnp-essai-appli";
 var MAGASIN = "poignees";
 var CLE2 = "justificatifs";
@@ -3347,6 +3354,17 @@ async function copierDansDossier(racine, dossiers, nom, fichier) {
   await w.close();
   return [...dossiers, nom].join("/");
 }
+function telechargerCopie(fichier, nom) {
+  const url = URL.createObjectURL(new Blob([fichier], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 6e4);
+}
 async function lireDansDossier(racine, chemin) {
   const morceaux = decouperChemin(chemin);
   if (!morceaux.length) throw new Error("Chemin de justificatif vide.");
@@ -3355,7 +3373,7 @@ async function lireDansDossier(racine, chemin) {
     for (const d of morceaux.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
     return await (await dir.getFileHandle(morceaux.at(-1))).getFile();
   } catch {
-    throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}`);
+    throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}.${morceaux.length === 1 ? " Il est peut-être dans vos téléchargements." : ""}`);
   }
 }
 async function typeOuvrableSur(fichier) {
@@ -4223,8 +4241,8 @@ function fenetreLigne(l, { categories, logements }) {
     <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
     ${banque2 ? `<p class="note jl-banque">Sur le relevé : ${esc(banque2)}</p>` : ""}
     <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? "lien vers un site" : l.justificatif.split("/").pop())}` : "Justificatif"}</span>
-      ${piece ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : caseJeLai(l)}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? "Remplacer" : "Joindre"}</button></div>
-    ${piece ? "" : `<p class="note">« Je l'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>`}
+      ${!piece ? caseJeLai(l) : apiDossierDisponible() || lienExterne(l.justificatif) ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : ""}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? "Remplacer" : "Joindre"}</button></div>
+    ${piece ? lienExterne(l.justificatif) || l.justificatif.includes("/") ? "" : '<p class="note">Sa copie est dans les téléchargements de votre appareil, sous ce nom. Gardez-la 6 ans.</p>' : `<p class="note">« Je l'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>`}
     <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
 }
 
@@ -4246,6 +4264,7 @@ var etat = {
   // { chemin, lignes, propagees, recurrences, repli }
 };
 var ctxCourant = null;
+var TYPES_ACCEPTES = "application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic";
 var nomCat = (id) => CAT[id] ? CAT[id].label : "Sans catégorie";
 var taille = (o) => o < 1048576 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1048576).toFixed(1).replace(".", ",")} Mo`;
 var montant = (m) => typeof m === "number" ? euros(m, 2) : "—";
@@ -4302,8 +4321,8 @@ function resume(ctx2) {
   if (!etat.fichier) parts.push("<p>1. Choisissez le fichier.</p>");
   if (!ids.length) parts.push("<p>2. Cochez au moins une ligne du journal.</p>");
   if (etat.fichier && ids.length) {
-    const { chemin } = cheminJustificatif(d.annee, lignes3[0], etat.fichier.name, etat.fichier.type, lignes3.length - 1);
-    parts.push(apiDossierDisponible() ? `<p>Il sera copié dans votre dossier ${etat.racine ? `« ${esc(etat.racine.name)} »` : "des justificatifs"}, sous le nom :</p><p class="j-chemin-long">${esc(chemin)}</p>` : `<p>Le nom « ${esc(etat.fichier.name)} » sera noté dans ${ids.length > 1 ? "les lignes cochées" : "la ligne cochée"}.</p>`);
+    const { chemin, nom } = cheminJustificatif(d.annee, lignes3[0], etat.fichier.name, etat.fichier.type, lignes3.length - 1);
+    parts.push(apiDossierDisponible() ? `<p>Il sera copié dans votre dossier ${etat.racine ? `« ${esc(etat.racine.name)} »` : "des justificatifs"}, sous le nom :</p><p class="j-chemin-long">${esc(chemin)}</p>` : `<p>Une copie ira dans vos téléchargements, sous le nom :</p><p class="j-chemin-long">${esc(nom)}</p>`);
   }
   const deja = lignes3.filter(aUnFichier).length;
   if (deja) parts.push(`<p class="note">${deja > 1 ? `${deja} lignes cochées ont` : "1 ligne cochée a"} déjà un justificatif : il sera remplacé dans la ligne. L’ancien fichier reste dans votre dossier.</p>`);
@@ -4320,9 +4339,8 @@ function boutonDossier() {
 function carteDossier() {
   if (!apiDossierDisponible()) {
     return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">
-      <p>Votre navigateur ne permet pas à l’appli de ranger les fichiers sur votre ordinateur (c’est le cas de Firefox, de Safari et des téléphones).</p>
-      <p><strong>Dans ce cas, l’appli note seulement le nom du fichier choisi dans la ligne.</strong> Rangez vous-même le fichier dans un dossier « Justificatifs », par année puis par catégorie, sans le renommer.</p>
-      <p class="note">Pour que l’appli range et rouvre les fichiers elle-même, utilisez Chrome ou Edge sur ordinateur.</p></div></section>`;
+      <p>À chaque pièce jointe, une copie va dans les <strong>téléchargements</strong> de votre ${surTelephone() ? "téléphone" : "ordinateur"}, avec un nom clair : date, catégorie, libellé. Ce nom s’inscrit dans la ligne du journal.</p>
+      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? "Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome et Edge le permettent sur un ordinateur." : "Avec Chrome ou Edge, l’appli les range elle-même dans un dossier et sait les rouvrir."}</p></div></section>`;
   }
   let corps;
   if (!etat.racine) {
@@ -4343,7 +4361,7 @@ function carteDernier() {
   const r = etat.dernier;
   if (!r) return "";
   const extra = r.propagees ? ` et à ${pl(r.propagees, "autre échéance", "autres échéances")} de ${r.recurrences.map((x) => `« ${esc(x)} »`).join(", ")}` : "";
-  return `<div class="etat pret j-dernier" role="status"><span>Justificatif joint à ${pl(r.lignes, "ligne", "lignes")}${extra} : ${esc(r.chemin)}. Pensez à enregistrer votre dossier.</span>
+  return `<div class="etat pret j-dernier" role="status"><span>Justificatif joint à ${pl(r.lignes, "ligne", "lignes")}${extra}${r.repli ? ", copie dans vos téléchargements" : ""} : ${esc(r.chemin)}. Pensez à enregistrer votre dossier.</span>
     ${!r.repli ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-chemin="${esc(r.chemin)}">Ouvrir</button>` : ""}</div>`;
 }
 function boutonOuvrir(l) {
@@ -4363,7 +4381,7 @@ function carteSans(ctx2) {
   const parRec = d.journal.filter((l) => l.justificatif === SANS_JUSTIF3).length;
   const corps = sans.length ? `<div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th><th scope="col" class="num">Montant</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${sans.map((l) => `<tr><td>${esc(dateFr(l.date) || "—")}</td><td>${esc(l.libelle || "(sans libellé)")}</td><td>${esc(nomCat(l.categorie))}</td><td class="num">${montant(l.montant)}</td>
-        <td><button type="button" class="bouton petit" data-action="j-cocher" data-ligne="${esc(l.id)}" aria-label="Cocher ${esc(l.libelle || "cette ligne")} pour y joindre un justificatif" ${etat.coches.has(l.id) ? 'aria-pressed="true"' : 'aria-pressed="false"'}>${etat.coches.has(l.id) ? "Cochée" : "Cocher"}</button> ${caseJeLai(l)}</td></tr>`).join("")}
+        <td><button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle || "cette ligne")}">Joindre</button> ${caseJeLai(l)}</td></tr>`).join("")}
       </tbody></table></div>` : '<p class="vide">Toutes les lignes de l’exercice ont un justificatif.</p>';
   return `<section class="carte" id="j-sans"><div class="carte-tete"><h2>Lignes sans justificatif (${sans.length})</h2></div>${corps}
     ${parRec ? `<p class="note j-pied">${parRec > 1 ? `${parRec} lignes portent` : "1 ligne porte"} la mention « ${esc(SANS_JUSTIF3)} » : la pièce existe ailleurs (le bail, les quittances).</p>` : ""}</section>`;
@@ -4385,7 +4403,8 @@ function majResume(ctx2) {
   const el2 = document.getElementById("j-resume");
   if (el2) el2.innerHTML = resume(ctx2);
 }
-async function choisirDossier(ctx2) {
+var REFUS = (nom) => `Le navigateur refuse que l’appli écrive dans « ${nom} ». Choisissez un autre dossier, ou joignez quand même : la copie ira dans vos téléchargements.`;
+async function choisirDossier(ctx2, { muet = false } = {}) {
   try {
     const h = await window.showDirectoryPicker({ id: "lmnp-justificatifs", mode: "readwrite", startIn: "documents" });
     etat.racine = h;
@@ -4396,7 +4415,9 @@ async function choisirDossier(ctx2) {
       } catch {
       }
     }
-    ctx2.toast(copieNavigateur() ? `Dossier « ${h.name} » choisi.` : `Dossier « ${h.name} » choisi pour cette visite : ce navigateur ne le retiendra pas.`);
+    if (etat.perm !== "granted") {
+      if (!muet) ctx2.toast(REFUS(h.name), { duree: 7e3 });
+    } else if (!muet) ctx2.toast(copieNavigateur() ? `Dossier « ${h.name} » choisi.` : `Dossier « ${h.name} » choisi pour cette visite : ce navigateur ne le retiendra pas.`);
     ctx2.rendre();
     return h;
   } catch (e) {
@@ -4416,7 +4437,7 @@ Ne saisissez jamais vos identifiants (impôts, banque) sur une page ouverte depu
     ouvrirOnglet(lien.href);
     return;
   }
-  if (!apiDossierDisponible()) return ctx2.toast(`Ouvrez le fichier depuis votre dossier de justificatifs : ${chemin}`);
+  if (!apiDossierDisponible()) return ctx2.toast(`À ouvrir depuis les téléchargements de votre appareil : ${chemin}`, { duree: 7e3 });
   if (!etat.racine) return ctx2.toast("Choisissez d’abord le dossier des justificatifs.");
   etat.perm = await permission(etat.racine, true);
   if (etat.perm !== "granted") {
@@ -4446,43 +4467,112 @@ Ne saisissez jamais vos identifiants (impôts, banque) sur une page ouverte depu
 }
 async function joindre(ctx2) {
   if (etat.enCours) return;
-  const d = ctx2.dossier;
   const err = verifierFichier(etat.fichier);
   if (err) return ctx2.toast(err);
-  const ids = idsCoches(d);
+  const ids = idsCoches(ctx2.dossier);
   if (!ids.length) return ctx2.toast("Cochez au moins une ligne du journal.");
+  await rattacher(ctx2, { fichier: etat.fichier, ids, periode: etat.periode, outil: true });
+}
+async function rattacher(ctx2, demande2, { telechargement = !apiDossierDisponible() } = {}) {
+  if (etat.enCours) return;
+  const { fichier, ids, periode: periode2, outil } = demande2, d = ctx2.dossier;
   const premiere = d.journal.find((l) => l.id === ids[0]);
-  const { dossiers, nom } = cheminJustificatif(d.annee, premiere, etat.fichier.name, etat.fichier.type, ids.length - 1);
-  let chemin, repli = false;
-  if (apiDossierDisponible()) {
-    if (!etat.racine && !await choisirDossier(ctx2)) return;
-    etat.perm = await permission(etat.racine, true);
-    if (etat.perm !== "granted") {
-      ctx2.rendre();
-      return ctx2.toast("L’appli a besoin de votre accord pour écrire dans le dossier des justificatifs.");
-    }
+  if (!premiere) return ctx2.toast("Cette ligne n’est plus dans le journal : rien n’a été joint.");
+  const { dossiers, nom } = cheminJustificatif(d.annee, premiere, fichier.name, fichier.type, ids.length - 1);
+  let chemin = nom;
+  if (telechargement) {
+    telechargerCopie(fichier, nom);
+  } else {
+    if (!etat.racine) return demanderOuRanger(ctx2, demande2);
+    etat.perm = await permission(etat.racine, false);
+    if (etat.perm !== "granted" && navigator.userActivation && !navigator.userActivation.isActive) return demanderOuRanger(ctx2, demande2, "", true);
+    if (etat.perm !== "granted") etat.perm = await permission(etat.racine, true);
+    if (etat.perm !== "granted") return demanderOuRanger(ctx2, demande2, `Le navigateur refuse que l’appli écrive dans « ${etat.racine.name} ».`);
     etat.enCours = true;
     majResume(ctx2);
     try {
-      chemin = await copierDansDossier(etat.racine, dossiers, nom, etat.fichier);
+      chemin = await copierDansDossier(etat.racine, dossiers, nom, fichier);
     } catch (e) {
+      return demanderOuRanger(ctx2, demande2, "La copie dans ce dossier a échoué : " + (e.message || e.name));
+    } finally {
       etat.enCours = false;
       majResume(ctx2);
-      return ctx2.toast("La copie du fichier a échoué : " + (e.message || e.name));
     }
-    etat.enCours = false;
-  } else {
-    chemin = etat.fichier.name;
-    repli = true;
   }
-  const res = appliquerJustificatif(d, ids, chemin, { periode: etat.periode });
-  etat.dernier = { chemin, repli, ...res };
-  etat.fichier = null;
-  etat.coches.clear();
-  etat.recherche = "";
-  etat.periode = true;
+  if (ctx2.dossier !== d) return ctx2.toast("Un autre dossier a été ouvert entre-temps : le justificatif n’a pas été joint.");
+  const res = appliquerJustificatif(d, ids, chemin, { periode: periode2 });
+  if (outil) {
+    etat.dernier = { chemin, repli: telechargement, ...res };
+    etat.fichier = null;
+    etat.coches.clear();
+    etat.recherche = "";
+    etat.periode = true;
+  }
+  fermerOuRanger();
   ctx2.changer();
-  ctx2.toast(repli ? "Nom du fichier noté dans le journal." : "Justificatif rangé et joint.");
+  const extra = res.propagees ? ` Il vaut aussi pour ${pl(res.propagees, "autre échéance", "autres échéances")} de ${res.recurrences.map((x) => `« ${x} »`).join(", ")}.` : "";
+  ctx2.toast((telechargement ? `Justificatif joint. Sa copie est dans vos téléchargements : ${nom}` : `Justificatif joint, et rangé dans « ${etat.racine.name} ».`) + extra, { duree: telechargement || extra ? 5500 : 3500 });
+}
+var champFichier = null;
+var idFichier = null;
+var ctxFichier = null;
+function choisirPour(id, ctx2) {
+  if (!champFichier) {
+    champFichier = document.createElement("input");
+    Object.assign(champFichier, { type: "file", id: "piece-fichier", accept: TYPES_ACCEPTES, hidden: true });
+    champFichier.addEventListener("change", (e) => {
+      e.stopPropagation();
+      const f = champFichier.files?.[0];
+      if (!f) return;
+      const err = verifierFichier(f);
+      if (err) return ctxFichier.toast(err, { duree: 6e3 });
+      rattacher(ctxFichier, { fichier: f, ids: [idFichier], periode: true });
+    });
+    document.body.append(champFichier);
+  }
+  idFichier = id;
+  ctxFichier = ctx2;
+  champFichier.value = "";
+  champFichier.click();
+}
+var demandeEnCours = null;
+var ctxRanger = null;
+var rangerPret = false;
+var parId = (id) => document.getElementById(id);
+function fermerOuRanger() {
+  demandeEnCours = null;
+  const dlg4 = parId("dlg-ranger");
+  if (dlg4?.open) dlg4.close();
+}
+function demanderOuRanger(ctx2, demande2, erreur = "", autoriser = false) {
+  const dlg4 = parId("dlg-ranger");
+  if (!rangerPret) {
+    rangerPret = true;
+    parId("rg-dossier").addEventListener("click", async () => {
+      const q = demandeEnCours;
+      if (q && parId("rg-dossier").dataset.autoriser) return rattacher(ctxRanger, q);
+      if (q && await choisirDossier(ctxRanger, { muet: true }) && demandeEnCours === q) await rattacher(ctxRanger, q);
+    });
+    parId("rg-telecharger").addEventListener("click", () => {
+      if (demandeEnCours) rattacher(ctxRanger, demandeEnCours, { telechargement: true });
+    });
+    dlg4.addEventListener("close", () => {
+      demandeEnCours = null;
+    });
+    dlg4.addEventListener("click", (e) => {
+      if (e.target === dlg4) dlg4.close();
+    });
+  }
+  demandeEnCours = demande2;
+  ctxRanger = ctx2;
+  parId("rg-quoi").textContent = demande2.fichier.name;
+  parId("rg-erreur").textContent = erreur;
+  const b = parId("rg-dossier");
+  b.textContent = autoriser ? `Autoriser « ${etat.racine.name} »` : etat.racine ? "Choisir un autre dossier" : "Choisir un dossier";
+  if (autoriser) b.dataset.autoriser = "1";
+  else delete b.dataset.autoriser;
+  if (!dlg4.open) dlg4.showModal();
+  if (/vue-justificatifs/.test(location.hash)) ctx2.rendre();
 }
 var justificatifs_default = {
   id: "justificatifs",
@@ -4498,6 +4588,7 @@ var justificatifs_default = {
     etat.periode = true;
     etat.enCours = false;
     etat.dernier = null;
+    fermerOuRanger();
   },
   rendre(ctx2) {
     ctxCourant = ctx2;
@@ -4505,7 +4596,7 @@ var justificatifs_default = {
     idsCoches(d);
     const f = etat.fichier;
     return `<div class="m-justificatifs">
-    ${entete("Outils", "Justificatifs", "Joignez chaque facture, quittance ou avis à sa ligne du journal. Un justificatif peut servir à plusieurs lignes. Les pièces se gardent 6 ans.")}
+    ${entete("Outils", "Justificatifs", "Joignez chaque facture, quittance ou avis à sa ligne du journal. Un même justificatif pour plusieurs lignes ? Cochez-les ici. Les pièces se gardent 6 ans.")}
     ${carteDernier()}
     ${carteDossier()}
     <section class="carte" aria-labelledby="j-titre-joindre"><div class="carte-tete"><h2 id="j-titre-joindre">Joindre un justificatif</h2></div><div class="carte-corps j-grille">
@@ -4513,7 +4604,7 @@ var justificatifs_default = {
         <h3>1. Le fichier</h3>
         ${f ? `<p class="j-fichier-choisi"><strong>${esc(f.name)}</strong> <span class="note">(${taille(f.size)})</span></p>` : '<p class="note">PDF ou photo, 10 Mo au maximum.</p>'}
         <label class="j-label" for="j-fichier">${f ? "Choisir un autre fichier" : "Choisir le fichier"}</label>
-        <input type="file" id="j-fichier" class="j-fichier" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic">
+        <input type="file" id="j-fichier" class="j-fichier" accept="${TYPES_ACCEPTES}">
       </div>
       <div class="j-etape j-etape-lignes">
         <h3>2. La ou les lignes concernées</h3>
@@ -4531,7 +4622,7 @@ var justificatifs_default = {
   },
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi garder les pièces ?</h3><p>En cas de contrôle, chaque recette et chaque dépense doit pouvoir être prouvée. Les justificatifs se gardent 6 ans.</p></div>
-    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome et Edge copient le fichier dans votre dossier des justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Le chemin s’inscrit dans la colonne Justificatif du journal.</p></div>
+    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome et Edge copient le fichier dans votre dossier des justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
     <div class="encart"><h3>Un document pour l’année</h3><p>Échéancier, avis de taxe, attestation d’assurance : si la récurrence est réglée sur « justificatif pour la période », joignez-le une fois. Il est rattaché à toutes ses échéances, même celles générées plus tard.</p></div>
     <div class="encart"><h3>À sauvegarder aussi</h3><p class="note">Votre fichier .lmnp ne contient pas les justificatifs eux-mêmes. Sauvegardez aussi leur dossier.</p></div>`;
   },
@@ -4542,27 +4633,13 @@ var justificatifs_default = {
     "j-autoriser": async (b, ctx2) => {
       etat.perm = await permission(etat.racine, true);
       ctx2.rendre();
-      if (etat.perm !== "granted") ctx2.toast("Accès refusé. Vous pouvez choisir un autre dossier.");
+      if (etat.perm !== "granted") ctx2.toast(REFUS(etat.racine.name), { duree: 7e3 });
     },
     "j-joindre": (b, ctx2) => {
       joindre(ctx2);
     },
-    "j-cocher": (b, ctx2) => {
-      const id = b.dataset.ligne;
-      if (etat.coches.has(id)) etat.coches.delete(id);
-      else etat.coches.add(id);
-      ctx2.rendre();
-      document.getElementById("j-titre-joindre")?.scrollIntoView({ block: "start", behavior: "smooth" });
-    },
-    // Depuis le journal (étape 5) : bouton data-action="j-preparer" data-ligne="<id>"
-    "j-preparer": (b, ctx2) => {
-      const id = b.dataset.ligne;
-      if (id) {
-        etat.coches.add(id);
-        etat.sansSeulement = false;
-      }
-      ctx2.aller("justificatifs");
-    },
+    // Journal (étape 5) et liste des lignes sans justificatif : data-action="j-preparer" data-ligne="<id>"
+    "j-preparer": (b, ctx2) => choisirPour(b.dataset.ligne, ctx2),
     // Ici et depuis le journal : data-action="j-ouvrir" data-ligne="<id>" (ou data-chemin)
     "j-ouvrir": (b, ctx2) => {
       const l = b.dataset.ligne ? ctx2.dossier.journal.find((x) => x.id === b.dataset.ligne) : null;
@@ -5192,14 +5269,14 @@ function controleOuverture(dossierN1) {
   return calculer(dossierN1).valeurs.ecart_ouv;
 }
 function associerBiens(immos, sources, anneeSource) {
-  const parId = new Map(sources.map((s) => [s.id, s]));
+  const parId2 = new Map(sources.map((s) => [s.id, s]));
   const nom = (x) => String(x.designation || "").trim().toLowerCase();
   const compte = (L) => L.reduce((m, x) => m.set(nom(x), (m.get(nom(x)) || 0) + 1), /* @__PURE__ */ new Map());
   const nI = compte(immos), nS = compte(sources);
-  const prisesParId = new Set(immos.map((im) => parId.get(im.id)?.id).filter(Boolean));
+  const prisesParId = new Set(immos.map((im) => parId2.get(im.id)?.id).filter(Boolean));
   const parNom = new Map(sources.filter((s) => nom(s) && nS.get(nom(s)) === 1 && !prisesParId.has(s.id)).map((s) => [nom(s), s]));
   const achatAnnee = (im) => anneeSource && typeof im.miseEnService === "string" && im.miseEnService > `${anneeSource}-12-31`;
-  return immos.map((im) => parId.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 && !achatAnnee(im) ? parNom.get(nom(im)) : null) || null);
+  return immos.map((im) => parId2.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 && !achatAnnee(im) ? parNom.get(nom(im)) : null) || null);
 }
 function changementsOuverture(dossier, soldes) {
   const out = [];
@@ -9566,7 +9643,7 @@ function vueJournal() {
       <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p2}.logement">${optsLogement(l.logement)}</select></td>` : ""}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
-      <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></div></td>
+      <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === "joint" ? "Remplacer le justificatif de" : "Joindre un justificatif à"} ${esc(l.libelle)}">${etatPiece(l) === "joint" ? "Remplacer" : "Joindre"}</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join("");
   return entete2("Recettes et dépenses", "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
@@ -10724,7 +10801,7 @@ function rendreLigne2() {
   marquerCases();
 }
 $("#dlg-jl").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget || e.target.closest('[data-action="j-preparer"]')) e.currentTarget.close();
+  if (e.target === e.currentTarget) e.currentTarget.close();
 });
 $("#dlg-jl").addEventListener("close", () => {
   const id = ligneOuverte;

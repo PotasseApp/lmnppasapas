@@ -805,6 +805,12 @@ table.grille {
 .toast.visible {
   opacity: 1;
 }
+.toast[popover] {
+  inset: auto auto 20px 50%;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -3470,6 +3476,15 @@ dialog textarea {
     font-size: 14px;
     white-space: nowrap;
   }
+}
+@media (max-width: 640px) {
+  .toast[popover] {
+    left: 12px;
+  }
+}
+.rg-quoi {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 /* site/css/m-accueil.css */
