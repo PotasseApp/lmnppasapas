@@ -61,8 +61,9 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
 .a-anime .a-halte.la > :not(.a-clin), .a-anime .a-halte.arrive > .a-clin { opacity: 1; transform: none; }
 .a-anime .a-halte.la > p { transition-delay: .25s; }
 .a-anime .a-halte.arrive > .a-clin { transition-delay: 1.5s; }
-.a-anime .a-halte > .a-video { visibility: hidden; transition: opacity .45s .7s, transform .45s .7s, visibility 0s .7s; }   /* avec le texte de l'étape, juste après lui */
+.a-anime .a-halte > .a-video { visibility: hidden; transition: opacity .45s, transform .45s, visibility 0s .45s; }   /* s'efface en même temps que le texte */
 .a-anime .a-halte.la > .a-video { visibility: visible; }
+.a-anime .la > .a-video { transition-delay: .7s; }   /* arrive avec le texte de l'étape, juste après lui */
 .a-e1 { top: 14.21%; --c: 10.708%; }
 .a-p1 { left: 0.433%; top: 0%; }
 .a-e2 { top: 27.32%; --c: 23.823%; }
@@ -179,6 +180,9 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-halte.a-e1 { margin: -16px 0 0; left: 47.5%; }   /* à la place du titre, à l'écart de la première marche */
   .a-anime .a-halte.a-e1.la > :not(.a-clin) { transition-delay: .2s; }
   .a-anime .a-halte.a-e1.arrive > .a-clin { transition-delay: .55s; }
+  .a-anime .a-halte.a-e1:not(.la) > * { transition-duration: .18s; transition-delay: 0s; }   /* en remontant : tout part d'un coup, puis le titre revient */
+  .a-intro:not(.parti) { transition-delay: .18s; }
+  .a-intro.parti { transition-duration: .2s; }   /* parti avant que l'étape 1 arrive */
   html:not(.a-anime) .a-e1 { display: none; }   /* sans script, le titre reste */
   .a-p1 { left: 0.323%; top: 0%; }
   .a-p2 { left: 64.129%; top: 13.116%; }
