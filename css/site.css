@@ -407,3 +407,28 @@ html.cadre-inconnu body { display: none !important; }
 .s-dlg-videos .s-liste-videos li:first-child { margin-left: auto; }
 .s-dlg-videos .s-liste-videos li:last-child { margin-right: auto; }
 .s-dlg-videos .s-fleches[hidden] { display: none; }
+
+/* ---- Simulateur : les champs ne dépassent jamais de la fenêtre, même avec une longue option ; la vidéo qui explique, en haut */
+.s-dlg-simu { box-sizing: border-box; }
+.s-dlg-simu .sim-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.s-dlg-simu .s-champ { min-width: 0; }
+.s-dlg-simu .sim-form input, .s-dlg-simu .sim-form select { width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+.s-simu-video { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 14px 6px 6px; box-sizing: border-box; max-width: 100%; border: 1.5px solid var(--canard); border-radius: 8px; color: var(--canard); text-decoration: none; line-height: 1.25; }
+.s-simu-video:hover { background: #EEF5F5; }
+.s-simu-video:focus-visible { outline: 3px solid var(--citron); outline-offset: 2px; }
+.s-simu-video strong { font-size: 16px; }
+.s-simu-video small { margin-left: 6px; font-size: 14px; color: var(--gris); }
+.s-simu-video-logo { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--citron); }
+.s-simu-video-logo::after { content: ''; position: absolute; left: 13px; top: 10px; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent var(--canard); }
+@media (max-width: 900px) { .s-dlg-simu .sim-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .s-dlg-simu .sim-form { grid-template-columns: minmax(0, 1fr); }
+  .s-dlg-simu h2 { font-size: 22px; line-height: 1.2; }
+  .s-simu-video small { display: block; margin: 2px 0 0; }
+  .sim-form label { position: static; }
+  .s-dlg-simu .s-champ { position: relative; }
+  .sim-q { position: static; vertical-align: super; }
+  .sim-bulle { left: 0; right: 0; bottom: auto; top: calc(100% + 6px); transform: none; width: auto; max-width: none; z-index: 3; }
+}
+.sim-tableau td, .sim-tableau thead th { white-space: nowrap; }
+@media (max-width: 640px) { .sim-tableau th, .sim-tableau td { padding: 8px 4px; font-size: 15px; } .sim-tableau thead th { white-space: normal; } }

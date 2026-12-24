@@ -129,7 +129,9 @@ function vue(resultat) {
   const form = document.getElementById('form-simu');
   const zone = document.getElementById('sim-resultat');
   if (!dlg || !ouvrir || !form || !zone || typeof dlg.showModal !== 'function') { if (ouvrir) ouvrir.hidden = true; return; }
-  ouvrir.addEventListener('click', () => { vue(false); dlg.showModal(); form.elements.recettes.focus(); });
+  // Au doigt, entrer d'office dans un champ ouvrirait le clavier et cacherait la moitié de la fenêtre.
+  const auDoigt = window.matchMedia('(pointer: coarse)');
+  ouvrir.addEventListener('click', () => { vue(false); dlg.showModal(); dlg.scrollTop = 0; if (auDoigt.matches) document.getElementById('fermer-simu').focus(); else form.elements.recettes.focus(); });
   document.getElementById('sim-modifier').addEventListener('click', () => { vue(false); form.elements.recettes.focus(); });
   document.getElementById('fermer-simu').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -147,6 +149,7 @@ function vue(resultat) {
     });
     afficher(zone, r);
     vue(true);
-    zone.focus();
+    zone.focus({ preventScroll: true });
+    dlg.scrollTop = 0;   // le résultat se lit depuis son titre
   });
 })();

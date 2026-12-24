@@ -116,7 +116,8 @@ form.addEventListener('submit', async (e) => {
   const vertical = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
   let origine = null;
   const suite = document.getElementById('video-suite'), simu = document.getElementById('ouvrir-simu');
-  document.getElementById('video-simu').addEventListener('click', () => { dlg.close(); simu.click(); });
+  const versSimu = document.getElementById('video-simu'), dlgSimu = document.getElementById('dlg-simu');
+  versSimu.addEventListener('click', () => { dlg.close(); if (!dlgSimu.open) simu.click(); });   // déjà ouvert dessous : ses réponses sont gardées
   for (const lien of liens) {
     lien.addEventListener('click', (e) => {
       e.preventDefault();
@@ -130,6 +131,7 @@ form.addEventListener('submit', async (e) => {
         video.src = `${fichier}.mp4${version}`;
       }
       suite.hidden = lien.dataset.video !== 'reel' || !simu;   // micro ou réel : la vidéo mène au simulateur
+      versSimu.textContent = dlgSimu?.open ? 'Revenir au simulateur' : 'Testez notre simulateur';
       dlg.showModal();
       video.focus();
       video.play().catch(() => { /* lecture refusée par le navigateur : le bouton de lecture reste là */ });
