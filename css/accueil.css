@@ -255,3 +255,25 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .s-btn-videos-nom > span { display: block; }
   .s-btn-videos-nom { text-align: left; line-height: 1.1; font-size: 14px; }
 }
+/* Téléphone et tablette : le titre et le sous-titre prennent la largeur de l'écran, quelle qu'elle soit. Le diviseur est la
+   longueur de la plus longue ligne, en « em » : 3 lignes de titre sous 480 px, 2 au-delà. Changer le texte = refaire ce compte. */
+@media (max-width: 1179.98px) {
+  .a-intro { max-width: 940px; box-sizing: border-box; }
+  .a-intro #t-heros { font-size: min(calc((100vw - 48px) / 13.1), 68px, 11vh); }
+  .a-intro > p { font-size: clamp(16px, min(calc((100vw - 48px) / 30), 5vh), 29px); line-height: 1.45; max-width: none; }
+}
+@media (max-width: 760px) {
+  .a-intro #t-heros { font-size: min(calc((100vw - 32px) / 13.1), 11vh); }
+  .a-intro > p { font-size: calc((100vw - 32px) / 30); }
+  /* les deux boutons du haut : même largeur, même hauteur, même pastille */
+  .a-accueil .s-entete .s-entete-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: max-content; max-width: 100%; align-items: stretch; justify-self: start; }
+  .a-accueil .s-btn-simu, .a-accueil .s-btn-videos { box-sizing: border-box; min-height: 44px; gap: 8px; padding: 5px 12px 5px 6px; font-size: 14px; line-height: 1.1; text-align: left; }
+  .a-accueil .s-btn-simu-icone, .a-accueil .s-btn-videos-icone { width: 28px; height: 28px; }
+  .a-accueil .s-btn-simu-icone { font-size: 15px; }
+  .a-accueil .s-btn-videos-icone::after { left: 11px; top: 8px; }
+}
+@media (max-width: 479.98px) {
+  .a-intro #t-heros { font-size: calc((100vw - 32px) / 8.35); }
+  .a-intro > p { font-size: max(14.5px, calc((100vw - 32px) / 22.4)); }
+}
+@media (max-width: 343px) { .a-accueil .s-btn-simu, .a-accueil .s-btn-videos, .a-accueil .s-btn-videos-nom { font-size: 12.5px; gap: 6px; white-space: nowrap; } .a-accueil .s-btn-simu, .a-accueil .s-btn-videos { padding-right: 9px; } }
