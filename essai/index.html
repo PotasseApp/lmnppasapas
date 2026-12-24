@@ -139,17 +139,17 @@
 <dialog class="dlg-boite dlg-emprunt dlg-releve" id="dlg-releve" aria-labelledby="t-releve">
   <div class="dlg-tete"><h2 id="t-releve">Importer un relevé bancaire</h2><button type="button" class="dlg-fermer" data-fermer="dlg-releve" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="rel-saisie">
-    <ol class="emp-conseils">
-      <li>Sur le site de votre banque, exportez les opérations du compte de la location au format <strong>CSV</strong> ou <strong>OFX</strong> (parfois appelé « Money » ou « Quicken »). Ou copiez le tableau des opérations.</li>
-      <li>Choisissez le fichier, ou collez le tableau ci-dessous. Rien n'est envoyé sur Internet.</li>
-      <li>L'appli vous montre la liste des opérations. Vous choisissez celles à ajouter.</li>
-    </ol>
-    <label class="emp-etiquette" for="rel-fichier">Fichier de la banque (CSV, OFX)</label>
-    <input type="file" id="rel-fichier" accept=".csv,.ofx,.txt,.tsv,text/csv,text/plain">
-    <label class="emp-etiquette rel-ou" for="rel-texte">Ou tableau collé</label>
-    <textarea id="rel-texte" rows="8" spellcheck="false" autocomplete="off" maxlength="2000000" placeholder="Collez ici les opérations copiées depuis le site de la banque"></textarea>
+    <p class="dlg-intro">Prenez les relevés du compte où arrive le loyer, sur le site de votre banque. L'appli vous montre toutes les opérations, et vous choisissez celles à ajouter.</p>
+    <label class="emp-depot" id="rel-depot" for="rel-fichier"><strong>Choisir les relevés</strong><span id="rel-depot-texte">PDF, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.</span><input type="file" id="rel-fichier" multiple accept=".pdf,.csv,.ofx,.txt,.tsv,application/pdf,text/csv,text/plain"></label>
     <p class="nl-erreur" id="rel-erreur" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-releve">Annuler</button><button type="button" class="bouton plein" id="rel-lire">Lire le relevé</button></div>
+    <p class="note emp-prive">Les fichiers restent sur votre appareil, rien n'est envoyé.</p>
+    <details class="emp-coller" id="rel-coller"><summary>Pas de fichier ? Copier-coller les opérations</summary>
+      <p class="aide">Sur le site de votre banque, sélectionnez le tableau des opérations avec ses titres, copiez-le, puis collez-le ici.</p>
+      <label class="sr-only" for="rel-texte">Texte du relevé</label>
+      <textarea id="rel-texte" rows="8" spellcheck="false" autocomplete="off" maxlength="2000000" placeholder="Collez ici"></textarea>
+      <button type="button" class="bouton" id="rel-lire">Lire ce texte</button>
+    </details>
+    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-releve">Annuler</button></div>
   </div>
   <div id="rel-recap" hidden>
     <div id="rel-contenu" aria-live="polite"></div>
@@ -250,7 +250,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.33.1</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.34.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

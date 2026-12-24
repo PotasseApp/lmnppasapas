@@ -7,7 +7,8 @@ import { store, modifierMontants } from './store.js';
 import { $, esc, euros, toast } from './ui.js';
 import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
 import { decoderFichier } from './releve.js';
-import { lirePdf, PDF_MAX_OCTETS } from './pdf-tableau.js';
+import { lirePdf } from './pdf-tableau.js';
+import { ouvrirFichierBanque } from './fichier-banque.js';
 
 const etat = { roles: null, debut: null, analyse: null, texteLu: '' };
 const dlg = () => $('#dlg-emprunt');
@@ -42,18 +43,13 @@ function attente(texte) {
   $('#emp-depot').classList.toggle('occupe', !!texte);
   $('#emp-depot-texte').textContent = texte || 'PDF ou CSV. Vous pouvez aussi le glisser ici.';
 }
-const debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
 async function lireFichier(f) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $('#emp-erreur').textContent = '';
   attente(`Lecture de ${f.name.slice(0, 80)}…`);
   try {
-    if (f.size > PDF_MAX_OCTETS) throw new Error('Ce fichier est trop lourd (plus de 15 Mo).');
-    const octets = new Uint8Array(await f.arrayBuffer());
-    if (debute(octets, 0x50, 0x4b, 3, 4) || debute(octets, 0xd0, 0xcf, 0x11, 0xe0)) throw new Error('C\'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.');
-    if (/^(image|video|audio)\//.test(f.type)) throw new Error('Une photo ne peut pas être lue. Il faut le PDF ou le CSV de la banque.');
-    const estPdf = String.fromCharCode(...octets.subarray(0, 1024)).includes('%PDF-');
-    const lectures = estPdf ? await lirePdf(octets) : [decoderFichier(octets)];
+    const { octets, pdf } = await ouvrirFichierBanque(f);
+    const lectures = pdf ? await lirePdf(octets) : [decoderFichier(octets)];
     if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
     // Plusieurs lectures du même PDF : celle que les calculs confirment le mieux.
     const notes = lectures.map((t) => { const a = analyser(t, null, null), nb = (n) => a.constats.filter((c) => c.niveau === n).length; return (a.ok && a.mois ? 0 : 1000) + (a.colonnes.length ? 0 : 1000) + nb('erreur') * 20 + nb('avertissement'); });

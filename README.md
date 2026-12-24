@@ -6,7 +6,7 @@ Une appli web locale (PWA) pour faire soi-même la comptabilité et la liasse fi
 
 > Vos chiffres ne quittent jamais votre ordinateur. Tous les calculs se font dans le navigateur. Le dossier s'enregistre dans un fichier `.lmnp` que vous gardez où vous voulez.
 
-## État : v0.33.1
+## État : v0.34.0
 
 Le parcours en 7 étapes fonctionne de bout en bout :
 
@@ -14,7 +14,7 @@ Le parcours en 7 étapes fonctionne de bout en bout :
 2. **Reprise de l'an dernier** : soldes de la liasse N−1, avec contrôle de l'équilibre du bilan d'ouverture.
 3. **Biens amortis** : amortissement linéaire au prorata (jours sur 360), par composant.
 4. **L'emprunt** : tableau d'amortissement mois par mois (lu dans le PDF ou le CSV de la banque, ou collé), contrôle du capital restant dû.
-5. **Recettes et dépenses** : journal par catégorie, 12 loyers créés d'un coup, import d'un relevé bancaire (CSV, OFX).
+5. **Recettes et dépenses** : journal par catégorie, 12 loyers créés d'un coup, import des relevés bancaires (PDF, CSV, OFX).
 6. **Vérifications** : contrôle du dossier avant de déclarer.
 7. **Liasse à recopier** : cases 2033-A, B, C, D à G, 2031, 2031 bis et 2042-C-PRO, à cocher au fur et à mesure ; guide de dépôt ; fichier des écritures comptables (FEC).
 

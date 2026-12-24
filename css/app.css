@@ -533,12 +533,10 @@ html.cadre-inconnu body { display: none !important; }
 .emp-depot.occupe { cursor: progress; }
 .emp-depot.occupe strong { visibility: hidden; height: 0; padding: 0; }
 .emp-prive { margin: 8px 0 0; }
-#emp-erreur { margin-top: 10px; }
+#emp-erreur, #rel-erreur { margin-top: 10px; }
 .emp-coller { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--brume); }
 .emp-coller summary { color: var(--canard); cursor: pointer; }
 .emp-coller .bouton { margin-top: 10px; }
-.emp-conseils { margin: 8px 0 16px; padding-left: 22px; line-height: 1.55; }
-.emp-etiquette { display: block; font-weight: 700; margin-bottom: 6px; }
 #emp-texte { width: 100%; box-sizing: border-box; min-height: 170px; font: 14px/1.45 'Outfit', system-ui, sans-serif; padding: 10px 12px; border: 1px solid var(--brume); border-radius: 8px; resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 #emp-texte:focus-visible { outline: 3px solid var(--citron); outline-offset: 2px; }
 .emp-mode { margin: 14px 0 0; border: 1px solid var(--citron); background: var(--verif-fond); border-radius: var(--rayon); padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -565,10 +563,9 @@ html.cadre-inconnu body { display: none !important; }
 /* ---- Étape 5 : import du relevé bancaire */
 .dlg-releve { width: min(1100px, calc(100vw - 32px)); }
 .entete-actions { display: inline-flex; flex-wrap: wrap; gap: 10px; }
-.rel-ou { margin-top: 16px; }
-#rel-fichier { min-height: 36px; font: inherit; }
 #rel-texte { width: 100%; box-sizing: border-box; min-height: 160px; font: 14px/1.45 'Outfit', system-ui, sans-serif; padding: 10px 12px; border: 1px solid var(--brume); border-radius: 8px; resize: vertical; white-space: pre; overflow-x: auto; }
 .rel-ops select { min-height: 36px; max-width: 320px; font: inherit; font-size: 14px; }
+.rel-reste { margin: 0 0 12px; }
 .rel-note { display: block; color: var(--gris); margin-top: 4px; }
 .rel-propose { display: inline-block; font-size: 12px; font-weight: 700; color: var(--canard); background: var(--fond); border-radius: 4px; padding: 2px 8px; }
 .rel-ops tr.rel-deja td, .rel-ops tr.rel-emprunt td { color: var(--gris); }
@@ -588,6 +585,17 @@ html.cadre-inconnu body { display: none !important; }
 .depot-corps { margin: 4px 0 0 34px; }
 .depot-corps p, .depot-corps ul { margin: 0 0 8px; line-height: 1.55; }
 .rel-ops td.num { white-space: nowrap; }
+/* Téléphone : une carte par opération (date et montant, libellé, catégorie), sans rien à faire glisser. */
+@media (max-width: 600px) {
+  .rel-ops, .rel-ops tbody { display: block; width: 100%; min-width: 0; }
+  .rel-ops thead { display: none; }
+  .rel-ops tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--brume); }
+  .rel-ops tr td { position: static; display: block; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; overflow-wrap: anywhere; }
+  .rel-ops tr td:first-child { color: var(--gris); }
+  .rel-ops tr td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+  .rel-ops tr td:nth-child(4) { grid-column: 1 / -1; }
+  .rel-ops select { width: 100%; max-width: none; min-height: 44px; }
+}
 
 /* ---- Détails communs */
 .niveau { justify-self: start; }

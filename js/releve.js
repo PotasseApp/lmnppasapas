@@ -1,4 +1,5 @@
-// Étape 5 : import d'un relevé de compte bancaire (fichier CSV ou OFX de la banque, ou copier-coller de son site).
+// Étape 5 : import d'un relevé de compte bancaire (fichier CSV ou OFX de la banque, copier-coller de son site, ou PDF
+// lu par js/pdf-releve.js).
 //
 // Principe, comme pour le tableau d'emprunt : rien n'est écrit en silence.
 //   1. lireReleve() lit les opérations (date, libellé, montant signé : + crédit, − débit).
@@ -297,7 +298,7 @@ const RE_ACHAT = /\b(IKEA|CONFORAMA|BUT|DARTY|BOULANGER|LEROY MERLIN|CASTORAMA|B
  */
 export function analyserReleve(lecture, dossier) {
   const annee = dossier.annee;
-  const constats = [];
+  const constats = [...(lecture.constats || [])];
   const dire = (niveau, texte) => constats.push({ niveau, texte });
   const ops = (lecture.ops || []).slice(0, LIMITE_OPERATIONS);
   if ((lecture.ops || []).length > LIMITE_OPERATIONS) dire('erreur', `Plus de ${LIMITE_OPERATIONS} opérations : exportez une seule année.`);
@@ -332,7 +333,7 @@ export function analyserReleve(lecture, dossier) {
     if (!o.date || o.montant === null) { o.statut = 'illisible'; continue; }
     if (!o.date.startsWith(String(annee))) { o.statut = 'hors'; continue; }
     if (o.montant === 0) { o.statut = 'hors'; o.note = 'Montant nul.'; continue; }
-    const cle = `${o.date}|${norm(o.libelle)}|${o.montant}`;
+    const cle = `${o.date}|${norm(o.libelle)}|${o.montant}|${o.rang || 0}`;   // rang : js/pdf-releve.js
     if (vus.has(cle)) { o.statut = 'doublon'; o.note = `Identique à la ligne ${vus.get(cle)} du relevé.`; continue; }
     vus.set(cle, o.n);
     if (o.resume) { o.statut = 'resume'; o.note = 'Ligne de solde ou de total ? Non importée, sauf si vous lui choisissez une catégorie.'; continue; }

@@ -1,4 +1,5 @@
 // Lit le tableau d'un PDF (tableau d'amortissement de la banque) et le rend en texte, colonnes séparées par des tabulations.
+// La lecture des pages (lirePages, rangeesDe) sert aussi au relevé de compte : js/pdf-releve.js.
 // Tout se passe dans ce navigateur : le lecteur PDF (pdf.js de Mozilla, lib/pdfjs) est servi avec l'appli, chargé seulement ici.
 // Rien n'est compris ni calculé à ce stade : js/emprunt-collage.js vérifie ensuite les montants, comme pour un collage.
 import { trouverDate } from './emprunt-collage.js';
@@ -8,11 +9,13 @@ const DELAI = 45000;
 const NOMBRE = /^[-–−(]?\s*\d[\d\s\u00a0\u202f.]*(?:,\d{1,2}|\.\d{1,2})?\s*\)?\s*(?:€|EUR)?$/i, TIRET = /^[-–—]$/;
 const CENTIMES = /[.,]\d{2}\s*(?:€|EUR)?$/i, TOTAL = /total|cumul|report/i;
 const propre = (s) => String(s).replace(/[\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-const estDate = (s) => { const d = trouverDate(s); return !!d && !/[\p{L}\d]/u.test(d.reste); };
-const estNombre = (s) => NOMBRE.test(s) && !estDate(s);
+// Une date ou un montant est court : un texte plus long n'est pas examiné (temps de lecture borné, même pour un PDF piégé).
+const COURT = 80;
+const estDate = (s) => { if (s.length > COURT) return false; const d = trouverDate(s); return !!d && !/[\p{L}\d]/u.test(d.reste); };
+const estNombre = (s) => s.length <= COURT && NOMBRE.test(s) && !estDate(s);
 
 /** Morceaux de texte { s, x, l, y, h } d'une page → rangées, de haut en bas, faites de mots placés de gauche à droite. */
-function rangeesDe(morceaux) {
+export function rangeesDe(morceaux) {
   const mots = [];
   for (const m of morceaux) {
     const n = m.s.length || 1;   // un morceau peut contenir toute une ligne : chaque mot est replacé au prorata
@@ -30,7 +33,7 @@ function rangeesDe(morceaux) {
     for (const m of r.mots) {
       const c = r.cellules.at(-1), ecart = c ? m.x - c.f : 0;
       // Un montant fini (centimes) ou une date ne se prolonge pas ; sinon, un petit espace reste dans la même case (« 1 234,56 »).
-      const coupe = !c || ecart > m.h * 0.75 || estDate(m.s) || TIRET.test(m.s) || TIRET.test(c.s) || ((CENTIMES.test(c.s) || estDate(c.s)) && /^[-–(]?\d/.test(m.s));
+      const coupe = !c || ecart > m.h * 0.75 || estDate(m.s) || TIRET.test(m.s) || TIRET.test(c.s) || ((CENTIMES.test(c.s.slice(-20)) || estDate(c.s)) && /^[-–(]?\d/.test(m.s));
       if (coupe) r.cellules.push({ s: m.s, x: m.x, f: m.f }); else { c.s += (ecart > m.h * 0.08 ? ' ' : '') + m.s; c.f = m.f; }
     }
     for (const c of r.cellules) { c.s = propre(c.s); c.date = estDate(c.s); c.nombre = !c.date && estNombre(c.s); }
@@ -100,8 +103,17 @@ async function chargerLecteur() {
   return lecteur;
 }
 
-/** Fichier PDF (octets) → lectures possibles. Lève une erreur dont le message est à montrer tel quel. */
-export async function lirePdf(octets) {
+const CONSEILS = {
+  pages: 'gardez seulement le tableau d\'amortissement.',
+  scan: 'Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.',
+  autrement: 'copiez-collez le tableau',
+};
+
+/** Fichier PDF (octets) → lectures possibles du tableau de prêt. */
+export async function lirePdf(octets) { return lecturesPossibles(await lirePages(octets)); }
+
+/** Fichier PDF (octets) → morceaux de texte de chaque page. Lève une erreur dont le message est à montrer tel quel. */
+export async function lirePages(octets, conseils = CONSEILS) {
   if (octets.length > PDF_MAX_OCTETS) throw new Error('Ce PDF est trop lourd (plus de 15 Mo).');
   const L = await chargerLecteur();
   // Seul le texte est lu : ni affichage, ni police installée, ni script, ni ressource extérieure.
@@ -109,19 +121,19 @@ export async function lirePdf(octets) {
   let minuterie = 0;
   const lecture = (async () => {
     const doc = await tache.promise;
-    if (doc.numPages > PDF_MAX_PAGES) throw new Error(`Ce PDF a ${doc.numPages} pages (${PDF_MAX_PAGES} au plus) : gardez seulement le tableau d'amortissement.`);
+    if (doc.numPages > PDF_MAX_PAGES) throw new Error(`Ce PDF a ${doc.numPages} pages (${PDF_MAX_PAGES} au plus) : ${conseils.pages}`);
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n), vue = page.getViewport({ scale: 1 }), { items } = await page.getTextContent();
       pages.push(items.filter((i) => i.str && i.str.trim()).map((i) => { const t = L.Util.transform(vue.transform, i.transform); return { s: i.str, x: t[4], y: t[5], l: i.width, h: Math.hypot(t[2], t[3]), droit: Math.abs(t[1]) < Math.abs(t[0]) * 0.1 && t[0] > 0 }; }).filter((i) => i.droit));
     }
-    if (!pages.some((p) => p.length)) throw new Error('Ce PDF ne contient pas de texte : c\'est sans doute un scan ou une photo. Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.');
-    return lecturesPossibles(pages);
+    if (!pages.some((p) => p.length)) throw new Error('Ce PDF ne contient pas de texte : c\'est sans doute un scan ou une photo. ' + conseils.scan);
+    return pages;
   })();
   try {
-    return await Promise.race([lecture, new Promise((_, non) => { minuterie = setTimeout(() => non(new Error('Ce PDF est trop long à lire. Copiez-collez le tableau à la place.')), DELAI); })]);
+    return await Promise.race([lecture, new Promise((_, non) => { minuterie = setTimeout(() => non(new Error(`Ce PDF est trop long à lire : ${conseils.autrement}.`)), DELAI); })]);
   } catch (e) {
-    if (e?.name === 'PasswordException') throw new Error('Ce PDF est protégé par un mot de passe. Ouvrez-le, puis copiez-collez le tableau.', { cause: e });
+    if (e?.name === 'PasswordException') throw new Error(`Ce PDF est protégé par un mot de passe : ouvrez-le, puis ${conseils.autrement}.`, { cause: e });
     if (e?.name === 'InvalidPDFException') throw new Error('Ce PDF est abîmé ou incomplet. Téléchargez-le de nouveau depuis votre banque.', { cause: e });
     throw e;
   } finally {

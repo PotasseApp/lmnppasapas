@@ -599,7 +599,7 @@ var $ = (s) => document.querySelector(s);
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var euros = (n, dec = 0) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + " €";
 var nombrePourSaisie = (n) => n === null || n === void 0 || n === "" ? "" : String(typeof n === "number" && Number.isFinite(n) ? Math.round(n * 100) / 100 : n).replace(".", ",");
-var dateFr = (iso2) => iso2 && /^\d{4}-\d{2}-\d{2}$/.test(iso2) ? iso2.split("-").reverse().join("/") : "";
+var dateFr = (iso3) => iso3 && /^\d{4}-\d{2}-\d{2}$/.test(iso3) ? iso3.split("-").reverse().join("/") : "";
 function lireNombre(s) {
   const brut = String(s ?? "");
   let t = brut.replace(/[\s  €]/g, "").replace(/^−/, "-");
@@ -4433,7 +4433,7 @@ var f2 = (x) => {
   return Number.isFinite(n) && Math.round(n * 100) !== 0 ? nf2.format(n).replace("-", "−") : "";
 };
 var fTiret = (x) => f0(x) || "-";
-var dateFr2 = (iso2) => /^\d{4}-\d{2}-\d{2}$/.test(iso2 || "") ? iso2.split("-").reverse().join("/") : "";
+var dateFr2 = (iso3) => /^\d{4}-\d{2}-\d{2}$/.test(iso3 || "") ? iso3.split("-").reverse().join("/") : "";
 var lib = (txt3, opts = {}) => ({ t: "lib", txt: txt3, ...opts });
 var cs = (txt3) => ({ t: "case", txt: txt3 });
 var val = (v, cle3 = "", fmt2 = f0) => ({ t: "val", v, cle: cle3, fmt: fmt2 });
@@ -5402,7 +5402,7 @@ var MAX_QUITTANCES = 600;
 var NOMS_MOIS2 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var arrondi2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 var euros2 = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(arrondi2(n)) + " €";
-var dateFr3 = (iso2) => /^\d{4}-\d{2}-\d{2}$/.test(iso2 || "") ? iso2.split("-").reverse().join("/") : "";
+var dateFr3 = (iso3) => /^\d{4}-\d{2}-\d{2}$/.test(iso3 || "") ? iso3.split("-").reverse().join("/") : "";
 var joursDansMois = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
 var moisValide = (m) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 function nomMois(mois) {
@@ -6131,8 +6131,8 @@ var TUILES = {
 var etat3 = null;
 function aujourdhui4(annee) {
   const d = /* @__PURE__ */ new Date();
-  const iso2 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return d.getFullYear() === annee ? iso2 : `${annee}-12-31`;
+  const iso3 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return d.getFullYear() === annee ? iso3 : `${annee}-12-31`;
 }
 function tete2(n, titre) {
   return `<div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${n} sur 3</p><h2 id="nl-titre">${titre}</h2></div><button type="button" class="nl-fermer" data-nl="fermer" aria-label="Fermer">✕</button></div>
@@ -7503,7 +7503,7 @@ var RE_EMPRUNT = /\b(PRET|EMPRUNT|ECH\.? PRET|ECHEANCE (DE |DU )?(PRET|EMPRUNT|C
 var RE_ACHAT = /\b(IKEA|CONFORAMA|BUT|DARTY|BOULANGER|LEROY MERLIN|CASTORAMA|BRICOMAN|BRICORAMA|BRICO DEPOT|MR BRICOLAGE|MAISONS DU MONDE|FNAC|AMAZON|CDISCOUNT)\b/;
 function analyserReleve(lecture, dossier) {
   const annee = dossier.annee;
-  const constats = [];
+  const constats = [...lecture.constats || []];
   const dire = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
   const ops = (lecture.ops || []).slice(0, LIMITE_OPERATIONS);
   if ((lecture.ops || []).length > LIMITE_OPERATIONS) dire("erreur", `Plus de ${LIMITE_OPERATIONS} opérations : exportez une seule année.`);
@@ -7515,7 +7515,7 @@ function analyserReleve(lecture, dossier) {
   };
   const prises = /* @__PURE__ */ new Set();
   const echeances = (dossier.emprunt?.mois || []).map((m, i) => ({ i, total: cts3((Number(m.capital) || 0) + (Number(m.interets) || 0) + (Number(m.assurance) || 0)) })).filter((x) => x.total);
-  const MOIS4 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MOIS5 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const G = dossier.gestion || {};
   const vus = /* @__PURE__ */ new Map();
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === "string" && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === "" || l.montant === void 0));
@@ -7545,7 +7545,7 @@ function analyserReleve(lecture, dossier) {
       o.note = "Montant nul.";
       continue;
     }
-    const cle3 = `${o.date}|${norm(o.libelle)}|${o.montant}`;
+    const cle3 = `${o.date}|${norm(o.libelle)}|${o.montant}|${o.rang || 0}`;
     if (vus.has(cle3)) {
       o.statut = "doublon";
       o.note = `Identique à la ligne ${vus.get(cle3)} du relevé.`;
@@ -7620,13 +7620,13 @@ function analyserReleve(lecture, dossier) {
     if (ech || o.montant < 0 && RE_EMPRUNT.test(L)) {
       if (ech) echPrises.add(ech.i);
       o.statut = "emprunt";
-      o.note = ech ? `Égale à l'échéance de ${MOIS4[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4." : "Libellé d'emprunt, mais aucune échéance n'est saisie à l'étape 4 : remplissez-la.") + " Si ce n'est pas une échéance, choisissez sa catégorie.";
+      o.note = ech ? `Égale à l'échéance de ${MOIS5[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4." : "Libellé d'emprunt, mais aucune échéance n'est saisie à l'étape 4 : remplissez-la.") + " Si ce n'est pas une échéance, choisissez sa catégorie.";
       if (!ech) o.alerte = true;
       continue;
     }
     o.statut = "nouvelle";
     const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1);
-    if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS4[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
+    if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS5[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
     if (o.prop) {
       o.categorie = o.prop.categorie;
       o.propose = !!o.prop.categorie;
@@ -7716,11 +7716,13 @@ var TIRET = /^[-–—]$/;
 var CENTIMES = /[.,]\d{2}\s*(?:€|EUR)?$/i;
 var TOTAL = /total|cumul|report/i;
 var propre = (s) => String(s).replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+var COURT = 80;
 var estDate2 = (s) => {
+  if (s.length > COURT) return false;
   const d = trouverDate(s);
   return !!d && !/[\p{L}\d]/u.test(d.reste);
 };
-var estNombre2 = (s) => NOMBRE.test(s) && !estDate2(s);
+var estNombre2 = (s) => s.length <= COURT && NOMBRE.test(s) && !estDate2(s);
 function rangeesDe(morceaux) {
   const mots = [];
   for (const m of morceaux) {
@@ -7739,7 +7741,7 @@ function rangeesDe(morceaux) {
     r.cellules = [];
     for (const m of r.mots) {
       const c = r.cellules.at(-1), ecart = c ? m.x - c.f : 0;
-      const coupe = !c || ecart > m.h * 0.75 || estDate2(m.s) || TIRET.test(m.s) || TIRET.test(c.s) || (CENTIMES.test(c.s) || estDate2(c.s)) && /^[-–(]?\d/.test(m.s);
+      const coupe = !c || ecart > m.h * 0.75 || estDate2(m.s) || TIRET.test(m.s) || TIRET.test(c.s) || (CENTIMES.test(c.s.slice(-20)) || estDate2(c.s)) && /^[-–(]?\d/.test(m.s);
       if (coupe) r.cellules.push({ s: m.s, x: m.x, f: m.f });
       else {
         c.s += (ecart > m.h * 0.08 ? " " : "") + m.s;
@@ -7829,14 +7831,22 @@ async function chargerLecteur() {
   }
   return lecteur;
 }
+var CONSEILS = {
+  pages: "gardez seulement le tableau d'amortissement.",
+  scan: "Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.",
+  autrement: "copiez-collez le tableau"
+};
 async function lirePdf(octets2) {
+  return lecturesPossibles(await lirePages(octets2));
+}
+async function lirePages(octets2, conseils = CONSEILS) {
   if (octets2.length > PDF_MAX_OCTETS) throw new Error("Ce PDF est trop lourd (plus de 15 Mo).");
   const L = await chargerLecteur();
   const tache = L.getDocument({ data: octets2, disableFontFace: true, useSystemFonts: false, useWorkerFetch: false, useWasm: false, enableXfa: false, verbosity: 0 });
   let minuterie2 = 0;
   const lecture = (async () => {
     const doc = await tache.promise;
-    if (doc.numPages > PDF_MAX_PAGES) throw new Error(`Ce PDF a ${doc.numPages} pages (${PDF_MAX_PAGES} au plus) : gardez seulement le tableau d'amortissement.`);
+    if (doc.numPages > PDF_MAX_PAGES) throw new Error(`Ce PDF a ${doc.numPages} pages (${PDF_MAX_PAGES} au plus) : ${conseils.pages}`);
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page2 = await doc.getPage(n), vue2 = page2.getViewport({ scale: 1 }), { items } = await page2.getTextContent();
@@ -7845,15 +7855,15 @@ async function lirePdf(octets2) {
         return { s: i.str, x: t[4], y: t[5], l: i.width, h: Math.hypot(t[2], t[3]), droit: Math.abs(t[1]) < Math.abs(t[0]) * 0.1 && t[0] > 0 };
       }).filter((i) => i.droit));
     }
-    if (!pages.some((p2) => p2.length)) throw new Error("Ce PDF ne contient pas de texte : c'est sans doute un scan ou une photo. Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.");
-    return lecturesPossibles(pages);
+    if (!pages.some((p2) => p2.length)) throw new Error("Ce PDF ne contient pas de texte : c'est sans doute un scan ou une photo. " + conseils.scan);
+    return pages;
   })();
   try {
     return await Promise.race([lecture, new Promise((_, non) => {
-      minuterie2 = setTimeout(() => non(new Error("Ce PDF est trop long à lire. Copiez-collez le tableau à la place.")), DELAI);
+      minuterie2 = setTimeout(() => non(new Error(`Ce PDF est trop long à lire : ${conseils.autrement}.`)), DELAI);
     })]);
   } catch (e) {
-    if (e?.name === "PasswordException") throw new Error("Ce PDF est protégé par un mot de passe. Ouvrez-le, puis copiez-collez le tableau.", { cause: e });
+    if (e?.name === "PasswordException") throw new Error(`Ce PDF est protégé par un mot de passe : ouvrez-le, puis ${conseils.autrement}.`, { cause: e });
     if (e?.name === "InvalidPDFException") throw new Error("Ce PDF est abîmé ou incomplet. Téléchargez-le de nouveau depuis votre banque.", { cause: e });
     throw e;
   } finally {
@@ -7863,6 +7873,16 @@ async function lirePdf(octets2) {
     tache.destroy().catch(() => {
     });
   }
+}
+
+// site/js/fichier-banque.js
+var debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
+async function ouvrirFichierBanque(f) {
+  if (f.size > PDF_MAX_OCTETS) throw new Error("Ce fichier est trop lourd (plus de 15 Mo).");
+  const octets2 = new Uint8Array(await f.arrayBuffer());
+  if (debute(octets2, 80, 75, 3, 4) || debute(octets2, 208, 207, 17, 224)) throw new Error("C'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.");
+  if (/^(image|video|audio)\//.test(f.type)) throw new Error("Une photo ne peut pas être lue. Il faut le fichier de la banque.");
+  return { octets: octets2, pdf: String.fromCharCode(...octets2.subarray(0, 1024)).includes("%PDF-") };
 }
 
 // site/js/emprunt-fenetre.js
@@ -7905,18 +7925,13 @@ function attente(texte2) {
   $("#emp-depot").classList.toggle("occupe", !!texte2);
   $("#emp-depot-texte").textContent = texte2 || "PDF ou CSV. Vous pouvez aussi le glisser ici.";
 }
-var debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
 async function lireFichier(f) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $("#emp-erreur").textContent = "";
   attente(`Lecture de ${f.name.slice(0, 80)}…`);
   try {
-    if (f.size > PDF_MAX_OCTETS) throw new Error("Ce fichier est trop lourd (plus de 15 Mo).");
-    const octets2 = new Uint8Array(await f.arrayBuffer());
-    if (debute(octets2, 80, 75, 3, 4) || debute(octets2, 208, 207, 17, 224)) throw new Error("C'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.");
-    if (/^(image|video|audio)\//.test(f.type)) throw new Error("Une photo ne peut pas être lue. Il faut le PDF ou le CSV de la banque.");
-    const estPdf = String.fromCharCode(...octets2.subarray(0, 1024)).includes("%PDF-");
-    const lectures = estPdf ? await lirePdf(octets2) : [decoderFichier(octets2)];
+    const { octets: octets2, pdf } = await ouvrirFichierBanque(f);
+    const lectures = pdf ? await lirePdf(octets2) : [decoderFichier(octets2)];
     if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
     const notes = lectures.map((t) => {
       const a = analyser(t, null, null), nb2 = (n) => a.constats.filter((c) => c.niveau === n).length;
@@ -8180,8 +8195,8 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
   const lignesAnnee = r.lignes.filter((l) => l.dansExercice);
   const sansMontant = lignesAnnee.filter((l) => l.categorie && !l.montantLisible);
   if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? "s" : ""} de ${annee} sans montant (étape 5) : complétez-les.`);
-  const sansCategorie = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
-  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
+  const sansCategorie2 = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
+  if (sansCategorie2.length) erreurs.push(`${sansCategorie2.length} ligne${sansCategorie2.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
   if (vide6(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) erreurs.push("Solde bancaire au 31 décembre non saisi (étape 2, « Autres postes du bilan ») : le FEC clôture le compte banque sur ce solde. Saisissez 0 si la location n'a pas de compte dédié.");
   const siret = String(dossier.bien?.siret || "").replace(/\s/g, "");
   if (!/^\d{14}$/.test(siret)) erreurs.push("Numéro SIRET manquant ou incomplet (étape 1) : il donne le nom du fichier (SIREN + FEC + date de clôture).");
@@ -8486,8 +8501,259 @@ if (!k?.jwk || !k?.pub) {
 var CLE_ESSAI = k.jwk;
 var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declaration": { "nom": "Déclaration", "prix": 45, "lancement": { "prix": 39, "jusquau": "2027-03-31" }, "annees": [2026] } }, "adresse": "https://licence-essai.invalid", "cles": [k.pub] });
 
+// site/js/pdf-releve.js
+var RELEVES_MAX = 24;
+var CONSEILS2 = {
+  pages: "choisissez les relevés mois par mois.",
+  scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en CSV ou OFX.",
+  autrement: "exportez plutôt les opérations en CSV ou OFX depuis le site de votre banque"
+};
+var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var euros3 = (c) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100)} €`;
+var dateFr4 = (d) => d.split("-").reverse().join("/");
+var MOIS4 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+var RE_DATE = /^(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)(?:[ ./-](\d{4}|\d{2}))?$/;
+var RE_DATE_TEXTE = /\b(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)[ ./-](\d{4}|\d{2})\b/g;
+var iso2 = (a, m, j) => {
+  const d = new Date(Date.UTC(a, m - 1, j));
+  return d.getUTCMonth() === m - 1 && d.getUTCDate() === j ? d.toISOString().slice(0, 10) : null;
+};
+var decaler = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+function lireDate2(s) {
+  const x = RE_DATE.exec(norm2(s).trim());
+  if (!x) return null;
+  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS4.findIndex((k2) => x[2].startsWith(k2)) + 1;
+  const a = x[3] ? Number(x[3]) + (x[3].length === 2 ? 2e3 : 0) : null, j = Number(x[1]);
+  return m >= 1 && m <= 12 && (a === null || a >= 1990 && a <= 2100) && iso2(a ?? 2024, m, j) ? { j, m, a } : null;
+}
+var datesDu = (texte2) => [...norm2(texte2).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
+var RE_MONTANT = /^([+\-–−(]?)\s?(\d{1,3}(?:[ .]\d{3})+|\d+)[,.](\d{2})\s?([-−)]?)\s?(?:€|EUR)?\s?\*?$/i;
+function lireMontant(s) {
+  const x = RE_MONTANT.exec(String(s).replace(/[\u00a0\u202f]/g, " ").trim());
+  if (!x) return null;
+  const v = Number(x[2].replace(/[ .]/g, "")) * 100 + Number(x[3]);
+  return x[1] && x[1] !== "+" || x[4] ? -v : v;
+}
+var TITRES = [
+  ["debit", /^(DEBITS?|ARGENT SORTANT|SORTIES?|DEPENSES?)\b/],
+  ["credit", /^(CREDITS?|ARGENT ENTRANT|ENTREES?|RECETTES?)\b/],
+  ["solde", /^SOLDE\b/],
+  ["montant", /^MONTANT\b/],
+  ["valeur", /^(DATE (DE )?)?VALEUR\b/]
+];
+function colonnesDe(r) {
+  if (r.cellules.some((c) => lireMontant(c.s) !== null)) return null;
+  const cols = {};
+  const poser = (s, x, f) => {
+    const t = norm2(s).replace(/^[^A-Z]+/, "");
+    if (t.length > 30) return;
+    const k2 = TITRES.find(([, re]) => re.test(t));
+    if (k2 && !cols[k2[0]]) cols[k2[0]] = { x, f };
+  };
+  for (const c of r.cellules) poser(c.s, c.x, c.f);
+  if (!cols.debit !== !cols.credit) for (const m of r.mots) poser(m.s, m.x, m.f);
+  if (cols.debit && cols.credit) {
+    delete cols.montant;
+    return cols;
+  }
+  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm2(c.s))) ? cols : null;
+}
+var RE_SOLDE = /^(VOTRE |LE )?((ANCIEN|NOUVEAU|PRECEDENT|DERNIER) )?SOLDE\b(?=$| *:| (CREDITEUR|DEBITEUR|PRECEDENT|INITIAL|FINAL|ANTERIEUR|ACTUEL|INTERMEDIAIRE|EN|AU|DU|DE|A|D)\b| ?\d)/;
+var RE_OUVRE = /\b(ANCIEN|PRECEDENT|INITIAL|ANTERIEUR|DEBUT|OUVERTURE)\b/;
+var RE_TOTAL = /^(SOUS[ -])?(TOTAL|TOTAUX|CUMUL)\b/;
+var RE_REPORT = /^(A )?REPORT(ER)?\b/;
+var nettoyer = (s) => s.replace(/\bID EMETTEUR\s?\/\s?\S+/gi, " ").replace(/(^|\s)(MDT|REF)\/\S+(\s\S{1,2}(?=\sLIB\/|$))?/gi, " ").replace(/\/REF(DO|BEN)?\b(\s(NOTPROVIDED|\S*\d\S*))?/gi, " ").replace(/(^|\s)[¨þ*•o](?=\s|$)/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+function lireRelevePages(pages) {
+  const P = pages.map(rangeesDe), texteDe = (r) => r.cellules.map((c) => c.s).join(" ");
+  const comptes = [];
+  let cols = null, compte = null, courant = null;
+  const datesSolde = [];
+  const ouvrir2 = () => {
+    compte = { ouverture: null, fermeture: null, total: null, ops: [], orphelins: [], depuisFermeture: 0 };
+    comptes.push(compte);
+  };
+  for (const R of P) {
+    courant = null;
+    let marge = null, vuTitres = false;
+    for (const r of R) {
+      const t = colonnesDe(r);
+      if (t) {
+        cols = t;
+        vuTitres = true;
+        courant = null;
+        continue;
+      }
+      if (!cols) continue;
+      const h = r.h, C = Object.entries(cols).filter(([k2]) => k2 !== "valeur");
+      const gauche = Math.min(...C.map(([, c]) => c.x));
+      const montants = [];
+      r.cellules.forEach((c, i) => {
+        let v = lireMontant(c.s);
+        if (v === null || c.f < gauche - h * 0.5) return;
+        const avant = r.cellules[i - 1];
+        if (avant && /^[-–−]$/.test(avant.s) && c.x - avant.f < h * 1.5) v = -Math.abs(v);
+        const loin = (k2) => Math.min(Math.abs(c.f - k2.f), Math.abs(c.x + c.f - k2.x - k2.f) / 2);
+        montants.push({ c, v, col: C.slice().sort((a, b) => loin(a[1]) - loin(b[1]))[0][0] });
+      });
+      const utiles = montants.filter((m) => m.col !== "solde");
+      let date2 = null, nb2 = 0;
+      for (const n of [3, 2, 1]) {
+        const d = r.mots.length >= n && lireDate2(r.mots.slice(0, n).map((m) => m.s).join(" "));
+        if (d) {
+          date2 = d;
+          nb2 = n;
+          break;
+        }
+      }
+      if (date2 && marge !== null && Math.abs(r.mots[0].x - marge) > h * 1.5) {
+        date2 = null;
+        nb2 = 0;
+      }
+      const dansMontant = (m) => montants.some(({ c }) => m.x >= c.x - 0.5 && m.f <= c.f + 0.5);
+      let mots = r.mots.slice(nb2).filter((m) => !dansMontant(m) && m.x < gauche + h);
+      const V = cols.valeur;
+      if (date2) mots = mots.filter((m, i) => !(lireDate2(m.s) && (i === 0 || V && m.f > V.x - h && m.x < V.f + h)));
+      const libelle = mots.map((m, i) => (i && m.x - mots[i - 1].f > m.h * 0.08 ? " " : "") + m.s).join("").trim();
+      const T = norm2(libelle).replace(/^[^A-Z\d]+/, "");
+      if (RE_SOLDE.test(T)) {
+        courant = null;
+        const m = utiles.at(-1) || montants.at(-1);
+        const seul = m || r.cellules.map((c) => ({ v: lireMontant(c.s), col: "" })).filter((x2) => x2.v !== null).at(-1);
+        if (!seul) continue;
+        const v = /DEBITEUR/.test(T) || seul.col === "debit" ? -Math.abs(seul.v) : seul.v;
+        const d = datesDu(texteDe(r)).at(-1) || null;
+        if (d) datesSolde.push(d);
+        if (!compte) ouvrir2();
+        const vide7 = compte.ouverture === null && !compte.ops.length && compte.fermeture === null;
+        if (vide7) compte.ouverture = v;
+        else if (compte.fermeture !== null && !compte.depuisFermeture) {
+          if (v !== compte.fermeture || RE_OUVRE.test(T)) {
+            ouvrir2();
+            compte.ouverture = v;
+          }
+        } else if (RE_OUVRE.test(T)) {
+          if (v !== compte.ouverture) {
+            ouvrir2();
+            compte.ouverture = v;
+          }
+        } else {
+          compte.fermeture = v;
+          compte.depuisFermeture = 0;
+        }
+        continue;
+      }
+      if (!date2 && (RE_TOTAL.test(T) || RE_REPORT.test(T))) {
+        courant = null;
+        const de = utiles.find((m) => m.col === "debit"), cr = utiles.find((m) => m.col === "credit");
+        if (compte && RE_TOTAL.test(T) && de && cr) compte.total = { debit: Math.abs(de.v), credit: Math.abs(cr.v) };
+        continue;
+      }
+      const signe = (m) => m.col === "debit" ? -Math.abs(m.v) : m.v;
+      const reels = utiles.filter((m) => m.v !== 0);
+      const montant5 = reels.length === 1 ? signe(reels[0]) : null;
+      if (date2) {
+        if (!compte) ouvrir2();
+        courant = { d: date2, libelle, montant: montant5, x: mots[0]?.x ?? r.mots[0].x, y: r.y, h };
+        compte.ops.push(courant);
+        compte.depuisFermeture++;
+        if (utiles.length && marge === null) marge = r.mots[0].x;
+        continue;
+      }
+      const suite = courant && r.y - courant.y < Math.max(h, courant.h) * 1.9;
+      if (suite && utiles.length && courant.montant === null && reels.length === 1) {
+        courant.montant = montant5;
+        courant.libelle = `${courant.libelle} ${libelle}`.trim();
+        courant.y = r.y;
+        continue;
+      }
+      if (utiles.length) {
+        if (compte && vuTitres) compte.orphelins.push({ d: null, libelle, montant: null });
+        courant = null;
+        continue;
+      }
+      if (suite && mots.length && mots[0].x > courant.x - h) {
+        courant.libelle = `${courant.libelle} ${libelle}`.trim().slice(0, 600);
+        courant.y = r.y;
+      } else courant = null;
+    }
+  }
+  if (!cols) return { erreur: "les colonnes « Débit » et « Crédit » n'ont pas été trouvées" };
+  const avec = comptes.filter((c) => c.ops.some((o) => o.montant !== null));
+  if (!avec.length) return { erreur: "aucune opération datée n'a été trouvée" };
+  const texte2 = P.map((R) => R.map(texteDe).join("\n")).join("\n");
+  const jour = "(\\d{1,2}(?:ER)?[ ./-](?:\\d{1,2}|[A-Z]{3,9}\\.?)[ ./-](?:\\d{4}|\\d{2}))";
+  const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm2(texte2));
+  const entieres = avec.flatMap((c) => c.ops).filter((o) => o.d.a).map((o) => iso2(o.d.a, o.d.m, o.d.j)).sort();
+  let bornes = x ? [datesDu(x[1])[0], datesDu(x[2])[0]] : [];
+  if (!bornes[0] || !bornes[1] || bornes[0] > bornes[1]) bornes = datesSolde.length ? datesSolde.slice().sort() : entieres;
+  if (!bornes.length) bornes = [...norm2(texte2).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
+  if (!bornes.length) return { erreur: "l'année des opérations n'est pas écrite" };
+  const fin = bornes.at(-1), debut = bornes.length > 1 && bornes[0] < fin ? bornes[0] : null;
+  const dater = (d) => {
+    if (d.a) return iso2(d.a, d.m, d.j);
+    for (const a of [Number(fin.slice(0, 4)) + 1, Number(fin.slice(0, 4)), Number(fin.slice(0, 4)) - 1]) {
+      const s = iso2(a, d.m, d.j);
+      if (s && s <= decaler(fin, 10)) return s >= decaler(debut || decaler(fin, -100), -60) ? s : null;
+    }
+    return null;
+  };
+  for (const c of avec) {
+    for (const o of c.ops) {
+      o.date = dater(o.d);
+      o.libelle = nettoyer(o.libelle);
+    }
+    const somme = (f) => c.ops.reduce((s, o) => s + f(o.montant || 0), 0);
+    c.calcule = (c.ouverture ?? 0) + somme((v) => v);
+    const totaux = c.total ? c.total.debit === somme((v) => v < 0 ? -v : 0) && c.total.credit === somme((v) => v > 0 ? v : 0) : null;
+    const soldes = c.ouverture !== null && c.fermeture !== null ? c.calcule === c.fermeture : null;
+    c.preuve = soldes === false || soldes === null && totaux === false ? "faux" : soldes || totaux ? "juste" : "absente";
+    c.ops = c.preuve === "juste" ? c.ops.filter((o) => o.montant !== null) : [...c.ops, ...c.orphelins];
+  }
+  return { comptes: avec, debut, fin };
+}
+function assemblerReleves(releves, annee) {
+  const constats = [], ops = [];
+  const dire = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
+  const vus = /* @__PURE__ */ new Set(), garde = [];
+  for (const r of releves) {
+    const cle3 = JSON.stringify([r.lecture.debut, r.lecture.fin, r.lecture.comptes.map((c) => [c.ouverture, c.fermeture, c.ops.map((o) => [o.date, o.montant, o.libelle])])]);
+    if (vus.has(cle3)) {
+      dire("info", `« ${r.nom} » a été choisi deux fois : il n'est compté qu'une fois.`);
+      continue;
+    }
+    vus.add(cle3);
+    garde.push(r);
+  }
+  garde.sort((a, b) => a.lecture.fin.localeCompare(b.lecture.fin));
+  let justes = 0;
+  for (const { nom, lecture: L } of garde) for (const c of L.comptes) {
+    if (c.preuve === "juste") justes++;
+    else if (c.preuve === "faux") dire("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en CSV ou OFX depuis le site de votre banque.`);
+    else dire("avertissement", `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
+    const rangs = /* @__PURE__ */ new Map();
+    for (const o of c.ops) {
+      const cle3 = `${o.date}|${o.libelle}|${o.montant}`, rang = rangs.get(cle3) || 0;
+      rangs.set(cle3, rang + 1);
+      ops.push({ n: ops.length + 1, date: o.date ?? null, libelle: o.libelle, montant: o.montant === null ? null : o.montant / 100, brut: o.libelle, ...rang && c.preuve === "juste" ? { rang } : {} });
+    }
+  }
+  if (justes) dire("ok", garde.length === 1 && garde[0].lecture.comptes.length === 1 && garde[0].lecture.comptes[0].ouverture !== null && garde[0].lecture.comptes[0].fermeture !== null ? `Relevé lu en entier : solde de départ ${euros3(garde[0].lecture.comptes[0].ouverture)}, plus les crédits, moins les débits = ${euros3(garde[0].lecture.comptes[0].fermeture)}, comme sur le relevé.` : `${justes} relevé${justes > 1 ? "s lus" : " lu"} en entier : le solde recalculé est celui de la banque.`);
+  const plusieurs = Math.max(0, ...garde.map((r) => r.lecture.comptes.length));
+  if (plusieurs < 2) for (let i = 1; i < garde.length; i++) {
+    const [a, b] = [garde[i - 1].lecture, garde[i].lecture], f = a.comptes[0].fermeture, o = b.comptes[0].ouverture;
+    if (f !== null && o !== null && f !== o) dire("avertissement", `Entre « ${garde[i - 1].nom} » (fin le ${dateFr4(a.fin)}) et « ${garde[i].nom} », les soldes ne se suivent pas : un relevé manque, ou ce n'est pas le même compte.`);
+  }
+  const debuts = garde.map((r) => r.lecture.debut).filter(Boolean).sort(), fin = garde.at(-1)?.lecture.fin;
+  if (debuts.length && fin && (debuts[0] > `${annee}-01-02` || fin < `${annee}-12-31`)) dire("info", `Période lue : du ${dateFr4(debuts[0])} au ${dateFr4(fin)}. Pour toute l'année ${annee}, choisissez aussi les autres relevés, jusqu'à celui qui contient le 31 décembre.`);
+  return { format: "PDF", ops, colonnes: null, constats, ...plusieurs > 1 ? { plusieursComptes: plusieurs } : {} };
+}
+async function lireRelevePdf(octets2, nom) {
+  const lecture = lireRelevePages(await lirePages(octets2, CONSEILS2));
+  if (lecture.erreur) throw new Error(`« ${nom} » n'est pas un relevé que l'appli sait lire : ${lecture.erreur}. Exportez les opérations en CSV ou OFX depuis le site de votre banque.`);
+  return { nom, lecture };
+}
+
 // site/js/releve-fenetre.js
-var TAILLE_MAX2 = 2 * 1024 * 1024;
 var etat5 = { texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {} };
 var dlg2 = () => $("#dlg-releve");
 function ouvrirReleve() {
@@ -8498,8 +8764,10 @@ function ouvrirReleve() {
   }
   $("#rel-erreur").textContent = "";
   $("#rel-fichier").value = "";
+  attente2("");
   montrer2("saisie");
   dlg2().showModal();
+  $("#rel-fichier").focus();
 }
 function montrer2(vue2) {
   $("#rel-saisie").hidden = vue2 !== "saisie";
@@ -8513,6 +8781,9 @@ function lire5(texte2, source) {
   etat5.texte = texte2;
   etat5.source = source;
   etat5.lecture = lireReleve(texte2, { roles: etat5.roles });
+  retenir();
+}
+function retenir() {
   if (etat5.lecture.erreur && !etat5.lecture.colonnes) {
     $("#rel-erreur").textContent = etat5.lecture.erreur;
     montrer2("saisie");
@@ -8526,7 +8797,7 @@ function lire5(texte2, source) {
   montrer2("recap");
 }
 var NIVEAUX2 = [["erreur", "alerte", "À corriger"], ["avertissement", "verifier", "À vérifier"], ["ok", "ok", "Vérifié"], ["info", "info", "Info"]];
-var dateFr4 = (d) => d ? d.split("-").reverse().join("/") : "—";
+var dateFr5 = (d) => d ? d.split("-").reverse().join("/") : "—";
 var ORDRE = { nouvelle: 0, doublon: 1, resume: 2, illisible: 3, emprunt: 4, deja: 5, hors: 6 };
 var LIBELLE_STATUT = { deja: "Déjà dans le journal", emprunt: "Échéance d'emprunt (étape 4)", hors: "Autre année", illisible: "Illisible", doublon: "Doublon probable", resume: "Solde ou total ?" };
 var AU_CHOIX = ["doublon", "resume", "emprunt"];
@@ -8554,9 +8825,9 @@ function dessiner2() {
   }
   const annee = a.lignes.filter((o) => o.statut !== "hors").sort((x, y) => ORDRE[x.statut] - ORDRE[y.statut] || String(x.date).localeCompare(String(y.date)));
   const ligne = (o) => {
-    const choix2 = o.statut === "nouvelle" || auChoix(o) ? `${auChoix(o) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ""}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr4(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie2(o)}</select>` : `<span class="niveau ${o.statut === "deja" ? "ok" : o.statut === "illisible" ? "alerte" : "info"}">${esc(LIBELLE_STATUT[o.statut] || "")}</span>`;
+    const choix2 = o.statut === "nouvelle" || auChoix(o) ? `${auChoix(o) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ""}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr5(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie2(o)}</select>` : `<span class="niveau ${o.statut === "deja" ? "ok" : o.statut === "illisible" ? "alerte" : "info"}">${esc(LIBELLE_STATUT[o.statut] || "")}</span>`;
     const propose = o.propose && etat5.choix[o.n] === void 0 ? '<span class="rel-propose">proposée</span>' : "";
-    return `<tr class="rel-${o.statut}"><td>${esc(dateFr4(o.date))}</td><td>${esc(o.libelle)}</td><td class="num">${o.montant === null ? "—" : esc(euros(o.montant, 2))}</td><td>${choix2} ${propose}${o.note ? `<small class="rel-note">${esc(o.note)}</small>` : ""}</td></tr>`;
+    return `<tr class="rel-${o.statut}"><td>${esc(dateFr5(o.date))}</td><td>${esc(o.libelle)}</td><td class="num">${o.montant === null ? "—" : esc(euros(o.montant, 2))}</td><td>${choix2} ${propose}${o.note ? `<small class="rel-note">${esc(o.note)}</small>` : ""}</td></tr>`;
   };
   const aClasser = a.lignes.filter((o) => o.statut === "nouvelle").length;
   const logements = d.logements || [];
@@ -8569,10 +8840,12 @@ function dessiner2() {
     ${choixLogement}
     <h3>Opérations de ${a.annee}</h3>
     <p class="aide">Pour chaque opération à ajouter, choisissez sa catégorie, ou « Ne pas importer ». Les opérations déjà dans le journal et les échéances d'emprunt ne sont pas ajoutées.</p>
+    ${sansCategorie().length > 2 ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-ignorer">Ne pas importer les ${sansCategorie().length} opérations sans catégorie</button></p>` : ""}
     <div class="defile"><table class="grille rel-ops"><thead><tr><th scope="col">Date</th><th scope="col">Libellé de la banque</th><th scope="col" class="num">Montant</th><th scope="col">Catégorie</th></tr></thead><tbody>${annee.map(ligne).join("")}</tbody></table></div>
     ${proposees || nb2("avertissement") ? `<label class="emp-lu"><input type="checkbox" id="rel-lu"> J'ai vérifié les catégories proposées et les points « À vérifier ».</label>` : ""}`;
   majValider2();
 }
+var sansCategorie = () => etat5.analyse.lignes.filter((o) => o.statut === "nouvelle" && !(etat5.choix[o.n] ?? o.categorie));
 function majValider2() {
   const a = etat5.analyse;
   const lu = $("#rel-lu");
@@ -8617,6 +8890,15 @@ dlg2().addEventListener("click", (e) => {
   if (b.id === "rel-lire") lireCollage();
   if (b.id === "rel-retour") montrer2("saisie");
   if (b.id === "rel-valider") valider4();
+  if (b.id === "rel-ignorer") {
+    for (const o of sansCategorie()) etat5.choix[o.n] = "ignorer";
+    const lu = $("#rel-lu")?.checked;
+    dessiner2();
+    if (lu && $("#rel-lu")) {
+      $("#rel-lu").checked = true;
+      majValider2();
+    }
+  }
 });
 dlg2().addEventListener("change", (e) => {
   const t = e.target;
@@ -8630,7 +8912,7 @@ dlg2().addEventListener("change", (e) => {
     const o = etat5.analyse.lignes.find((x) => x.n === Number(t.dataset.relCat));
     const cat = CAT[t.value];
     const sensContraire = cat && o && cat.type === "produit" !== o.montant > 0 && cat.type !== "hors_resultat";
-    $("#rel-erreur-valider").textContent = sensContraire ? `Opération du ${dateFr4(o.date)} : ${o.montant > 0 ? "un crédit classé en dépense sera un avoir (montant négatif)" : "un débit classé en recette sera un remboursement (montant négatif)"}.` : "";
+    $("#rel-erreur-valider").textContent = sensContraire ? `Opération du ${dateFr5(o.date)} : ${o.montant > 0 ? "un crédit classé en dépense sera un avoir (montant négatif)" : "un débit classé en recette sera un remboursement (montant négatif)"}.` : "";
     return;
   }
   if (t.dataset.relRole !== void 0) {
@@ -8641,21 +8923,60 @@ dlg2().addEventListener("change", (e) => {
     if (etat5.lecture.erreur) etat5.analyse.constats.unshift({ niveau: "erreur", texte: etat5.lecture.erreur });
     return dessiner2();
   }
-  if (t.id === "rel-fichier" && t.files && t.files[0]) {
-    const f = t.files[0];
-    if (f.size > TAILLE_MAX2) {
-      $("#rel-erreur").textContent = "Fichier trop gros (plus de 2 Mo) : exportez une seule année.";
-      return;
+  if (t.id === "rel-fichier" && t.files && t.files[0]) lireFichiers([...t.files]);
+});
+var lectureEnCours2 = 0;
+function attente2(texte2) {
+  $("#rel-depot").classList.toggle("occupe", !!texte2);
+  $("#rel-depot-texte").textContent = texte2 || "PDF, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.";
+}
+async function lireFichiers(fichiers) {
+  const moi = ++lectureEnCours2, dossier = store.dossier;
+  $("#rel-erreur").textContent = "";
+  try {
+    if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
+    const releves = [];
+    let texte2 = null;
+    for (const [i, f] of fichiers.entries()) {
+      const nom = f.name.slice(0, 80);
+      attente2(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ""}`);
+      const { octets: octets2, pdf } = await ouvrirFichierBanque(f).catch((e) => {
+        throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
+      });
+      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier CSV ou OFX.`);
+      if (pdf) releves.push(await lireRelevePdf(octets2, nom).catch((e) => {
+        throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
+      }));
+      else texte2 = decoderFichier(octets2);
+      if (moi !== lectureEnCours2 || !dlg2().open || store.dossier !== dossier) return;
     }
-    f.arrayBuffer().then((buf) => lire5(decoderFichier(new Uint8Array(buf)), `fichier ${f.name.slice(0, 80)}`)).catch(() => {
-      $("#rel-erreur").textContent = "Fichier illisible.";
-    });
+    if (texte2 !== null) return lire5(texte2, `fichier ${fichiers[0].name.slice(0, 80)}`);
+    Object.assign(etat5, { texte: "", roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
+    retenir();
+  } catch (e) {
+    if (moi !== lectureEnCours2) return;
+    $("#rel-erreur").textContent = e instanceof Error && e.message ? e.message : "Ce fichier est illisible.";
+  } finally {
+    if (moi === lectureEnCours2) {
+      attente2("");
+      $("#rel-fichier").value = "";
+    }
   }
+}
+for (const ev of ["dragenter", "dragover", "dragleave", "drop"]) dlg2().addEventListener(ev, (e) => {
+  if (![...e.dataTransfer?.types || []].includes("Files")) return;
+  e.preventDefault();
+  $("#rel-depot").classList.toggle("survol", ev === "dragenter" || ev === "dragover");
+  if (ev === "drop" && e.dataTransfer.files[0] && !$("#rel-saisie").hidden) lireFichiers([...e.dataTransfer.files]);
+});
+dlg2().addEventListener("close", () => {
+  lectureEnCours2++;
+  attente2("");
 });
 function lireCollage() {
   const t = $("#rel-texte");
   if (t.maxLength > 0 && t.value.length >= t.maxLength) {
-    $("#rel-erreur").textContent = "Collage trop long, il a été coupé : exportez une seule année, ou importez le fichier CSV ou OFX.";
+    $("#rel-erreur").textContent = "Collage trop long, il a été coupé : collez une seule année, ou choisissez le fichier de la banque.";
     montrer2("saisie");
     return;
   }
@@ -8896,12 +9217,12 @@ function questionPret() {
 }
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
-  const MOIS4 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  const MOIS5 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
   let crd = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
   const rows = d.emprunt.mois.map((m, i) => {
     crd -= Number(m.capital) || 0;
-    const c = (k2, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS4[i]}" data-nombre data-bind="emprunt.mois.${i}.${k2}" value="${esc(nombrePourSaisie(m[k2]))}"></td>`;
-    return `<tr><th scope="row">${MOIS4[i]}</th>${c("capital", "Capital remboursé")}${c("interets", "Intérêts")}${c("assurance", "Assurance emprunteur")}<td class="num">${euros(crd, 2)}</td></tr>`;
+    const c = (k2, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS5[i]}" data-nombre data-bind="emprunt.mois.${i}.${k2}" value="${esc(nombrePourSaisie(m[k2]))}"></td>`;
+    return `<tr><th scope="row">${MOIS5[i]}</th>${c("capital", "Capital remboursé")}${c("interets", "Intérêts")}${c("assurance", "Assurance emprunteur")}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join("");
   return entete2("L'emprunt", "Le tableau d'amortissement de votre banque suffit : ajoutez le fichier, l'appli le lit. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   ${questionPret()}

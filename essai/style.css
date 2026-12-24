@@ -2293,7 +2293,8 @@ input[type=radio] {
 .emp-prive {
   margin: 8px 0 0;
 }
-#emp-erreur {
+#emp-erreur,
+#rel-erreur {
   margin-top: 10px;
 }
 .emp-coller {
@@ -2307,16 +2308,6 @@ input[type=radio] {
 }
 .emp-coller .bouton {
   margin-top: 10px;
-}
-.emp-conseils {
-  margin: 8px 0 16px;
-  padding-left: 22px;
-  line-height: 1.55;
-}
-.emp-etiquette {
-  display: block;
-  font-weight: 700;
-  margin-bottom: 6px;
 }
 #emp-texte {
   width: 100%;
@@ -2466,13 +2457,6 @@ input[type=radio] {
   flex-wrap: wrap;
   gap: 10px;
 }
-.rel-ou {
-  margin-top: 16px;
-}
-#rel-fichier {
-  min-height: 36px;
-  font: inherit;
-}
 #rel-texte {
   width: 100%;
   box-sizing: border-box;
@@ -2493,6 +2477,9 @@ input[type=radio] {
   max-width: 320px;
   font: inherit;
   font-size: 14px;
+}
+.rel-reste {
+  margin: 0 0 12px;
 }
 .rel-note {
   display: block;
@@ -2579,6 +2566,49 @@ input[type=radio] {
 }
 .rel-ops td.num {
   white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .rel-ops,
+  .rel-ops tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .rel-ops thead {
+    display: none;
+  }
+  .rel-ops tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--brume);
+  }
+  .rel-ops tr td {
+    position: static;
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  .rel-ops tr td:first-child {
+    color: var(--gris);
+  }
+  .rel-ops tr td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .rel-ops tr td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .rel-ops select {
+    width: 100%;
+    max-width: none;
+    min-height: 44px;
+  }
 }
 .niveau {
   justify-self: start;

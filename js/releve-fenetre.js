@@ -1,5 +1,5 @@
 // Étape 5 : fenêtre « Importer un relevé bancaire ».
-// 1. Fichier CSV/OFX ou tableau collé. 2. Récapitulatif : chaque opération de l'année, rangée (déjà saisie, échéance
+// 1. Relevés en PDF, fichier CSV/OFX ou tableau collé. 2. Récapitulatif : chaque opération de l'année, rangée (déjà saisie, échéance
 // d'emprunt, doublon, à ajouter) ; l'utilisateur choisit les catégories. 3. Ajout d'un coup (ou rien), annulable.
 // Tout le texte du relevé est affiché par esc() : il peut contenir n'importe quoi.
 
@@ -7,8 +7,9 @@ import { store, ajouterLignesJournal, retirerLignesJournal } from './store.js';
 import { $, esc, euros, toast } from './ui.js';
 import { lireReleve, analyserReleve, lignesAEcrire, decoderFichier, CATEGORIES_RELEVE } from './releve.js';
 import { CAT } from './categories.js';
+import { ouvrirFichierBanque } from './fichier-banque.js';
+import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
 
-const TAILLE_MAX = 2 * 1024 * 1024;
 const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {} };
 const dlg = () => $('#dlg-releve');
 
@@ -16,8 +17,10 @@ export function ouvrirReleve() {
   if (etat.generation !== store.generation) { Object.assign(etat, { generation: store.generation, texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, logement: '' }); $('#rel-texte').value = ''; $('#rel-contenu').replaceChildren(); }
   $('#rel-erreur').textContent = '';
   $('#rel-fichier').value = '';
+  attente('');
   montrer('saisie');
   dlg().showModal();
+  $('#rel-fichier').focus();
 }
 
 function montrer(vue) {
@@ -29,6 +32,9 @@ function lire(texte, source) {
   if (texte !== etat.texte) { etat.roles = null; etat.choix = {}; }
   etat.texte = texte; etat.source = source;
   etat.lecture = lireReleve(texte, { roles: etat.roles });
+  retenir();
+}
+function retenir() {
   if (etat.lecture.erreur && !etat.lecture.colonnes) { $('#rel-erreur').textContent = etat.lecture.erreur; montrer('saisie'); return; }
   etat.analyse = analyserReleve(etat.lecture, store.dossier);
   if (etat.lecture.erreur) etat.analyse.constats.unshift({ niveau: 'erreur', texte: etat.lecture.erreur });
@@ -89,10 +95,14 @@ function dessiner() {
     ${choixLogement}
     <h3>Opérations de ${a.annee}</h3>
     <p class="aide">Pour chaque opération à ajouter, choisissez sa catégorie, ou « Ne pas importer ». Les opérations déjà dans le journal et les échéances d'emprunt ne sont pas ajoutées.</p>
+    ${sansCategorie().length > 2 ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-ignorer">Ne pas importer les ${sansCategorie().length} opérations sans catégorie</button></p>` : ''}
     <div class="defile"><table class="grille rel-ops"><thead><tr><th scope="col">Date</th><th scope="col">Libellé de la banque</th><th scope="col" class="num">Montant</th><th scope="col">Catégorie</th></tr></thead><tbody>${annee.map(ligne).join('')}</tbody></table></div>
     ${proposees || nb('avertissement') ? '<label class="emp-lu"><input type="checkbox" id="rel-lu"> J\'ai vérifié les catégories proposées et les points « À vérifier ».</label>' : ''}`;
   majValider();
 }
+
+// Compte personnel : la plupart des opérations ne concernent pas le logement. Un bouton les écarte d'un coup, à la vue de tous.
+const sansCategorie = () => etat.analyse.lignes.filter((o) => o.statut === 'nouvelle' && !(etat.choix[o.n] ?? o.categorie));
 
 function majValider() {
   const a = etat.analyse;
@@ -126,6 +136,7 @@ dlg().addEventListener('click', (e) => {
   if (b.id === 'rel-lire') lireCollage();
   if (b.id === 'rel-retour') montrer('saisie');
   if (b.id === 'rel-valider') valider();
+  if (b.id === 'rel-ignorer') { for (const o of sansCategorie()) etat.choix[o.n] = 'ignorer'; const lu = $('#rel-lu')?.checked; dessiner(); if (lu && $('#rel-lu')) { $('#rel-lu').checked = true; majValider(); } }
 });
 dlg().addEventListener('change', (e) => {
   const t = e.target;
@@ -148,17 +159,54 @@ dlg().addEventListener('change', (e) => {
     if (etat.lecture.erreur) etat.analyse.constats.unshift({ niveau: 'erreur', texte: etat.lecture.erreur });
     return dessiner();
   }
-  if (t.id === 'rel-fichier' && t.files && t.files[0]) {
-    const f = t.files[0];
-    if (f.size > TAILLE_MAX) { $('#rel-erreur').textContent = 'Fichier trop gros (plus de 2 Mo) : exportez une seule année.'; return; }
-    f.arrayBuffer().then((buf) => lire(decoderFichier(new Uint8Array(buf)), `fichier ${f.name.slice(0, 80)}`))
-      .catch(() => { $('#rel-erreur').textContent = 'Fichier illisible.'; });
-  }
+  if (t.id === 'rel-fichier' && t.files && t.files[0]) lireFichiers([...t.files]);
 });
+
+// ---- fichiers de la banque
+let lectureEnCours = 0;   // une lecture finie après la fermeture, ou après un autre choix, ne compte plus
+function attente(texte) {
+  $('#rel-depot').classList.toggle('occupe', !!texte);
+  $('#rel-depot-texte').textContent = texte || 'PDF, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.';
+}
+/** Un CSV ou OFX, ou un ou plusieurs relevés PDF. Au moindre fichier illisible, rien n'est lu et le fichier est nommé. */
+async function lireFichiers(fichiers) {
+  const moi = ++lectureEnCours, dossier = store.dossier;
+  $('#rel-erreur').textContent = '';
+  try {
+    if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
+    const releves = [];
+    let texte = null;
+    for (const [i, f] of fichiers.entries()) {
+      const nom = f.name.slice(0, 80);
+      attente(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ''}`);
+      const { octets, pdf } = await ouvrirFichierBanque(f).catch((e) => { throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; });
+      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier CSV ou OFX.`);
+      if (pdf) releves.push(await lireRelevePdf(octets, nom).catch((e) => { throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; }));
+      else texte = decoderFichier(octets);
+      if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
+    }
+    if (texte !== null) return lire(texte, `fichier ${fichiers[0].name.slice(0, 80)}`);
+    Object.assign(etat, { texte: '', roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
+    retenir();
+  } catch (e) {
+    if (moi !== lectureEnCours) return;
+    $('#rel-erreur').textContent = e instanceof Error && e.message ? e.message : 'Ce fichier est illisible.';
+  } finally {
+    if (moi === lectureEnCours) { attente(''); $('#rel-fichier').value = ''; }
+  }
+}
+// Glisser les fichiers : partout dans la fenêtre, pour qu'un dépôt à côté n'ouvre pas le PDF à la place de l'appli.
+for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) dlg().addEventListener(ev, (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault();
+  $('#rel-depot').classList.toggle('survol', ev === 'dragenter' || ev === 'dragover');
+  if (ev === 'drop' && e.dataTransfer.files[0] && !$('#rel-saisie').hidden) lireFichiers([...e.dataTransfer.files]);
+});
+dlg().addEventListener('close', () => { lectureEnCours++; attente(''); });
 function lireCollage() {
   const t = $('#rel-texte');
   // Le champ s'arrête à sa longueur maximale : un collage coupé ne doit pas passer pour complet.
-  if (t.maxLength > 0 && t.value.length >= t.maxLength) { $('#rel-erreur').textContent = 'Collage trop long, il a été coupé : exportez une seule année, ou importez le fichier CSV ou OFX.'; montrer('saisie'); return; }
+  if (t.maxLength > 0 && t.value.length >= t.maxLength) { $('#rel-erreur').textContent = 'Collage trop long, il a été coupé : collez une seule année, ou choisissez le fichier de la banque.'; montrer('saisie'); return; }
   lire(t.value, 'tableau collé');
 }
 $('#rel-texte').addEventListener('paste', () => setTimeout(lireCollage, 0));
