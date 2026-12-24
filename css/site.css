@@ -251,10 +251,7 @@ a { color: var(--canard); }
 .sim-form select { min-height: 52px; border: 1.5px solid #9CC3C1; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 16px; background: #fff; color: var(--encre); }
 .sim-form small { color: var(--gris); font-size: 13px; }
 .sim-form input:focus-visible, .sim-form select:focus-visible { outline: 3px solid var(--citron); outline-offset: 2px; }
-.sim-resultat:focus { outline: none; }
-.sim-resultat:not(:empty) { margin-top: 22px; border-top: 1px solid var(--brume); padding-top: 18px; }
 .sim-verdict { padding: 14px 16px; border: 1px solid var(--brume); background: var(--fond, #F2F6F6); }
-.sim-verdict h3 { margin: 0 0 6px; color: var(--canard); font-size: 20px; }
 .sim-verdict p { margin: 0; }
 .sim-lmp h3 { color: var(--alerte); }
 .sim-tableau { width: 100%; border-collapse: collapse; margin: 16px 0 10px; font-variant-numeric: tabular-nums; }
@@ -278,7 +275,6 @@ a { color: var(--canard); }
 .sim-actions { display: flex; align-items: center; gap: 16px; }
 .sim-actions .s-bouton { min-height: 48px; padding: 12px 24px; }
 .sim-actions .sim-erreur { margin: 0; }
-.sim-vue-resultat .sim-resultat:not(:empty) { margin-top: 14px; border-top: 0; padding-top: 0; }
 .sim-tableau { margin: 12px 0 8px; }
 .sim-tableau th, .sim-tableau td { padding: 6px 10px; }
 .sim-notes { font-size: 13px; line-height: 1.45; }
@@ -432,3 +428,21 @@ html.cadre-inconnu body { display: none !important; }
 }
 .sim-tableau td, .sim-tableau thead th { white-space: nowrap; }
 @media (max-width: 640px) { .sim-tableau th, .sim-tableau td { padding: 8px 4px; font-size: 15px; } .sim-tableau thead th { white-space: normal; } }
+/* Résultat de la simulation, dans sa propre fenêtre */
+.s-dlg-resultat { width: min(720px, 94vw); }
+.s-dlg-resultat h2:focus { outline: none; }
+.s-dlg-resultat .s-note { margin: 0 0 2px; }
+.s-dlg-resultat .sim-verdict { margin-top: 14px; }
+.s-dlg-resultat .sim-suite .a-btn { flex-direction: column; gap: 2px; padding: 12px 28px; box-shadow: none; }
+.s-dlg-resultat .sim-suite .a-btn[hidden] { display: none; }
+.s-dlg-resultat .sim-suite .a-btn strong { font-size: 19px; }
+.s-dlg-resultat .sim-suite .a-btn span { font-size: 14px; font-weight: 500; }
+.sim-verdict .sim-manque { margin-top: 8px; font-weight: 700; }
+@media (max-width: 640px) {   /* téléphone : le conseil, les boutons, puis le détail des chiffres */
+  .s-dlg-resultat[open] { display: flex; flex-direction: column; }
+  .s-dlg-resultat #sim-resultat { display: contents; }
+  .s-dlg-resultat .sim-suite { order: 1; margin-top: 14px; gap: 4px; }
+  .s-dlg-resultat .sim-tableau { order: 2; flex: none; }
+  .s-dlg-resultat .sim-notes { order: 3; }
+  .s-dlg-resultat .sim-retour { align-self: center; }
+}

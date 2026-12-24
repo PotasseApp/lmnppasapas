@@ -37,7 +37,10 @@ test('Accueil : sept étapes, un seul formulaire, les liens utiles sans script',
   assert.equal([...html.matchAll(/class="a-palier /g)].length, 7);
   assert.equal([...html.matchAll(/<form [^>]*id="form-acces"/g)].length, 1);
   assert.equal([...html.matchAll(/<h1/g)].length, 1);
-  assert.equal([...html.matchAll(/data-acces/g)].length, 1, 'un seul bouton « Créer mon accès » : le flottant, dès l\'arrivée');
+  const page = html.replace(/<dialog[\s\S]*?<\/dialog>/g, ''), resultat = html.match(/<dialog[^>]*id="dlg-resultat"[\s\S]*?<\/dialog>/)[0];
+  assert.equal([...page.matchAll(/data-acces/g)].length, 1, 'un seul bouton « Créer mon accès » sur la page : le flottant, dès l\'arrivée');
+  assert.equal([...html.matchAll(/data-acces/g)].length, 2, 'et un seul autre, dans la fenêtre du résultat de la simulation');
+  assert.match(resultat, /data-acces hidden/, 'caché tant que le réel ne convient pas');
   assert.match(html, /<a class="a-btn a-fort a-flottant"/);
   for (const m of html.matchAll(/<a [^>]*data-acces[^>]*>/g)) assert.match(m[0], /href="#form-acces"/);
   const css = lire('css/accueil.css').toString();

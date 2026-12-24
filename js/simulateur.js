@@ -66,7 +66,7 @@ export function simuler(e) {
 }
 
 // ---------------------------------------------------------------- interface
-const eur = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + ' €';
+const eur = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + '\u00a0€';
 const lire = (form, nom) => {
   const brut = String(form.elements[nom]?.value ?? '').replace(/\s/g, '').replace(',', '.');
   const n = Number(brut);
@@ -83,16 +83,22 @@ function afficher(zone, r) {
     reel: `Le régime réel vous ferait économiser environ ${eur(r.ecart)} par an`,
     micro: 'Le micro-BIC semble suffisant pour vous',
   };
+  document.getElementById('t-resultat').textContent = titres[r.verdict];
   const v = ajout('div', 'sim-verdict sim-' + r.verdict);
-  const h = document.createElement('h3'); h.textContent = titres[r.verdict]; v.append(h);
   const p = document.createElement('p');
   p.textContent = {
     lmp: `Vos loyers dépassent ${eur(BAREME.seuilLMP)} et vos autres revenus d'activité. Le statut LMP a ses propres règles (cotisations sociales, plus-values) : LMNP pas à pas ne le couvre pas. Parlez-en à un professionnel.`,
-    'reel-oblige': `Vos loyers dépassent le plafond du micro-BIC (${eur(r.type.plafond)} pour ce type de location) : vous devez déclarer au réel. C'est ce que fait l'appli.`,
-    reel: 'Au réel, vous déduisez vos vraies charges et l\'amortissement du logement et des meubles. L\'appli vous guide pour tout déclarer vous-même.',
-    micro: 'Avec vos chiffres, l\'abattement forfaitaire du micro-BIC est plus avantageux que vos charges réelles. Vous n\'avez pas de liasse à faire : tenez le registre de vos recettes et déclarez vos loyers.',
+    'reel-oblige': `Vos loyers dépassent le plafond du micro-BIC (${eur(r.type.plafond)} pour ce type de location) : vous devez déclarer au réel. LMNP pas à pas vous guide pour le faire vous-même.`,
+    reel: 'Au réel, vous déduisez vos vraies charges et l\'amortissement du logement et des meubles. LMNP pas à pas vous guide, étape par étape, pour tout déclarer vous-même.',
+    micro: 'Avec vos chiffres, l\'abattement forfaitaire du micro-BIC est plus avantageux que vos charges réelles. Vous n\'avez pas de liasse à faire : tenez le registre de vos recettes et déclarez vos loyers. LMNP pas à pas sert au régime réel : vous n\'en avez pas besoin pour l\'instant.',
   }[r.verdict];
   v.append(p);
+  if (r.verdict === 'micro' && r.sansPrix) {   // sans le prix, le réel est forcément sous-estimé : le dire, plutôt que conclure
+    const q = document.createElement('p');
+    q.className = 'sim-manque';
+    q.textContent = 'Vous n\'avez pas indiqué le prix du logement. Au réel, il compte souvent beaucoup : réessayez avec ce montant avant de choisir.';
+    v.append(q);
+  }
 
   const t = ajout('table', 'sim-tableau');
   const corps = document.createElement('tbody'); t.append(corps);
@@ -110,16 +116,9 @@ function afficher(zone, r) {
   note('À la revente, les amortissements déduits augmentent la plus-value imposable.');
   note(`Estimation sur les barèmes des revenus ${BAREME.annee}, sans valeur de conseil.`);
 
+  // L'appli sert au régime réel : elle n'est proposée que si le réel convient.
   const cta = document.getElementById('sim-commencer');
   cta.hidden = !(r.verdict === 'reel' || r.verdict === 'reel-oblige');
-}
-
-// Le résultat remplace le formulaire dans la fenêtre (pas de défilement) ; « Modifier » revient aux réponses.
-function vue(resultat) {
-  document.getElementById('form-simu').hidden = resultat;
-  document.getElementById('sim-vue-resultat').hidden = !resultat;
-  const intro = document.querySelector('#dlg-simu .s-dlg-tete .s-note');
-  if (intro) intro.hidden = resultat;
 }
 
 (() => {
@@ -128,11 +127,18 @@ function vue(resultat) {
   const ouvrir = document.getElementById('ouvrir-simu');
   const form = document.getElementById('form-simu');
   const zone = document.getElementById('sim-resultat');
-  if (!dlg || !ouvrir || !form || !zone || typeof dlg.showModal !== 'function') { if (ouvrir) ouvrir.hidden = true; return; }
+  const res = document.getElementById('dlg-resultat');
+  if (!dlg || !res || !ouvrir || !form || !zone || typeof dlg.showModal !== 'function') { if (ouvrir) ouvrir.hidden = true; return; }
   // Au doigt, entrer d'office dans un champ ouvrirait le clavier et cacherait la moitié de la fenêtre.
   const auDoigt = window.matchMedia('(pointer: coarse)');
-  ouvrir.addEventListener('click', () => { vue(false); dlg.showModal(); dlg.scrollTop = 0; if (auDoigt.matches) document.getElementById('fermer-simu').focus(); else form.elements.recettes.focus(); });
-  document.getElementById('sim-modifier').addEventListener('click', () => { vue(false); form.elements.recettes.focus(); });
+  const saisir = () => { dlg.showModal(); dlg.scrollTop = 0; if (auDoigt.matches) document.getElementById('fermer-simu').focus(); else form.elements.recettes.focus(); };
+  ouvrir.addEventListener('click', saisir);
+  // Le résultat a sa propre fenêtre. « Réessayer » rouvre les questions avec les réponses déjà saisies.
+  document.getElementById('sim-modifier').addEventListener('click', () => { res.close(); saisir(); });
+  document.getElementById('fermer-resultat').addEventListener('click', () => res.close());
+  document.getElementById('sim-commencer').addEventListener('click', () => res.close());   // js/chemin.js ouvre « Créer mon accès »
+  res.addEventListener('click', (e) => { if (e.target === res) res.close(); });
+  res.addEventListener('close', () => ouvrir.focus());
   document.getElementById('fermer-simu').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('close', () => ouvrir.focus());
@@ -147,9 +153,11 @@ function vue(resultat) {
       prix: lire(form, 'prix'), meubles: lire(form, 'meubles'), autresRevenus: lire(form, 'autres'),
       tmi: Number(form.elements.tmi.value),
     });
+    r.sansPrix = lire(form, 'prix') <= 0;
     afficher(zone, r);
-    vue(true);
-    zone.focus({ preventScroll: true });
-    dlg.scrollTop = 0;   // le résultat se lit depuis son titre
+    dlg.close();
+    res.showModal();
+    res.scrollTop = 0;   // le résultat se lit depuis son titre
+    document.getElementById('t-resultat').focus({ preventScroll: true });
   });
 })();
