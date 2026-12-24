@@ -1421,6 +1421,8 @@ function dossierVide(annee = anneeParDefaut()) {
     gestion: { mailGestion: "", locNom: "", locMail: "", bailDebut: "", bailType: "", loyerHC: null, charges: null, chargesMode: "", jourPaiement: null, depot: null, irl: "" },
     // Récurrences : { id:'R1', active:true, libelle, categorie, frequence:'mensuelle'|'trimestrielle'|'semestrielle'|'annuelle'|'dates', debut:'AAAA-MM-JJ', fin:'', variable:false, montant, justif:'echeance'|'periode'|'aucun', dates:'15/01, 15/04', lien:'', remarque:'', jusqua:'' }
     recurrences: [],
+    // Catégories déjà choisies pour les opérations de la banque : { h: empreinte du nom, c: catégorie ou 'ignorer' } (js/habitudes.js)
+    habitudes: [],
     // Quittances validées par le bailleur : { id, mois:'AAAA-MM', loyer, charges, paiement, emise, lignes:[ids du journal], fichier }
     quittances: [],
     // Lien avec le dossier de l'année précédente (rempli par « Créer l'année suivante »)
@@ -1509,8 +1511,8 @@ function calculer(dossier) {
   });
   const totCat = (id) => eur2(parCat[id] || 0);
   const somme = (filtre) => eur2(CATEGORIES.filter(filtre).reduce((s, c) => s + parCat[c.id], 0));
-  const mois = dossier.emprunt.mois;
-  const sEmp = (k2) => eur2(mois.reduce((s, m) => s + cts2(m[k2]), 0));
+  const mois2 = dossier.emprunt.mois;
+  const sEmp = (k2) => eur2(mois2.reduce((s, m) => s + cts2(m[k2]), 0));
   const capRemb = sEmp("capital"), interets = sEmp("interets"), assurance = sEmp("assurance");
   const nouveauPret = Math.max(0, Number(dossier.emprunt.nouveau) || 0);
   const crdCalcule = eur2(cts2(R.emprunt) + cts2(nouveauPret) - cts2(capRemb));
@@ -1987,12 +1989,12 @@ function exercice(dossier) {
   const an2 = dossier.annee;
   const da = lireDate(dossier.bien?.debutActivite);
   const dd = (x) => `${String(x.j).padStart(2, "0")}/${String(x.m).padStart(2, "0")}/${x.a}`;
-  const mois = (x) => {
+  const mois2 = (x) => {
     const nj = new Date(Date.UTC(x.a, x.m, 0)).getUTCDate();
     return Math.max(1, Math.round(12 - x.m + (nj - x.j + 1) / nj));
   };
-  if (da && da.a === an2) return { ouvert: dd(da), clos: `31/12/${an2}`, mois: mois(da), moisPrec: null };
-  return { ouvert: `01/01/${an2}`, clos: `31/12/${an2}`, mois: 12, moisPrec: da && da.a === an2 - 1 ? mois(da) : 12 };
+  if (da && da.a === an2) return { ouvert: dd(da), clos: `31/12/${an2}`, mois: mois2(da), moisPrec: null };
+  return { ouvert: `01/01/${an2}`, clos: `31/12/${an2}`, mois: 12, moisPrec: da && da.a === an2 - 1 ? mois2(da) : 12 };
 }
 function liasse(dossier, v, RG) {
   const L = [];
@@ -2127,6 +2129,79 @@ function liasse(dossier, v, RG) {
   }
   return L;
 }
+
+// site/js/habitudes.js
+var HABITUDES_MAX = 500;
+var PREFIXE = "Importé du relevé bancaire";
+var norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var mot = (s) => norm(s).replace(/[^A-Z0-9]/g, "");
+var BANQUE = new Set("VIR VIREMENT VIREMENTS VIRT VRT PRLV PRELEVEMENT PRELEVT PREL SEPA INSTANT INST INSTANTANE RECU RECUE EMIS EMISE FAVEUR DE DU DES LE LA VERS POUR PAR CB CARTE PAIEMENT PAIEMT ACHAT ACHATS FACTURE FACTURES CPTE COMPTE A EN WEB".split(" "));
+var MOIS = new Set("JANVIER FEVRIER MARS AVRIL MAI JUIN JUILLET AOUT SEPTEMBRE OCTOBRE NOVEMBRE DECEMBRE JANV FEV FEVR AVR JUIL SEPT OCT NOV DEC".split(" "));
+var CIVILITES = /* @__PURE__ */ new Set(["M", "MR", "MME", "MLLE", "MONSIEUR", "MADAME", "ET", "OU"]);
+var VAGUES = new Set("CHEQUE CHQ REMISE RETRAIT DAB ESPECES PAYPAL PAIEMEN PAIEMENT REVOLUT LYDIA WERO SUMUP AMAZON MARKETPLACE VIREMENT PERMANENT INTERNE DIVERS FRA FR".split(" "));
+var partie = (s, balise) => {
+  const x = new RegExp(`(?:^|\\s)/${balise}\\s+([^/]+)`, "i").exec(s);
+  return x ? x[1].trim() : "";
+};
+function nomOperation(libelle) {
+  const brut = String(libelle || "").slice(0, 300).replace(/\s+/g, " ").trim();
+  const tiers = partie(brut, /\bEMIS/i.test(brut) ? "BEN" : "DE") || partie(brut, "DE") || partie(brut, "BEN");
+  let mots = (tiers || brut).replace(/\s[A-Z]{3}\s+\d[\d ]{0,12},\d{2}\s?EUR\b.*$/, "").replace(/(^|\s)\d{1,2}\/(\d{2}|\d{4})(?=\s|$)/g, " ").trim().split(/\s+/);
+  const fin = mots.findIndex((m, i) => i > 0 && (/^\//.test(m) || /^(ECH|ID|MDT|REF|LIB|EMETTEUR)\//i.test(m)));
+  if (fin > 0) mots = mots.slice(0, fin);
+  mots = mots.map((m) => m.replace(/[X*\d]{4,}\*?/g, "")).filter((m) => m && !/^\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?$/.test(m) && mot(m));
+  if (!tiers) while (mots.length > 1 && BANQUE.has(mot(mots[0]))) mots.shift();
+  const nom = mots.join(" ").trim(), cheque = /^CH(E|È)QUE\D{0,6}(\d{4,9})\b/i.exec(brut);
+  if (cheque) return `Chèque ${cheque[2]}`;
+  return (/[A-Za-zÀ-ÿ]{2}/.test(nom) && !(mots.length === 1 && BANQUE.has(mot(nom))) ? nom : brut).slice(0, 60).trim();
+}
+function motifOperation(libelle) {
+  const t = partie(String(libelle || "").slice(0, 300).replace(/\s+/g, " "), "MOTIF").split(" ").filter((m) => !/\d.*\d.*\d/.test(m)).join(" ").slice(0, 60);
+  return /[A-Za-zÀ-ÿ]{3}/.test(t) ? t : "";
+}
+function libelleJournal(libelle) {
+  const nom = nomOperation(libelle), motif = motifOperation(libelle);
+  return motif && !norm(nom).includes(norm(motif)) ? `${nom} : ${motif}` : nom;
+}
+var remarqueImport = (libelle) => `${PREFIXE} : ${String(libelle || "").slice(0, 300)}`;
+var libelleBanque = (ligne) => typeof ligne?.remarque === "string" && ligne.remarque.startsWith(`${PREFIXE} : `) ? ligne.remarque.slice(PREFIXE.length + 3) : "";
+function cleOperation(libelle, montant5) {
+  const mots = norm(nomOperation(libelle)).split(/[^A-Z0-9]+/).filter((m) => m.length > 1 && !/\d/.test(m) && !MOIS.has(m) && !CIVILITES.has(m) && !BANQUE.has(m)).slice(0, 4);
+  return !montant5 || !mots.length || mots.every((m) => VAGUES.has(m)) ? "" : `${montant5 > 0 ? "+" : "-"}${mots.join(" ")}`;
+}
+function empreinte(s) {
+  let a = 3735928559, b = 1103547991;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+  b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+var RE_EMPREINTE = /^[0-9a-z]{1,11}$/;
+var NON_RETENUES = ["achat_amortissable", "depot_garantie", "alur_utilise"];
+var categorieHabitude = (c) => c === "ignorer" || c === "loyers+charges" || !!CAT[c] && !NON_RETENUES.includes(c);
+var tropGros = (categorie, montant5) => ["petit_equipement", "entretien"].includes(categorie) && Math.abs(montant5) > 500;
+function apprendre(dossier, libelle, montant5, categorie) {
+  const cle3 = cleOperation(libelle, montant5);
+  if (!cle3 || !categorieHabitude(categorie)) return false;
+  const h = empreinte(cle3);
+  dossier.habitudes = [...(dossier.habitudes || []).filter((x) => x.h !== h), { h, c: categorie }].slice(-HABITUDES_MAX);
+  return true;
+}
+function habitude(dossier, libelle, montant5) {
+  const cle3 = (dossier.habitudes || []).length ? cleOperation(libelle, montant5) : "";
+  if (!cle3) return "";
+  const h = empreinte(cle3), c = dossier.habitudes.find((x) => x.h === h)?.c || "";
+  return categorieHabitude(c) && !tropGros(c, montant5) ? c : "";
+}
+var memeOperation = (a, b, categorie) => {
+  const k2 = cleOperation(a.libelle, a.montant);
+  return !!k2 && categorieHabitude(categorie) && k2 === cleOperation(b.libelle, b.montant) && !tropGros(categorie, b.montant);
+};
+var montantBanque = (l) => (["produit", "hors_resultat"].includes(CAT[l.categorie]?.type) ? 1 : -1) * (Number(l.montant) || 0);
 
 // site/js/prix.js
 var jourParis = (quand = /* @__PURE__ */ new Date()) => {
@@ -2462,9 +2537,9 @@ function normaliser(brut, avis = []) {
     if (lu !== null && lu !== legal) avis.push(`Le fichier indiquait ${nom} de ${nombreFr(lu)} € : l'appli applique la valeur légale, ${nombreFr(legal)} €. Si vous n'avez pas modifié ce fichier vous-même, vérifiez d'où il vient.`);
   }
   d.optionSuperSimplifiee = brut.optionSuperSimplifiee === true ? true : brut.optionSuperSimplifiee === false ? false : null;
-  const mois = Array.isArray(E.mois) ? E.mois : [];
+  const mois2 = Array.isArray(E.mois) ? E.mois : [];
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => {
-    const m = o(mois[i]);
+    const m = o(mois2[i]);
     return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) };
   });
   d.emprunt.crdBanque = nb(E.crdBanque);
@@ -2527,6 +2602,8 @@ function normaliser(brut, avis = []) {
     jusqua: date(r.jusqua),
     ...logement(r.logement) ? { logement: r.logement } : {}
   }));
+  const vusH = /* @__PURE__ */ new Set();
+  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === "string" && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
   const vusQ = /* @__PURE__ */ new Set(), moisVus = /* @__PURE__ */ new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ),
@@ -2642,9 +2719,9 @@ function effacementRecent() {
   return false;
 }
 var idOnglet = Math.random().toString(36).slice(2, 10);
-function signaler(mot) {
+function signaler(mot2) {
   try {
-    localStorage.setItem(CLE_ONGLET, `${mot}:${idOnglet}:${Date.now()}`);
+    localStorage.setItem(CLE_ONGLET, `${mot2}:${idOnglet}:${Date.now()}`);
     localStorage.removeItem(CLE_ONGLET);
   } catch {
   }
@@ -3392,42 +3469,42 @@ var alertes = (d, r, n) => r.controles.filter((c) => c.etape === n && c.niveau =
 var aVerifier = (r) => r.controles.filter((c) => c.niveau === "verifier");
 var manques = (n, d, r) => pointsManquants(n, d, r).map((x) => x.texte);
 function pointsManquants(n, d, r) {
-  const m = [], dire = (texte2, cible) => m.push({ texte: texte2, cible });
+  const m = [], dire2 = (texte2, cible) => m.push({ texte: texte2, cible });
   const B = d.bien;
   switch (n) {
     case 1: {
-      if (vide2(B.nom)) dire("Votre nom.", cases(1, "bien.nom"));
-      if (vide2(B.prenom) && !/\S\s+\S/.test(String(B.nom || ""))) dire("Votre prénom.", cases(1, "bien.prenom"));
-      if (!/^\d{14}$/.test(String(B.siret).replace(/\s/g, ""))) dire("Le numéro SIRET (14 chiffres).", cases(1, "bien.siret"));
+      if (vide2(B.nom)) dire2("Votre nom.", cases(1, "bien.nom"));
+      if (vide2(B.prenom) && !/\S\s+\S/.test(String(B.nom || ""))) dire2("Votre prénom.", cases(1, "bien.prenom"));
+      if (!/^\d{14}$/.test(String(B.siret).replace(/\s/g, ""))) dire2("Le numéro SIRET (14 chiffres).", cases(1, "bien.siret"));
       const L = d.logements, sans = L.map((l, i) => vide2(l.adresse) ? i + 1 : 0).filter(Boolean);
-      if (sans.length) dire(L.length > 1 ? `L'adresse ${sans.length > 1 ? "des logements" : "du logement"} ${sans.join(", ")}.` : "L'adresse du logement loué.", { etape: 1, logement: L[sans[0] - 1].id, sel: [caseDe(`logements#${L[sans[0] - 1].id}.adresse`)] });
-      if (B.courteDuree !== "oui" && B.courteDuree !== "non") dire("La réponse à « Louez-vous à la nuitée ou à la semaine ? ».", cases(1, "bien.courteDuree"));
+      if (sans.length) dire2(L.length > 1 ? `L'adresse ${sans.length > 1 ? "des logements" : "du logement"} ${sans.join(", ")}.` : "L'adresse du logement loué.", { etape: 1, logement: L[sans[0] - 1].id, sel: [caseDe(`logements#${L[sans[0] - 1].id}.adresse`)] });
+      if (B.courteDuree !== "oui" && B.courteDuree !== "non") dire2("La réponse à « Louez-vous à la nuitée ou à la semaine ? ».", cases(1, "bien.courteDuree"));
       break;
     }
     case 2:
       if (!repriseSaisie(d)) {
-        if (d.reprise.premierReel === false) dire("La valeur des biens de votre liasse de l'an dernier (case 028).", cases(2, "reprise.brut"));
-        else dire("La réponse à « L'an dernier, aviez-vous déjà une liasse au régime réel ? ».", { etape: 2, ouvrir: "reprise" });
-      } else if (!r.valeurs.ouv_ok) dire("Le bilan au 1er janvier ne tombe pas juste : un montant est faux ou oublié.", { etape: 2, sel: ["#etat-ouverture"] });
+        if (d.reprise.premierReel === false) dire2("La valeur des biens de votre liasse de l'an dernier (case 028).", cases(2, "reprise.brut"));
+        else dire2("La réponse à « L'an dernier, aviez-vous déjà une liasse au régime réel ? ».", { etape: 2, ouvrir: "reprise" });
+      } else if (!r.valeurs.ouv_ok) dire2("Le bilan au 1er janvier ne tombe pas juste : un montant est faux ou oublié.", { etape: 2, sel: ["#etat-ouverture"] });
       break;
     case 3:
-      if (!d.immos.length) dire("Au moins un bien : le terrain, le logement, les meubles.", { etape: 3, sel: ["#ajout-immo"] });
+      if (!d.immos.length) dire2("Au moins un bien : le terrain, le logement, les meubles.", { etape: 3, sel: ["#ajout-immo"] });
       break;
     case 4:
       if (!empruntFait(d)) {
-        if (!aUnEmprunt(d)) dire(...d.emprunt.aucun === false ? ["Le montant du prêt et ses échéances.", cases(4, "emprunt.nouveau")] : ["La réponse à « Avez-vous un prêt pour ce logement ? ».", cases(4, "emprunt.aucun")]);
-        else if (Number(d.reprise.emprunt) > 0 || Number(d.emprunt.nouveau) > 0) dire("Les échéances du prêt, mois par mois.", cases(4, ...d.emprunt.mois.map((x, i) => vide2(x.capital) ? `emprunt.mois.${i}.capital` : "").filter(Boolean)));
-        else dire("Le montant du prêt : au 1er janvier (étape 2), ou débloqué cette année.", cases(4, "emprunt.nouveau"));
+        if (!aUnEmprunt(d)) dire2(...d.emprunt.aucun === false ? ["Le montant du prêt et ses échéances.", cases(4, "emprunt.nouveau")] : ["La réponse à « Avez-vous un prêt pour ce logement ? ».", cases(4, "emprunt.aucun")]);
+        else if (Number(d.reprise.emprunt) > 0 || Number(d.emprunt.nouveau) > 0) dire2("Les échéances du prêt, mois par mois.", cases(4, ...d.emprunt.mois.map((x, i) => vide2(x.capital) ? `emprunt.mois.${i}.capital` : "").filter(Boolean)));
+        else dire2("Le montant du prêt : au 1er janvier (étape 2), ou débloqué cette année.", cases(4, "emprunt.nouveau"));
       }
       break;
     case 5:
-      if (!d.journal.length) dire("Les loyers et les dépenses de l'année.", { etape: 5, sel: ["#ajout-journal"] });
+      if (!d.journal.length) dire2("Les loyers et les dépenses de l'année.", { etape: 5, sel: ["#ajout-journal"] });
       break;
     case 6: {
       const reste = [1, 2, 3, 4, 5].filter((e) => !etapeFaite(e, d, r));
-      if (reste.length) dire(`${reste.length > 1 ? "Les étapes" : "L'étape"} ${reste.join(", ")} : pas encore ${reste.length > 1 ? "terminées" : "terminée"}.`, { etape: reste[0] });
+      if (reste.length) dire2(`${reste.length > 1 ? "Les étapes" : "L'étape"} ${reste.join(", ")} : pas encore ${reste.length > 1 ? "terminées" : "terminée"}.`, { etape: reste[0] });
       const al = r.controles.filter((c) => c.niveau === "alerte");
-      if (al.length) dire(`${pl(al.length, "alerte", "alertes")} à corriger : ${[...new Set(al.map((c) => c.titre))].join(", ")}.`, cibleControle(al[0], d, r));
+      if (al.length) dire2(`${pl(al.length, "alerte", "alertes")} à corriger : ${[...new Set(al.map((c) => c.titre))].join(", ")}.`, cibleControle(al[0], d, r));
       break;
     }
     default:
@@ -3444,21 +3521,21 @@ function rappels(n, d, r) {
   return [...out, ...aVerifier(r).filter((c) => c.etape === n && c.titre !== TITRE_SAISIE).map(point)];
 }
 var TITRE_SAISIE = "Saisie de l'année";
-var empreinte = (c) => {
+var empreinte2 = (c) => {
   let h = 5381;
   for (const x of c.detail) h = (h * 33 + x.codePointAt(0)) % 4294967296;
   return `${c.titre.slice(0, 80)}|${h.toString(36)}`;
 };
 function estValidee(n, d, r) {
   if (n === 5) return d.saisieFinie === true;
-  if (n === 6) return d.validees.includes(6) && aVerifier(r).every((c) => d.relus.includes(empreinte(c)));
+  if (n === 6) return d.validees.includes(6) && aVerifier(r).every((c) => d.relus.includes(empreinte2(c)));
   return d.validees.includes(n);
 }
 function valider(n, d, r, oui = true) {
   if (oui && manques(n, d, r).length) return false;
   if (n === 5) d.saisieFinie = oui;
   else d.validees = [.../* @__PURE__ */ new Set([...d.validees.filter((x) => x !== n), ...oui ? [n] : []])].sort();
-  if (n === 6) d.relus = oui ? aVerifier(r).map(empreinte) : [];
+  if (n === 6) d.relus = oui ? aVerifier(r).map(empreinte2) : [];
   return true;
 }
 function etapeFaite(n, d, r) {
@@ -5329,11 +5406,11 @@ var largeur = (texte2, taille2) => [...String(texte2)].reduce((n, c) => n + (CHA
 function couper(texte2, taille2, max) {
   const lignes3 = [];
   let ligne = "";
-  for (const mot of String(texte2).split(/\s+/).filter(Boolean)) {
-    const essai = ligne ? ligne + " " + mot : mot;
+  for (const mot2 of String(texte2).split(/\s+/).filter(Boolean)) {
+    const essai = ligne ? ligne + " " + mot2 : mot2;
     if (largeur(essai, taille2) > max && ligne) {
       lignes3.push(ligne);
-      ligne = mot;
+      ligne = mot2;
     } else ligne = essai;
   }
   if (ligne) lignes3.push(ligne);
@@ -5405,21 +5482,21 @@ var euros2 = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, m
 var dateFr3 = (iso3) => /^\d{4}-\d{2}-\d{2}$/.test(iso3 || "") ? iso3.split("-").reverse().join("/") : "";
 var joursDansMois = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
 var moisValide = (m) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
-function nomMois(mois) {
-  if (!moisValide(mois)) return "";
-  const [a, m] = mois.split("-").map(Number);
+function nomMois(mois2) {
+  if (!moisValide(mois2)) return "";
+  const [a, m] = mois2.split("-").map(Number);
   return `${NOMS_MOIS2[m - 1]} ${a}`;
 }
-function periode(mois) {
-  if (!moisValide(mois)) return "";
-  const [a, m] = mois.split("-").map(Number);
+function periode(mois2) {
+  if (!moisValide(mois2)) return "";
+  const [a, m] = mois2.split("-").map(Number);
   return `du 1er ${NOMS_MOIS2[m - 1]} ${a} au ${joursDansMois(a, m)} ${NOMS_MOIS2[m - 1]} ${a}`;
 }
-function paiementPropose(mois, jour) {
-  if (!moisValide(mois)) return "";
-  const [a, m] = mois.split("-").map(Number);
+function paiementPropose(mois2, jour) {
+  if (!moisValide(mois2)) return "";
+  const [a, m] = mois2.split("-").map(Number);
   const j = Math.min(Math.max(1, Math.round(Number(jour) || 1)), joursDansMois(a, m));
-  return `${mois}-${String(j).padStart(2, "0")}`;
+  return `${mois2}-${String(j).padStart(2, "0")}`;
 }
 function manquants(d) {
   const G = d.gestion || {}, B = d.bien || {};
@@ -5430,16 +5507,16 @@ function manquants(d) {
   if (!G.locNom) m.push("le nom du locataire");
   return m;
 }
-function verifier(d, { mois, loyer, charges, paiement }) {
+function verifier(d, { mois: mois2, loyer, charges, paiement }) {
   const p2 = [];
-  if (!moisValide(mois)) p2.push("Choisissez le mois.");
-  else if (Number(mois.slice(0, 4)) !== d.annee) p2.push(`Le mois doit être en ${d.annee}, l'année de ce dossier.`);
+  if (!moisValide(mois2)) p2.push("Choisissez le mois.");
+  else if (Number(mois2.slice(0, 4)) !== d.annee) p2.push(`Le mois doit être en ${d.annee}, l'année de ce dossier.`);
   if (!(Number(loyer) > 0) || Number(loyer) > 1e6) p2.push("Indiquez le loyer hors charges encaissé.");
   if (charges !== null && charges !== "" && (Number(charges) < 0 || Number(charges) > 1e6 || !Number.isFinite(Number(charges)))) p2.push("Le montant des charges est incorrect.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paiement || "")) p2.push("Indiquez la date à laquelle le locataire a payé.");
   return p2;
 }
-function relecture(d, { mois, loyer, charges, paiement }) {
+function relecture(d, { mois: mois2, loyer, charges, paiement }) {
   const G = d.gestion || {}, f = euros2, L = Number(loyer) || 0, C = Number(charges) || 0;
   const duL = Number(G.loyerHC) || 0, duC = Number(G.charges) || 0, alertes2 = [], notes = [];
   const partiel = "Une quittance ne se délivre que pour un paiement complet : pour un paiement partiel, la loi prévoit un reçu.";
@@ -5453,11 +5530,11 @@ function relecture(d, { mois, loyer, charges, paiement }) {
     if (trop > duL * 0.1) alertes2.push(`Le montant reçu (${f(comparees ? L + C : L)}) dépasse nettement celui du bail (${f(comparees ? duL + duC : duL)}). Un loyer noté deux fois, ou le retard d'un autre mois ? La quittance ne doit porter que ce mois.`);
     else if (trop > 5e-3) notes.push(`Le montant reçu dépasse de ${f(trop)} celui du bail. Si le loyer ou les charges ont été révisés, mettez à jour Locataire et bail.`);
   }
-  const autre = (d.quittances || []).find((x) => x.mois === mois);
-  if (autre) alertes2.push(`Une quittance de ${nomMois(mois)} existe déjà (${f((Number(autre.loyer) || 0) + (Number(autre.charges) || 0))}, payée le ${dateFr3(autre.paiement)}). Si vous validez, la nouvelle la remplace dans votre dossier.`);
-  if (avantLeBail(d, mois)) alertes2.push(`Le bail commence le ${dateFr3(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
+  const autre = (d.quittances || []).find((x) => x.mois === mois2);
+  if (autre) alertes2.push(`Une quittance de ${nomMois(mois2)} existe déjà (${f((Number(autre.loyer) || 0) + (Number(autre.charges) || 0))}, payée le ${dateFr3(autre.paiement)}). Si vous validez, la nouvelle la remplace dans votre dossier.`);
+  if (avantLeBail(d, mois2)) alertes2.push(`Le bail commence le ${dateFr3(G.bailDebut)} : ce mois concerne peut-être un autre locataire que ${uneLigne(G.locNom)}.`);
   if (/^\d{4}-\d{2}-\d{2}$/.test(paiement || "") && paiement > aujourdhuiLocal()) alertes2.push("La date de paiement est dans le futur : une quittance se délivre une fois l'argent reçu.");
-  const lignes3 = lignesDuMois(d, mois);
+  const lignes3 = lignesDuMois(d, mois2);
   if (["loyers", "charges_refact"].some((c) => lignes3.filter((l) => l.categorie === c).length > 1)) notes.push(`Lignes du journal pour ce mois : ${lignes3.slice(0, 8).map((l) => `${uneLigne(l.libelle).slice(0, 60) || "sans libellé"} (${f(l.montant)}, ${dateFr3(l.date)})`).join(" ; ")}${lignes3.length > 8 ? " ; …" : ""}.`);
   return { alertes: alertes2, notes };
 }
@@ -5465,13 +5542,13 @@ var aujourdhuiLocal = () => {
   const n = /* @__PURE__ */ new Date();
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
 };
-function avantLeBail(d, mois) {
+function avantLeBail(d, mois2) {
   const b = d.gestion?.bailDebut;
-  return moisValide(mois) && /^\d{4}-\d{2}-\d{2}$/.test(b || "") && mois < b.slice(0, 7);
+  return moisValide(mois2) && /^\d{4}-\d{2}-\d{2}$/.test(b || "") && mois2 < b.slice(0, 7);
 }
-function lignesDuMois(d, mois) {
+function lignesDuMois(d, mois2) {
   const L1 = (d.logements || []).length > 1 ? d.logements[0].id : "";
-  return (d.journal || []).filter((l) => ["loyers", "charges_refact"].includes(l.categorie) && (!L1 || !l.logement || l.logement === L1) && (typeof l.mois === "string" ? l.mois : String(l.date || "").slice(0, 7)) === mois);
+  return (d.journal || []).filter((l) => ["loyers", "charges_refact"].includes(l.categorie) && (!L1 || !l.logement || l.logement === L1) && (typeof l.mois === "string" ? l.mois : String(l.date || "").slice(0, 7)) === mois2);
 }
 function moisAvantLeBail(d) {
   const faits = new Set((d.quittances || []).map((q) => q.mois));
@@ -5485,12 +5562,12 @@ function loyersSansQuittance(d, aujourdhui5 = (/* @__PURE__ */ new Date()).toISO
   for (const l of d.journal || []) {
     if (l.categorie !== "loyers" && l.categorie !== "charges_refact") continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date || "") || l.date > aujourdhui5 || !Number.isFinite(Number(l.montant)) || L1 && l.logement && l.logement !== L1) continue;
-    const mois = typeof l.mois === "string" ? l.mois : l.date.slice(0, 7);
-    if (!moisValide(mois) || Number(mois.slice(0, 4)) !== Number(d.annee) || faits.has(mois) || avantLeBail(d, mois)) continue;
-    const x = parMois.get(mois) || { mois, loyer: 0, charges: 0, paiement: "" };
+    const mois2 = typeof l.mois === "string" ? l.mois : l.date.slice(0, 7);
+    if (!moisValide(mois2) || Number(mois2.slice(0, 4)) !== Number(d.annee) || faits.has(mois2) || avantLeBail(d, mois2)) continue;
+    const x = parMois.get(mois2) || { mois: mois2, loyer: 0, charges: 0, paiement: "" };
     x[l.categorie === "loyers" ? "loyer" : "charges"] += Number(l.montant);
     if (l.date > x.paiement) x.paiement = l.date;
-    parMois.set(mois, x);
+    parMois.set(mois2, x);
   }
   return [...parMois.values()].map((x) => ({ ...x, loyer: arrondi2(x.loyer), charges: arrondi2(x.charges) })).filter((x) => x.loyer > 0).sort((a, b) => a.mois.localeCompare(b.mois));
 }
@@ -5650,8 +5727,8 @@ function moisParDefaut(d) {
 }
 function saisieParDefaut(d) {
   const G = d.gestion || {};
-  const mois = moisParDefaut(d);
-  return { mois, loyer: G.loyerHC ?? null, charges: G.charges ?? null, paiement: paiementPropose(mois, G.jourPaiement || 1) };
+  const mois2 = moisParDefaut(d);
+  return { mois: mois2, loyer: G.loyerHC ?? null, charges: G.charges ?? null, paiement: paiementPropose(mois2, G.jourPaiement || 1) };
 }
 var fichierDe = (d, q) => new File([pdfQuittance(d, q)], nomFichierQuittance(q, destinataire(d, q).nom), { type: "application/pdf" });
 function telecharger2(fichier) {
@@ -6079,7 +6156,7 @@ function typographie() {
 }
 
 // site/js/loyers.js
-var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+var MOIS2 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var moisDuLoyer = (l, an2) => {
   if (l.categorie !== "loyers") return 0;
   const m = /^(\d{4})-(\d{2})$/.exec(l.mois || "") || /^(\d{4})-(\d{2})-\d{2}$/.exec(l.date || "");
@@ -6096,8 +6173,8 @@ function creerLoyersAnnee(d, { hc, ch = 0, jour = 5, debut = 1, uid: uid2, logem
   for (let m = m0; m <= 12; m++) {
     if (dejaFaits.has(m)) continue;
     const date2 = `${an2}-${String(m).padStart(2, "0")}-${String(j).padStart(2, "0")}`;
-    d.journal.push({ id: uid2(), date: date2, libelle: `Loyer — ${MOIS[m - 1]} ${an2}`, categorie: "loyers", montant: hc, justificatif: "", remarque: "", logement });
-    if (charges) d.journal.push({ id: uid2(), date: date2, libelle: `Charges — ${MOIS[m - 1]} ${an2}`, categorie: "charges_refact", montant: charges, justificatif: "", remarque: "", logement });
+    d.journal.push({ id: uid2(), date: date2, libelle: `Loyer — ${MOIS2[m - 1]} ${an2}`, categorie: "loyers", montant: hc, justificatif: "", remarque: "", logement });
+    if (charges) d.journal.push({ id: uid2(), date: date2, libelle: `Charges — ${MOIS2[m - 1]} ${an2}`, categorie: "charges_refact", montant: charges, justificatif: "", remarque: "", logement });
     n++;
   }
   return n;
@@ -6111,7 +6188,7 @@ function moisACreer(d, debut = 1, logement = "") {
 }
 
 // site/js/nouvelle-ligne.js
-var MOIS2 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+var MOIS3 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 var TUILES = {
   depense: [
     ["taxe_fonciere", "Taxe foncière", "L'avis de septembre, montant total"],
@@ -6198,7 +6275,7 @@ function rendre(ctx2) {
     </div>
     <div class="nl-deux">
       <div class="champ"><label for="nl-jour">Jour du paiement</label><input id="nl-jour" type="number" min="1" max="28" value="${esc(etat3.jour)}"></div>
-      <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS2.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+      <div class="champ"><label for="nl-debut">À partir de</label><select id="nl-debut">${MOIS3.map((m, i) => `<option value="${i + 1}" ${debut === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></div>
     </div>
     <p class="nl-note">Les mois déjà saisis ne sont pas recréés. Pour que les loyers se créent tout seuls chaque mois, <button type="button" class="lien-bouton" data-nl="bail">remplissez le bail</button>.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat3.erreur || "")}</p>
@@ -6828,7 +6905,7 @@ function devinerRoles(table) {
   }
   return res;
 }
-function choisirFormatDates(L, dire) {
+function choisirFormatDates(L, dire2) {
   const datees = L.filter((l) => l.date);
   const invalides = datees.filter((l) => l.date.m > 12);
   const peutPermuter = datees.length > 0 && datees.every((l) => l.date.permutable && l.date.j !== null && l.date.j <= 12);
@@ -6841,15 +6918,15 @@ function choisirFormatDates(L, dire) {
       const { j, m } = l.date;
       l.date = { ...l.date, j: m, m: j };
     });
-    dire("avertissement", "Les dates sont écrites mois/jour (format américain) : elles ont été lues ainsi. Vérifiez les mois ci-dessous.");
+    dire2("avertissement", "Les dates sont écrites mois/jour (format américain) : elles ont été lues ainsi. Vérifiez les mois ci-dessous.");
     return;
   }
-  if (invalides.length) dire("erreur", `Date impossible (mois supérieur à 12) : ${lignes2(invalides.map((l) => l.n))}. Corrigez la date dans le texte lu.`);
+  if (invalides.length) dire2("erreur", `Date impossible (mois supérieur à 12) : ${lignes2(invalides.map((l) => l.n))}. Corrigez la date dans le texte lu.`);
 }
 function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRepris = null, roles: rolesChoisis = null, debut = null, mode: mode2 = "remplacer" } = {}) {
   if (crdRepris === null || crdRepris === void 0) crdRepris = crdAttendu2;
   const constats = [];
-  const dire = (niveau, texteC) => constats.push({ niveau, texte: texteC });
+  const dire2 = (niveau, texteC) => constats.push({ niveau, texte: texteC });
   const res = { constats, colonnes: [], roles: [], lignes: [], ignorees: [], mois: null, crdFin: null, rembN1: null, crdDebut: null, ok: false, besoinDebut: false, sourceRoles: null };
   const fin = () => {
     res.ok = !constats.some((c) => c.niveau === "erreur") && !!res.mois;
@@ -6857,19 +6934,19 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
   };
   const t = String(texte2 ?? "").replace(/\r\n?/g, "\n");
   if (!t.trim()) {
-    dire("erreur", "Rien à lire : le texte est vide.");
+    dire2("erreur", "Rien à lire : le texte est vide.");
     return fin();
   }
   if (t.length > LIMITE_CARACTERES) {
-    dire("erreur", `Le texte lu est trop long (plus de ${LIMITE_CARACTERES.toLocaleString("fr-FR")} caractères). Copiez seulement le tableau d’amortissement.`);
+    dire2("erreur", `Le texte lu est trop long (plus de ${LIMITE_CARACTERES.toLocaleString("fr-FR")} caractères). Copiez seulement le tableau d’amortissement.`);
     return fin();
   }
   if (t.split("\n").length > LIMITE_LIGNES) {
-    dire("erreur", `Le texte lu a plus de ${LIMITE_LIGNES} lignes. Copiez seulement le tableau d’amortissement.`);
+    dire2("erreur", `Le texte lu a plus de ${LIMITE_LIGNES} lignes. Copiez seulement le tableau d’amortissement.`);
     return fin();
   }
   if (!Number.isInteger(annee)) {
-    dire("erreur", "Année du dossier inconnue.");
+    dire2("erreur", "Année du dossier inconnue.");
     return fin();
   }
   const table = construireTable(t);
@@ -6878,18 +6955,18 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
   res.mode = table.mode;
   res.lignes = table.lignes;
   if (!table.lignes.length) {
-    dire("erreur", "Aucune ligne de montants trouvée. Si votre tableau est une image (photo, scan), il ne peut pas être copié : saisissez les montants dans le tableau de l’étape 4.");
+    dire2("erreur", "Aucune ligne de montants trouvée. Si votre tableau est une image (photo, scan), il ne peut pas être copié : saisissez les montants dans le tableau de l’étape 4.");
     return fin();
   }
   const K = table.colonnes.length;
   if (K > MAX_COLONNES) {
-    dire("erreur", `Le texte lu a ${K} colonnes de nombres (${MAX_COLONNES} au plus) : copiez seulement le tableau d’amortissement.`);
+    dire2("erreur", `Le texte lu a ${K} colonnes de nombres (${MAX_COLONNES} au plus) : copiez seulement le tableau d’amortissement.`);
     return fin();
   }
   if (table.mode === "espaces" || table.mode === "une-par-ligne") {
-    dire("info", table.mode === "espaces" ? "Colonnes séparées par des espaces (copie d’un PDF ou d’une page) : la lecture est vérifiée par les calculs ci-dessous." : "Une valeur par ligne (copie d’un PDF) : les valeurs sont regroupées à partir de chaque date, et vérifiées par les calculs ci-dessous.");
+    dire2("info", table.mode === "espaces" ? "Colonnes séparées par des espaces (copie d’un PDF ou d’une page) : la lecture est vérifiée par les calculs ci-dessous." : "Une valeur par ligne (copie d’un PDF) : les valeurs sont regroupées à partir de chaque date, et vérifiées par les calculs ci-dessous.");
   }
-  table.infos.forEach((x) => dire("info", x));
+  table.infos.forEach((x) => dire2("info", x));
   const calcul = devinerRoles(table);
   const nomCol = (k2) => `colonne ${k2 + 1}${table.colonnes[k2] && table.colonnes[k2].libelle ? ` (« ${table.colonnes[k2].libelle} »)` : ""}`;
   let roles, faibles = [];
@@ -6902,7 +6979,7 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
       return r && r !== "date" && r !== "ignorer" ? r : null;
     }) : null;
     if (parEntetes && aDesDoublons(parEntetes)) {
-      dire("info", "Les titres des colonnes donnent deux fois le même nom : colonnes reconnues par le calcul.");
+      dire2("info", "Les titres des colonnes donnent deux fois le même nom : colonnes reconnues par le calcul.");
       parEntetes = null;
     }
     const utilisable2 = parEntetes && parEntetes.includes("capital") && (parEntetes.includes("interets") || parEntetes.includes("mixte"));
@@ -6910,97 +6987,97 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
       roles = parEntetes;
       res.sourceRoles = "entetes";
       const conflits = calcul.roles.map((r, k2) => r && r !== roles[k2] && !calcul.faibles.includes(k2) ? k2 : -1).filter((k2) => k2 >= 0);
-      if (conflits.length) dire("avertissement", `Les titres et les calculs ne disent pas la même chose : ${conflits.map((k2) => `${nomCol(k2)} titrée « ${LIBELLE_ROLE[roles[k2] || "ignorer"]} », mais les calculs y voient « ${LIBELLE_ROLE[calcul.roles[k2]]} »`).join(" ; ")}. Vérifiez les colonnes ci-dessous.`);
+      if (conflits.length) dire2("avertissement", `Les titres et les calculs ne disent pas la même chose : ${conflits.map((k2) => `${nomCol(k2)} titrée « ${LIBELLE_ROLE[roles[k2] || "ignorer"]} », mais les calculs y voient « ${LIBELLE_ROLE[calcul.roles[k2]]} »`).join(" ; ")}. Vérifiez les colonnes ci-dessous.`);
     } else {
       roles = calcul.roles;
       res.sourceRoles = "calcul";
       faibles = calcul.faibles;
-      if (table.enteteIncompatible) dire("info", `Titres de colonnes trouvés, mais ils ne correspondent pas aux ${K} colonnes de montants : colonnes reconnues par le calcul.`);
-      else if (roles.some(Boolean)) dire("info", "Pas de titres de colonnes utilisables : colonnes reconnues par le calcul.");
+      if (table.enteteIncompatible) dire2("info", `Titres de colonnes trouvés, mais ils ne correspondent pas aux ${K} colonnes de montants : colonnes reconnues par le calcul.`);
+      else if (roles.some(Boolean)) dire2("info", "Pas de titres de colonnes utilisables : colonnes reconnues par le calcul.");
     }
   }
   res.roles = roles;
   const kc = (r) => roles.indexOf(r);
-  for (const r of ROLES_UNIQUES) if (roles.filter((x) => x === r).length > 1) dire("erreur", `Deux colonnes sont marquées « ${LIBELLE_ROLE[r]} ». Choisissez-en une seule.`);
+  for (const r of ROLES_UNIQUES) if (roles.filter((x) => x === r).length > 1) dire2("erreur", `Deux colonnes sont marquées « ${LIBELLE_ROLE[r]} ». Choisissez-en une seule.`);
   const titreMixte = table.colonnes.findIndex((c, k2) => roleEntete(c.libelle) === "mixte" && ["interets", "assurance"].includes(roles[k2]));
   if (titreMixte >= 0) roles[titreMixte] = "mixte";
   if (kc("mixte") >= 0 && kc("interets") >= 0 && kc("assurance") >= 0) roles[kc("mixte")] = null;
-  if (kc("mixte") >= 0) dire("erreur", "Une colonne regroupe intérêts et assurance : ils vont dans deux cases différentes de la liasse, l’appli ne peut pas les séparer. Si votre tableau a aussi une colonne d’assurance seule, choisissez les colonnes ci-dessous ; sinon saisissez les montants à la main.");
+  if (kc("mixte") >= 0) dire2("erreur", "Une colonne regroupe intérêts et assurance : ils vont dans deux cases différentes de la liasse, l’appli ne peut pas les séparer. Si votre tableau a aussi une colonne d’assurance seule, choisissez les colonnes ci-dessous ; sinon saisissez les montants à la main.");
   if (kc("horsass") >= 0) {
     roles[kc("horsass")] = null;
-    dire("info", "Colonne « échéance hors assurance » non utilisée pour les contrôles.");
+    dire2("info", "Colonne « échéance hors assurance » non utilisée pour les contrôles.");
   }
   if (kc("capital") < 0 || kc("interets") < 0) {
-    if (kc("mixte") < 0) dire("erreur", "Les colonnes « Capital remboursé » et « Intérêts » n’ont pas été reconnues. Indiquez-les dans la liste au-dessus de chaque colonne.");
+    if (kc("mixte") < 0) dire2("erreur", "Les colonnes « Capital remboursé » et « Intérêts » n’ont pas été reconnues. Indiquez-les dans la liste au-dessus de chaque colonne.");
     return fin();
   }
   if (constats.some((c) => c.niveau === "erreur")) return fin();
   const peutVerifier = kc("echeance") >= 0 || kc("crd") >= 0;
-  if (!peutVerifier) dire("avertissement", "Ni « échéance » ni « capital restant dû » dans ce tableau : les colonnes ne peuvent pas être vérifiées par le calcul. Vérifiez sur les lignes ci-dessous que capital, intérêts et assurance sont dans la bonne colonne.");
+  if (!peutVerifier) dire2("avertissement", "Ni « échéance » ni « capital restant dû » dans ce tableau : les colonnes ne peuvent pas être vérifiées par le calcul. Vérifiez sur les lignes ci-dessous que capital, intérêts et assurance sont dans la bonne colonne.");
   const faiblesUtiles = faibles.filter((k2) => ["capital", "interets", "assurance", "autre"].includes(roles[k2]));
   if (faiblesUtiles.length) {
-    dire("avertissement", `Sans titres de colonnes, ${faiblesUtiles.map((k2) => `« ${LIBELLE_ROLE[roles[k2]]} » (colonne ${k2 + 1})`).join(", ")} : déduit de l’évolution des montants, sans calcul qui le prouve. Vérifiez (une colonne de taux, par exemple, ressemble à une assurance).`);
+    dire2("avertissement", `Sans titres de colonnes, ${faiblesUtiles.map((k2) => `« ${LIBELLE_ROLE[roles[k2]]} » (colonne ${k2 + 1})`).join(", ")} : déduit de l’évolution des montants, sans calcul qui le prouve. Vérifiez (une colonne de taux, par exemple, ressemble à une assurance).`);
   }
   const decalees = table.lignes.filter((l) => l.decalee !== void 0 && !l.total);
   let L = table.lignes.filter((l) => !l.total && l.decalee === void 0);
   const totaux = table.lignes.filter((l) => l.total && l.decalee === void 0 && /total/i.test(l.brut) && !/sous|report/i.test(l.brut));
   const reports = table.lignes.filter((l) => l.total && !totaux.includes(l));
-  if (reports.length) dire("info", `${pluriel(reports.length, "ligne")} de report ou de sous-total ignorée${reports.length > 1 ? "s" : ""} (${lignes2(reports.map((l) => l.n))}).`);
+  if (reports.length) dire2("info", `${pluriel(reports.length, "ligne")} de report ou de sous-total ignorée${reports.length > 1 ? "s" : ""} (${lignes2(reports.map((l) => l.n))}).`);
   if (!table.avecDates) {
     res.besoinDebut = true;
     if (!debut || !(debut.a >= 1990 && debut.a <= 2100 && debut.m >= 1 && debut.m <= 12)) {
-      dire("erreur", "Le tableau n’a pas de dates. Indiquez le mois de la première ligne (échéances mensuelles).");
+      dire2("erreur", "Le tableau n’a pas de dates. Indiquez le mois de la première ligne (échéances mensuelles).");
       return fin();
     }
     L.forEach((l, i) => {
       const m0 = debut.m - 1 + i;
       l.date = { j: null, m: m0 % 12 + 1, a: debut.a + Math.floor(m0 / 12) };
     });
-    dire("avertissement", `Pas de dates dans le tableau : une échéance par mois à partir de ${MOIS_NOMS2[debut.m - 1]} ${debut.a}. Vérifiez sur le tableau de la banque que les échéances sont bien mensuelles et sans interruption.`);
+    dire2("avertissement", `Pas de dates dans le tableau : une échéance par mois à partir de ${MOIS_NOMS2[debut.m - 1]} ${debut.a}. Vérifiez sur le tableau de la banque que les échéances sont bien mensuelles et sans interruption.`);
   } else {
     const datees = L.filter((l) => l.date);
     const nMin = Math.min(...datees.map((l) => l.n)), nMax = Math.max(...datees.map((l) => l.n));
     const sansDate = L.filter((l) => !l.date);
     const dedans = sansDate.filter((l) => l.n > nMin && l.n < nMax);
     const dehors = sansDate.filter((l) => !dedans.includes(l));
-    if (dedans.length) dire("erreur", `${pluriel(dedans.length, "ligne")} de montants sans date lisible au milieu du tableau (${lignes2(dedans.map((l) => l.n))}). Corrigez la date ou retirez ces lignes du texte lu.`);
-    if (dehors.length) dire("avertissement", `${pluriel(dehors.length, "ligne")} avec autant de montants qu’une échéance mais sans date lisible, juste avant ou après le tableau, non comptée${dehors.length > 1 ? "s" : ""} (${lignes2(dehors.map((l) => l.n))}). Échéance dont la date est mal copiée ? Vérifiez.`);
+    if (dedans.length) dire2("erreur", `${pluriel(dedans.length, "ligne")} de montants sans date lisible au milieu du tableau (${lignes2(dedans.map((l) => l.n))}). Corrigez la date ou retirez ces lignes du texte lu.`);
+    if (dehors.length) dire2("avertissement", `${pluriel(dehors.length, "ligne")} avec autant de montants qu’une échéance mais sans date lisible, juste avant ou après le tableau, non comptée${dehors.length > 1 ? "s" : ""} (${lignes2(dehors.map((l) => l.n))}). Échéance dont la date est mal copiée ? Vérifiez.`);
     L = datees;
-    choisirFormatDates(L, dire);
+    choisirFormatDates(L, dire2);
     L = L.filter((l) => l.date.m <= 12);
     const cle3 = (l) => l.date.a * 1e4 + l.date.m * 100 + (l.date.j || 0);
     const croissant = L.every((l, i) => i === 0 || cle3(l) >= cle3(L[i - 1]));
     const decroissant = L.every((l, i) => i === 0 || cle3(l) <= cle3(L[i - 1]));
     if (!croissant && decroissant) {
       L.reverse();
-      dire("info", "Tableau dans l’ordre inverse (le plus récent en haut) : remis dans l’ordre des dates.");
+      dire2("info", "Tableau dans l’ordre inverse (le plus récent en haut) : remis dans l’ordre des dates.");
     } else if (!croissant) {
       L.sort((a, b) => cle3(a) - cle3(b));
-      dire("avertissement", "Les dates ne se suivent pas dans l’ordre : les lignes ont été triées par date. Vérifiez qu’aucune ligne n’a été mal copiée.");
+      dire2("avertissement", "Les dates ne se suivent pas dans l’ordre : les lignes ont été triées par date. Vérifiez qu’aucune ligne n’a été mal copiée.");
     }
   }
   if (!L.length) {
-    dire("erreur", "Aucune échéance datée lisible.");
+    dire2("erreur", "Aucune échéance datée lisible.");
     return fin();
   }
   const utiles = roles.map((r, k2) => r ? k2 : -1).filter((k2) => k2 >= 0);
   const enjeu = (l) => l.date && (l.date.a === annee || l.date.a === annee + 1);
   const illisibles = L.filter((l) => utiles.some((k2) => l.montants[k2] !== null && typeof l.montants[k2] === "object"));
-  if (illisibles.filter(enjeu).length) dire("erreur", `Montant illisible ${lignes2(illisibles.filter(enjeu).map((l) => l.n))} : ${illisibles.filter(enjeu).slice(0, 3).map((l) => `« ${utiles.map((k2) => l.montants[k2]).find((x) => x && typeof x === "object").illisible} »`).join(", ")}.`);
+  if (illisibles.filter(enjeu).length) dire2("erreur", `Montant illisible ${lignes2(illisibles.filter(enjeu).map((l) => l.n))} : ${illisibles.filter(enjeu).slice(0, 3).map((l) => `« ${utiles.map((k2) => l.montants[k2]).find((x) => x && typeof x === "object").illisible} »`).join(", ")}.`);
   const datees0 = table.lignes.filter((l) => l.date);
   const n0 = datees0.length ? Math.min(...datees0.map((l) => l.n)) : 0, n1 = datees0.length ? Math.max(...datees0.map((l) => l.n)) : Infinity;
   const horsTableau = decalees.filter((l) => !l.date && (l.n < n0 || l.n > n1));
-  if (horsTableau.length) dire("info", `${pluriel(horsTableau.length, "ligne")} avec des nombres hors du tableau (résumé du prêt, pied de page) ignorée${horsTableau.length > 1 ? "s" : ""} : ${lignes2(horsTableau.map((l) => l.n))}.`);
+  if (horsTableau.length) dire2("info", `${pluriel(horsTableau.length, "ligne")} avec des nombres hors du tableau (résumé du prêt, pied de page) ignorée${horsTableau.length > 1 ? "s" : ""} : ${lignes2(horsTableau.map((l) => l.n))}.`);
   const dec = decalees.filter((l) => !horsTableau.includes(l) && (!l.date || enjeu(l)));
-  if (dec.length) dire("erreur", `${lignes2(dec.map((l) => l.n))} : nombre de montants différent des autres lignes (${dec[0].decalee} au lieu de ${K}). Une case vide ou deux colonnes collées ? Copiez le tableau depuis un tableur, ou complétez la ligne (0 ou « - » pour une case vide).`);
-  else if (decalees.filter((l) => !horsTableau.includes(l)).length) dire("avertissement", `${lignes2(decalees.filter((l) => !horsTableau.includes(l)).map((l) => l.n))} (hors ${annee} et ${annee + 1}) : nombre de montants différent, ligne${decalees.length > 1 ? "s" : ""} non lue${decalees.length > 1 ? "s" : ""}.`);
+  if (dec.length) dire2("erreur", `${lignes2(dec.map((l) => l.n))} : nombre de montants différent des autres lignes (${dec[0].decalee} au lieu de ${K}). Une case vide ou deux colonnes collées ? Copiez le tableau depuis un tableur, ou complétez la ligne (0 ou « - » pour une case vide).`);
+  else if (decalees.filter((l) => !horsTableau.includes(l)).length) dire2("avertissement", `${lignes2(decalees.filter((l) => !horsTableau.includes(l)).map((l) => l.n))} (hors ${annee} et ${annee + 1}) : nombre de montants différent, ligne${decalees.length > 1 ? "s" : ""} non lue${decalees.length > 1 ? "s" : ""}.`);
   const v = (l, r) => (kc(r) >= 0 ? num2(l.montants[kc(r)]) : 0) ?? 0;
   const autres = (l) => roles.reduce((s, x, k2) => s + (x === "autre" ? num2(l.montants[k2]) ?? 0 : 0), 0);
   const lisibles = L.filter((l) => !illisibles.includes(l));
   const negatifs = lisibles.filter((l) => ["capital", "interets", "assurance"].some((r) => v(l, r) < 0));
   if (negatifs.filter(enjeu).length) {
     const differe = negatifs.filter(enjeu).some((l) => v(l, "capital") < 0);
-    dire("erreur", `Montant négatif dans le capital, les intérêts ou l’assurance : ${lignes2(negatifs.filter(enjeu).map((l) => l.n))}.${differe ? " Capital négatif : différé total (intérêts ajoutés au capital) ? Ce cas n’est pas pris en charge par le collage : saisissez les montants à la main." : ""}`);
+    dire2("erreur", `Montant négatif dans le capital, les intérêts ou l’assurance : ${lignes2(negatifs.filter(enjeu).map((l) => l.n))}.${differe ? " Capital négatif : différé total (intérêts ajoutés au capital) ? Ce cas n’est pas pris en charge par le collage : saisissez les montants à la main." : ""}`);
   }
   const vus = /* @__PURE__ */ new Map(), doublons2 = [];
   for (const l of lisibles) {
@@ -7008,16 +7085,16 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
     if (vus.has(k2)) doublons2.push(l.n);
     else vus.set(k2, l.n);
   }
-  if (doublons2.length) dire("erreur", `Ligne en double : ${lignes2(doublons2)}. Retirez le doublon : il serait compté deux fois.`);
+  if (doublons2.length) dire2("erreur", `Ligne en double : ${lignes2(doublons2)}. Retirez le doublon : il serait compté deux fois.`);
   if (!lisibles.length) return fin();
   let echeanceOk = false, chaineOk = false;
   if (kc("echeance") >= 0) {
     const fausses = lisibles.filter((l) => !egal(v(l, "echeance"), v(l, "capital") + v(l, "interets") + v(l, "assurance") + autres(l)));
     if (!fausses.length) {
       echeanceOk = true;
-      dire("ok", `Sur chaque ligne, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""}${kc("autre") >= 0 ? " + frais" : ""} = échéance.`);
-    } else if (fausses.length > lisibles.length / 2) dire("erreur", `Sur la plupart des lignes, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance : les colonnes sont sans doute mal reconnues. Vérifiez-les.`);
-    else dire("avertissement", `Capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance ${lignes2(fausses.map((l) => l.n))}. Frais ou ligne mal copiée ? Vérifiez sur le tableau de la banque.`);
+      dire2("ok", `Sur chaque ligne, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""}${kc("autre") >= 0 ? " + frais" : ""} = échéance.`);
+    } else if (fausses.length > lisibles.length / 2) dire2("erreur", `Sur la plupart des lignes, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance : les colonnes sont sans doute mal reconnues. Vérifiez-les.`);
+    else dire2("avertissement", `Capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance ${lignes2(fausses.map((l) => l.n))}. Frais ou ligne mal copiée ? Vérifiez sur le tableau de la banque.`);
   }
   let crdAvant = false;
   if (kc("crd") >= 0) {
@@ -7035,12 +7112,12 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
       crdAvant = true;
       ruptures = ruptAvant;
     }
-    if (crdAvant) dire("info", "Le capital restant dû du tableau est celui d’avant chaque échéance : pris en compte pour le 1er janvier et le 31 décembre.");
+    if (crdAvant) dire2("info", "Le capital restant dû du tableau est celui d’avant chaque échéance : pris en compte pour le 1er janvier et le 31 décembre.");
     if (!ruptures.length) {
       chaineOk = true;
-      dire("ok", "Le capital restant dû baisse exactement du capital remboursé, ligne après ligne.");
-    } else if (ruptures.length > (lisibles.length - 1) / 2) dire("erreur", "Le capital restant dû ne baisse pas du capital remboursé sur la plupart des lignes : colonnes sans doute mal reconnues. Vérifiez-les.");
-    else dire("avertissement", `Le capital restant dû ne baisse pas du capital remboursé ${lignes2(ruptures)}. Ligne manquante, remboursement anticipé ou différé ? Vérifiez sur le tableau de la banque.`);
+      dire2("ok", "Le capital restant dû baisse exactement du capital remboursé, ligne après ligne.");
+    } else if (ruptures.length > (lisibles.length - 1) / 2) dire2("erreur", "Le capital restant dû ne baisse pas du capital remboursé sur la plupart des lignes : colonnes sans doute mal reconnues. Vérifiez-les.");
+    else dire2("avertissement", `Le capital restant dû ne baisse pas du capital remboursé ${lignes2(ruptures)}. Ligne manquante, remboursement anticipé ou différé ? Vérifiez sur le tableau de la banque.`);
   }
   const crdApres = (l) => crdAvant ? c2(v(l, "crd") - v(l, "capital")) : v(l, "crd");
   let depuis = 0;
@@ -7050,12 +7127,12 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
     const partiel = c2(lisibles.filter((l) => l.n > depuis && l.n < tl.n).reduce((s, l) => s + v(l, "capital"), 0));
     depuis = tl.n;
     if (totaux.length > 1 && egal(tot, partiel, 0.05)) {
-      dire("ok", `Ligne ${tl.n} : le total de la banque correspond aux lignes qu’il couvre (capital ${eurosTxt(tot)}).`);
+      dire2("ok", `Ligne ${tl.n} : le total de la banque correspond aux lignes qu’il couvre (capital ${eurosTxt(tot)}).`);
       continue;
     }
     const somme = c2(lisibles.reduce((s, l) => s + v(l, "capital"), 0));
-    if (egal(tot, somme, 0.05)) dire("ok", `La ligne de total de la banque correspond à la somme des lignes (capital ${eurosTxt(somme)}).`);
-    else dire("avertissement", `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
+    if (egal(tot, somme, 0.05)) dire2("ok", `La ligne de total de la banque correspond à la somme des lignes (capital ${eurosTxt(somme)}).`);
+    else dire2("avertissement", `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
   }
   const N = lisibles.filter((l) => l.date.a === annee);
   const N1 = L.filter((l) => l.date.a === annee + 1);
@@ -7063,7 +7140,7 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
   const apres = L.filter((l) => l.date.a > annee + 1);
   if (!L.some((l) => l.date.a === annee)) {
     const as = [...new Set(L.map((l) => l.date.a))].sort();
-    dire("erreur", `Aucune échéance en ${annee} dans ce tableau (années trouvées : ${as.join(", ") || "aucune"}). Copiez la partie du tableau qui couvre ${annee}.`);
+    dire2("erreur", `Aucune échéance en ${annee} dans ce tableau (années trouvées : ${as.join(", ") || "aucune"}). Copiez la partie du tableau qui couvre ${annee}.`);
     return fin();
   }
   if (!N.length) return fin();
@@ -7076,7 +7153,7 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
     }
   });
   const pas = [...ecarts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 1;
-  if (pas !== 1) dire("info", `Échéances ${{ 3: "trimestrielles", 6: "semestrielles", 12: "annuelles" }[pas] ?? `tous les ${pas} mois`} : les mois sans échéance restent à zéro.`);
+  if (pas !== 1) dire2("info", `Échéances ${{ 3: "trimestrielles", 6: "semestrielles", 12: "annuelles" }[pas] ?? `tous les ${pas} mois`} : les mois sans échéance restent à zéro.`);
   const crdAvantLigne = (l, i) => {
     if (kc("crd") >= 0) {
       if (crdAvant) return v(l, "crd");
@@ -7098,44 +7175,44 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
       else assuranceHaute.push(msg);
     } else if (v(l, "capital") > ref + 1) invrais.push(`ligne ${l.n} : capital remboursé ${eurosTxt(v(l, "capital"))} pour ${eurosTxt(ref)} restant dû`);
   });
-  if (assuranceHaute.length) dire("avertissement", `Assurance élevée (${assuranceHaute[0]}). Possible en fin de prêt si l’assurance est calculée sur le capital emprunté ; sinon colonnes mal reconnues. Vérifiez.`);
-  if (invrais.length) dire("erreur", `Montants invraisemblables (${invrais.slice(0, 2).join(" ; ")}${invrais.length > 2 ? ` ; et ${invrais.length - 2} autre${invrais.length > 3 ? "s" : ""}` : ""}). Colonnes mal reconnues, ou deux nombres collés en un ? Vérifiez les colonnes.`);
+  if (assuranceHaute.length) dire2("avertissement", `Assurance élevée (${assuranceHaute[0]}). Possible en fin de prêt si l’assurance est calculée sur le capital emprunté ; sinon colonnes mal reconnues. Vérifiez.`);
+  if (invrais.length) dire2("erreur", `Montants invraisemblables (${invrais.slice(0, 2).join(" ; ")}${invrais.length > 2 ? ` ; et ${invrais.length - 2} autre${invrais.length > 3 ? "s" : ""}` : ""}). Colonnes mal reconnues, ou deux nombres collés en un ? Vérifiez les colonnes.`);
   const serie = lisibles.length >= 6 ? lisibles : N;
   const baisse = (xs) => xs.every((x, i) => i === 0 || x < xs[i - 1]), monte = (xs) => xs.every((x, i) => i === 0 || x > xs[i - 1]);
   const constante = (xs) => xs.every((x) => egal(x, xs[0], 5e-3));
   if (!chaineOk && serie.length >= 6) {
-    if (baisse(serie.map((l) => v(l, "capital"))) && monte(serie.map((l) => v(l, "interets")))) dire("erreur", "Le « capital remboursé » baisse et les « intérêts » montent d’une échéance à l’autre : c’est l’inverse dans un prêt. Les deux colonnes semblent inversées : vérifiez-les.");
+    if (baisse(serie.map((l) => v(l, "capital"))) && monte(serie.map((l) => v(l, "interets")))) dire2("erreur", "Le « capital remboursé » baisse et les « intérêts » montent d’une échéance à l’autre : c’est l’inverse dans un prêt. Les deux colonnes semblent inversées : vérifiez-les.");
   }
   if (kc("assurance") >= 0 && serie.length >= 6 && constante(serie.map((l) => v(l, "interets"))) && baisse(serie.map((l) => v(l, "assurance")))) {
-    dire(res.sourceRoles === "choix" ? "avertissement" : "erreur", "Les « intérêts » sont les mêmes à chaque échéance et l’« assurance » baisse : c’est en général l’inverse. Vérifiez ces deux colonnes, et corrigez leur nom au-dessus du tableau.");
+    dire2(res.sourceRoles === "choix" ? "avertissement" : "erreur", "Les « intérêts » sont les mêmes à chaque échéance et l’« assurance » baisse : c’est en général l’inverse. Vérifiez ces deux colonnes, et corrigez leur nom au-dessus du tableau.");
   }
   const ordreConfirme = serie.length >= 3 && !constante(serie.map((l) => v(l, "interets"))) && constante(serie.map((l) => v(l, "assurance")));
   if ((table.mode === "espaces" || table.mode === "une-par-ligne") && res.sourceRoles === "entetes" && kc("assurance") >= 0 && !ordreConfirme) {
-    dire("avertissement", "Copie de PDF : l’ordre des titres peut différer de celui des colonnes, et aucun calcul ne distingue les intérêts de l’assurance. Vérifiez sur les lignes ci-dessous que ces deux colonnes sont dans le bon ordre.");
+    dire2("avertissement", "Copie de PDF : l’ordre des titres peut différer de celui des colonnes, et aucun calcul ne distingue les intérêts de l’assurance. Vérifiez sur les lignes ci-dessous que ces deux colonnes sont dans le bon ordre.");
   }
   const ambigus = N.flatMap((l) => (l.ambigus || []).map((a, k2) => a && utiles.includes(k2) ? { l, a } : null).filter(Boolean));
   if (ambigus.length && !(echeanceOk || chaineOk)) {
-    dire("avertissement", `Certains nombres peuvent se lire de deux façons (${ambigus.slice(0, 2).map((x) => `ligne ${x.l.n} : « ${x.a.replace(" et ", " ")} » ou bien ${x.a}`).join(" ; ")}) et aucun calcul ne permet de trancher. Vérifiez sur le tableau de la banque, ou copiez-le depuis un tableur.`);
+    dire2("avertissement", `Certains nombres peuvent se lire de deux façons (${ambigus.slice(0, 2).map((x) => `ligne ${x.l.n} : « ${x.a.replace(" et ", " ")} » ou bien ${x.a}`).join(" ; ")}) et aucun calcul ne permet de trancher. Vérifiez sur le tableau de la banque, ou copiez-le depuis un tableur.`);
   }
-  const mois = Array.from({ length: 12 }, () => ({ capital: 0, interets: 0, assurance: 0, nb: 0 }));
+  const mois2 = Array.from({ length: 12 }, () => ({ capital: 0, interets: 0, assurance: 0, nb: 0 }));
   for (const l of N) {
-    const m = mois[l.date.m - 1];
+    const m = mois2[l.date.m - 1];
     m.capital += v(l, "capital");
     m.interets += v(l, "interets");
     m.assurance += v(l, "assurance");
     m.nb++;
   }
-  mois.forEach((m) => {
+  mois2.forEach((m) => {
     m.capital = c2(m.capital);
     m.interets = c2(m.interets);
     m.assurance = c2(m.assurance);
   });
-  res.mois = mois;
-  dire("ok", `${pluriel(N.length, "échéance")} en ${annee} : capital ${eurosTxt(c2(mois.reduce((s, m) => s + m.capital, 0)))}, intérêts ${eurosTxt(c2(mois.reduce((s, m) => s + m.interets, 0)))}, assurance ${eurosTxt(c2(mois.reduce((s, m) => s + m.assurance, 0)))}.`);
-  const triples = mois.map((m, i) => m.nb >= 3 ? MOIS_NOMS2[i] : null).filter(Boolean);
-  const doubles = mois.map((m, i) => m.nb === 2 ? MOIS_NOMS2[i] : null).filter(Boolean);
-  if (triples.length) dire("erreur", `Trois échéances ou plus le même mois (${triples.join(", ")}) : les dates sont sans doute mal lues. Vérifiez la colonne des dates.`);
-  if (doubles.length) dire("avertissement", `Deux échéances le même mois (${doubles.join(", ")}) : elles sont additionnées. Remboursement anticipé ou deuxième prêt ? Vérifiez.`);
+  res.mois = mois2;
+  dire2("ok", `${pluriel(N.length, "échéance")} en ${annee} : capital ${eurosTxt(c2(mois2.reduce((s, m) => s + m.capital, 0)))}, intérêts ${eurosTxt(c2(mois2.reduce((s, m) => s + m.interets, 0)))}, assurance ${eurosTxt(c2(mois2.reduce((s, m) => s + m.assurance, 0)))}.`);
+  const triples = mois2.map((m, i) => m.nb >= 3 ? MOIS_NOMS2[i] : null).filter(Boolean);
+  const doubles = mois2.map((m, i) => m.nb === 2 ? MOIS_NOMS2[i] : null).filter(Boolean);
+  if (triples.length) dire2("erreur", `Trois échéances ou plus le même mois (${triples.join(", ")}) : les dates sont sans doute mal lues. Vérifiez la colonne des dates.`);
+  if (doubles.length) dire2("avertissement", `Deux échéances le même mois (${doubles.join(", ")}) : elles sont additionnées. Remboursement anticipé ou deuxième prêt ? Vérifiez.`);
   const premiereIdx = idx(lisibles[0]), derniereIdx = idx(lisibles.at(-1));
   const finDuPret = kc("crd") >= 0 && egal(crdApres(lisibles.at(-1)), 0, 0.5);
   const presentIdx = new Set(L.map(idx));
@@ -7149,52 +7226,52 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
     };
   };
   const cN = couverture(annee);
-  if (cN.trous.length) dire("avertissement", `Pas d’échéance en ${cN.trous.map(nomIdx).join(", ")}, alors qu’il y en a avant et après. Ligne oubliée ?`);
+  if (cN.trous.length) dire2("avertissement", `Pas d’échéance en ${cN.trous.map(nomIdx).join(", ")}, alors qu’il y en a avant et après. Ligne oubliée ?`);
   if (cN.avantDebut.length) {
-    if (crdRepris > 0 && mode2 === "remplacer") dire("avertissement", `Ce tableau commence en ${nomIdx(premiereIdx)}, mais l’étape 2 indique un emprunt en cours au 1er janvier : les échéances d’avant manquent. Copiez le tableau depuis le début de ${annee}.`);
-    else if (kc("crd") < 0 && crdAttendu2 > 0) dire("avertissement", `Première échéance en ${nomIdx(premiereIdx)}. Sans colonne « capital restant dû », rien ne prouve qu’il n’en manque pas avant : vérifiez que c’est bien la première échéance du prêt.`);
-    else dire("info", `Première échéance en ${nomIdx(premiereIdx)} : les mois précédents restent à zéro (prêt débloqué en cours d’année).`);
+    if (crdRepris > 0 && mode2 === "remplacer") dire2("avertissement", `Ce tableau commence en ${nomIdx(premiereIdx)}, mais l’étape 2 indique un emprunt en cours au 1er janvier : les échéances d’avant manquent. Copiez le tableau depuis le début de ${annee}.`);
+    else if (kc("crd") < 0 && crdAttendu2 > 0) dire2("avertissement", `Première échéance en ${nomIdx(premiereIdx)}. Sans colonne « capital restant dû », rien ne prouve qu’il n’en manque pas avant : vérifiez que c’est bien la première échéance du prêt.`);
+    else dire2("info", `Première échéance en ${nomIdx(premiereIdx)} : les mois précédents restent à zéro (prêt débloqué en cours d’année).`);
   }
   if (cN.apresFin.length) {
-    if (finDuPret) dire("info", `Dernière échéance en ${nomIdx(derniereIdx)} : le prêt est remboursé.`);
-    else dire("avertissement", `Ce tableau s’arrête en ${nomIdx(derniereIdx)}. Copiez aussi la fin de ${annee} et l’année ${annee + 1}.`);
+    if (finDuPret) dire2("info", `Dernière échéance en ${nomIdx(derniereIdx)} : le prêt est remboursé.`);
+    else dire2("avertissement", `Ce tableau s’arrête en ${nomIdx(derniereIdx)}. Copiez aussi la fin de ${annee} et l’année ${annee + 1}.`);
   }
   if (kc("crd") >= 0) {
     res.crdDebut = avant.length ? crdApres(avant.at(-1)) : crdAvantLigne(N[0], 0);
     res.crdFin = crdApres(N.at(-1));
-    if (mode2 === "ajouter") dire("info", `Ce prêt : ${eurosTxt(res.crdDebut)} restant dû au 1er janvier. Le contrôle avec l’étape 2 porte sur l’ensemble de vos prêts : voyez l’étape 6.`);
+    if (mode2 === "ajouter") dire2("info", `Ce prêt : ${eurosTxt(res.crdDebut)} restant dû au 1er janvier. Le contrôle avec l’étape 2 porte sur l’ensemble de vos prêts : voyez l’étape 6.`);
     else if (crdAttendu2 !== null && crdAttendu2 !== void 0) {
-      if (egal(res.crdDebut, crdAttendu2, 1)) dire("ok", `Capital restant dû au 1er janvier : ${eurosTxt(res.crdDebut)}, comme à l’étape 2.`);
-      else dire("avertissement", `Capital restant dû au 1er janvier selon ce tableau : ${eurosTxt(res.crdDebut)}. L’appli attend ${eurosTxt(crdAttendu2)} (étape 2, plus l’emprunt débloqué cette année). Prêt débloqué en ${annee} : indiquez-le dans « Emprunt débloqué » ; sinon vérifiez l’étape 2.`);
+      if (egal(res.crdDebut, crdAttendu2, 1)) dire2("ok", `Capital restant dû au 1er janvier : ${eurosTxt(res.crdDebut)}, comme à l’étape 2.`);
+      else dire2("avertissement", `Capital restant dû au 1er janvier selon ce tableau : ${eurosTxt(res.crdDebut)}. L’appli attend ${eurosTxt(crdAttendu2)} (étape 2, plus l’emprunt débloqué cette année). Prêt débloqué en ${annee} : indiquez-le dans « Emprunt débloqué » ; sinon vérifiez l’étape 2.`);
     }
-    dire("ok", `Capital restant dû au 31/12/${annee} selon la banque : ${eurosTxt(res.crdFin)}.`);
-  } else dire("info", "Pas de colonne « capital restant dû » : le capital au 31/12 ne sera pas rempli.");
+    dire2("ok", `Capital restant dû au 31/12/${annee} selon la banque : ${eurosTxt(res.crdFin)}.`);
+  } else dire2("info", "Pas de colonne « capital restant dû » : le capital au 31/12 ne sera pas rempli.");
   const c1 = couverture(annee + 1);
   const N1douteuses = N1.filter((l) => illisibles.includes(l)).length + decalees.filter((l) => l.date && l.date.a === annee + 1).length;
-  if (N1douteuses) dire("avertissement", `Montant illisible dans les échéances de ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli.`);
+  if (N1douteuses) dire2("avertissement", `Montant illisible dans les échéances de ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli.`);
   else if (finDuPret && derniereIdx < (annee + 1) * 12) {
     res.rembN1 = 0;
-    dire("ok", `Rien à rembourser en ${annee + 1} : le prêt se termine en ${annee}.`);
-  } else if (c1.trous.length) dire("avertissement", `Échéance${c1.trous.length > 1 ? "s" : ""} manquante${c1.trous.length > 1 ? "s" : ""} en ${c1.trous.map(nomIdx).join(", ")} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Vérifiez le texte collé.`);
-  else if (c1.apresFin.length && !finDuPret) dire("avertissement", `Ce tableau ne couvre pas toute l’année ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Copiez aussi les échéances jusqu’en décembre ${annee + 1}, ou saisissez-le à la main.`);
+    dire2("ok", `Rien à rembourser en ${annee + 1} : le prêt se termine en ${annee}.`);
+  } else if (c1.trous.length) dire2("avertissement", `Échéance${c1.trous.length > 1 ? "s" : ""} manquante${c1.trous.length > 1 ? "s" : ""} en ${c1.trous.map(nomIdx).join(", ")} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Vérifiez le texte collé.`);
+  else if (c1.apresFin.length && !finDuPret) dire2("avertissement", `Ce tableau ne couvre pas toute l’année ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Copiez aussi les échéances jusqu’en décembre ${annee + 1}, ou saisissez-le à la main.`);
   else {
     res.rembN1 = c2(N1.reduce((s, l) => s + v(l, "capital"), 0));
-    dire("ok", `Capital à rembourser en ${annee + 1} : ${eurosTxt(res.rembN1)} (${pluriel(N1.length, "échéance")}${finDuPret ? ", fin du prêt" : ""}).`);
+    dire2("ok", `Capital à rembourser en ${annee + 1} : ${eurosTxt(res.rembN1)} (${pluriel(N1.length, "échéance")}${finDuPret ? ", fin du prêt" : ""}).`);
   }
   if (crdAttendu2 > 0 && mode2 === "remplacer") {
-    const capN = c2(mois.reduce((s2, m) => s2 + m.capital, 0));
-    if (capN > crdAttendu2 + 1) dire("erreur", `Capital remboursé en ${annee} (${eurosTxt(capN)}) supérieur au capital restant dû au 1er janvier (${eurosTxt(crdAttendu2)}) : lecture fausse ou étape 2 à vérifier.`);
-    else if (res.rembN1 !== null && res.rembN1 > c2(crdAttendu2 - capN) + 1) dire("erreur", `Capital à rembourser en ${annee + 1} (${eurosTxt(res.rembN1)}) supérieur à ce qui reste dû fin ${annee} (${eurosTxt(c2(crdAttendu2 - capN))}) : lecture fausse ou étape 2 à vérifier.`);
+    const capN = c2(mois2.reduce((s2, m) => s2 + m.capital, 0));
+    if (capN > crdAttendu2 + 1) dire2("erreur", `Capital remboursé en ${annee} (${eurosTxt(capN)}) supérieur au capital restant dû au 1er janvier (${eurosTxt(crdAttendu2)}) : lecture fausse ou étape 2 à vérifier.`);
+    else if (res.rembN1 !== null && res.rembN1 > c2(crdAttendu2 - capN) + 1) dire2("erreur", `Capital à rembourser en ${annee + 1} (${eurosTxt(res.rembN1)}) supérieur à ce qui reste dû fin ${annee} (${eurosTxt(c2(crdAttendu2 - capN))}) : lecture fausse ou étape 2 à vérifier.`);
   }
-  if (res.crdFin !== null && res.rembN1 !== null && res.rembN1 > res.crdFin + 1) dire("erreur", `Capital à rembourser en ${annee + 1} (${eurosTxt(res.rembN1)}) supérieur au capital restant dû au 31/12 (${eurosTxt(res.crdFin)}) : lecture fausse.`);
-  if (mode2 === "ajouter" && res.rembN1 === null) dire("avertissement", `La case 195 (capital à rembourser en ${annee + 1}) gardera seulement le montant déjà saisi : ajoutez-y à la main la part de ce prêt, sinon elle sera trop basse.`);
-  if (mode2 === "ajouter" && res.crdFin === null) dire("avertissement", "Le capital restant dû au 31/12 gardera seulement le montant déjà saisi : ajoutez-y à la main celui de ce prêt.");
+  if (res.crdFin !== null && res.rembN1 !== null && res.rembN1 > res.crdFin + 1) dire2("erreur", `Capital à rembourser en ${annee + 1} (${eurosTxt(res.rembN1)}) supérieur au capital restant dû au 31/12 (${eurosTxt(res.crdFin)}) : lecture fausse.`);
+  if (mode2 === "ajouter" && res.rembN1 === null) dire2("avertissement", `La case 195 (capital à rembourser en ${annee + 1}) gardera seulement le montant déjà saisi : ajoutez-y à la main la part de ce prêt, sinon elle sera trop basse.`);
+  if (mode2 === "ajouter" && res.crdFin === null) dire2("avertissement", "Le capital restant dû au 31/12 gardera seulement le montant déjà saisi : ajoutez-y à la main celui de ce prêt.");
   if (kc("autre") >= 0) {
     const frais = c2(N.reduce((s, l) => s + autres(l), 0));
-    if (frais > 0) dire("avertissement", `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (catégorie « Frais du prêt »).`);
+    if (frais > 0) dire2("avertissement", `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (catégorie « Frais du prêt »).`);
   }
   const ign = table.ignorees.filter((x) => x.raison !== "en-tête" && x.texte);
-  if (ign.length) dire("info", `${pluriel(ign.length, "ligne")} sans montants ignorée${ign.length > 1 ? "s" : ""} (titres, textes) : ${lignes2(ign.map((x) => x.n))}.`);
+  if (ign.length) dire2("info", `${pluriel(ign.length, "ligne")} sans montants ignorée${ign.length > 1 ? "s" : ""} (titres, textes) : ${lignes2(ign.map((x) => x.n))}.`);
   const dateesSans = table.ignorees.filter((x) => x.raison === "ligne datée sans montants lisibles");
   if (dateesSans.length) {
     const nMin = Math.min(...L.map((l) => l.n)), nMax = Math.max(...L.map((l) => l.n));
@@ -7202,10 +7279,10 @@ function analyserCollage(texte2, { annee, crdAttendu: crdAttendu2 = null, crdRep
       const d = trouverDate(x.texte);
       return x.n > nMin && x.n < nMax && d && (d.date.a === annee || d.date.a === annee + 1);
     });
-    if (dansN.length) dire("erreur", `${lignes2(dansN.map((x) => x.n))} : une date de ${annee} ou ${annee + 1} sans montants lisibles. Ligne coupée ?`);
+    if (dansN.length) dire2("erreur", `${lignes2(dansN.map((x) => x.n))} : une date de ${annee} ou ${annee + 1} sans montants lisibles. Ligne coupée ?`);
   }
-  if (apres.length) dire("info", `${pluriel(apres.length, "échéance")} après ${annee + 1} non utilisée${apres.length > 1 ? "s" : ""}.`);
-  if (avant.length) dire("info", `${pluriel(avant.length, "échéance")} avant ${annee} non utilisée${avant.length > 1 ? "s" : ""} (sauf pour le contrôle du 1er janvier).`);
+  if (apres.length) dire2("info", `${pluriel(apres.length, "échéance")} après ${annee + 1} non utilisée${apres.length > 1 ? "s" : ""}.`);
+  if (avant.length) dire2("info", `${pluriel(avant.length, "échéance")} avant ${annee} non utilisée${avant.length > 1 ? "s" : ""} (sauf pour le contrôle du 1er janvier).`);
   return fin();
 }
 function propositions(analyse, dossier, mode2 = "remplacer") {
@@ -7241,7 +7318,7 @@ var c22 = (x) => Math.round(x * 100) / 100;
 var cts3 = (x) => Math.round(x * 100);
 var eurosTxt2 = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " €";
 var ESPACES2 = /[\u00a0\u202f\u2007\u2009]/g;
-var norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var iso = (d) => `${d.a}-${String(d.m).padStart(2, "0")}-${String(d.j).padStart(2, "0")}`;
 var NUM_JOUR = /* @__PURE__ */ new Map();
 var numJour = (a) => {
@@ -7324,7 +7401,7 @@ var ROLES_TITRES = [
   ["libelle", /libell|description|op[ée]ration|d[ée]tail|intitul|nature|label|motif|r[ée]f[ée]rence|tiers|b[ée]n[ée]ficiaire/]
 ];
 var roleTitre = (t) => {
-  const x = norm(t).toLowerCase().trim();
+  const x = norm2(t).toLowerCase().trim();
   for (const [r, re] of ROLES_TITRES) if (re.test(x)) return r;
   return null;
 };
@@ -7336,10 +7413,10 @@ var estDate = (s) => {
   return d && !/[\p{L}\d]/u.test(d.reste) && d.date.m <= 12 && d.date.j && d.date.j <= finDeMois(d.date.a, d.date.m) ? d.date : null;
 };
 var SENS = (s) => {
-  const x = norm(s).trim().replace(/\.$/, "");
+  const x = norm2(s).trim().replace(/\.$/, "");
   return /^(D|DB|DEBIT|-)$/.test(x) ? -1 : /^(C|CR|CREDIT|\+)$/.test(x) ? 1 : 0;
 };
-var SENS_LETTRE = (s) => /[A-Z]/.test(norm(s)) ? SENS(s) : 0;
+var SENS_LETTRE = (s) => /[A-Z]/.test(norm2(s)) ? SENS(s) : 0;
 var RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
 var estNombre = (s) => {
   const t = String(s || "").replace(/€|eur\b/gi, "").trim();
@@ -7382,7 +7459,7 @@ function lireReleve(texte2, { roles = null } = {}) {
     r = r.map((x, k3) => ["debit", "credit", "montant"].includes(x) && type[k3] === "texte" ? null : x);
     const mt = r.map((x, k3) => x === "montant" ? k3 : -1).filter((k3) => k3 >= 0);
     if (mt.length > 1) {
-      const t2 = (k3) => norm(titres.c[k3] || "");
+      const t2 = (k3) => norm2(titres.c[k3] || "");
       const garde = mt.find((k3) => /\bEUR|€/.test(t2(k3))) ?? mt.find((k3) => !/DEVISE|ORIGINE/.test(t2(k3))) ?? mt[0];
       r = r.map((x, k3) => x === "montant" && k3 !== garde ? null : x);
     }
@@ -7450,7 +7527,7 @@ function lireReleve(texte2, { roles = null } = {}) {
     if (!d && montant5 === null && !l.c.some(estDate)) {
       const pleines = l.c.map((x, i) => x ? i : -1).filter((i) => i >= 0);
       const prec = ops.at(-1);
-      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm(l.c[pleines[0]]))) {
+      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm2(l.c[pleines[0]]))) {
         prec.base ??= prec.libelle;
         prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200);
       }
@@ -7458,7 +7535,7 @@ function lireReleve(texte2, { roles = null } = {}) {
       continue;
     }
     const libelle = String(lib2 || "").slice(0, 200);
-    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant5 === null ? null : c22(montant5), brut: l.brut.slice(0, 300), ...RE_RESUME.test(norm(libelle)) ? { resume: true } : {} });
+    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant5 === null ? null : c22(montant5), brut: l.brut.slice(0, 300), ...RE_RESUME.test(norm2(libelle)) ? { resume: true } : {} });
   }
   ops.slice(0, -1).forEach((o) => {
     delete o.base;
@@ -7480,7 +7557,7 @@ function lireEspaces(lignes3) {
     const m = montants[0];
     const n = lireNombre(m[0].replace("−", "-").replace(/\s/g, "").replace(/^\+/, ""));
     const libelle = (reste.slice(0, m.index) + " " + reste.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim().slice(0, 200);
-    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm(libelle)) ? { resume: true } : {} });
+    ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm2(libelle)) ? { resume: true } : {} });
   }
   if (!ops.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque.", ops: [] };
   return { format: "texte", ops, colonnes: null };
@@ -7504,9 +7581,9 @@ var RE_ACHAT = /\b(IKEA|CONFORAMA|BUT|DARTY|BOULANGER|LEROY MERLIN|CASTORAMA|BRI
 function analyserReleve(lecture, dossier) {
   const annee = dossier.annee;
   const constats = [...lecture.constats || []];
-  const dire = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
+  const dire2 = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
   const ops = (lecture.ops || []).slice(0, LIMITE_OPERATIONS);
-  if ((lecture.ops || []).length > LIMITE_OPERATIONS) dire("erreur", `Plus de ${LIMITE_OPERATIONS} opérations : exportez une seule année.`);
+  if ((lecture.ops || []).length > LIMITE_OPERATIONS) dire2("erreur", `Plus de ${LIMITE_OPERATIONS} opérations : exportez une seule année.`);
   const lignes3 = ops.map((o) => ({ ...o, statut: "", categorie: "", propose: false, note: "" }));
   const journal = (dossier.journal || []).filter((l) => typeof l.date === "string" && l.date.startsWith(String(annee)) && Number.isFinite(Number(l.montant)) && CAT[l.categorie]);
   const signe = (l) => {
@@ -7515,17 +7592,19 @@ function analyserReleve(lecture, dossier) {
   };
   const prises = /* @__PURE__ */ new Set();
   const echeances = (dossier.emprunt?.mois || []).map((m, i) => ({ i, total: cts3((Number(m.capital) || 0) + (Number(m.interets) || 0) + (Number(m.assurance) || 0)) })).filter((x) => x.total);
-  const MOIS5 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MOIS7 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const G = dossier.gestion || {};
   const vus = /* @__PURE__ */ new Map();
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === "string" && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === "" || l.montant === void 0));
   const proposition2 = (o) => {
-    const L = norm(o.base ?? o.libelle);
+    const L = norm2(o.base ?? o.libelle);
     const dg = REGLES.find((x) => x.cat === "depot_garantie" && (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (dg) return { categorie: dg.cat, note: "" };
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
     if (o.montant > 0 && hc && chg && cts3(o.montant) === cts3(hc + chg)) return { categorie: "loyers+charges", note: `Loyer ${eurosTxt2(hc)} + charges ${eurosTxt2(chg)} (votre bail) : deux lignes.` };
     if (o.montant > 0 && hc && cts3(o.montant) === cts3(hc)) return { categorie: "loyers", note: "Montant du loyer de votre bail." };
+    const h = habitude(dossier, o.base ?? o.libelle, o.montant);
+    if (h && h !== "loyers+charges") return { categorie: h, note: "", habitude: true };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (regle) return { categorie: regle.cat, note: regle.note || "" };
     return null;
@@ -7545,7 +7624,7 @@ function analyserReleve(lecture, dossier) {
       o.note = "Montant nul.";
       continue;
     }
-    const cle3 = `${o.date}|${norm(o.libelle)}|${o.montant}|${o.rang || 0}`;
+    const cle3 = `${o.date}|${norm2(o.libelle)}|${o.montant}|${o.rang || 0}`;
     if (vus.has(cle3)) {
       o.statut = "doublon";
       o.note = `Identique à la ligne ${vus.get(cle3)} du relevé.`;
@@ -7580,14 +7659,14 @@ function analyserReleve(lecture, dossier) {
     o.rapprochee = [l.id];
     prises.add(l.id);
     o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split("-").reverse().join("/")}.`;
-    if (o.prop?.categorie && o.prop.categorie !== l.categorie && !(o.prop.categorie === "loyers+charges" && l.categorie === "loyers")) {
+    if (o.prop?.categorie && o.prop.categorie !== "ignorer" && o.prop.categorie !== l.categorie && !(o.prop.categorie === "loyers+charges" && l.categorie === "loyers")) {
       o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${CAT[o.prop.categorie]?.label || "loyer + charges"} ». Vérifiez que c'est la même opération.`;
       o.douteux = true;
     }
   }
   for (const o of lignes3) {
     if (o.statut !== "doublon" && o.statut !== "resume") continue;
-    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts3(x.montant) * signe(x) === cts3(o.montant) && norm(x.libelle) === norm(o.libelle));
+    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts3(x.montant) * signe(x) === cts3(o.montant) && norm2(libelleBanque(x) || x.libelle) === norm2(o.libelle));
     if (l) {
       prises.add(l.id);
       o.statut = "deja";
@@ -7614,22 +7693,23 @@ function analyserReleve(lecture, dossier) {
       }
     }
     const mo = Number(o.date.slice(5, 7)) - 1;
-    const autreChose = o.prop?.categorie && !RE_EMPRUNT.test(norm(o.libelle));
+    const autreChose = o.prop?.categorie && o.prop.categorie !== "ignorer" && !RE_EMPRUNT.test(norm2(o.libelle));
     const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
-    const L = norm(o.libelle);
+    const L = norm2(o.libelle);
     if (ech || o.montant < 0 && RE_EMPRUNT.test(L)) {
       if (ech) echPrises.add(ech.i);
       o.statut = "emprunt";
-      o.note = ech ? `Égale à l'échéance de ${MOIS5[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4." : "Libellé d'emprunt, mais aucune échéance n'est saisie à l'étape 4 : remplissez-la.") + " Si ce n'est pas une échéance, choisissez sa catégorie.";
+      o.note = ech ? `Égale à l'échéance de ${MOIS7[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? "Libellé d'emprunt, mais montant différent des échéances de l'étape 4 : vérifiez l'étape 4." : "Libellé d'emprunt, mais aucune échéance n'est saisie à l'étape 4 : remplissez-la.") + " Si ce n'est pas une échéance, choisissez sa catégorie.";
       if (!ech) o.alerte = true;
       continue;
     }
     o.statut = "nouvelle";
     const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1);
-    if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS5[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
+    if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS7[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
     if (o.prop) {
       o.categorie = o.prop.categorie;
       o.propose = !!o.prop.categorie;
+      if (o.prop.habitude) o.habitude = true;
       o.note = [o.note, o.prop.note].filter(Boolean).join(" ");
     } else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? "Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l'étape 3)." : "Achat : petit équipement ou entretien ?";
     const vide7 = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || o.categorie === "loyers+charges" && l.categorie === "loyers"));
@@ -7641,30 +7721,30 @@ function analyserReleve(lecture, dossier) {
   for (const o of lignes3) delete o.prop;
   const n = (s) => lignes3.filter((o) => o.statut === s).length;
   const nAnnee = lignes3.filter((o) => o.date && o.date.startsWith(String(annee))).length;
-  if (!ops.length) dire("erreur", "Aucune opération lue.");
-  else if (!nAnnee) dire("erreur", `Aucune opération en ${annee} dans ce relevé.`);
-  else dire("ok", `${nAnnee} opération${nAnnee > 1 ? "s" : ""} en ${annee}.`);
-  if (n("deja")) dire("ok", `${n("deja")} déjà dans le journal (même montant, à moins de ${ECART_JOURS} jours) : non importée${n("deja") > 1 ? "s" : ""}.`);
-  if (n("emprunt")) dire(lignes3.some((o) => o.alerte) ? "avertissement" : "info", `${n("emprunt")} échéance${n("emprunt") > 1 ? "s" : ""} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes3.some((o) => o.alerte) ? echeances.length ? " Certaines ne correspondent à aucune échéance de l'étape 4 : vérifiez-la." : " Aucune échéance n'est saisie à l'étape 4 : remplissez-la." : ""}`);
-  if (n("resume")) dire("avertissement", `${n("resume")} ligne${n("resume") > 1 ? "s" : ""} datée${n("resume") > 1 ? "s" : ""} qui commence${n("resume") > 1 ? "nt" : ""} par « Solde », « Total » ou « Report » : non importée${n("resume") > 1 ? "s" : ""}, sauf si vous choisissez une catégorie (vérifiez que ce n'est pas une vraie opération).`);
+  if (!ops.length) dire2("erreur", "Aucune opération lue.");
+  else if (!nAnnee) dire2("erreur", `Aucune opération en ${annee} dans ce relevé.`);
+  else dire2("ok", `${nAnnee} opération${nAnnee > 1 ? "s" : ""} en ${annee}.`);
+  if (n("deja")) dire2("ok", `${n("deja")} déjà dans le journal (même montant, à moins de ${ECART_JOURS} jours) : non importée${n("deja") > 1 ? "s" : ""}.`);
+  if (n("emprunt")) dire2(lignes3.some((o) => o.alerte) ? "avertissement" : "info", `${n("emprunt")} échéance${n("emprunt") > 1 ? "s" : ""} d'emprunt : elles se saisissent à l'étape 4 (capital, intérêts, assurance), pas dans le journal.${lignes3.some((o) => o.alerte) ? echeances.length ? " Certaines ne correspondent à aucune échéance de l'étape 4 : vérifiez-la." : " Aucune échéance n'est saisie à l'étape 4 : remplissez-la." : ""}`);
+  if (n("resume")) dire2("avertissement", `${n("resume")} ligne${n("resume") > 1 ? "s" : ""} datée${n("resume") > 1 ? "s" : ""} qui commence${n("resume") > 1 ? "nt" : ""} par « Solde », « Total » ou « Report » : non importée${n("resume") > 1 ? "s" : ""}, sauf si vous choisissez une catégorie (vérifiez que ce n'est pas une vraie opération).`);
   const douteux = lignes3.filter((o) => o.douteux).length;
-  if (douteux) dire("avertissement", `${douteux} opération${douteux > 1 ? "s" : ""} rapprochée${douteux > 1 ? "s" : ""} d'une ligne du journal d'une autre catégorie : vérifiez que c'est la même opération.`);
+  if (douteux) dire2("avertissement", `${douteux} opération${douteux > 1 ? "s" : ""} rapprochée${douteux > 1 ? "s" : ""} d'une ligne du journal d'une autre catégorie : vérifiez que c'est la même opération.`);
   const vides = lignes3.filter((o) => o.ligneVide).length;
-  if (vides) dire("avertissement", `${vides} opération${vides > 1 ? "s" : ""} près d'une ligne du journal sans montant : complétez plutôt ces lignes, sinon elles feront double emploi.`);
-  if (lecture.devine) dire("avertissement", (lecture.devine === "montants" ? "Les titres des deux colonnes de montants n'ont pas été reconnus" : "Le relevé n'a pas de ligne de titres") + " : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d'une opération connue : un loyer doit être un crédit (+).");
-  if (lecture.plusieursComptes) dire("avertissement", `Le fichier contient ${lecture.plusieursComptes} comptes bancaires : seules les opérations du compte de la location doivent être importées (« Ne pas importer » pour les autres).`);
+  if (vides) dire2("avertissement", `${vides} opération${vides > 1 ? "s" : ""} près d'une ligne du journal sans montant : complétez plutôt ces lignes, sinon elles feront double emploi.`);
+  if (lecture.devine) dire2("avertissement", (lecture.devine === "montants" ? "Les titres des deux colonnes de montants n'ont pas été reconnus" : "Le relevé n'a pas de ligne de titres") + " : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d'une opération connue : un loyer doit être un crédit (+).");
+  if (lecture.plusieursComptes) dire2("avertissement", `Le fichier contient ${lecture.plusieursComptes} comptes bancaires : seules les opérations du compte de la location doivent être importées (« Ne pas importer » pour les autres).`);
   const dansAnnee = lignes3.filter((o) => o.date && o.date.startsWith(String(annee)) && o.montant !== null && o.montant !== 0);
-  if (lecture.format === "CSV" && dansAnnee.length >= 3 && dansAnnee.every((o) => o.montant > 0)) dire("avertissement", "Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.");
-  if (n("doublon")) dire("avertissement", `${n("doublon")} opération${n("doublon") > 1 ? "s" : ""} en double dans le relevé (relevés qui se chevauchent ?) : non importée${n("doublon") > 1 ? "s" : ""}, sauf si vous la choisissez.`);
-  if (n("hors")) dire("info", `${n("hors")} opération${n("hors") > 1 ? "s" : ""} d'une autre année (ou de montant nul) ignorée${n("hors") > 1 ? "s" : ""}.`);
+  if (lecture.format === "CSV" && dansAnnee.length >= 3 && dansAnnee.every((o) => o.montant > 0)) dire2("avertissement", "Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.");
+  if (n("doublon")) dire2("avertissement", `${n("doublon")} opération${n("doublon") > 1 ? "s" : ""} en double dans le relevé (relevés qui se chevauchent ?) : non importée${n("doublon") > 1 ? "s" : ""}, sauf si vous la choisissez.`);
+  if (n("hors")) dire2("info", `${n("hors")} opération${n("hors") > 1 ? "s" : ""} d'une autre année (ou de montant nul) ignorée${n("hors") > 1 ? "s" : ""}.`);
   if (n("illisible")) {
     const dansAnnee2 = lignes3.filter((o) => o.statut === "illisible" && (!o.date || o.date.startsWith(String(annee))));
-    dire(dansAnnee2.length ? "erreur" : "info", `${n("illisible")} ligne${n("illisible") > 1 ? "s" : ""} illisible${n("illisible") > 1 ? "s" : ""} (date ou montant) : ${lignes3.filter((o) => o.statut === "illisible").slice(0, 4).map((o) => `ligne ${o.n}`).join(", ")}.${dansAnnee2.length ? " Corrigez le relevé ou ajoutez ces opérations à la main." : ""}`);
+    dire2(dansAnnee2.length ? "erreur" : "info", `${n("illisible")} ligne${n("illisible") > 1 ? "s" : ""} illisible${n("illisible") > 1 ? "s" : ""} (date ou montant) : ${lignes3.filter((o) => o.statut === "illisible").slice(0, 4).map((o) => `ligne ${o.n}`).join(", ")}.${dansAnnee2.length ? " Corrigez le relevé ou ajoutez ces opérations à la main." : ""}`);
   }
   for (const o of lignes3) if (o.milliers && o.statut !== "hors") o.note = `Montant à vérifier : lu ${eurosTxt2(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
   const milliers = lignes3.filter((o) => o.milliers && o.statut !== "hors").length;
-  if (milliers) dire("avertissement", `${milliers} montant${milliers > 1 ? "s" : ""} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
-  if (lecture.format === "texte" && lignes3.some((o) => o.sansSigne)) dire("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en CSV ou OFX depuis le site de la banque.");
+  if (milliers) dire2("avertissement", `${milliers} montant${milliers > 1 ? "s" : ""} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
+  if (lecture.format === "texte" && lignes3.some((o) => o.sansSigne)) dire2("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en CSV ou OFX depuis le site de la banque.");
   return { lignes: lignes3, constats, annee };
 }
 var CATEGORIES_RELEVE = CATEGORIES.filter((c) => c.id !== "alur_utilise");
@@ -7682,7 +7762,7 @@ function lignesAEcrire(analyse, choix2, dossier, logement) {
       continue;
     }
     if (c === "ignorer") continue;
-    const base2 = { date: o.date, libelle: (o.libelle || "").slice(0, 200), remarque: "Importé du relevé bancaire", logement: lg };
+    const base2 = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg };
     if (c === "loyers+charges") {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
       if (cts3(hc + chg) !== cts3(o.montant)) {
@@ -7800,8 +7880,8 @@ function parColonnes(pages) {
     }
     if (total2) {
       const k2 = cases2.findIndex((x) => !x);
-      const mot = propre(r.cellules.filter((c) => !c.nombre && !c.date).map((c) => c.s).join(" "));
-      if (k2 >= 0) cases2[k2] = mot;
+      const mot2 = propre(r.cellules.filter((c) => !c.nombre && !c.date).map((c) => c.s).join(" "));
+      if (k2 >= 0) cases2[k2] = mot2;
       else conflit = true;
     }
     out.push(cases2.join("	"));
@@ -8176,7 +8256,7 @@ var COMPTE_CATEGORIE = {
   depot_garantie: null,
   alur_utilise: null
 };
-var MOIS3 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+var MOIS4 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
 var cts4 = (x) => Math.round((Number(x) || 0) * 100);
 var deux = (n) => String(n).padStart(2, "0");
 var dateFEC = (a, m, j) => `${a}${deux(m)}${deux(j)}`;
@@ -8195,8 +8275,8 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
   const lignesAnnee = r.lignes.filter((l) => l.dansExercice);
   const sansMontant = lignesAnnee.filter((l) => l.categorie && !l.montantLisible);
   if (sansMontant.length) erreurs.push(`${sansMontant.length} ligne${sansMontant.length > 1 ? "s" : ""} de ${annee} sans montant (étape 5) : complétez-les.`);
-  const sansCategorie2 = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
-  if (sansCategorie2.length) erreurs.push(`${sansCategorie2.length} ligne${sansCategorie2.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
+  const sansCategorie = lignesAnnee.filter((l) => !CAT[l.categorie] && l.montantLisible && Number(l.montant));
+  if (sansCategorie.length) erreurs.push(`${sansCategorie.length} ligne${sansCategorie.length > 1 ? "s" : ""} de ${annee} sans catégorie (étape 5) : choisissez-en une.`);
   if (vide6(dossier.cloture?.dispo) && (v.ouv.dispo !== 0 || v.p232 > 0)) erreurs.push("Solde bancaire au 31 décembre non saisi (étape 2, « Autres postes du bilan ») : le FEC clôture le compte banque sur ce solde. Saisissez 0 si la location n'a pas de compte dédié.");
   const siret = String(dossier.bien?.siret || "").replace(/\s/g, "");
   if (!/^\d{14}$/.test(siret)) erreurs.push("Numéro SIRET manquant ou incomplet (étape 1) : il donne le nom du fichier (SIREN + FEC + date de clôture).");
@@ -8283,7 +8363,7 @@ function genererFEC(dossier, { dateValidation = null } = {}) {
       "BQ",
       dateFEC(annee, i + 1, finDeMois2(annee, i + 1)),
       `EMP${deux(i + 1)}`,
-      `Echeance d'emprunt ${MOIS3[i]} ${annee}`,
+      `Echeance d'emprunt ${MOIS4[i]} ${annee}`,
       [D(COMPTES.emprunt, cap), D(COMPTES.interets, int), D(COMPTES.assuranceEmprunt, ass), C(COMPTES.dispo, cap + int + ass)]
     );
   });
@@ -8508,10 +8588,10 @@ var CONSEILS2 = {
   scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en CSV ou OFX.",
   autrement: "exportez plutôt les opérations en CSV ou OFX depuis le site de votre banque"
 };
-var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var norm3 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var euros3 = (c) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100)} €`;
 var dateFr4 = (d) => d.split("-").reverse().join("/");
-var MOIS4 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+var MOIS5 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
 var RE_DATE = /^(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)(?:[ ./-](\d{4}|\d{2}))?$/;
 var RE_DATE_TEXTE = /\b(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)[ ./-](\d{4}|\d{2})\b/g;
 var iso2 = (a, m, j) => {
@@ -8520,13 +8600,13 @@ var iso2 = (a, m, j) => {
 };
 var decaler = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 function lireDate2(s) {
-  const x = RE_DATE.exec(norm2(s).trim());
+  const x = RE_DATE.exec(norm3(s).trim());
   if (!x) return null;
-  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS4.findIndex((k2) => x[2].startsWith(k2)) + 1;
+  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS5.findIndex((k2) => x[2].startsWith(k2)) + 1;
   const a = x[3] ? Number(x[3]) + (x[3].length === 2 ? 2e3 : 0) : null, j = Number(x[1]);
   return m >= 1 && m <= 12 && (a === null || a >= 1990 && a <= 2100) && iso2(a ?? 2024, m, j) ? { j, m, a } : null;
 }
-var datesDu = (texte2) => [...norm2(texte2).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
+var datesDu = (texte2) => [...norm3(texte2).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
 var RE_MONTANT = /^([+\-–−(]?)\s?(\d{1,3}(?:[ .]\d{3})+|\d+)[,.](\d{2})\s?([-−)]?)\s?(?:€|EUR)?\s?\*?$/i;
 function lireMontant(s) {
   const x = RE_MONTANT.exec(String(s).replace(/[\u00a0\u202f]/g, " ").trim());
@@ -8545,7 +8625,7 @@ function colonnesDe(r) {
   if (r.cellules.some((c) => lireMontant(c.s) !== null)) return null;
   const cols = {};
   const poser = (s, x, f) => {
-    const t = norm2(s).replace(/^[^A-Z]+/, "");
+    const t = norm3(s).replace(/^[^A-Z]+/, "");
     if (t.length > 30) return;
     const k2 = TITRES.find(([, re]) => re.test(t));
     if (k2 && !cols[k2[0]]) cols[k2[0]] = { x, f };
@@ -8556,7 +8636,7 @@ function colonnesDe(r) {
     delete cols.montant;
     return cols;
   }
-  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm2(c.s))) ? cols : null;
+  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm3(c.s))) ? cols : null;
 }
 var RE_SOLDE = /^(VOTRE |LE )?((ANCIEN|NOUVEAU|PRECEDENT|DERNIER) )?SOLDE\b(?=$| *:| (CREDITEUR|DEBITEUR|PRECEDENT|INITIAL|FINAL|ANTERIEUR|ACTUEL|INTERMEDIAIRE|EN|AU|DU|DE|A|D)\b| ?\d)/;
 var RE_OUVRE = /\b(ANCIEN|PRECEDENT|INITIAL|ANTERIEUR|DEBUT|OUVERTURE)\b/;
@@ -8614,7 +8694,7 @@ function lireRelevePages(pages) {
       const V = cols.valeur;
       if (date2) mots = mots.filter((m, i) => !(lireDate2(m.s) && (i === 0 || V && m.f > V.x - h && m.x < V.f + h)));
       const libelle = mots.map((m, i) => (i && m.x - mots[i - 1].f > m.h * 0.08 ? " " : "") + m.s).join("").trim();
-      const T = norm2(libelle).replace(/^[^A-Z\d]+/, "");
+      const T = norm3(libelle).replace(/^[^A-Z\d]+/, "");
       if (RE_SOLDE.test(T)) {
         courant = null;
         const m = utiles.at(-1) || montants.at(-1);
@@ -8682,11 +8762,11 @@ function lireRelevePages(pages) {
   if (!avec.length) return { erreur: "aucune opération datée n'a été trouvée" };
   const texte2 = P.map((R) => R.map(texteDe).join("\n")).join("\n");
   const jour = "(\\d{1,2}(?:ER)?[ ./-](?:\\d{1,2}|[A-Z]{3,9}\\.?)[ ./-](?:\\d{4}|\\d{2}))";
-  const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm2(texte2));
+  const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm3(texte2));
   const entieres = avec.flatMap((c) => c.ops).filter((o) => o.d.a).map((o) => iso2(o.d.a, o.d.m, o.d.j)).sort();
   let bornes = x ? [datesDu(x[1])[0], datesDu(x[2])[0]] : [];
   if (!bornes[0] || !bornes[1] || bornes[0] > bornes[1]) bornes = datesSolde.length ? datesSolde.slice().sort() : entieres;
-  if (!bornes.length) bornes = [...norm2(texte2).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
+  if (!bornes.length) bornes = [...norm3(texte2).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
   if (!bornes.length) return { erreur: "l'année des opérations n'est pas écrite" };
   const fin = bornes.at(-1), debut = bornes.length > 1 && bornes[0] < fin ? bornes[0] : null;
   const dater = (d) => {
@@ -8713,12 +8793,12 @@ function lireRelevePages(pages) {
 }
 function assemblerReleves(releves, annee) {
   const constats = [], ops = [];
-  const dire = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
+  const dire2 = (niveau, texte2) => constats.push({ niveau, texte: texte2 });
   const vus = /* @__PURE__ */ new Set(), garde = [];
   for (const r of releves) {
     const cle3 = JSON.stringify([r.lecture.debut, r.lecture.fin, r.lecture.comptes.map((c) => [c.ouverture, c.fermeture, c.ops.map((o) => [o.date, o.montant, o.libelle])])]);
     if (vus.has(cle3)) {
-      dire("info", `« ${r.nom} » a été choisi deux fois : il n'est compté qu'une fois.`);
+      dire2("info", `« ${r.nom} » a été choisi deux fois : il n'est compté qu'une fois.`);
       continue;
     }
     vus.add(cle3);
@@ -8728,8 +8808,8 @@ function assemblerReleves(releves, annee) {
   let justes = 0;
   for (const { nom, lecture: L } of garde) for (const c of L.comptes) {
     if (c.preuve === "juste") justes++;
-    else if (c.preuve === "faux") dire("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en CSV ou OFX depuis le site de votre banque.`);
-    else dire("avertissement", `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
+    else if (c.preuve === "faux") dire2("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en CSV ou OFX depuis le site de votre banque.`);
+    else dire2("avertissement", `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
     const rangs = /* @__PURE__ */ new Map();
     for (const o of c.ops) {
       const cle3 = `${o.date}|${o.libelle}|${o.montant}`, rang = rangs.get(cle3) || 0;
@@ -8737,14 +8817,14 @@ function assemblerReleves(releves, annee) {
       ops.push({ n: ops.length + 1, date: o.date ?? null, libelle: o.libelle, montant: o.montant === null ? null : o.montant / 100, brut: o.libelle, ...rang && c.preuve === "juste" ? { rang } : {} });
     }
   }
-  if (justes) dire("ok", garde.length === 1 && garde[0].lecture.comptes.length === 1 && garde[0].lecture.comptes[0].ouverture !== null && garde[0].lecture.comptes[0].fermeture !== null ? `Relevé lu en entier : solde de départ ${euros3(garde[0].lecture.comptes[0].ouverture)}, plus les crédits, moins les débits = ${euros3(garde[0].lecture.comptes[0].fermeture)}, comme sur le relevé.` : `${justes} relevé${justes > 1 ? "s lus" : " lu"} en entier : le solde recalculé est celui de la banque.`);
+  if (justes) dire2("ok", garde.length === 1 && garde[0].lecture.comptes.length === 1 && garde[0].lecture.comptes[0].ouverture !== null && garde[0].lecture.comptes[0].fermeture !== null ? `Relevé lu en entier : solde de départ ${euros3(garde[0].lecture.comptes[0].ouverture)}, plus les crédits, moins les débits = ${euros3(garde[0].lecture.comptes[0].fermeture)}, comme sur le relevé.` : `${justes} relevé${justes > 1 ? "s lus" : " lu"} en entier : le solde recalculé est celui de la banque.`);
   const plusieurs = Math.max(0, ...garde.map((r) => r.lecture.comptes.length));
   if (plusieurs < 2) for (let i = 1; i < garde.length; i++) {
     const [a, b] = [garde[i - 1].lecture, garde[i].lecture], f = a.comptes[0].fermeture, o = b.comptes[0].ouverture;
-    if (f !== null && o !== null && f !== o) dire("avertissement", `Entre « ${garde[i - 1].nom} » (fin le ${dateFr4(a.fin)}) et « ${garde[i].nom} », les soldes ne se suivent pas : un relevé manque, ou ce n'est pas le même compte.`);
+    if (f !== null && o !== null && f !== o) dire2("avertissement", `Entre « ${garde[i - 1].nom} » (fin le ${dateFr4(a.fin)}) et « ${garde[i].nom} », les soldes ne se suivent pas : un relevé manque, ou ce n'est pas le même compte.`);
   }
   const debuts = garde.map((r) => r.lecture.debut).filter(Boolean).sort(), fin = garde.at(-1)?.lecture.fin;
-  if (debuts.length && fin && (debuts[0] > `${annee}-01-02` || fin < `${annee}-12-31`)) dire("info", `Période lue : du ${dateFr4(debuts[0])} au ${dateFr4(fin)}. Pour toute l'année ${annee}, choisissez aussi les autres relevés, jusqu'à celui qui contient le 31 décembre.`);
+  if (debuts.length && fin && (debuts[0] > `${annee}-01-02` || fin < `${annee}-12-31`)) dire2("info", `Période lue : du ${dateFr4(debuts[0])} au ${dateFr4(fin)}. Pour toute l'année ${annee}, choisissez aussi les autres relevés, jusqu'à celui qui contient le 31 décembre.`);
   return { format: "PDF", ops, colonnes: null, constats, ...plusieurs > 1 ? { plusieursComptes: plusieurs } : {} };
 }
 async function lireRelevePdf(octets2, nom) {
@@ -8754,7 +8834,7 @@ async function lireRelevePdf(octets2, nom) {
 }
 
 // site/js/releve-fenetre.js
-var etat5 = { texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {} };
+var etat5 = { texte: "", source: "", roles: null, lecture: null, analyse: null, choix: {}, onglet: "aclasser", page: 1, lu: false, avant: null, enCours: 0 };
 var dlg2 = () => $("#dlg-releve");
 function ouvrirReleve() {
   if (etat5.generation !== store.generation) {
@@ -8793,81 +8873,155 @@ function retenir() {
   if (etat5.lecture.erreur) etat5.analyse.constats.unshift({ niveau: "erreur", texte: etat5.lecture.erreur });
   $("#rel-erreur").textContent = "";
   $("#rel-erreur-valider").textContent = "";
+  Object.assign(etat5, { onglet: "aclasser", page: 1, lu: false });
+  dire("");
   dessiner2();
   montrer2("recap");
 }
 var NIVEAUX2 = [["erreur", "alerte", "À corriger"], ["avertissement", "verifier", "À vérifier"], ["ok", "ok", "Vérifié"], ["info", "info", "Info"]];
 var dateFr5 = (d) => d ? d.split("-").reverse().join("/") : "—";
-var ORDRE = { nouvelle: 0, doublon: 1, resume: 2, illisible: 3, emprunt: 4, deja: 5, hors: 6 };
-var LIBELLE_STATUT = { deja: "Déjà dans le journal", emprunt: "Échéance d'emprunt (étape 4)", hors: "Autre année", illisible: "Illisible", doublon: "Doublon probable", resume: "Solde ou total ?" };
+var LIBELLE_STATUT = { deja: "Déjà dans le journal", emprunt: "Échéance d'emprunt (étape 4)", illisible: "Illisible", doublon: "Doublon probable", resume: "Solde ou total ?" };
 var AU_CHOIX = ["doublon", "resume", "emprunt"];
 var auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
-function optionsCategorie2(o) {
-  const choisi = etat5.choix[o.n] ?? (auChoix(o) ? "ignorer" : o.categorie);
-  const opt = (v, l) => `<option value="${esc(v)}" ${v === choisi ? "selected" : ""}>${esc(l)}</option>`;
-  const parType = (types) => CATEGORIES_RELEVE.filter((c) => types.includes(c.type)).map((c) => opt(c.id, c.label)).join("");
-  const recette = o.montant > 0;
-  return `${opt("", "Choisir…")}${opt("ignorer", "Ne pas importer (dépense personnelle, virement interne…)")}
-    ${recette && store.dossier.gestion?.loyerHC && store.dossier.gestion?.charges ? opt("loyers+charges", "Loyer + charges (votre bail)") : ""}
-    <optgroup label="${recette ? "Recettes" : "Recettes (remboursement)"}">${parType(["produit"])}</optgroup>
-    <optgroup label="${recette ? "Dépenses (avoir, remboursement)" : "Dépenses"}">${parType(["charge", "immobilisation"])}</optgroup>
-    <optgroup label="Hors résultat">${parType(["hors_resultat"])}</optgroup>`;
+var nomCategorie = (c) => c === "loyers+charges" ? "Loyer + charges" : CAT[c]?.label || "";
+var PAR_PAGE = 100;
+var ONGLETS = [["aclasser", "À classer"], ["ajouter", "À ajouter"], ["ecartees", "Écartées"], ["apart", "À part"]];
+function ouVa(o) {
+  if (o.statut === "hors") return "";
+  const c = etat5.choix[o.n];
+  if (o.statut !== "nouvelle") return auChoix(o) && c && c !== "ignorer" ? "ajouter" : "apart";
+  const retenu = c ?? (o.habitude ? o.categorie : "");
+  return !retenu ? "aclasser" : retenu === "ignorer" ? "ecartees" : "ajouter";
+}
+var dans = (onglet) => etat5.analyse.lignes.filter((o) => ouVa(o) === onglet).sort((x, y) => String(x.date).localeCompare(String(y.date)) || x.n - y.n);
+var parN = (n) => etat5.analyse.lignes.find((o) => o.n === Number(n));
+function montantTexte(o) {
+  return o.montant === null ? "—" : `${o.montant > 0 ? "+" : ""}${euros(o.montant, 2)}`;
+}
+function carteOperation(o, onglet) {
+  const nom = nomOperation(o.libelle) || "Sans libellé", motif = motifOperation(o.libelle), c = etat5.choix[o.n] ?? o.categorie;
+  const b = (action, texte2, cls = "", dit = texte2) => `<button type="button" class="bouton ${cls}" data-rel="${action}" data-n="${o.n}" aria-label="${esc(`${dit} : ${nom}, ${montantTexte(o)}`)}">${esc(texte2)}</button>`;
+  const detail2 = [dateFr5(o.date), motif, onglet === "apart" ? LIBELLE_STATUT[o.statut] : ""].filter(Boolean).join(" · ");
+  const comme = o.habitude && etat5.choix[o.n] === void 0 ? " <small>comme la dernière fois</small>" : "";
+  const actions = {
+    aclasser: () => b("non", "Non", "rel-court", "Non, pas pour le logement") + (o.categorie ? b("oui", `Oui : ${nomCategorie(o.categorie)}`, "plein") + b("choisir", "Autre", "rel-court", "Oui, autre catégorie") : b("choisir", "Oui, choisir la catégorie", "plein")),
+    ajouter: () => `<span class="rel-cat">${esc(nomCategorie(c))}${comme}</span>${b("choisir", "Changer")}`,
+    ecartees: () => `<span class="rel-cat ecartee">Pas pour le logement${comme}</span>${b("choisir", "Reprendre")}`,
+    apart: () => auChoix(o) ? b("choisir", "L'ajouter quand même") : ""
+  }[onglet]();
+  return `<li class="rel-op" data-op="${o.n}"><div class="rel-qui"><strong>${esc(nom)}</strong><span class="note">${esc(detail2)}</span>${o.note ? `<span class="rel-note">${esc(o.note)}</span>` : ""}</div>
+    <span class="rel-montant${o.montant > 0 ? " credit" : ""}">${esc(montantTexte(o))}</span><div class="rel-actions">${actions}</div></li>`;
+}
+function colonnesCSV(L) {
+  if (!L.colonnes) return "";
+  const ROLES2 = [["", "Ne pas utiliser"], ["date", "Date"], ["libelle", "Libellé"], ["montant", "Montant (+ / −)"], ["debit", "Débit"], ["credit", "Crédit"], ["sens", "Sens (D / C)"]];
+  return `<details class="rel-colonnes" ${L.erreur || L.devine ? "open" : ""}><summary>Colonnes reconnues dans le fichier</summary><div class="defile"><table class="grille emp-colonnes"><thead><tr>${L.colonnes.map((c, k2) => `<th scope="col"><label class="sr-only" for="rel-role-${k2}">Colonne ${k2 + 1}</label>${c.titre ? `<span class="emp-titre-col">${esc(c.titre)}</span>` : ""}<select id="rel-role-${k2}" data-rel-role="${k2}">${ROLES2.map(([v, l]) => `<option value="${v}" ${v === (c.role || "") ? "selected" : ""}>${l}</option>`).join("")}</select></th>`).join("")}</tr></thead>
+    <tbody><tr>${L.colonnes.map((c) => `<td>${esc(c.exemple)}</td>`).join("")}</tr></tbody></table></div></details>`;
 }
 function dessiner2() {
-  const a = etat5.analyse, L = etat5.lecture, d = store.dossier;
-  const nb2 = (n) => a.constats.filter((c) => c.niveau === n).length;
-  const constats = NIVEAUX2.flatMap(([n, cls, lib2]) => a.constats.filter((c) => c.niveau === n).map((c) => `<li class="emp-c"><span class="niveau ${cls}">${lib2}</span><span>${esc(c.texte)}</span></li>`)).join("");
-  let colonnes = "";
-  if (L.colonnes) {
-    const ROLES2 = [["", "Ne pas utiliser"], ["date", "Date"], ["libelle", "Libellé"], ["montant", "Montant (+ / −)"], ["debit", "Débit"], ["credit", "Crédit"], ["sens", "Sens (D / C)"]];
-    colonnes = `<h3>Colonnes reconnues</h3><div class="defile"><table class="grille emp-colonnes"><thead><tr>${L.colonnes.map((c, k2) => `<th scope="col"><label class="sr-only" for="rel-role-${k2}">Colonne ${k2 + 1}</label>${c.titre ? `<span class="emp-titre-col">${esc(c.titre)}</span>` : ""}<select id="rel-role-${k2}" data-rel-role="${k2}">${ROLES2.map(([v, l]) => `<option value="${v}" ${v === (c.role || "") ? "selected" : ""}>${l}</option>`).join("")}</select></th>`).join("")}</tr></thead>
-      <tbody><tr>${L.colonnes.map((c) => `<td>${esc(c.exemple)}</td>`).join("")}</tr></tbody></table></div>`;
-  }
-  const annee = a.lignes.filter((o) => o.statut !== "hors").sort((x, y) => ORDRE[x.statut] - ORDRE[y.statut] || String(x.date).localeCompare(String(y.date)));
-  const ligne = (o) => {
-    const choix2 = o.statut === "nouvelle" || auChoix(o) ? `${auChoix(o) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ""}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr5(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie2(o)}</select>` : `<span class="niveau ${o.statut === "deja" ? "ok" : o.statut === "illisible" ? "alerte" : "info"}">${esc(LIBELLE_STATUT[o.statut] || "")}</span>`;
-    const propose = o.propose && etat5.choix[o.n] === void 0 ? '<span class="rel-propose">proposée</span>' : "";
-    return `<tr class="rel-${o.statut}"><td>${esc(dateFr5(o.date))}</td><td>${esc(o.libelle)}</td><td class="num">${o.montant === null ? "—" : esc(euros(o.montant, 2))}</td><td>${choix2} ${propose}${o.note ? `<small class="rel-note">${esc(o.note)}</small>` : ""}</td></tr>`;
-  };
-  const aClasser = a.lignes.filter((o) => o.statut === "nouvelle").length;
+  const a = etat5.analyse, d = store.dossier, nb2 = (n) => a.constats.filter((c) => c.niveau === n).length;
+  const constats = (niveaux) => NIVEAUX2.filter(([n]) => niveaux.includes(n)).flatMap(([n, cls, lib2]) => a.constats.filter((c) => c.niveau === n).map((c) => `<li class="emp-c"><span class="niveau ${cls}">${lib2}</span><span>${esc(c.texte)}</span></li>`)).join("");
+  const graves = constats(["erreur", "avertissement"]), calmes = constats(["ok", "info"]);
   const logements = d.logements || [];
   const choixLogement = logements.length > 1 ? `<div class="emp-debut"><label for="rel-logement">Logement concerné</label><select id="rel-logement"><option value="">Choisir…</option>${logements.map((l, i) => `<option value="${esc(l.id)}" ${etat5.logement === l.id ? "selected" : ""}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join("")}</select></div>` : "";
-  const proposees = a.lignes.some((o) => o.statut === "nouvelle" && o.propose);
+  const listes = Object.fromEntries(ONGLETS.map(([k2]) => [k2, dans(k2)]));
+  if (!listes[etat5.onglet]?.length) etat5.onglet = ONGLETS.find(([k2]) => listes[k2].length)?.[0] || "aclasser";
+  const L = listes[etat5.onglet], proposees = listes.aclasser.filter((o) => o.categorie);
+  const aide = {
+    aclasser: "<strong>Est-ce pour votre logement ?</strong> Une réponse vaut pour toutes les opérations du même nom, et pour vos prochains relevés.",
+    ajouter: "Ces opérations iront dans le journal. Vérifiez leur catégorie.",
+    ecartees: "Ces opérations ne seront pas ajoutées.",
+    apart: "Rien à faire ici en général : déjà notées, échéances du prêt, doublons ou lignes de solde."
+  }[etat5.onglet];
   $("#rel-contenu").innerHTML = `
-    <p class="emp-resume">${a.lignes.length} opération${a.lignes.length > 1 ? "s" : ""} lue${a.lignes.length > 1 ? "s" : ""} (${esc(etat5.source)}) · ${aClasser} à ajouter au journal${nb2("erreur") ? ` · ${nb2("erreur")} point${nb2("erreur") > 1 ? "s" : ""} à corriger` : ""}.</p>
-    <ul class="emp-constats">${constats}</ul>
-    ${colonnes}
+    <details class="rel-controles"><summary>${a.lignes.length} opération${a.lignes.length > 1 ? "s" : ""} lue${a.lignes.length > 1 ? "s" : ""} (${esc(etat5.source)}). ${nb2("erreur") ? "À corriger." : "Voir les contrôles"}</summary><ul class="emp-constats">${calmes}</ul></details>
+    ${graves ? `<ul class="emp-constats rel-graves">${graves}</ul>` : ""}
+    ${colonnesCSV(etat5.lecture)}
     ${choixLogement}
-    <h3>Opérations de ${a.annee}</h3>
-    <p class="aide">Pour chaque opération à ajouter, choisissez sa catégorie, ou « Ne pas importer ». Les opérations déjà dans le journal et les échéances d'emprunt ne sont pas ajoutées.</p>
-    ${sansCategorie().length > 2 ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-ignorer">Ne pas importer les ${sansCategorie().length} opérations sans catégorie</button></p>` : ""}
-    <div class="defile"><table class="grille rel-ops"><thead><tr><th scope="col">Date</th><th scope="col">Libellé de la banque</th><th scope="col" class="num">Montant</th><th scope="col">Catégorie</th></tr></thead><tbody>${annee.map(ligne).join("")}</tbody></table></div>
-    ${proposees || nb2("avertissement") ? `<label class="emp-lu"><input type="checkbox" id="rel-lu"> J'ai vérifié les catégories proposées et les points « À vérifier ».</label>` : ""}`;
+    <div class="rel-onglets" role="group" aria-label="Opérations de ${a.annee}">${ONGLETS.map(([k2, t]) => `<button type="button" class="rel-onglet" data-rel-onglet="${k2}" aria-pressed="${k2 === etat5.onglet}" ${listes[k2].length ? "" : "disabled"}><strong>${listes[k2].length}</strong> ${t}</button>`).join("")}</div>
+    ${L.length ? `<p class="aide">${aide}</p>` : ""}
+    ${etat5.onglet === "aclasser" && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ""}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ""}
+    <ul class="rel-liste">${L.slice(0, etat5.page * PAR_PAGE).map((o) => carteOperation(o, etat5.onglet)).join("")}</ul>
+    ${L.length > etat5.page * PAR_PAGE ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-suite">Afficher la suite (${L.length - etat5.page * PAR_PAGE})</button></p>` : ""}
+    ${aRelire() ? `<label class="emp-lu"><input type="checkbox" id="rel-lu" ${etat5.lu ? "checked" : ""}> J'ai vérifié les catégories et les points « À vérifier ».</label>` : ""}`;
   majValider2();
 }
-var sansCategorie = () => etat5.analyse.lignes.filter((o) => o.statut === "nouvelle" && !(etat5.choix[o.n] ?? o.categorie));
+var aRelire = () => !dans("aclasser").length && (etat5.analyse.constats.some((c) => c.niveau === "avertissement") || dans("ajouter").some((o) => o.habitude && etat5.choix[o.n] === void 0));
 function majValider2() {
-  const a = etat5.analyse;
-  const lu = $("#rel-lu");
-  $("#rel-valider").disabled = !(a && !a.constats.some((c) => c.niveau === "erreur") && (!lu || lu.checked));
+  const a = etat5.analyse, reste = dans("aclasser").length, n = dans("ajouter").length, b = $("#rel-valider");
+  b.disabled = !a || a.constats.some((c) => c.niveau === "erreur") || reste > 0 || aRelire() && !etat5.lu;
+  b.textContent = reste ? `Encore ${reste} à classer` : n ? `Ajouter ${n} opération${n > 1 ? "s" : ""}` : "Terminer sans rien ajouter";
 }
+function classer(o, categorie) {
+  const avant = { ...etat5.choix }, onglet = etat5.onglet, rang = dans(onglet).indexOf(o);
+  etat5.choix[o.n] = categorie;
+  let autres = 0;
+  for (const x of dans("aclasser")) if (x !== o && memeOperation(o, x, categorie)) {
+    etat5.choix[x.n] = categorie;
+    autres++;
+  }
+  dessiner2();
+  const nom = nomOperation(o.libelle) || "Opération";
+  dire(`${nom} : ${categorie === "ignorer" ? "écartée" : nomCategorie(categorie).toLowerCase()}${autres ? `, et ${autres} autre${autres > 1 ? "s" : ""} du même nom` : ""}.`, avant);
+  const suivante = [...$("#rel-contenu").querySelectorAll(".rel-op")][Math.max(0, onglet === etat5.onglet ? Math.min(rang, dans(onglet).length - 1) : 0)];
+  suivante?.querySelector("button")?.focus({ preventScroll: true });
+}
+function dire(texte2, avant = null) {
+  etat5.avant = avant;
+  $("#rel-message").textContent = texte2;
+  $("#rel-defaire").hidden = !avant;
+}
+var COURANTES = { depense: ["copro", "energie", "internet", "entretien", "petit_equipement", "pno", "taxe_fonciere", "honoraires"], recette: ["loyers", "charges_refact", "indemn_impayes", "autres_produits", "depot_garantie"] };
+var dlgCat = () => $("#dlg-rel-cat");
+function ouvrirCategories(o) {
+  etat5.enCours = o.n;
+  const recette = o.montant > 0, G = store.dossier.gestion || {}, choisi = etat5.choix[o.n] ?? o.categorie;
+  const tuile = (id, label = nomCategorie(id), aide = "") => `<button type="button" class="nl-tuile" data-rel-cat="${id}" aria-pressed="${id === choisi}"><strong>${esc(label)}</strong>${aide ? `<span>${esc(aide)}</span>` : ""}</button>`;
+  const grille = (ids) => `<div class="nl-grille rel-tuiles">${ids.map((id) => tuile(id)).join("")}</div>`;
+  const C = COURANTES[recette ? "recette" : "depense"];
+  const types = recette ? [["charge", "immobilisation"], "Remboursement d'une dépense"] : [["produit"], "Remboursement d'une recette"];
+  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id);
+  $("#rel-cat-corps").innerHTML = `<p class="rel-cat-quoi"><strong>${esc(nomOperation(o.libelle) || "Sans libellé")}</strong> <span class="rel-montant${recette ? " credit" : ""}">${esc(montantTexte(o))}</span></p>
+    <p class="note rel-cat-banque">${esc(dateFr5(o.date))} · ${esc(o.libelle)}</p>
+    <button type="button" class="bouton rel-non" data-rel-cat="ignorer">Pas pour le logement</button>
+    ${recette && G.loyerHC && G.charges ? `<div class="rel-tuiles">${tuile("loyers+charges", "Loyer + charges", "Comme dans votre bail : deux lignes")}</div>` : ""}
+    ${grille(C)}
+    ${autres.length ? `<details ${autres.includes(choisi) ? "open" : ""}><summary>Autres catégories</summary>${grille(autres)}</details>` : ""}
+    <details ${contraire.includes(choisi) ? "open" : ""}><summary>${types[1]}</summary><p class="note">L'argent va dans l'autre sens : l'appli l'écrit en montant négatif.</p>${grille(contraire)}</details>`;
+  dlgCat().showModal();
+  dlgCat().scrollTop = 0;
+}
+dlgCat().addEventListener("click", (e) => {
+  if (e.target === dlgCat()) return dlgCat().close();
+  const b = e.target.closest("[data-rel-cat]"), o = b && parN(etat5.enCours);
+  if (!o) return;
+  dlgCat().close();
+  classer(o, b.dataset.relCat);
+});
 function valider4() {
   const a = etat5.analyse;
-  if (!a || a.constats.some((c) => c.niveau === "erreur")) return;
-  if ($("#rel-lu") && !$("#rel-lu").checked) return;
-  const logement = (store.dossier.logements || []).length > 1 ? etat5.logement || "" : store.dossier.logements?.[0]?.id || "";
-  const w = lignesAEcrire(a, etat5.choix, store.dossier, logement);
+  if (!a || a.constats.some((c) => c.niveau === "erreur") || dans("aclasser").length || aRelire() && !etat5.lu) return;
+  const d = store.dossier, logement = (d.logements || []).length > 1 ? etat5.logement || "" : d.logements?.[0]?.id || "";
+  const w = lignesAEcrire(a, etat5.choix, d, logement);
   if (!w.ok) {
     $("#rel-erreur-valider").textContent = w.erreurs.slice(0, 3).join(" ") + (w.erreurs.length > 3 ? ` (et ${w.erreurs.length - 3} autres)` : "");
     return;
   }
+  const avant = d.habitudes || [];
+  for (const o of a.lignes) {
+    const ou = ouVa(o), l = o.statut === "deja" && !o.douteux && o.rapprochee?.length === 1 ? d.journal.find((x) => x.id === o.rapprochee[0]) : null;
+    if (l) apprendre(d, o.libelle, o.montant, l.categorie);
+    else if (ou === "ajouter" || ou === "ecartees") apprendre(d, o.libelle, o.montant, etat5.choix[o.n] ?? o.categorie);
+  }
   if (!w.lignes.length) {
+    changer();
     dlg2().close();
     toast("Rien à ajouter : tout est déjà dans le journal ou écarté.");
     return;
   }
   const ids = ajouterLignesJournal(w.lignes);
   if (!ids) {
+    d.habitudes = avant;
     $("#rel-erreur-valider").textContent = "L'ajout a été refusé : rien n'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.";
     return;
   }
@@ -8879,6 +9033,7 @@ function valider4() {
   toast(`${ids.length} ligne${ids.length > 1 ? "s" : ""} ajoutée${ids.length > 1 ? "s" : ""} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ""}.`, {
     duree: 12e3,
     action: { libelle: "Annuler", fn: () => {
+      if (store.dossier === d) d.habitudes = avant;
       const n = retirerLignesJournal(ids);
       toast(n === ids.length ? "Import annulé : journal remis comme avant." : "Impossible d'annuler entièrement : vérifiez le journal.");
     } }
@@ -8890,29 +9045,41 @@ dlg2().addEventListener("click", (e) => {
   if (b.id === "rel-lire") lireCollage();
   if (b.id === "rel-retour") montrer2("saisie");
   if (b.id === "rel-valider") valider4();
-  if (b.id === "rel-ignorer") {
-    for (const o of sansCategorie()) etat5.choix[o.n] = "ignorer";
-    const lu = $("#rel-lu")?.checked;
+  if (b.id === "rel-suite") {
+    etat5.page++;
     dessiner2();
-    if (lu && $("#rel-lu")) {
-      $("#rel-lu").checked = true;
-      majValider2();
-    }
   }
+  if (b.id === "rel-defaire" && etat5.avant) {
+    etat5.choix = etat5.avant;
+    dire("Annulé.");
+    dessiner2();
+  }
+  if (b.dataset.relOnglet) {
+    etat5.onglet = b.dataset.relOnglet;
+    etat5.page = 1;
+    dessiner2();
+    $("#rel-contenu").querySelector(`[data-rel-onglet="${etat5.onglet}"]`)?.focus({ preventScroll: true });
+  }
+  if (b.id === "rel-ignorer" || b.id === "rel-accepter") {
+    const avant = { ...etat5.choix }, tout = dans("aclasser"), accepte = b.id === "rel-accepter";
+    const vises = accepte ? tout.filter((o2) => o2.categorie) : tout.some((o2) => !o2.categorie) ? tout.filter((o2) => !o2.categorie) : tout;
+    for (const o2 of vises) etat5.choix[o2.n] = accepte ? o2.categorie : "ignorer";
+    dessiner2();
+    dire(`${vises.length} opération${vises.length > 1 ? "s" : ""} ${accepte ? "à ajouter" : vises.length > 1 ? "écartées" : "écartée"}.`, avant);
+  }
+  const o = b.dataset.rel && parN(b.dataset.n);
+  if (o && b.dataset.rel === "non") classer(o, "ignorer");
+  if (o && b.dataset.rel === "oui") classer(o, o.categorie);
+  if (o && b.dataset.rel === "choisir") ouvrirCategories(o);
 });
 dlg2().addEventListener("change", (e) => {
   const t = e.target;
-  if (t.id === "rel-lu") return majValider2();
+  if (t.id === "rel-lu") {
+    etat5.lu = t.checked;
+    return majValider2();
+  }
   if (t.id === "rel-logement") {
     etat5.logement = t.value;
-    return;
-  }
-  if (t.dataset.relCat !== void 0) {
-    etat5.choix[Number(t.dataset.relCat)] = t.value;
-    const o = etat5.analyse.lignes.find((x) => x.n === Number(t.dataset.relCat));
-    const cat = CAT[t.value];
-    const sensContraire = cat && o && cat.type === "produit" !== o.montant > 0 && cat.type !== "hors_resultat";
-    $("#rel-erreur-valider").textContent = sensContraire ? `Opération du ${dateFr5(o.date)} : ${o.montant > 0 ? "un crédit classé en dépense sera un avoir (montant négatif)" : "un débit classé en recette sera un remboursement (montant négatif)"}.` : "";
     return;
   }
   if (t.dataset.relRole !== void 0) {
@@ -8983,6 +9150,43 @@ function lireCollage() {
   lire5(t.value, "tableau collé");
 }
 $("#rel-texte").addEventListener("paste", () => setTimeout(lireCollage, 0));
+
+// site/js/vues/journal.js
+var MOIS6 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+var mois = (l) => l.date ? `${MOIS6[Number(l.date.slice(5, 7)) - 1]} ${l.date.slice(0, 4)}` : "Sans date";
+function montantSigne(l) {
+  if (typeof l.montant !== "number") return "";
+  const type = CAT[l.categorie]?.type, v = type === "produit" || type === "hors_resultat" || !type ? l.montant : -l.montant;
+  return `${v > 0 && type === "produit" ? "+" : ""}${euros(v, 2)}`;
+}
+function listeJournal(lignes3, { annee, plusieurs, libelle }) {
+  let courant = null;
+  return `<ul class="jl-liste">${lignes3.map((l) => {
+    const m = mois(l), titre = m === courant ? "" : `<li class="jl-mois">${esc(m)}</li>`, cat = CAT[l.categorie], mt = montantSigne(l);
+    courant = m;
+    const manque2 = [!l.date && "date", !cat && "catégorie", !mt && "montant"].filter(Boolean);
+    const quoi = [l.date ? l.date.slice(8, 10) + "/" + l.date.slice(5, 7) : "", cat?.label || "", plusieurs ? libelle(l.logement) || "Logement à choisir" : ""].filter(Boolean).join(" · ");
+    const alerte = l.date && !l.date.startsWith(String(annee)) ? `Hors de ${annee}` : manque2.length ? `À compléter : ${manque2.join(", ")}` : "";
+    return `${titre}<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog"><span class="jl-qui"><strong>${esc(l.libelle || "Sans libellé")}</strong><small>${esc(quoi)}${aJustificatif(l) ? ' · <span class="jl-piece">justificatif</span>' : ""}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ""}</span><span class="jl-montant${cat?.type === "produit" ? " credit" : ""}">${esc(mt || "—")}</span></button></li>`;
+  }).join("")}</ul>`;
+}
+function fenetreLigne(l, { categories, logements }) {
+  const p2 = `journal#${esc(l.id)}`, banque2 = libelleBanque(l), piece = aJustificatif(l);
+  const champ2 = (id, label, corps) => `<div class="champ"><label for="jl-${id}">${label}</label>${corps}</div>`;
+  return `<div class="dlg-tete"><h2 id="t-jl">${esc(l.libelle || "Votre ligne")}</h2><button type="button" class="dlg-fermer" data-fermer="dlg-jl" aria-label="Fermer">✕</button></div>
+    <div class="champs jl-champs">
+      ${champ2("libelle", "Libellé", `<input id="jl-libelle" data-bind="${p2}.libelle" value="${esc(l.libelle)}" maxlength="200">`)}
+      ${champ2("categorie", "Catégorie", `<select id="jl-categorie" data-bind="${p2}.categorie">${categories}</select>`)}
+      <div class="jl-deux">${champ2("date", "Date", `<input type="date" id="jl-date" data-bind="${p2}.date" value="${esc(l.date)}">`)}
+      ${champ2("montant", "Montant (€)", `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
+      ${logements ? champ2("logement", "Logement", `<select id="jl-logement" data-bind="${p2}.logement">${logements}</select>`) : ""}
+    </div>
+    <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
+    ${banque2 ? `<p class="note jl-banque">Sur le relevé : ${esc(banque2)}</p>` : ""}
+    <div class="jl-justif"><span>${piece ? `Justificatif : ${esc(lienExterne(l.justificatif) ? "lien vers un site" : l.justificatif)}` : "Pas de justificatif."}</span>
+      ${piece ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : ""}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? "Remplacer" : "Joindre"}</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
+}
 
 // site/js/app.js
 var encadree = true;
@@ -9160,16 +9364,17 @@ function vueReprise() {
   <section class="carte"><div class="carte-tete"><h2>Déficits non encore déduits, par année</h2></div><div class="carte-corps">${blocDeficits()}</div></section>
   <section class="carte"><div class="carte-tete"><h2>Ce qui se reporte d'une année sur l'autre</h2></div><div class="carte-corps champs">${blocSuivis()}</div></section>` + navigation();
 }
+var optsCategorie = (sel) => `<option value="">Choisir…</option>` + ["produit", "charge", "fiscal", "immobilisation", "hors_resultat"].map((t) => {
+  const lab = { produit: "Recettes", charge: "Dépenses", fiscal: "Fonds ALUR", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" }[t];
+  return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>";
+}).join("");
+var filtresOuverts = false;
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
   const SEUILS2 = regles(d.annee).seuils;
   const lignes3 = [...d.journal].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
   const toutes = lignes3.length;
   const visibles = filtrerJournal(lignes3, filtres);
-  const opts = (sel) => `<option value="">Choisir…</option>` + ["produit", "charge", "fiscal", "immobilisation", "hors_resultat"].map((t) => {
-    const lab = { produit: "Recettes", charge: "Dépenses", fiscal: "Fonds ALUR", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" }[t];
-    return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>";
-  }).join("");
   const plusieurs = d.logements.length > 1;
   const rows = visibles.map((l) => {
     const p2 = `journal#${esc(l.id)}`;
@@ -9177,7 +9382,7 @@ function vueJournal() {
     return `<tr class="${hors ? "hors" : ""}">
       <td><input type="date" aria-label="Date" data-bind="${p2}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p2}.libelle" value="${esc(l.libelle)}"></td>
-      <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${opts(l.categorie)}</select></td>${plusieurs ? `
+      <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${optsCategorie(l.categorie)}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p2}.logement">${optsLogement(l.logement)}</select></td>` : ""}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif">${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : l.justificatif ? '<span class="note">Sans justificatif</span> ' : ""}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="Joindre un justificatif à ${esc(l.libelle)}">Joindre</button></td>
@@ -9191,7 +9396,7 @@ function vueJournal() {
     <div class="tuile"><p>Seuil LMP (${euros(SEUILS2.lmp)})</p><strong>${Math.round(v.recettes / SEUILS2.lmp * 100)} %</strong></div>
   </div>
   <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? "s" : ""} sur ${toutes}</span>` : ""}${boutonDossier()}</div>
-    ${toutes ? `<div class="carte-corps"><form class="champs filtres-journal" id="filtres-journal" role="search" aria-label="Filtrer le journal">
+    ${toutes ? `<div class="carte-corps jl-filtres"><button type="button" class="bouton jl-filtrer" id="jl-filtrer" aria-expanded="${filtresOuverts}" aria-controls="filtres-journal">${filtresOuverts ? "Fermer la recherche" : "Rechercher ou filtrer"}</button><form class="champs filtres-journal${filtresOuverts || filtresActifs(filtres) ? " ouverts" : ""}" id="filtres-journal" role="search" aria-label="Filtrer le journal">
       <div class="champ"><label for="f-rech">Rechercher</label><input id="f-rech" type="search" maxlength="100" placeholder="Libellé, fournisseur…" value="${esc(filtres.texte)}"></div>
       <div class="champ"><label for="f-type">Type</label><select id="f-type">${[["", "Tout"], ["recettes", "Recettes"], ["depenses", "Dépenses"], ["amortissable", "Achats amortissables"], ["hors", "Hors résultat"]].map(([v2, t]) => `<option value="${v2}" ${filtres.type === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="champ"><label for="f-mois">Mois</label><select id="f-mois"><option value="">Toute l'année</option>${["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => {
@@ -9201,7 +9406,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[["", "Tous"], ["avec", "Avec justificatif"], ["sans", "Sans justificatif"]].map(([v2, t]) => `<option value="${v2}" ${filtres.justif === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     </form></div>` : ""}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ""}
-    ${visibles.length ? `<div class="defile"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
+    ${visibles.length ? `${listeJournal(visibles, { annee: d.annee, plusieurs, libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
   </section>` + navigation();
 }
 function questionPret() {
@@ -9217,12 +9422,12 @@ function questionPret() {
 }
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
-  const MOIS5 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  const MOIS7 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
   let crd = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
   const rows = d.emprunt.mois.map((m, i) => {
     crd -= Number(m.capital) || 0;
-    const c = (k2, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS5[i]}" data-nombre data-bind="emprunt.mois.${i}.${k2}" value="${esc(nombrePourSaisie(m[k2]))}"></td>`;
-    return `<tr><th scope="row">${MOIS5[i]}</th>${c("capital", "Capital remboursé")}${c("interets", "Intérêts")}${c("assurance", "Assurance emprunteur")}<td class="num">${euros(crd, 2)}</td></tr>`;
+    const c = (k2, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS7[i]}" data-nombre data-bind="emprunt.mois.${i}.${k2}" value="${esc(nombrePourSaisie(m[k2]))}"></td>`;
+    return `<tr><th scope="row">${MOIS7[i]}</th>${c("capital", "Capital remboursé")}${c("interets", "Intérêts")}${c("assurance", "Assurance emprunteur")}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join("");
   return entete2("L'emprunt", "Le tableau d'amortissement de votre banque suffit : ajoutez le fichier, l'appli le lit. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   ${questionPret()}
@@ -9276,6 +9481,8 @@ function marquerCases() {
   for (const sel of surbrillance) for (const el2 of document.querySelectorAll(sel)) {
     const cadre = el2.type === "radio" ? el2.closest("fieldset") : el2;
     cadre.classList.add("a-voir");
+    const j = /^journal#(.+)\.\w+$/.exec(el2.dataset.bind || "");
+    if (j) document.querySelector(`[data-jl="${CSS.escape(j[1])}"]`)?.classList.add("a-voir");
     premiere = premiere || { el: el2, cadre };
   }
   return premiere;
@@ -9292,8 +9499,15 @@ function montrerCase(t) {
   }
   surbrillance = t.sel || [];
   if (t.bien) ouvrirBien(t.bien, { sortie: /\.(sortie|prixSortie)"\]$/.test(t.sel[0]) });
-  const p2 = marquerCases();
+  let p2 = marquerCases();
   if (!p2) return;
+  const ligne = !p2.el.getClientRects().length && /^journal#(.+)\.\w+$/.exec(p2.el.dataset.bind || "");
+  if (ligne) {
+    ouvrirLigne(ligne[1]);
+    const el2 = $("#dlg-jl").querySelector(`[data-bind="${CSS.escape(p2.el.dataset.bind)}"]`);
+    if (!el2) return;
+    p2 = { el: el2, cadre: el2 };
+  }
   p2.cadre.scrollIntoView({ block: "center" });
   p2.el.focus({ preventScroll: true });
 }
@@ -9437,7 +9651,7 @@ function telechargerFEC() {
   if (!acces.ouvert) return;
   const zone2 = $("#fec-message");
   let f;
-  const dire = (titre, liste3, classe) => {
+  const dire2 = (titre, liste3, classe) => {
     zone2.hidden = false;
     zone2.className = `carte-corps fec-message ${classe}`;
     zone2.replaceChildren();
@@ -9458,9 +9672,9 @@ function telechargerFEC() {
     f = genererFEC(store.dossier);
   } catch (e) {
     console.error(e);
-    return dire("Le FEC n'a pas pu être produit : une incohérence a été détectée dans le dossier. Rien n'a été téléchargé ; signalez-nous ce dossier.", [], "encart jaune");
+    return dire2("Le FEC n'a pas pu être produit : une incohérence a été détectée dans le dossier. Rien n'a été téléchargé ; signalez-nous ce dossier.", [], "encart jaune");
   }
-  if (!f.ok) return dire("Le FEC n'est pas encore prêt :", f.erreurs, "encart jaune");
+  if (!f.ok) return dire2("Le FEC n'est pas encore prêt :", f.erreurs, "encart jaune");
   const url = URL.createObjectURL(new Blob([f.texte], { type: "text/plain;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
@@ -9470,7 +9684,7 @@ function telechargerFEC() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4e3);
-  dire(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, "encart");
+  dire2(`FEC téléchargé : ${f.nomFichier} (${f.ecritures.length} écritures). Ses totaux correspondent à votre liasse.`, f.avertissements, "encart");
 }
 var VUES = [null, vueBien, vueReprise, vueImmos, vueEmprunt, vueJournal, vueControles, vueLiasse];
 function bordsTableau(z) {
@@ -9834,15 +10048,15 @@ function surChangement(e) {
   for (const m of MODULES) if (m.onChange && m.onChange(el2, ctx, e)) return;
   if (el2.dataset.liasse !== void 0) {
     const cle3 = el2.dataset.liasse, F = store.dossier.liasseFaites;
-    const l = resultat.liasse.find((x) => cleLiasse(x) === cle3);
+    const l2 = resultat.liasse.find((x) => cleLiasse(x) === cle3);
     if (!el2.checked) delete F[cle3];
-    else F[cle3] = l ? String(l.valeur) : true;
+    else F[cle3] = l2 ? String(l2.valeur) : true;
     return changer();
   }
   if (el2.dataset.nombre !== void 0 && !montantValide(el2)) return;
   if (el2.dataset.deficit) {
     const a = Number(el2.dataset.deficit), m = lireNombre(el2.value);
-    const autres = (store.dossier.reprise.deficits || []).filter((l) => l.annee !== a);
+    const autres = (store.dossier.reprise.deficits || []).filter((l2) => l2.annee !== a);
     store.dossier.reprise.deficits = nettoyerDeficits(typeof m === "number" && m > 0 ? [...autres, { annee: a, montant: m }] : autres, store.dossier.annee);
     if (store.dossier.reprise.deficits.length) store.dossier.reprise.deficit = 0;
     return changer();
@@ -9872,6 +10086,8 @@ function surChangement(e) {
   } else if (chemin.endsWith(".dejaPossede")) v = el2.checked;
   else if (chemin === "reprise.premierReel" || chemin === "emprunt.aucun") v = v === "true";
   if (chemin === "reprise.ard") store.dossier.reprise.ardImm = null;
+  const ligne = /^journal#(.+)\.categorie$/.exec(chemin), l = ligne && store.dossier.journal.find((x) => x.id === ligne[1]);
+  if (l && v && libelleBanque(l)) apprendre(store.dossier, libelleBanque(l), montantBanque(l), v);
   modifier(chemin, v);
 }
 function supprimerElement(liste3, id, message2, question) {
@@ -9934,6 +10150,13 @@ document.addEventListener("click", (e) => {
     );
   }
   if (b.id === "ajout-journal") return ouvrirNouvelleLigne(ctx);
+  if (b.id === "jl-filtrer") {
+    filtresOuverts = !filtresOuverts;
+    if (!filtresOuverts) filtres = { ...FILTRES_VIDES };
+    rendre2();
+    return;
+  }
+  if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
   if (b.id === "import-releve") return ouvrirReleve();
   if (b.dataset.logement !== void 0 && b.classList.contains("bien-onglet")) {
     logementActif = b.dataset.logement;
@@ -10268,6 +10491,34 @@ $("#dlg-bien").addEventListener("close", () => {
   }
   document.querySelector(`dialog[open] [data-bien="${CSS.escape(id)}"], #principal [data-bien="${CSS.escape(id)}"]`)?.focus();
 });
+var ligneOuverte = null;
+function ouvrirLigne(id) {
+  ligneOuverte = id;
+  const dlg3 = $("#dlg-jl");
+  rendreLigne2();
+  if (!dlg3.open && ligneOuverte) dlg3.showModal();
+  dlg3.scrollTop = 0;
+}
+function rendreLigne2() {
+  const dlg3 = $("#dlg-jl");
+  if (!ligneOuverte) return;
+  const d = store.dossier, l = d.journal.find((x) => x.id === ligneOuverte);
+  if (!l) {
+    ligneOuverte = null;
+    if (dlg3.open) dlg3.close();
+    return;
+  }
+  redessiner(dlg3, dlg3, () => fenetreLigne(l, { categories: optsCategorie(l.categorie), logements: d.logements.length > 1 ? optsLogement(l.logement) : "" }));
+  marquerCases();
+}
+$("#dlg-jl").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-action="j-preparer"]')) e.currentTarget.close();
+});
+$("#dlg-jl").addEventListener("close", () => {
+  const id = ligneOuverte;
+  ligneOuverte = null;
+  if (id) document.querySelector(`[data-jl="${CSS.escape(id)}"]`)?.focus();
+});
 function corpsReprise() {
   const n = store.dossier.annee - 1, i = pasReprise, total2 = PAS_REPRISE.length;
   const erreur = controleReprise(i);
@@ -10548,6 +10799,7 @@ function planifierReprise() {
   repriseEnAttente = setTimeout(() => {
     rendreReprise();
     rendreBien();
+    rendreLigne2();
   }, 0);
 }
 for (const m of MODULES) if (m.init) m.init(ctx);

@@ -54,7 +54,7 @@ test('écriture : choix obligatoire pour chaque nouvelle opération, loyer + cha
   w = lignesAEcrire(a, { 4: 'achat_amortissable' }, d, 'L1');
   assert.equal(w.ok, true);
   assert.deepEqual(w.lignes.map((x) => [x.categorie, x.montant]), [['loyers', 650], ['charges_refact', 50], ['internet', 19.99], ['achat_amortissable', 612]]);
-  assert.ok(w.lignes.every((x) => x.remarque === 'Importé du relevé bancaire' && x.logement === 'L1'));
+  assert.ok(w.lignes.every((x) => x.remarque.startsWith('Importé du relevé bancaire : ') && x.logement === 'L1'));
   // « Ne pas importer » (dépense personnelle).
   w = lignesAEcrire(a, { 4: 'ignorer' }, d, 'L1');
   assert.equal(w.lignes.length, 3);

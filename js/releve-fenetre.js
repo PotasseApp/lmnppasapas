@@ -3,14 +3,15 @@
 // d'emprunt, doublon, à ajouter) ; l'utilisateur choisit les catégories. 3. Ajout d'un coup (ou rien), annulable.
 // Tout le texte du relevé est affiché par esc() : il peut contenir n'importe quoi.
 
-import { store, ajouterLignesJournal, retirerLignesJournal } from './store.js';
+import { store, changer, ajouterLignesJournal, retirerLignesJournal } from './store.js';
 import { $, esc, euros, toast } from './ui.js';
 import { lireReleve, analyserReleve, lignesAEcrire, decoderFichier, CATEGORIES_RELEVE } from './releve.js';
 import { CAT } from './categories.js';
+import { nomOperation, motifOperation, memeOperation, apprendre } from './habitudes.js';
 import { ouvrirFichierBanque } from './fichier-banque.js';
 import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
 
-const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {} };
+const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, onglet: 'aclasser', page: 1, lu: false, avant: null, enCours: 0 };
 const dlg = () => $('#dlg-releve');
 
 export function ouvrirReleve() {
@@ -40,92 +41,164 @@ function retenir() {
   if (etat.lecture.erreur) etat.analyse.constats.unshift({ niveau: 'erreur', texte: etat.lecture.erreur });
   $('#rel-erreur').textContent = '';
   $('#rel-erreur-valider').textContent = '';
+  Object.assign(etat, { onglet: 'aclasser', page: 1, lu: false });
+  dire('');
   dessiner();
   montrer('recap');
 }
 
 const NIVEAUX = [['erreur', 'alerte', 'À corriger'], ['avertissement', 'verifier', 'À vérifier'], ['ok', 'ok', 'Vérifié'], ['info', 'info', 'Info']];
 const dateFr = (d) => (d ? d.split('-').reverse().join('/') : '—');
-const ORDRE = { nouvelle: 0, doublon: 1, resume: 2, illisible: 3, emprunt: 4, deja: 5, hors: 6 };
-const LIBELLE_STATUT = { deja: 'Déjà dans le journal', emprunt: 'Échéance d\'emprunt (étape 4)', hors: 'Autre année', illisible: 'Illisible', doublon: 'Doublon probable', resume: 'Solde ou total ?' };
+const LIBELLE_STATUT = { deja: 'Déjà dans le journal', emprunt: 'Échéance d\'emprunt (étape 4)', illisible: 'Illisible', doublon: 'Doublon probable', resume: 'Solde ou total ?' };
 // Statuts non importés par défaut, mais qu'on peut importer en choisissant une catégorie.
 const AU_CHOIX = ['doublon', 'resume', 'emprunt'];
 const auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
+const nomCategorie = (c) => (c === 'loyers+charges' ? 'Loyer + charges' : CAT[c]?.label || '');
 
-function optionsCategorie(o) {
-  const choisi = etat.choix[o.n] ?? (auChoix(o) ? 'ignorer' : o.categorie);
-  const opt = (v, l) => `<option value="${esc(v)}" ${v === choisi ? 'selected' : ''}>${esc(l)}</option>`;
-  const parType = (types) => CATEGORIES_RELEVE.filter((c) => types.includes(c.type)).map((c) => opt(c.id, c.label)).join('');
-  const recette = o.montant > 0;
-  return `${opt('', 'Choisir…')}${opt('ignorer', 'Ne pas importer (dépense personnelle, virement interne…)')}
-    ${recette && store.dossier.gestion?.loyerHC && store.dossier.gestion?.charges ? opt('loyers+charges', 'Loyer + charges (votre bail)') : ''}
-    <optgroup label="${recette ? 'Recettes' : 'Recettes (remboursement)'}">${parType(['produit'])}</optgroup>
-    <optgroup label="${recette ? 'Dépenses (avoir, remboursement)' : 'Dépenses'}">${parType(['charge', 'immobilisation'])}</optgroup>
-    <optgroup label="Hors résultat">${parType(['hors_resultat'])}</optgroup>`;
+// ---- le tri : une opération est à classer, à ajouter, écartée, ou à part (déjà notée, échéance de prêt, doublon…)
+const PAR_PAGE = 100;
+const ONGLETS = [['aclasser', 'À classer'], ['ajouter', 'À ajouter'], ['ecartees', 'Écartées'], ['apart', 'À part']];
+function ouVa(o) {
+  if (o.statut === 'hors') return '';
+  const c = etat.choix[o.n];
+  if (o.statut !== 'nouvelle') return auChoix(o) && c && c !== 'ignorer' ? 'ajouter' : 'apart';
+  const retenu = c ?? (o.habitude ? o.categorie : '');   // une catégorie devinée par l'appli attend un oui ; une réponse déjà donnée, non
+  return !retenu ? 'aclasser' : retenu === 'ignorer' ? 'ecartees' : 'ajouter';
+}
+const dans = (onglet) => etat.analyse.lignes.filter((o) => ouVa(o) === onglet).sort((x, y) => String(x.date).localeCompare(String(y.date)) || x.n - y.n);
+const parN = (n) => etat.analyse.lignes.find((o) => o.n === Number(n));
+
+function montantTexte(o) { return o.montant === null ? '—' : `${o.montant > 0 ? '+' : ''}${euros(o.montant, 2)}`; }
+function carteOperation(o, onglet) {
+  const nom = nomOperation(o.libelle) || 'Sans libellé', motif = motifOperation(o.libelle), c = etat.choix[o.n] ?? o.categorie;
+  const b = (action, texte, cls = '', dit = texte) => `<button type="button" class="bouton ${cls}" data-rel="${action}" data-n="${o.n}" aria-label="${esc(`${dit} : ${nom}, ${montantTexte(o)}`)}">${esc(texte)}</button>`;
+  const detail = [dateFr(o.date), motif, onglet === 'apart' ? LIBELLE_STATUT[o.statut] : ''].filter(Boolean).join(' · ');
+  const comme = o.habitude && etat.choix[o.n] === undefined ? ' <small>comme la dernière fois</small>' : '';
+  const actions = {
+    aclasser: () => b('non', 'Non', 'rel-court', 'Non, pas pour le logement') + (o.categorie ? b('oui', `Oui : ${nomCategorie(o.categorie)}`, 'plein') + b('choisir', 'Autre', 'rel-court', 'Oui, autre catégorie') : b('choisir', 'Oui, choisir la catégorie', 'plein')),
+    ajouter: () => `<span class="rel-cat">${esc(nomCategorie(c))}${comme}</span>${b('choisir', 'Changer')}`,
+    ecartees: () => `<span class="rel-cat ecartee">Pas pour le logement${comme}</span>${b('choisir', 'Reprendre')}`,
+    apart: () => (auChoix(o) ? b('choisir', 'L\'ajouter quand même') : ''),
+  }[onglet]();
+  return `<li class="rel-op" data-op="${o.n}"><div class="rel-qui"><strong>${esc(nom)}</strong><span class="note">${esc(detail)}</span>${o.note ? `<span class="rel-note">${esc(o.note)}</span>` : ''}</div>
+    <span class="rel-montant${o.montant > 0 ? ' credit' : ''}">${esc(montantTexte(o))}</span><div class="rel-actions">${actions}</div></li>`;
+}
+
+function colonnesCSV(L) {
+  if (!L.colonnes) return '';
+  const ROLES = [['', 'Ne pas utiliser'], ['date', 'Date'], ['libelle', 'Libellé'], ['montant', 'Montant (+ / −)'], ['debit', 'Débit'], ['credit', 'Crédit'], ['sens', 'Sens (D / C)']];
+  return `<details class="rel-colonnes" ${L.erreur || L.devine ? 'open' : ''}><summary>Colonnes reconnues dans le fichier</summary><div class="defile"><table class="grille emp-colonnes"><thead><tr>${L.colonnes.map((c, k) => `<th scope="col"><label class="sr-only" for="rel-role-${k}">Colonne ${k + 1}</label>${c.titre ? `<span class="emp-titre-col">${esc(c.titre)}</span>` : ''}<select id="rel-role-${k}" data-rel-role="${k}">${ROLES.map(([v, l]) => `<option value="${v}" ${v === (c.role || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></th>`).join('')}</tr></thead>
+    <tbody><tr>${L.colonnes.map((c) => `<td>${esc(c.exemple)}</td>`).join('')}</tr></tbody></table></div></details>`;
 }
 
 function dessiner() {
-  const a = etat.analyse, L = etat.lecture, d = store.dossier;
-  const nb = (n) => a.constats.filter((c) => c.niveau === n).length;
-  const constats = NIVEAUX.flatMap(([n, cls, lib]) => a.constats.filter((c) => c.niveau === n)
+  const a = etat.analyse, d = store.dossier, nb = (n) => a.constats.filter((c) => c.niveau === n).length;
+  const constats = (niveaux) => NIVEAUX.filter(([n]) => niveaux.includes(n)).flatMap(([n, cls, lib]) => a.constats.filter((c) => c.niveau === n)
     .map((c) => `<li class="emp-c"><span class="niveau ${cls}">${lib}</span><span>${esc(c.texte)}</span></li>`)).join('');
-  // Colonnes d'un CSV : modifiables.
-  let colonnes = '';
-  if (L.colonnes) {
-    const ROLES = [['', 'Ne pas utiliser'], ['date', 'Date'], ['libelle', 'Libellé'], ['montant', 'Montant (+ / −)'], ['debit', 'Débit'], ['credit', 'Crédit'], ['sens', 'Sens (D / C)']];
-    colonnes = `<h3>Colonnes reconnues</h3><div class="defile"><table class="grille emp-colonnes"><thead><tr>${L.colonnes.map((c, k) => `<th scope="col"><label class="sr-only" for="rel-role-${k}">Colonne ${k + 1}</label>${c.titre ? `<span class="emp-titre-col">${esc(c.titre)}</span>` : ''}<select id="rel-role-${k}" data-rel-role="${k}">${ROLES.map(([v, l]) => `<option value="${v}" ${v === (c.role || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></th>`).join('')}</tr></thead>
-      <tbody><tr>${L.colonnes.map((c) => `<td>${esc(c.exemple)}</td>`).join('')}</tr></tbody></table></div>`;
-  }
-  const annee = a.lignes.filter((o) => o.statut !== 'hors').sort((x, y) => ORDRE[x.statut] - ORDRE[y.statut] || String(x.date).localeCompare(String(y.date)));
-  const ligne = (o) => {
-    const choix = o.statut === 'nouvelle' || auChoix(o)
-      ? `${auChoix(o) ? `<span class="niveau info">${esc(LIBELLE_STATUT[o.statut])}</span> ` : ''}<label class="sr-only" for="rel-cat-${o.n}">Catégorie de l'opération du ${esc(dateFr(o.date))}</label><select id="rel-cat-${o.n}" data-rel-cat="${o.n}">${optionsCategorie(o)}</select>`
-      : `<span class="niveau ${o.statut === 'deja' ? 'ok' : o.statut === 'illisible' ? 'alerte' : 'info'}">${esc(LIBELLE_STATUT[o.statut] || '')}</span>`;
-    const propose = o.propose && etat.choix[o.n] === undefined ? '<span class="rel-propose">proposée</span>' : '';
-    return `<tr class="rel-${o.statut}"><td>${esc(dateFr(o.date))}</td><td>${esc(o.libelle)}</td><td class="num">${o.montant === null ? '—' : esc(euros(o.montant, 2))}</td><td>${choix} ${propose}${o.note ? `<small class="rel-note">${esc(o.note)}</small>` : ''}</td></tr>`;
-  };
-  const aClasser = a.lignes.filter((o) => o.statut === 'nouvelle').length;
+  const graves = constats(['erreur', 'avertissement']), calmes = constats(['ok', 'info']);
   const logements = d.logements || [];
   const choixLogement = logements.length > 1 ? `<div class="emp-debut"><label for="rel-logement">Logement concerné</label><select id="rel-logement"><option value="">Choisir…</option>${logements.map((l, i) => `<option value="${esc(l.id)}" ${etat.logement === l.id ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>` : '';
-  const proposees = a.lignes.some((o) => o.statut === 'nouvelle' && o.propose);
+  const listes = Object.fromEntries(ONGLETS.map(([k]) => [k, dans(k)]));
+  if (!listes[etat.onglet]?.length) etat.onglet = ONGLETS.find(([k]) => listes[k].length)?.[0] || 'aclasser';
+  const L = listes[etat.onglet], proposees = listes.aclasser.filter((o) => o.categorie);
+  const aide = {
+    aclasser: '<strong>Est-ce pour votre logement ?</strong> Une réponse vaut pour toutes les opérations du même nom, et pour vos prochains relevés.',
+    ajouter: 'Ces opérations iront dans le journal. Vérifiez leur catégorie.',
+    ecartees: 'Ces opérations ne seront pas ajoutées.',
+    apart: 'Rien à faire ici en général : déjà notées, échéances du prêt, doublons ou lignes de solde.',
+  }[etat.onglet];
   $('#rel-contenu').innerHTML = `
-    <p class="emp-resume">${a.lignes.length} opération${a.lignes.length > 1 ? 's' : ''} lue${a.lignes.length > 1 ? 's' : ''} (${esc(etat.source)}) · ${aClasser} à ajouter au journal${nb('erreur') ? ` · ${nb('erreur')} point${nb('erreur') > 1 ? 's' : ''} à corriger` : ''}.</p>
-    <ul class="emp-constats">${constats}</ul>
-    ${colonnes}
+    <details class="rel-controles"><summary>${a.lignes.length} opération${a.lignes.length > 1 ? 's' : ''} lue${a.lignes.length > 1 ? 's' : ''} (${esc(etat.source)}). ${nb('erreur') ? 'À corriger.' : 'Voir les contrôles'}</summary><ul class="emp-constats">${calmes}</ul></details>
+    ${graves ? `<ul class="emp-constats rel-graves">${graves}</ul>` : ''}
+    ${colonnesCSV(etat.lecture)}
     ${choixLogement}
-    <h3>Opérations de ${a.annee}</h3>
-    <p class="aide">Pour chaque opération à ajouter, choisissez sa catégorie, ou « Ne pas importer ». Les opérations déjà dans le journal et les échéances d'emprunt ne sont pas ajoutées.</p>
-    ${sansCategorie().length > 2 ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-ignorer">Ne pas importer les ${sansCategorie().length} opérations sans catégorie</button></p>` : ''}
-    <div class="defile"><table class="grille rel-ops"><thead><tr><th scope="col">Date</th><th scope="col">Libellé de la banque</th><th scope="col" class="num">Montant</th><th scope="col">Catégorie</th></tr></thead><tbody>${annee.map(ligne).join('')}</tbody></table></div>
-    ${proposees || nb('avertissement') ? '<label class="emp-lu"><input type="checkbox" id="rel-lu"> J\'ai vérifié les catégories proposées et les points « À vérifier ».</label>' : ''}`;
+    <div class="rel-onglets" role="group" aria-label="Opérations de ${a.annee}">${ONGLETS.map(([k, t]) => `<button type="button" class="rel-onglet" data-rel-onglet="${k}" aria-pressed="${k === etat.onglet}" ${listes[k].length ? '' : 'disabled'}><strong>${listes[k].length}</strong> ${t}</button>`).join('')}</div>
+    ${L.length ? `<p class="aide">${aide}</p>` : ''}
+    ${etat.onglet === 'aclasser' && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ''}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ''}
+    <ul class="rel-liste">${L.slice(0, etat.page * PAR_PAGE).map((o) => carteOperation(o, etat.onglet)).join('')}</ul>
+    ${L.length > etat.page * PAR_PAGE ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-suite">Afficher la suite (${L.length - etat.page * PAR_PAGE})</button></p>` : ''}
+    ${aRelire() ? `<label class="emp-lu"><input type="checkbox" id="rel-lu" ${etat.lu ? 'checked' : ''}> J'ai vérifié les catégories et les points « À vérifier ».</label>` : ''}`;
   majValider();
 }
-
-// Compte personnel : la plupart des opérations ne concernent pas le logement. Un bouton les écarte d'un coup, à la vue de tous.
-const sansCategorie = () => etat.analyse.lignes.filter((o) => o.statut === 'nouvelle' && !(etat.choix[o.n] ?? o.categorie));
+/** Une case à cocher avant d'ajouter : quand l'appli a classé d'après vos réponses passées, ou qu'un point est à vérifier. */
+const aRelire = () => !dans('aclasser').length && (etat.analyse.constats.some((c) => c.niveau === 'avertissement') || dans('ajouter').some((o) => o.habitude && etat.choix[o.n] === undefined));
 
 function majValider() {
-  const a = etat.analyse;
-  const lu = $('#rel-lu');
-  $('#rel-valider').disabled = !(a && !a.constats.some((c) => c.niveau === 'erreur') && (!lu || lu.checked));
+  const a = etat.analyse, reste = dans('aclasser').length, n = dans('ajouter').length, b = $('#rel-valider');
+  b.disabled = !a || a.constats.some((c) => c.niveau === 'erreur') || reste > 0 || (aRelire() && !etat.lu);
+  b.textContent = reste ? `Encore ${reste} à classer` : n ? `Ajouter ${n} opération${n > 1 ? 's' : ''}` : 'Terminer sans rien ajouter';
 }
+
+/** Range une opération, et avec elle celles du même nom qui attendent encore. */
+function classer(o, categorie) {
+  const avant = { ...etat.choix }, onglet = etat.onglet, rang = dans(onglet).indexOf(o);
+  etat.choix[o.n] = categorie;
+  let autres = 0;
+  for (const x of dans('aclasser')) if (x !== o && memeOperation(o, x, categorie)) { etat.choix[x.n] = categorie; autres++; }
+  dessiner();
+  const nom = nomOperation(o.libelle) || 'Opération';
+  dire(`${nom} : ${categorie === 'ignorer' ? 'écartée' : nomCategorie(categorie).toLowerCase()}${autres ? `, et ${autres} autre${autres > 1 ? 's' : ''} du même nom` : ''}.`, avant);
+  const suivante = [...$('#rel-contenu').querySelectorAll('.rel-op')][Math.max(0, onglet === etat.onglet ? Math.min(rang, dans(onglet).length - 1) : 0)];
+  suivante?.querySelector('button')?.focus({ preventScroll: true });
+}
+/** Message en bas de la fenêtre, avec de quoi revenir en arrière : un doigt qui glisse ne coûte rien. */
+function dire(texte, avant = null) {
+  etat.avant = avant;
+  $('#rel-message').textContent = texte;
+  $('#rel-defaire').hidden = !avant;
+}
+
+// ---- fenêtre des catégories : les plus courantes en grand, les autres repliées
+const COURANTES = { depense: ['copro', 'energie', 'internet', 'entretien', 'petit_equipement', 'pno', 'taxe_fonciere', 'honoraires'], recette: ['loyers', 'charges_refact', 'indemn_impayes', 'autres_produits', 'depot_garantie'] };
+const dlgCat = () => $('#dlg-rel-cat');
+function ouvrirCategories(o) {
+  etat.enCours = o.n;
+  const recette = o.montant > 0, G = store.dossier.gestion || {}, choisi = etat.choix[o.n] ?? o.categorie;
+  const tuile = (id, label = nomCategorie(id), aide = '') => `<button type="button" class="nl-tuile" data-rel-cat="${id}" aria-pressed="${id === choisi}"><strong>${esc(label)}</strong>${aide ? `<span>${esc(aide)}</span>` : ''}</button>`;
+  const grille = (ids) => `<div class="nl-grille rel-tuiles">${ids.map((id) => tuile(id)).join('')}</div>`;
+  const C = COURANTES[recette ? 'recette' : 'depense'];
+  const types = recette ? [['charge', 'immobilisation'], 'Remboursement d\'une dépense'] : [['produit'], 'Remboursement d\'une recette'];
+  const autres = CATEGORIES_RELEVE.filter((c) => !C.includes(c.id) && !types[0].includes(c.type)).map((c) => c.id), contraire = CATEGORIES_RELEVE.filter((c) => types[0].includes(c.type)).map((c) => c.id);
+  $('#rel-cat-corps').innerHTML = `<p class="rel-cat-quoi"><strong>${esc(nomOperation(o.libelle) || 'Sans libellé')}</strong> <span class="rel-montant${recette ? ' credit' : ''}">${esc(montantTexte(o))}</span></p>
+    <p class="note rel-cat-banque">${esc(dateFr(o.date))} · ${esc(o.libelle)}</p>
+    <button type="button" class="bouton rel-non" data-rel-cat="ignorer">Pas pour le logement</button>
+    ${recette && G.loyerHC && G.charges ? `<div class="rel-tuiles">${tuile('loyers+charges', 'Loyer + charges', 'Comme dans votre bail : deux lignes')}</div>` : ''}
+    ${grille(C)}
+    ${autres.length ? `<details ${autres.includes(choisi) ? 'open' : ''}><summary>Autres catégories</summary>${grille(autres)}</details>` : ''}
+    <details ${contraire.includes(choisi) ? 'open' : ''}><summary>${types[1]}</summary><p class="note">L'argent va dans l'autre sens : l'appli l'écrit en montant négatif.</p>${grille(contraire)}</details>`;
+  dlgCat().showModal();
+  dlgCat().scrollTop = 0;
+}
+dlgCat().addEventListener('click', (e) => {
+  if (e.target === dlgCat()) return dlgCat().close();
+  const b = e.target.closest('[data-rel-cat]'), o = b && parN(etat.enCours);
+  if (!o) return;
+  dlgCat().close();
+  classer(o, b.dataset.relCat);
+});
 
 function valider() {
   const a = etat.analyse;
-  if (!a || a.constats.some((c) => c.niveau === 'erreur')) return;
-  if ($('#rel-lu') && !$('#rel-lu').checked) return;
-  const logement = (store.dossier.logements || []).length > 1 ? (etat.logement || '') : (store.dossier.logements?.[0]?.id || '');
-  const w = lignesAEcrire(a, etat.choix, store.dossier, logement);
+  if (!a || a.constats.some((c) => c.niveau === 'erreur') || dans('aclasser').length || (aRelire() && !etat.lu)) return;
+  const d = store.dossier, logement = (d.logements || []).length > 1 ? (etat.logement || '') : (d.logements?.[0]?.id || '');
+  const w = lignesAEcrire(a, etat.choix, d, logement);
   if (!w.ok) { $('#rel-erreur-valider').textContent = w.erreurs.slice(0, 3).join(' ') + (w.erreurs.length > 3 ? ` (et ${w.erreurs.length - 3} autres)` : ''); return; }
-  if (!w.lignes.length) { dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }
+  // Ce qui vient d'être décidé servira au prochain relevé ; une opération reconnue dans le journal apprend aussi sa catégorie.
+  const avant = d.habitudes || [];
+  for (const o of a.lignes) {
+    const ou = ouVa(o), l = o.statut === 'deja' && !o.douteux && o.rapprochee?.length === 1 ? d.journal.find((x) => x.id === o.rapprochee[0]) : null;
+    if (l) apprendre(d, o.libelle, o.montant, l.categorie);
+    else if (ou === 'ajouter' || ou === 'ecartees') apprendre(d, o.libelle, o.montant, etat.choix[o.n] ?? o.categorie);
+  }
+  if (!w.lignes.length) { changer(); dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }
   const ids = ajouterLignesJournal(w.lignes);
-  if (!ids) { $('#rel-erreur-valider').textContent = 'L\'ajout a été refusé : rien n\'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.'; return; }
+  if (!ids) { d.habitudes = avant; $('#rel-erreur-valider').textContent = 'L\'ajout a été refusé : rien n\'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.'; return; }
   etat.choix = {}; etat.texte = ''; $('#rel-texte').value = ''; // une nouvelle lecture du même relevé repart de zéro
   dlg().close();
   const avoirs = w.lignes.filter((x) => x.sensContraire).length;
   toast(`${ids.length} ligne${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ''}.`, {
     duree: 12000,
-    action: { libelle: 'Annuler', fn: () => { const n = retirerLignesJournal(ids); toast(n === ids.length ? 'Import annulé : journal remis comme avant.' : 'Impossible d\'annuler entièrement : vérifiez le journal.'); } },
+    action: { libelle: 'Annuler', fn: () => { if (store.dossier === d) d.habitudes = avant; const n = retirerLignesJournal(ids); toast(n === ids.length ? 'Import annulé : journal remis comme avant.' : 'Impossible d\'annuler entièrement : vérifiez le journal.'); } },
   });
 }
 
@@ -136,21 +209,25 @@ dlg().addEventListener('click', (e) => {
   if (b.id === 'rel-lire') lireCollage();
   if (b.id === 'rel-retour') montrer('saisie');
   if (b.id === 'rel-valider') valider();
-  if (b.id === 'rel-ignorer') { for (const o of sansCategorie()) etat.choix[o.n] = 'ignorer'; const lu = $('#rel-lu')?.checked; dessiner(); if (lu && $('#rel-lu')) { $('#rel-lu').checked = true; majValider(); } }
+  if (b.id === 'rel-suite') { etat.page++; dessiner(); }
+  if (b.id === 'rel-defaire' && etat.avant) { etat.choix = etat.avant; dire('Annulé.'); dessiner(); }
+  if (b.dataset.relOnglet) { etat.onglet = b.dataset.relOnglet; etat.page = 1; dessiner(); $('#rel-contenu').querySelector(`[data-rel-onglet="${etat.onglet}"]`)?.focus({ preventScroll: true }); }
+  if (b.id === 'rel-ignorer' || b.id === 'rel-accepter') {
+    const avant = { ...etat.choix }, tout = dans('aclasser'), accepte = b.id === 'rel-accepter';
+    const vises = accepte ? tout.filter((o) => o.categorie) : tout.some((o) => !o.categorie) ? tout.filter((o) => !o.categorie) : tout;
+    for (const o of vises) etat.choix[o.n] = accepte ? o.categorie : 'ignorer';
+    dessiner();
+    dire(`${vises.length} opération${vises.length > 1 ? 's' : ''} ${accepte ? 'à ajouter' : vises.length > 1 ? 'écartées' : 'écartée'}.`, avant);
+  }
+  const o = b.dataset.rel && parN(b.dataset.n);
+  if (o && b.dataset.rel === 'non') classer(o, 'ignorer');
+  if (o && b.dataset.rel === 'oui') classer(o, o.categorie);
+  if (o && b.dataset.rel === 'choisir') ouvrirCategories(o);
 });
 dlg().addEventListener('change', (e) => {
   const t = e.target;
-  if (t.id === 'rel-lu') return majValider();
+  if (t.id === 'rel-lu') { etat.lu = t.checked; return majValider(); }
   if (t.id === 'rel-logement') { etat.logement = t.value; return; }
-  if (t.dataset.relCat !== undefined) {
-    etat.choix[Number(t.dataset.relCat)] = t.value;
-    const o = etat.analyse.lignes.find((x) => x.n === Number(t.dataset.relCat));
-    const cat = CAT[t.value];
-    // Un crédit classé en dépense (ou l'inverse) est un avoir : dit tout de suite.
-    const sensContraire = cat && o && ((cat.type === 'produit') !== (o.montant > 0)) && cat.type !== 'hors_resultat';
-    $('#rel-erreur-valider').textContent = sensContraire ? `Opération du ${dateFr(o.date)} : ${o.montant > 0 ? 'un crédit classé en dépense sera un avoir (montant négatif)' : 'un débit classé en recette sera un remboursement (montant négatif)'}.` : '';
-    return;
-  }
   if (t.dataset.relRole !== undefined) {
     etat.roles = [...dlg().querySelectorAll('[data-rel-role]')].map((s) => s.value || null);
     etat.choix = {}; // les sens ont pu changer : les catégories se choisissent de nouveau

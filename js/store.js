@@ -2,6 +2,7 @@
 // Rien n'est envoyé sur Internet : le fichier .lmnp est un simple JSON que l'utilisateur garde où il veut,
 // chiffré s'il a choisi un mot de passe (js/chiffre.js).
 
+import { HABITUDES_MAX, RE_EMPREINTE, categorieHabitude } from './habitudes.js';
 import { pl, nomLoueur, nomSeul } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
@@ -215,6 +216,8 @@ export function normaliser(brut, avis = []) {
     justif: choixDe(r.justif, ['echeance', 'periode', 'aucun'], 'echeance'), dates: txt(r.dates, 300),
     lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua), ...(logement(r.logement) ? { logement: r.logement } : {}),
   }));
+  const vusH = new Set();
+  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === 'string' && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
   const vusQ = new Set(), moisVus = new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ), mois: typeof q.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois) ? q.mois : '',

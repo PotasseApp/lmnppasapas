@@ -21,27 +21,39 @@ try:
             ouvrir(); photo('releve-1'); assert tient()
             if len(sys.argv) > 2:
                 pg.set_input_files('#rel-fichier', sys.argv[2]); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); photo('vrai-1'); assert tient()
-                pg.click('#rel-ignorer'); pg.locator('.rel-ops').evaluate('t=>t.scrollIntoView()'); photo('vrai-2'); pg.click('#rel-retour')
+                pg.locator('[data-rel=choisir]').first.click(); photo('vrai-2-categories'); pg.click('#dlg-rel-cat [data-rel-cat=ignorer]'); photo('vrai-3'); pg.click('#rel-ignorer'); photo('vrai-4'); pg.click('#rel-retour')
             # Fichiers refusés : le bon fichier est nommé, et la fenêtre reste prête.
             for f, attendu in ((P('scan'), 'scan'), (P('quadrille'), 'CSV ou OFX'), ([P('releve-valeur'), P('scan')], '« scan.pdf »'), ([P('releve-valeur'), str(R / 'README.md')], 'un seul fichier CSV')):
                 pg.set_input_files('#rel-fichier', f); pg.locator('#rel-erreur', has_text=attendu).wait_for(timeout=20000); assert pg.locator('#rel-saisie').is_visible()
             photo('releve-2-refus')
             # Solde faux : rien ne peut être ajouté.
             pg.set_input_files('#rel-fichier', P('releve-faux')); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); assert 'pas bon' in pg.inner_text('#rel-contenu') and pg.locator('#rel-valider').is_disabled(); photo('releve-3-faux'); pg.click('#rel-retour')
-            # Deux mois d'un coup
-            pg.set_input_files('#rel-fichier', [P('releve-mois-suivant'), P('releve-valeur')]); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); t = pg.inner_text('#rel-contenu')
+            # Deux mois d'un coup : on trie, une opération à la fois ou d'un coup.
+            pg.set_input_files('#rel-fichier', [P('releve-mois-suivant'), P('releve-valeur')]); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); t = pg.locator('#rel-contenu').text_content()
             assert '2 relevés lus en entier' in t and 'ne se suivent pas' not in t, t[:600]; assert tient(); photo('releve-4-lu')
-            assert pg.locator('[data-rel-cat]').count() == 7
-            assert pg.evaluate("(()=>{const d=document.querySelector('.rel-ops').closest('.defile');return d.scrollWidth<=d.clientWidth})()"), 'montant et catégorie visibles sans glisser'
-            pg.locator('.rel-ops').evaluate('t=>t.scrollIntoView()'); photo('releve-4-ops')
-            pg.click('#rel-ignorer'); assert not pg.locator('#rel-ignorer').count(); assert pg.locator('[data-rel-cat]').evaluate_all("l=>l.filter(s=>s.value==='ignorer').length") == 3
-            if pg.locator('#rel-lu').count(): pg.check('#rel-lu')
+            compte = lambda k: int(pg.inner_text(f'[data-rel-onglet={k}] strong'))
+            assert compte('aclasser') == 7 and pg.locator('#rel-valider').is_disabled() and 'Encore 7' in pg.inner_text('#rel-valider')
+            op = lambda t: pg.locator('.rel-op', has_text=t).first
+            op('Chèque').locator('[data-rel=non]').click(); assert (compte('aclasser'), compte('ecartees')) == (6, 1); pg.click('#rel-defaire'); assert compte('aclasser') == 7
+            op('SYNDIC').locator('[data-rel=choisir]').click(); photo('releve-4-categories'); pg.click('#dlg-rel-cat [data-rel-cat=honoraires]'); assert compte('ajouter') == 1 and 'honoraires' in pg.inner_text('#rel-message')
+            pg.click('#rel-accepter'); assert compte('ajouter') == 4; pg.click('#rel-ignorer'); assert (compte('ajouter'), compte('ecartees')) == (4, 3); photo('releve-4-trie')
             pg.click('#rel-valider'); pg.wait_for_timeout(300); assert not pg.locator('#dlg-releve').evaluate('d=>d.open'), pg.inner_text('#rel-erreur-valider')
-            assert '4 lignes ajoutées' in pg.inner_text('body'); photo('releve-5-journal')
+            assert '4 lignes ajoutées' in pg.inner_text('#toast'); photo('releve-5-toast')
             # Une seconde lecture reconnaît ce qui est déjà là.
-            ouvrir(); pg.set_input_files('#rel-fichier', P('releve-valeur')); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); assert '2 déjà dans le journal' in pg.inner_text('#rel-contenu'), pg.inner_text('#rel-contenu')[:500]; pg.click('#rel-retour')
-            # Copier-coller, toujours possible
-            pg.click('#rel-coller summary'); pg.fill('#rel-texte', 'Date;Libellé;Débit;Crédit\n05/03/2026;LOYER;;650,00\n06/03/2026;EDF;40,00;'); pg.click('#rel-lire'); assert pg.locator('#rel-recap').is_visible()
+            ouvrir(); pg.set_input_files('#rel-fichier', P('releve-valeur')); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); assert '2 déjà dans le journal' in pg.locator('#rel-contenu').text_content(); pg.click('#rel-retour')
+            # Copier-coller ; ce qui a été classé une fois se range seul, et se relit avant d'être ajouté.
+            coller = lambda t: (pg.locator('#rel-coller[open]').count() or pg.click('#rel-coller summary'), pg.fill('#rel-texte', t), pg.click('#rel-lire'), pg.wait_for_selector('#rel-recap:not([hidden])'))
+            coller('Date;Libellé;Débit;Crédit\n05/03/2026;PRLV SEPA SYNDIC DUPONT;210,00;\n06/03/2026;PRLV SEPA EDF;40,00;'); assert (compte('aclasser'), compte('ajouter')) == (0, 2) and 'comme la dernière fois' in pg.inner_text('#rel-contenu') and pg.locator('#rel-valider').is_disabled(); photo('releve-6-connu')
+            pg.check('#rel-lu'); pg.click('#rel-valider'); pg.wait_for_timeout(200)
+            # Même nom dans un même relevé : une réponse suffit.
+            ouvrir(); coller('Date;Libellé;Débit;Crédit\n05/04/2026;CB PLOMBERIE MARTIN;80,00;\n06/05/2026;CB PLOMBERIE MARTIN;90,00;\n07/06/2026;CB BOULANGERIE;9,00;'); op('PLOMBERIE').locator('[data-rel=choisir]').click(); pg.click('#dlg-rel-cat [data-rel-cat=entretien]'); assert (compte('aclasser'), compte('ajouter')) == (1, 2); op('BOULANGERIE').locator('[data-rel=non]').click(); pg.click('#rel-valider'); pg.wait_for_timeout(200)
+            # Journal : tableau sur ordinateur ; sur téléphone, une ligne par opération et sa fenêtre.
+            if tactile:
+                assert not pg.locator('table.journal').is_visible() and pg.locator('.jl-ligne').count() == 8; pg.locator('.jl-liste').scroll_into_view_if_needed(); photo('journal-1')
+                pg.locator('.jl-ligne', has_text='PLOMBERIE').first.click(); photo('journal-2'); pg.fill('#jl-montant', '85'); pg.press('#jl-montant', 'Tab'); pg.select_option('#jl-categorie', 'copro'); pg.wait_for_timeout(150); pg.click('#dlg-jl .plein'); assert '-85,00' in pg.locator('.jl-ligne', has_text='PLOMBERIE').first.inner_text().replace('−', '-')
+                pg.click('#jl-filtrer'); pg.fill('#f-rech', 'edf'); pg.wait_for_timeout(100); assert pg.locator('.jl-ligne').count() == 2; pg.click('#jl-filtrer'); assert pg.locator('.jl-ligne').count() == 8
+                pg.once('dialog', lambda q: q.accept()); pg.locator('.jl-ligne').first.click(); pg.click('#dlg-jl .danger'); pg.wait_for_timeout(200); assert pg.locator('.jl-ligne').count() == 7 and not pg.locator('#dlg-jl').evaluate('d=>d.open')
+            else: assert pg.locator('table.journal').is_visible() and not pg.locator('.jl-liste').is_visible(); photo('journal-1')
             x.close()
     assert not errs, errs
     assert not dehors, dehors

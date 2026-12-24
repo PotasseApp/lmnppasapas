@@ -11,6 +11,7 @@
 import { lireNombre } from './ui.js';
 import { trouverDate } from './emprunt-collage.js';
 import { CAT, CATEGORIES } from './categories.js';
+import { habitude, libelleJournal, remarqueImport, libelleBanque } from './habitudes.js';
 
 export const LIMITE_CARACTERES = 2000000;   // un relevé d'un an : quelques dizaines de Ko ; 2 Mo au plus
 export const LIMITE_OPERATIONS = 2500;
@@ -322,6 +323,9 @@ export function analyserReleve(lecture, dossier) {
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
     if (o.montant > 0 && hc && chg && cts(o.montant) === cts(hc + chg)) return { categorie: 'loyers+charges', note: `Loyer ${eurosTxt(hc)} + charges ${eurosTxt(chg)} (votre bail) : deux lignes.` };
     if (o.montant > 0 && hc && cts(o.montant) === cts(hc)) return { categorie: 'loyers', note: 'Montant du loyer de votre bail.' };
+    // Déjà classé par l'utilisateur dans un relevé précédent : sa réponse passe avant les règles de l'appli.
+    const h = habitude(dossier, o.base ?? o.libelle, o.montant);
+    if (h && h !== 'loyers+charges') return { categorie: h, note: '', habitude: true };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (regle) return { categorie: regle.cat, note: regle.note || '' };
     return null;
@@ -358,7 +362,7 @@ export function analyserReleve(lecture, dossier) {
     if (o.statut || prises.has(l.id)) continue;
     o.statut = 'deja'; o.rapprochee = [l.id]; prises.add(l.id);
     o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split('-').reverse().join('/')}.`;
-    if (o.prop?.categorie && o.prop.categorie !== l.categorie && !(o.prop.categorie === 'loyers+charges' && l.categorie === 'loyers')) {
+    if (o.prop?.categorie && o.prop.categorie !== 'ignorer' && o.prop.categorie !== l.categorie && !(o.prop.categorie === 'loyers+charges' && l.categorie === 'loyers')) {
       o.note += ` Attention : classée « ${CAT[l.categorie].label} », alors que le libellé de la banque fait penser à « ${CAT[o.prop.categorie]?.label || 'loyer + charges'} ». Vérifiez que c'est la même opération.`;
       o.douteux = true;
     }
@@ -367,7 +371,7 @@ export function analyserReleve(lecture, dossier) {
   // Doublon ou ligne de solde déjà importés sur choix : reconnus aussi (une seconde lecture ne les ajoute pas deux fois).
   for (const o of lignes) {
     if (o.statut !== 'doublon' && o.statut !== 'resume') continue;
-    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts(x.montant) * signe(x) === cts(o.montant) && norm(x.libelle) === norm(o.libelle));
+    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts(x.montant) * signe(x) === cts(o.montant) && norm(libelleBanque(x) || x.libelle) === norm(o.libelle));
     if (l) { prises.add(l.id); o.statut = 'deja'; o.rapprochee = [l.id]; o.note = `Déjà dans le journal : « ${l.libelle} » du ${l.date.split('-').reverse().join('/')}.`; }
   }
 
@@ -388,7 +392,7 @@ export function analyserReleve(lecture, dossier) {
     // chacune une seule fois ; ou libellé de prêt.
     const mo = Number(o.date.slice(5, 7)) - 1;
     // Un libellé qui désigne autre chose (syndic, EDF…) n'est pas pris pour une échéance sur son seul montant.
-    const autreChose = o.prop?.categorie && !RE_EMPRUNT.test(norm(o.libelle));
+    const autreChose = o.prop?.categorie && o.prop.categorie !== 'ignorer' && !RE_EMPRUNT.test(norm(o.libelle));
     const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
     const L = norm(o.libelle);
     if (ech || (o.montant < 0 && RE_EMPRUNT.test(L))) {
@@ -401,7 +405,7 @@ export function analyserReleve(lecture, dossier) {
     o.statut = 'nouvelle';
     const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts(-o.montant) && Math.abs(e.i - mo) <= 1);
     if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
-    if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
+    if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; if (o.prop.habitude) o.habitude = true; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
     else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? 'Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l\'étape 3).' : 'Achat : petit équipement ou entretien ?';
     const vide = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === o.categorie || (o.categorie === 'loyers+charges' && l.categorie === 'loyers')));
     if (vide) { o.note = `${o.note ? o.note + ' ' : ''}Le journal a une ligne sans montant proche (« ${vide.libelle} » du ${vide.date.split('-').reverse().join('/')}) : complétez-la plutôt que d'importer, ou supprimez-la après.`; o.ligneVide = true; }
@@ -458,7 +462,7 @@ export function lignesAEcrire(analyse, choix, dossier, logement) {
     const c = choix[o.n] ?? o.categorie;
     if (!c) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} (${o.libelle || 'sans libellé'}, ${eurosTxt(o.montant)}) : choisissez une catégorie, ou « Ne pas importer ».`); continue; }
     if (c === 'ignorer') continue;
-    const base = { date: o.date, libelle: (o.libelle || '').slice(0, 200), remarque: 'Importé du relevé bancaire', logement: lg };
+    const base = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg };
     if (c === 'loyers+charges') {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
       if (cts(hc + chg) !== cts(o.montant)) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} : loyer + charges ne font plus ${eurosTxt(o.montant)} (bail modifié ?).`); continue; }

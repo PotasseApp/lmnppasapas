@@ -153,10 +153,18 @@
   </div>
   <div id="rel-recap" hidden>
     <div id="rel-contenu" aria-live="polite"></div>
-    <p class="nl-erreur" id="rel-erreur-valider" role="alert"></p>
-    <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">Revenir au relevé</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
+    <div class="rel-pied">
+      <p class="nl-erreur" id="rel-erreur-valider" role="alert"></p>
+      <p class="rel-dit"><span id="rel-message" role="status"></span> <button type="button" class="lien-bouton" id="rel-defaire" hidden>Annuler</button></p>
+      <div class="dlg-actions"><button type="button" class="bouton" id="rel-retour">Retour</button><button type="button" class="bouton plein" id="rel-valider">Ajouter au journal</button></div>
+    </div>
   </div>
 </dialog>
+<dialog class="dlg dlg-enreg dlg-bien" id="dlg-rel-cat" aria-labelledby="t-rel-cat">
+  <div class="dlg-tete"><h2 id="t-rel-cat">Quelle catégorie ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-rel-cat" aria-label="Fermer sans rien changer">✕</button></div>
+  <div id="rel-cat-corps"></div>
+</dialog>
+<dialog class="dlg dlg-enreg dlg-bien" id="dlg-jl" aria-labelledby="t-jl"></dialog>
 <dialog class="dlg-boite dlg-emprunt" id="dlg-emprunt" aria-labelledby="t-emprunt">
   <div class="dlg-tete"><h2 id="t-emprunt">Ajouter le tableau de votre prêt</h2><button type="button" class="dlg-fermer" data-fermer="dlg-emprunt" aria-label="Fermer sans rien changer">✕</button></div>
   <div id="emp-collage">
@@ -250,7 +258,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.34.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.35.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
