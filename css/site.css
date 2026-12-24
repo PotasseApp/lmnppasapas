@@ -421,15 +421,11 @@ html.cadre-inconnu body { display: none !important; }
   .s-dlg-simu .sim-form { grid-template-columns: minmax(0, 1fr); }
   .s-dlg-simu h2 { font-size: 22px; line-height: 1.2; }
   .s-simu-video small { display: block; margin: 2px 0 0; }
-  .sim-form label { position: static; }
-  .s-dlg-simu .s-champ { position: relative; }
-  .sim-q { position: static; vertical-align: super; }
-  .sim-bulle { left: 0; right: 0; bottom: auto; top: calc(100% + 6px); transform: none; width: auto; max-width: none; z-index: 3; }
 }
 .sim-tableau td, .sim-tableau thead th { white-space: nowrap; }
 @media (max-width: 640px) { .sim-tableau th, .sim-tableau td { padding: 8px 4px; font-size: 15px; } .sim-tableau thead th { white-space: normal; } }
 /* Résultat de la simulation, dans sa propre fenêtre */
-.s-dlg-resultat { width: min(720px, 94vw); }
+.s-dlg-resultat { width: min(860px, 94vw); }
 .s-dlg-resultat h2:focus { outline: none; }
 .s-dlg-resultat .s-note { margin: 0 0 2px; }
 .s-dlg-resultat .sim-verdict { margin-top: 14px; }
@@ -438,11 +434,24 @@ html.cadre-inconnu body { display: none !important; }
 .s-dlg-resultat .sim-suite .a-btn strong { font-size: 19px; }
 .s-dlg-resultat .sim-suite .a-btn span { font-size: 14px; font-weight: 500; }
 .sim-verdict .sim-manque { margin-top: 8px; font-weight: 700; }
-@media (max-width: 640px) {   /* téléphone : le conseil, les boutons, puis le détail des chiffres */
-  .s-dlg-resultat[open] { display: flex; flex-direction: column; }
-  .s-dlg-resultat #sim-resultat { display: contents; }
-  .s-dlg-resultat .sim-suite { order: 1; margin-top: 14px; gap: 4px; }
-  .s-dlg-resultat .sim-tableau { order: 2; flex: none; }
-  .s-dlg-resultat .sim-notes { order: 3; }
+.sim-manque a { color: var(--canard); }
+/* Le conseil, les boutons, puis le détail des chiffres : la suite est visible sans descendre */
+.s-dlg-resultat[open] { display: flex; flex-direction: column; }
+.s-dlg-resultat #sim-resultat { display: contents; }
+.s-dlg-resultat .sim-suite { order: 1; margin-top: 14px; }
+.s-dlg-resultat .sim-tableau { order: 2; flex: none; }
+.s-dlg-resultat .sim-notes { order: 3; }
+@media (max-width: 640px) {
+  .s-dlg-resultat .sim-suite { gap: 4px; }
   .s-dlg-resultat .sim-retour { align-self: center; }
 }
+/* Aide d'un champ : au-dessus et de sa largeur. Jamais coupée au bord, jamais sur le champ suivant ni sur le bouton. */
+.s-dlg-simu .sim-form label { position: static; }
+.s-dlg-simu .s-champ { position: relative; }
+.s-dlg-simu .sim-q { position: static; vertical-align: super; }
+.s-dlg-simu .sim-bulle { left: 0; right: 0; bottom: calc(100% + 4px); top: auto; transform: none; width: auto; max-width: none; z-index: 5; pointer-events: none; }
+.s-dlg-resultat h2 { text-wrap: balance; }
+/* « Nous écrire » : la longue liste des étapes n'élargit plus la page sur téléphone */
+.s-contact, .s-contact .s-champ, .s-contact fieldset { min-width: 0; }
+.s-contact .s-champ input, .s-contact .s-champ select { width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+.s-contact .s-case span { min-width: 0; overflow-wrap: anywhere; }

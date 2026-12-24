@@ -45,7 +45,10 @@
 .m-justificatifs .grille .bouton.petit { min-height: 44px; }
 
 @media (max-width: 700px) {
-  .m-justificatifs .j-lignes label { grid-template-columns: 1fr auto; }
+  .m-justificatifs .j-lignes label { grid-template-columns: minmax(0, 1fr) auto; }
   .m-justificatifs .j-date { grid-column: 1 / -1; }
   .m-justificatifs .j-etat { grid-column: 1 / -1; white-space: normal; }
 }
+/* Un libellé de banque sans espace revient à la ligne : il n'élargit plus la page */
+.m-justificatifs .j-etape { min-width: 0; }
+.m-justificatifs .j-lib { min-width: 0; overflow-wrap: anywhere; }

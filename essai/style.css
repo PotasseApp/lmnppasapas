@@ -4985,7 +4985,7 @@ dialog textarea {
 }
 @media (max-width: 700px) {
   .m-justificatifs .j-lignes label {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .m-justificatifs .j-date {
     grid-column: 1 / -1;
@@ -4994,6 +4994,13 @@ dialog textarea {
     grid-column: 1 / -1;
     white-space: normal;
   }
+}
+.m-justificatifs .j-etape {
+  min-width: 0;
+}
+.m-justificatifs .j-lib {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* site/css/m-formulaires.css */

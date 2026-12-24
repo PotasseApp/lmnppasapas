@@ -18,7 +18,8 @@ try:
             pg.goto(f'http://127.0.0.1:{PORT}/index.html'); pg.wait_for_timeout(500); simu, res, video = (pg.locator(x) for x in ('#dlg-simu', '#dlg-resultat', '#dlg-video'))
             pg.click('#ouvrir-simu'); pg.wait_for_timeout(200); tient('#dlg-simu'); photo('questions')
             assert pg.evaluate('document.activeElement.id') == ('fermer-simu' if tel else 'sim-recettes')   # au doigt, pas de clavier d'office
-            pg.fill('#sim-recettes', '9600'); pg.focus('#sim-charges'); tient('#dlg-simu')
+            pg.fill('#sim-recettes', '9600')
+            for c in ('charges', 'autres'): pg.focus('#sim-' + c); pg.wait_for_timeout(250); tient('#dlg-simu')
             pg.click('.s-simu-video'); assert video.is_visible() and pg.inner_text('#video-simu') == 'Revenir au simulateur'
             pg.click('#video-simu'); assert not video.is_visible() and simu.is_visible() and pg.input_value('#sim-recettes') == '9600'
             # Le micro suffit : le conseil le dit, et l'appli n'est pas proposée.
@@ -27,6 +28,24 @@ try:
             pg.click('#sim-modifier'); assert simu.is_visible() and not res.is_visible() and pg.input_value('#sim-recettes') == '9600'
             pg.fill('#sim-charges', '2400'); pg.fill('#sim-prix', '200000'); pg.fill('#sim-meubles', '5000'); pg.fill('#sim-autres', '30000'); pg.click('#form-simu [type=submit]'); pg.wait_for_timeout(200)
             assert 'économiser' in pg.inner_text('#t-resultat') and pg.evaluate("document.querySelector('#dlg-resultat').scrollTop") == 0; tient('#dlg-resultat'); photo('reel')
+            assert 'Déjà au micro-BIC' in res.inner_text() and pg.locator('#dlg-resultat a[href="faq.html#option-reel"]').count() == 1 and 'Budget 2027' in res.inner_text()
+            # Montants tapés de toutes les façons, illisibles, et questions qui changent la réponse
+            def essai(type_='longue', **k):
+                pg.click('#sim-modifier'); pg.select_option('#sim-type', type_)
+                for c in ('recettes', 'charges', 'interets', 'prix', 'meubles', 'autres'): pg.fill('#sim-' + c, k.get(c, ''))
+                pg.click('#form-simu [type=submit]'); pg.wait_for_timeout(60)
+                return (pg.inner_text('#t-resultat') + '|' + pg.inner_text('#sim-resultat')).replace('\xa0', ' ').replace('\u202f', ' ') if res.is_visible() else 'ERREUR ' + pg.inner_text('#sim-erreur')
+            def corrige(k): pg.fill('#sim-recettes', '9600'); [pg.fill('#sim-' + c, v) for c, v in k.items()]; pg.click('#form-simu [type=submit]'); pg.wait_for_timeout(60); assert res.is_visible()
+            for ecrit in ('9 600 €', '9.600', '9600,00', '9\u202f600'): assert '4 800 €' in essai(recettes=ecrit, prix='200.000', autres='30 000'), ecrit
+            for faux in ('dix mille', '-500', '9k', '1,2,3'): r = essai(recettes=faux); assert r.startswith('ERREUR') and 'pas lisible' in r, r; corrige({})
+            r = essai(recettes='9600', charges='abc'); assert 'les charges' in r, r; corrige({'charges': '0'})
+            r = essai(recettes='30000', prix='300000'); assert r.startswith('ERREUR') and 'autres revenus' in r, r; corrige({})
+            r = essai(recettes='30000', prix='300000', autres='0'); assert 'loueur professionnel' in r and pg.locator('#dlg-resultat table').count() == 0 and not pg.locator('#sim-commencer').is_visible(), r
+            r = essai('nonclasse', recettes='25000', prix='300000', autres='60000'); assert 'cotisations sociales' in r and pg.locator('#dlg-resultat table').count() == 0, r; tient('#dlg-resultat')
+            r = essai('nonclasse', recettes='16000', prix='300000', autres='60000'); assert 'plafond du micro-BIC' in r and 'obligatoire si' in r and pg.locator('#sim-commencer').is_visible(), r; tient('#dlg-resultat')
+            r = essai(recettes='9600', charges='4900', autres='30000'); assert 'se valent' in r and not pg.locator('#sim-commencer').is_visible(), r
+            r = essai(recettes='800', prix='200000', autres='30000'); assert '12 mois' in r, r
+            essai(recettes='9600', charges='2400', prix='200000', meubles='5000', autres='30000')
             pg.click('#sim-commencer'); assert pg.locator('#dlg-acces').is_visible() and not res.is_visible() and pg.evaluate('document.activeElement.id') == 's-prenom'; photo('acces')
             pg.click('#fermer-acces'); assert pg.locator('dialog[open]').count() == 0; pg.close()
         b.close()
