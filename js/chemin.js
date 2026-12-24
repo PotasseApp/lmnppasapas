@@ -116,9 +116,27 @@ function demarrer(carte) {
   // ---- première page (ordinateur) : le titre est à côté de l'immeuble ; dès qu'on descend, l'étape 1 prend sa place.
   // Sur un petit écran, le titre ne s'efface qu'une fois lu en entier. Le bouton flottant, lui, se réduit.
   const intro = $('.a-intro'), flottant = $('.a-flottant');
+  // Ordinateur, première page : le bouton est sous les arguments, dans l'espace libre. Dès qu'on descend, il rejoint le coin.
+  // Seul l'écart avec le coin est calculé ici ; sans script, ou sur téléphone, le bouton reste dans le coin.
+  function poserBouton() {
+    if (!LARGE.matches || flottant.classList.contains('compact')) return;
+    const coin = getComputedStyle(flottant);
+    // positions de mise en page, pas à l'écran : le texte arrive en glissant, et la page peut être descendue
+    const repere = { left: 0, bottom: 0 }, dernier = intro.querySelector('.s-arguments li:last-child');
+    for (let e = dernier; e; e = e.offsetParent) { repere.left += e.offsetLeft; repere.bottom += e.offsetTop; }
+    repere.bottom += dernier.offsetHeight;
+    const gauche = document.documentElement.clientWidth - parseFloat(coin.right) - flottant.offsetWidth, haut = innerHeight - parseFloat(coin.bottom) - flottant.offsetHeight;
+    flottant.style.setProperty('--vers-gauche', `${Math.min(0, Math.round(repere.left - gauche))}px`);
+    flottant.style.setProperty('--vers-haut', `${Math.min(0, Math.round(repere.bottom + 40 - haut))}px`);
+  }
+  poserBouton();
+  document.fonts?.ready.then(poserBouton);
+  addEventListener('resize', poserBouton);
   function premierePage() {
     const seuil = Math.max(40, intro.offsetTop + intro.offsetHeight - innerHeight + 90);
-    flottant.classList.toggle('compact', scrollY > Math.max(seuil, 160));
+    const reduit = flottant.classList.contains('compact');
+    flottant.classList.toggle('compact', scrollY > (LARGE.matches ? seuil : Math.max(seuil, 160)));
+    if (reduit && !flottant.classList.contains('compact')) setTimeout(poserBouton, 400);   // de retour en haut, dans une fenêtre peut-être redimensionnée
     intro.classList.toggle('parti', LARGE.matches && scrollY > seuil);
     return !LARGE.matches || scrollY > seuil;
   }

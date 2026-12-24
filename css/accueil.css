@@ -147,10 +147,10 @@ html:not(.a-anime) .a-p7 { background: url('../img/accueil/fixe-7.webp') center 
   .a-intro .s-arguments strong { font-size: 18px; line-height: 1.25; }
   .a-intro .s-arguments span { font-size: 15.5px; }
   .a-intro.parti { opacity: 0; visibility: hidden; transform: translateY(-26px); }
-  .a-flottant { right: 36px; bottom: 30px; min-height: 90px; padding: 12px 34px; transition: opacity .25s, transform .25s, visibility .25s, min-height .3s, padding .3s; }
+  .a-flottant { right: 36px; bottom: 30px; min-height: 90px; padding: 12px 34px; translate: var(--vers-gauche, 0) var(--vers-haut, 0); transition: opacity .25s, transform .25s, visibility .25s, min-height .3s, padding .3s, translate .5s cubic-bezier(.3, .8, .3, 1); }   /* sous les arguments : js/chemin.js */
   .a-flottant strong { font-size: 25px; }
   .a-flottant span { font-size: 15.5px; }
-  .a-flottant.compact { min-height: 66px; padding: 8px 28px; }
+  .a-flottant.compact { min-height: 66px; padding: 8px 28px; translate: none; }
   .a-flottant.compact strong { font-size: 21px; }
   /* le formulaire du bas sur une seule ligne (dans la fenêtre, il reprend sa forme habituelle) */
   .a-fin-dedans { max-width: 1440px; padding: 56px 64px; }
