@@ -135,6 +135,8 @@ fieldset.choix label { display: flex; align-items: center; gap: 8px; border: 1px
 .defile > table:not(.fige-libelle) tr > :first-child, .defile > .fige-libelle tr > :nth-child(2) { position: sticky; left: 0; z-index: 2; background: #fff !important; }
 .defile > table:not(.fige-libelle) thead tr > :first-child, .defile > .fige-libelle thead tr > :nth-child(2), .defile > table tfoot tr > :first-child { background: #F7FBFB !important; }
 .defile > .fige-libelle tr > :nth-child(2) { min-width: 130px; }
+/* détail par logement : une longue adresse passe à la ligne, les montants gardent leur place */
+.defile > .par-logement tr > :first-child { min-width: 116px; max-width: min(38vw, 320px); white-space: normal; overflow-wrap: anywhere; }
 /* liasse : la case à recopier reste avec sa coche */
 .defile > .liasse tr > :first-child { width: 46px; min-width: 46px; box-sizing: border-box; }
 .defile > .liasse tr > :nth-child(2) { position: sticky; left: 46px; z-index: 2; background: #fff !important; }
@@ -184,6 +186,7 @@ table.grille { border-collapse: collapse; width: 100%; }
 .toast { position: fixed; z-index: 40; bottom: 20px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; background: var(--encre); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.visible { opacity: 1; }
 .toast[popover] { inset: auto auto 20px 50%; margin: 0; border: 0; overflow: visible; }
+.toast.en-haut[popover] { top: 20px; bottom: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @media print {
@@ -445,8 +448,9 @@ h1 { position: relative; }
 /* Boîte à outils : contour jaune (prime sur .bouton.fantome) */
 .bouton.fantome.btn-boite { border-color: var(--citron); }
 /* Assistant : message et Retour / Suivant toujours visibles en bas de la fenêtre, même quand le contenu défile */
-.dlg-reprise .reprise-pied { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--brume); z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+.dlg-reprise .reprise-pied { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--brume); z-index: 3; display: flex; flex-direction: column; gap: 8px; }
 .dlg-reprise .reprise-pied .nl-erreur { margin: 0; font-size: .9375rem; }
+.dlg-reprise .reprise-pied .nl-erreur:focus { outline: 3px solid var(--citron); outline-offset: 3px; border-radius: 2px; }
 @media (max-width: 560px) { .dlg-reprise .reprise-pied { bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px; } .dlg-reprise .reprise-pied .nl-erreur { font-size: .875rem; } }
 /* Plusieurs logements : onglets de l'étape 1 */
 .biens-onglets { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
@@ -566,7 +570,7 @@ html.cadre-inconnu body { display: none !important; }
 .rel-cat small { display: block; font-weight: 400; color: var(--gris); }
 .rel-cat.ecartee { color: var(--gris); font-weight: 400; }
 .rel-reste { display: flex; flex-wrap: wrap; gap: 8px; }
-.rel-pied { position: sticky; bottom: -24px; z-index: 1; margin: 14px -24px -24px; padding: 10px 24px 18px; background: #fff; border-top: 1px solid var(--brume); }
+.rel-pied { position: sticky; bottom: -24px; z-index: 3; margin: 14px -24px -24px; padding: 10px 24px 18px; background: #fff; border-top: 1px solid var(--brume); }
 .rel-pied .dlg-actions { margin-top: 6px; }
 .rel-dit { margin: 0; color: var(--gris); }
 .rel-dit:has(#rel-message:empty) { display: none; }

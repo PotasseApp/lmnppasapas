@@ -49,6 +49,8 @@ export function toast(msg, { action = null, duree = 2600 } = {}) {
   if (!t) return;
   t.textContent = msg;
   t.classList.toggle('avec-action', !!action);
+  // Fenêtre dont les boutons restent en bas (reprise, relevé) : le message se met en haut, pour ne pas les cacher.
+  t.classList.toggle('en-haut', [...document.querySelectorAll('dialog[open] :is(.reprise-pied, .rel-pied)')].some((p) => p.offsetHeight));
   if (action) {
     const b = document.createElement('button');
     b.type = 'button';

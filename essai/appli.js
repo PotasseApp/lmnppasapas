@@ -625,6 +625,7 @@ function toast(msg, { action = null, duree = 2600 } = {}) {
   if (!t) return;
   t.textContent = msg;
   t.classList.toggle("avec-action", !!action);
+  t.classList.toggle("en-haut", [...document.querySelectorAll("dialog[open] :is(.reprise-pied, .rel-pied)")].some((p) => p.offsetHeight));
   if (action) {
     const b = document.createElement("button");
     b.type = "button";
@@ -9875,7 +9876,7 @@ function blocDetailLogements() {
   if (d.logements.length < 2) return "";
   const det = detailParLogement(d, resultat);
   return `<section class="carte"><div class="carte-tete"><h2>Détail par logement</h2><span class="note">Pour votre suivi : la liasse additionne tout</span></div>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Logement</th><th scope="col" class="num">Recettes</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Amortissements</th><th scope="col" class="num">Solde</th></tr></thead>
+    <div class="defile"><table class="grille par-logement"><thead><tr><th scope="col">Logement</th><th scope="col" class="num">Recettes</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Amortissements</th><th scope="col" class="num">Solde</th></tr></thead>
     <tbody>${det.map((x) => `<tr><th scope="row">${esc(x.libelle)}</th><td class="num">${euros(x.recettes)}</td><td class="num">${euros(x.depenses)}</td><td class="num">${euros(x.dotations)}</td><td class="num">${euros(x.solde)}</td></tr>`).join("")}</tbody></table></div>
     <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
@@ -10922,7 +10923,7 @@ function corpsReprise() {
     <div class="nl-progres nl-progres-${total3}" aria-hidden="true">${PAS_REPRISE.map((_, k2) => `<i class="${k2 <= i ? "fait" : ""}"></i>`).join("")}</div>
     <p class="sr-only">Étape ${i + 1} sur ${total3}.</p>
     <div class="reprise-contenu">${contenu}</div>
-    <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ""}
+    <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert" tabindex="-1">${esc(erreur)}</p>` : ""}
     <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">Retour</button>' : "<span></span>"}
       ${i < total3 - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ""}>${i === 0 ? "C'est parti" : "Suivant"}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
@@ -10950,6 +10951,14 @@ function rendreReprise() {
   const dlg4 = $("#dlg-reprise");
   if (dlg4.open) redessiner(dlg4, $("#reprise-corps"), corpsReprise);
 }
+function degagerCase(e) {
+  const dlg4 = e.currentTarget, pied = dlg4.querySelector(".reprise-pied, .rel-pied"), el2 = e.target;
+  if (!pied?.offsetHeight || pied.contains(el2) || el2 === dlg4 || !el2.matches(":focus-visible")) return;
+  const r = el2.getBoundingClientRect(), haut = dlg4.getBoundingClientRect().top + 12, bas = pied.getBoundingClientRect().top - 12;
+  if (r.bottom > bas) dlg4.scrollTop += Math.min(r.bottom - bas, r.top - haut);
+  else if (r.top < haut) dlg4.scrollTop -= haut - r.top;
+}
+for (const id of ["#dlg-reprise", "#dlg-zero", "#dlg-releve"]) $(id).addEventListener("focusin", degagerCase);
 function ouvrirReprise() {
   pasReprise = 0;
   $("#dlg-reprise").showModal();
@@ -10962,10 +10971,9 @@ $("#dlg-reprise").addEventListener("click", (e) => {
   const dlg4 = $("#dlg-reprise");
   if (b.dataset.reprise === "retour") pasReprise = Math.max(0, pasReprise - 1);
   if (b.dataset.reprise === "suivant") {
-    const err = controleReprise(pasReprise);
-    if (err) {
+    if (controleReprise(pasReprise)) {
       dlg4.querySelector(".nl-erreur")?.focus();
-      return toast(err);
+      return;
     }
     pasReprise = Math.min(PAS_REPRISE.length - 1, pasReprise + 1);
   }
@@ -10976,8 +10984,8 @@ $("#dlg-reprise").addEventListener("click", (e) => {
     return;
   }
   rendreReprise();
-  dlg4.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
   dlg4.scrollTop = 0;
+  dlg4.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
 });
 var apresOuverture = null;
 function suiteOuverture() {

@@ -404,7 +404,7 @@ function blocDetailLogements() {
   if (d.logements.length < 2) return '';
   const det = detailParLogement(d, resultat);
   return `<section class="carte"><div class="carte-tete"><h2>Détail par logement</h2><span class="note">Pour votre suivi : la liasse additionne tout</span></div>
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Logement</th><th scope="col" class="num">Recettes</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Amortissements</th><th scope="col" class="num">Solde</th></tr></thead>
+    <div class="defile"><table class="grille par-logement"><thead><tr><th scope="col">Logement</th><th scope="col" class="num">Recettes</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Amortissements</th><th scope="col" class="num">Solde</th></tr></thead>
     <tbody>${det.map((x) => `<tr><th scope="row">${esc(x.libelle)}</th><td class="num">${euros(x.recettes)}</td><td class="num">${euros(x.depenses)}</td><td class="num">${euros(x.dotations)}</td><td class="num">${euros(x.solde)}</td></tr>`).join('')}</tbody></table></div>
     <p class="note carte-corps">Les intérêts et l'assurance de l'emprunt (étape 4), les variations du bilan et les reports fiscaux restent communs : le total des soldes n'est donc pas le résultat de la liasse.</p></section>`;
 }
@@ -1335,7 +1335,7 @@ function corpsReprise() {
     <div class="nl-progres nl-progres-${total}" aria-hidden="true">${PAS_REPRISE.map((_, k) => `<i class="${k <= i ? 'fait' : ''}"></i>`).join('')}</div>
     <p class="sr-only">Étape ${i + 1} sur ${total}.</p>
     <div class="reprise-contenu">${contenu}</div>
-    <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert">${esc(erreur)}</p>` : ''}
+    <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert" tabindex="-1">${esc(erreur)}</p>` : ''}
     <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">Retour</button>' : '<span></span>'}
       ${i < total - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ''}>${i === 0 ? 'C\'est parti' : 'Suivant'}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
@@ -1355,6 +1355,16 @@ function rendreReprise() {
   const dlg = $('#dlg-reprise');
   if (dlg.open) redessiner(dlg, $('#reprise-corps'), corpsReprise);
 }
+// Fenêtres dont les boutons restent en bas : la case active (touche Tab, clavier du téléphone) ne reste jamais dessous.
+function degagerCase(e) {
+  const dlg = e.currentTarget, pied = dlg.querySelector('.reprise-pied, .rel-pied'), el = e.target;
+  // Bouton pressé à la souris : ne rien faire bouger entre l'appui et le relâchement, sinon le clic se perd.
+  if (!pied?.offsetHeight || pied.contains(el) || el === dlg || !el.matches(':focus-visible')) return;
+  const r = el.getBoundingClientRect(), haut = dlg.getBoundingClientRect().top + 12, bas = pied.getBoundingClientRect().top - 12;
+  if (r.bottom > bas) dlg.scrollTop += Math.min(r.bottom - bas, r.top - haut);
+  else if (r.top < haut) dlg.scrollTop -= haut - r.top;
+}
+for (const id of ['#dlg-reprise', '#dlg-zero', '#dlg-releve']) $(id).addEventListener('focusin', degagerCase);
 function ouvrirReprise() {
   pasReprise = 0;
   $('#dlg-reprise').showModal();
@@ -1367,8 +1377,8 @@ $('#dlg-reprise').addEventListener('click', (e) => {
   const dlg = $('#dlg-reprise');
   if (b.dataset.reprise === 'retour') pasReprise = Math.max(0, pasReprise - 1);
   if (b.dataset.reprise === 'suivant') {
-    const err = controleReprise(pasReprise);
-    if (err) { dlg.querySelector('.nl-erreur')?.focus(); return toast(err); }
+    // Le message est déjà écrit juste au-dessus des boutons : on y mène, sans le répéter par-dessus « Retour ».
+    if (controleReprise(pasReprise)) { dlg.querySelector('.nl-erreur')?.focus(); return; }
     pasReprise = Math.min(PAS_REPRISE.length - 1, pasReprise + 1);
   }
   if (b.dataset.reprise === 'fin') {
@@ -1378,8 +1388,8 @@ $('#dlg-reprise').addEventListener('click', (e) => {
     return;
   }
   rendreReprise();
+  dlg.scrollTop = 0;   // avant de choisir la case : sur un écran bas, degagerCase la remonte au-dessus des boutons
   dlg.querySelector('.reprise-contenu input, .reprise-contenu select, [data-reprise="suivant"], [data-reprise="fin"]')?.focus();
-  dlg.scrollTop = 0;
 });
 
 // ---- Fenêtre de départ : nouveau dossier, dossier en cours, liasse de l'an dernier, ancien dossier.

@@ -11,6 +11,20 @@ BULLES = """(sel) => [...document.querySelectorAll(sel)].filter(b => b.offsetWid
   const c = b.closest('.champ')?.querySelector('input,select')?.getBoundingClientRect(), p = r.left + parseFloat(u.style.getPropertyValue('--pointe')) + 6;
   const o = { t: b.getAttribute('aria-label'), taille: q.width === q.height && q.width <= 16, dedans: r.left >= D.left && r.right <= D.right + 1, vise: Math.abs(p - (q.left + q.width / 2)) < 12, libre: (!c || u.classList.contains('dessous') || r.bottom <= c.top) && (b.matches('.titre-q') || (l => r.bottom <= l.top + 1 || r.top >= l.bottom - 1)(b.parentElement.querySelector('label, legend').getBoundingClientRect())), h: r.height };
   b.click(); return o; })"""
+# Bas de la reprise : à toute hauteur de défilement, rien ne passe par-dessus « Retour », « Suivant » ou le message d'erreur.
+PIED = """() => { const d = document.querySelector('#dlg-reprise'), p = d.querySelector('.reprise-pied'), m = new Set();
+  for (let y = 0; y <= d.scrollHeight; y += 20) { d.scrollTop = y;
+    for (const b of p.querySelectorAll('button, .nl-erreur')) { const r = b.getBoundingClientRect();
+      for (const fx of [.1, .5, .9]) for (const fy of [.15, .5, .85]) { const e = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); if (!e || !p.contains(e)) m.add(b.textContent.slice(0, 20) + ' caché par ' + (e ? e.tagName : 'rien (hors écran)')); } } }
+  if (d.scrollTop <= 0) m.add('la fenêtre ne défile pas : rien de vérifié');
+  d.scrollTop = 0; return [...m]; }"""
+ACTIVE = """() => { const a = document.activeElement, d = document.querySelector('#dlg-reprise'), p = d.querySelector('.reprise-pied'); if (!a.matches('input, select') || p.contains(a)) return null;
+  const r = a.getBoundingClientRect(); return { case: a.id || a.name, dessus: r.bottom <= p.getBoundingClientRect().top + 1 && r.top >= d.getBoundingClientRect().top - 1 }; }"""
+MESSAGE = """() => { const t = document.querySelector('#toast'), q = t.getBoundingClientRect(), v = t.classList.contains('visible');
+  return { visible: v, entier: q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight, cache: [...document.querySelectorAll('#dlg-reprise .reprise-pied button')].some((b) => { const r = b.getBoundingClientRect(); return Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top); }) }; }"""
+# Un bien dont seul le haut dépasse au-dessus des boutons : l'appui à la souris ne fait pas défiler la fenêtre, le clic compte.
+MOITIE = """() => { const d = document.querySelector('#dlg-reprise'), l = d.querySelectorAll('.bien-carte'), x = l[l.length - 1], b = x.matches('button') ? x : x.querySelector('button'), p = d.querySelector('.reprise-pied');
+  d.scrollTop = 0; d.scrollTop = b.getBoundingClientRect().top + 12 - p.getBoundingClientRect().top; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 6, p.getBoundingClientRect().top - r.top]; }"""
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -73,10 +87,40 @@ try:
                 pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             # 6. Reprise de la liasse : mêmes cartes, fenêtre par-dessus la fenêtre.
             va(2); pg.click('#ouvrir-reprise'); pg.click('[data-choix=liasse]'); pg.wait_for_timeout(100)
-            pg.click('[data-reprise=suivant]'); [ (pg.fill(f'#dlg-reprise [data-bind="reprise.{k}"]', v), pg.keyboard.press('Tab'), pg.wait_for_timeout(60)) for k, v in (('brut', '120000'), ('amort', '4000'), ('capitaux', '116000')) ]
+            pg.click('[data-reprise=suivant]'); pg.fill('#dlg-reprise [data-bind="reprise.brut"]', '120000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100)
+            assert pg.locator('#dlg-reprise .nl-erreur').count() == 1; m = pg.evaluate(PIED); assert not m, ('bilan, message', m)
+            [ (pg.fill(f'#dlg-reprise [data-bind="reprise.{k}"]', v), pg.keyboard.press('Tab'), pg.wait_for_timeout(60)) for k, v in (('brut', '120000'), ('amort', '4000'), ('capitaux', '116000')) ]
+            m = pg.evaluate(PIED); assert not m, ('bilan', m)
+            # La case active (Tab, dans les deux sens, même après une saisie qui redessine) n'est jamais sous les boutons.
+            pg.locator('#dlg-reprise .reprise-contenu input').first.focus(); vues = 0
+            for sens in ['Tab'] * 11 + ['Shift+Tab'] * 11:
+                x = pg.evaluate(ACTIVE)
+                if x: vues += 1; assert x['dessus'], (sens, x)
+                pg.keyboard.press(sens); pg.wait_for_timeout(25)
+            assert vues > 12, vues
+            # Un montant illisible : le message est entier à l'écran et ne cache aucun bouton. « Suivant » avec un écart : pas de message par-dessus.
+            c1 = pg.locator('#dlg-reprise [data-bind="reprise.brut"]'); c1.fill('abc'); pg.keyboard.press('Tab'); pg.wait_for_timeout(300)
+            m = pg.evaluate(MESSAGE); assert m['visible'] and m['entier'] and not m['cache'], m
+            c1.fill('125000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(2800); pg.click('[data-reprise=suivant]', force=True); pg.wait_for_timeout(100)
+            assert not pg.evaluate(MESSAGE)['visible'] and pg.evaluate("document.activeElement.className") == 'nl-erreur' and '2 sur 6' in pg.locator('#dlg-reprise .nl-pas').inner_text()
+            c1.fill('120000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(60)
             pg.click('[data-reprise=suivant]'); pg.wait_for_timeout(150); assert pg.locator('#dlg-reprise .bien-carte').count() == 3; photo('11-reprise')
             pg.locator('#dlg-reprise .bien-carte').nth(1).click(); assert pg.locator('dialog[open]').count() == 2; pg.keyboard.press('Escape'); assert pg.locator('#dlg-reprise[open]').count() == 1 and pg.locator('#dlg-bien[open]').count() == 0
+            if w < 600:
+                x, y, reste = pg.evaluate(MOITIE); assert 0 < reste < 20, reste
+                pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(60); pg.mouse.up(); assert pg.locator('#dlg-bien[open]').count() == 1; pg.keyboard.press('Escape')
             pg.click('[data-reprise=suivant]'); assert 'déficits' in pg.locator('#t-reprise').inner_text().lower()
+            m = pg.evaluate(PIED); assert not m, ('déficits', m)
+            c.close()
+    # Étape 7, plusieurs logements : avec de longues adresses, chaque montant du détail peut se lire en faisant glisser le tableau.
+        import json, subprocess as sp
+        dos = sp.run(['node', '--input-type=module', '-e', "import {dossierVide} from './js/engine.js'; const d=dossierVide(2026); d.logements=[{id:'L1',adresse:'15 avenue du Général de Gaulle, bâtiment C, appartement 214, 72000 Le Mans'},{id:'L2',adresse:'Résidence-Internationale-des-Étudiants-Francophones, 75014 Paris'}]; d.journal=[1,2].map((i)=>({id:'j'+i,date:'2026-0'+i+'-05',libelle:'Loyer',categorie:'loyers',montant:12800,logement:'L'+i,justificatif:'',remarque:''})); console.log(JSON.stringify(d))"], cwd=R, capture_output=True, text=True, check=True).stdout.strip()
+        for w, h in ((320, 568), (360, 640), (640, 450), (1300, 700)):
+            c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block'); c.add_init_script(f"localStorage.setItem('lmnp-pas-a-pas:brouillon', {json.dumps(dos)})"); pg = c.new_page()
+            pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-7'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
+            lus = pg.evaluate("""() => { document.querySelectorAll('.contact').forEach((x) => { x.hidden = true; }); const z = document.querySelector('.par-logement').closest('.defile'), T = [...z.querySelectorAll('tbody td')], vus = new Set(); z.scrollIntoView({ block: 'center' }); const Z = z.getBoundingClientRect();
+              for (let x = 0; x <= z.scrollWidth; x += 5) { z.scrollLeft = x; T.forEach((t, i) => { const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(), y = r.top + r.height / 2; if ([r.left + 1, r.right - 1].every((X) => X >= Z.left && X <= Z.right && t.contains(document.elementFromPoint(X, y)))) vus.add(i); }); }
+              return [vus.size, T.length]; }"""); assert lus[0] == lus[1] >= 8, (w, lus)
             c.close()
     # Au doigt : juste après une saisie, la bulle s'ouvre du premier coup, au-dessus du nom de la case, et reste.
         c = b.new_context(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True, service_workers='block'); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
