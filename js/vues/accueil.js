@@ -85,7 +85,6 @@ export default {
     const suite = prochaine
       ? `<button type="button" class="heros-suite" data-etape="${prochaine[0]}"><span class="heros-suite-lib">Prochaine étape</span> <span class="heros-suite-n" aria-hidden="true">${prochaine[0]}</span> <span class="heros-suite-t">${esc(prochaine[1])}</span></button>`
       : '<p class="heros-suite fini">Tout est prêt : il ne reste plus qu\'à déclarer.</p>';
-    const marches = ETAPES.map(([n, t]) => `<button type="button" class="marche ${faites[n - 1] ? 'faite' : (prochaine && prochaine[0] === n ? 'ici' : '')}" data-etape="${n}" aria-label="Étape ${n} : ${esc(t)}${faites[n - 1] ? ' (faite)' : ''}">${n}</button>`).join('');
 
     const carte = ([n, t]) => {
       // Carte 6 (Vérifications) : toutes les alertes du dossier, comme son détail ; les autres : celles de l'étape.
@@ -118,10 +117,9 @@ export default {
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
         <h1 id="t-heros">${prenom ? `${salut} ${esc(prenom)}` : `${salut}, alors on commence ?`}<span class="sr-only"> — ${nbFaites} étape${nbFaites > 1 ? "s" : ""} sur 7 faite${nbFaites > 1 ? "s" : ""}</span></h1>
-        <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>
+        ${suite}
       </div>
       <div class="heros-droite">
-        ${suite}
         <div class="heros-chiffres">
           <div class="heros-tuile"><p>Recettes de l'année <span class="sr-only">(loyers, charges refacturées et autres recettes de la location)</span></p><strong>${entier(v.recettes)} €</strong></div>
           <div class="heros-tuile"><p>${v.rf < 0 ? 'Déficit fiscal' : 'Résultat fiscal'}</p><strong>${entier(Math.abs(v.rf))} €</strong></div>
