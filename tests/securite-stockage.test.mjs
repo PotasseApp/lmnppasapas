@@ -37,7 +37,15 @@ test('Toutes les clés écrites par l\'appli portent son préfixe', () => {
   assert.equal(store.PREFIXE_STOCKAGE, P);
   store.store.dossier.bien.nom = 'Camille Exemple';
   store.changer();
-  assert.ok(localStorage.getItem(BROUILLON).includes('Camille Exemple'), 'copie de travail écrite (comportement par défaut inchangé)');
+  assert.equal(localStorage.getItem(BROUILLON), null, 'sans choix de la personne, rien n\'est gardé');
+  assert.equal(store.copieNavigateur(), false);
+  // Copie laissée par une version précédente, sans choix enregistré : gardée, pour ne perdre le travail de personne.
+  localStorage.setItem(BROUILLON, '{}');
+  assert.equal(store.copieNavigateur(), true);
+  store.effacerBrouillon();
+  store.choisirCopieNavigateur(true);
+  store.changer();
+  assert.ok(localStorage.getItem(BROUILLON).includes('Camille Exemple'), 'copie de travail écrite, une fois choisie');
   store.noterEffacement();
   for (const k of [...localStorage.cles(), ...sessionStorage.cles()]) assert.ok(k.startsWith(P), `clé hors préfixe : ${k}`);
   assert.equal(store.effacementRecent(), true);
@@ -76,7 +84,7 @@ test('« Effacer de ce navigateur » retire toutes les clés de l\'appli, et seu
   assert.ok(store.effacerStockage() >= 4, 'au moins les 4 clés posées ici (plus l\'état de la copie de travail');
   assert.deepEqual(localStorage.cles(), ['autre-appli:reglage']);
   assert.deepEqual(sessionStorage.cles(), ['autre-appli:session']);
-  assert.equal(store.copieNavigateur(), true, 'après effacement, retour au réglage par défaut');
+  assert.equal(store.copieNavigateur(), false, 'après effacement, retour au réglage de départ : rien n\'est gardé');
 });
 
 test('La poignée du dossier des justificatifs et sa base IndexedDB sont effacées', async () => {

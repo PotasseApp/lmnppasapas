@@ -12,7 +12,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         for nom, w, h in (('ordi', 1300, 850), ('tel', 375, 740)):
-            c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block'); pg = c.new_page()
+            c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block'); c.add_init_script("localStorage.setItem('lmnp-pas-a-pas:copie-navigateur', 'oui')"); pg = c.new_page()
             pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if 'Content Security' in m.text else None)
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-1'); pg.wait_for_timeout(400)
             pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")

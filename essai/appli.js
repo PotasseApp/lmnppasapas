@@ -2692,14 +2692,15 @@ async function texteFichier(dossier = store.dossier) {
 function copieNavigateur() {
   if (coffre) return false;
   try {
-    return localStorage.getItem(CLE_COPIE) !== "non";
+    const c = localStorage.getItem(CLE_COPIE);
+    return c === "oui" || c !== "non" && localStorage.getItem(CLE_BROUILLON) !== null;
   } catch {
-    return true;
+    return false;
   }
 }
 function choisirCopieNavigateur(oui) {
   try {
-    if (oui) localStorage.removeItem(CLE_COPIE);
+    if (oui) localStorage.setItem(CLE_COPIE, "oui");
     else {
       localStorage.setItem(CLE_COPIE, "non");
       localStorage.removeItem(CLE_BROUILLON);
@@ -3924,8 +3925,8 @@ var accueil_default = {
     };
     const M = ctx2.messageAccueil;
     const annonce = M ? `<section class="annonce" role="status"><div><p><strong>✓ ${esc(M.fait)}</strong></p>
-      <p>${M.confirmer ? `Il reste à confirmer l'étape ${M.etape}, « ${esc(M.titre)} ».` : `Maintenant, remplissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.`}</p></div>
-      <button type="button" class="bouton citron" data-etape="${M.etape}">${M.confirmer ? "Ouvrir" : "Remplir"} l'étape ${M.etape}</button></section>` : "";
+      <p>${M.confirmer ? `Il reste à confirmer l'étape ${M.etape}, « ${esc(M.titre)} ».` : M.commencee ? `Maintenant, finissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.` : `Maintenant, remplissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.`}</p></div>
+      <button type="button" class="bouton citron" data-etape="${M.etape}">${M.confirmer ? "Ouvrir" : M.commencee ? "Finir" : "Remplir"} l'étape ${M.etape}</button></section>` : "";
     return `<div class="m-accueil">${annonce}
     <section class="heros" aria-labelledby="t-heros">
       <div class="heros-texte">
@@ -10516,14 +10517,14 @@ function jamaisEnregistreIci() {
 }
 function majConfidentialite() {
   const garde = copieNavigateur();
-  $("#etat-copie").textContent = garde ? "" : "Rien n'est gardé dans ce navigateur : enregistrez votre fichier avant de fermer.";
+  $("#etat-copie").textContent = garde || store.auto ? "" : "Rien n'est gardé dans ce navigateur : enregistrez votre fichier avant de fermer.";
   $("#btn-confid-mode").hidden = estProtege();
   if (estProtege()) {
     $("#confid-etat").textContent = "Votre dossier a un mot de passe : ce navigateur n'en garde aucune copie.";
     return;
   }
   $("#confid-etat").textContent = garde ? "Réglage actuel : ce navigateur garde une copie de travail." : "Réglage actuel : ce navigateur ne garde rien.";
-  $("#btn-confid-mode").textContent = garde ? "Ne rien garder dans ce navigateur" : "Garder de nouveau une copie de travail";
+  $("#btn-confid-mode").textContent = garde ? "Ne rien garder dans ce navigateur" : "Garder une copie dans ce navigateur";
 }
 async function reglerCopie(garder2) {
   choisirCopieNavigateur(garder2);
@@ -10972,7 +10973,7 @@ $("#dlg-enreg").addEventListener("close", () => {
   const suite2 = suiteEnregistrement;
   suiteEnregistrement = null;
   suite2();
-  toast("Votre dossier n'est pas encore enregistré. Pour le faire : la disquette, en haut à droite.", { duree: 8e3 });
+  toast("Votre dossier n'est pas encore enregistré : si vous fermez la page, il est perdu. Pour l'enregistrer : la disquette, en haut à droite.", { duree: 8e3 });
 });
 $("#dlg-enregistre").addEventListener("close", () => {
   const suite2 = suiteEnregistrement;
@@ -10982,7 +10983,7 @@ $("#dlg-enregistre").addEventListener("close", () => {
 function confirmerEnregistrement() {
   $("#ok-nom").textContent = store.nomFichier;
   $("#ok-lieu").textContent = store.auto ? "dans le dossier que vous avez choisi, sur votre ordinateur" : "dans les téléchargements de votre appareil";
-  $("#ok-suite").textContent = store.auto ? "Vous n'avez plus à y penser : tout ce que vous tapez s'enregistre tout seul dans ce fichier." : "À la fin de chaque séance, cliquez sur la disquette, en haut à droite : vous obtenez un nouveau fichier à jour. Gardez toujours le plus récent.";
+  $("#ok-suite").textContent = store.auto ? "Vous n'avez plus à y penser : tout ce que vous tapez s'enregistre tout seul dans ce fichier." : `Avant de fermer la page, cliquez sur la disquette, en haut à droite : vous obtenez un nouveau fichier à jour. Gardez toujours le plus récent.${copieNavigateur() ? "" : " Sans cela, ce que vous avez tapé depuis est perdu."}`;
   $("#dlg-enregistre").showModal();
 }
 $("#btn-enregistrer").addEventListener("click", () => {
@@ -10997,6 +10998,7 @@ $("#btn-enregistrer").addEventListener("click", () => {
   f.elements.nom.value = (store.nomFichier || nomParDefaut()).replace(/\.lmnp$/i, "");
   f.elements.lieu.value = lie ? "meme" : choixEmplacementPossible() ? "choisir" : "telechargements";
   f.elements.nom.disabled = lie;
+  f.elements.copie.disabled = false;
   f.elements.copie.checked = copieNavigateur();
   f.elements.date.checked = false;
   $("#enreg-mdp-label").hidden = !chiffrementPossible();
@@ -11012,8 +11014,13 @@ function montrerMotDePasse(changer2) {
   $("#enreg-mdp-erreur").textContent = "";
   f.elements.mdp.value = "";
   f.elements.mdp2.value = "";
-  f.elements.copie.disabled = oui;
-  f.elements.copie.checked = !oui && (estProtege() || copieNavigateur());
+  const copie2 = f.elements.copie;
+  if (oui && !copie2.disabled) {
+    copie2.dataset.choix = copie2.checked ? "oui" : "";
+    copie2.checked = false;
+  }
+  if (!oui && copie2.disabled) copie2.checked = copie2.dataset.choix === "oui";
+  copie2.disabled = oui;
   if (saisir && changer2) f.elements.mdp.focus();
 }
 $("#enreg-mdp-changer").addEventListener("click", () => montrerMotDePasse(true));
@@ -11121,7 +11128,7 @@ $("#btn-confid-mode").addEventListener("click", async () => {
   const garder2 = !copieNavigateur();
   await reglerCopie(garder2);
   $("#dlg-confid").close();
-  toast(garder2 ? "Ce navigateur garde de nouveau une copie de travail." : "Ce navigateur ne garde plus rien : enregistrez votre fichier avant de fermer.", { duree: 6e3 });
+  toast(garder2 ? "Ce navigateur garde maintenant une copie de travail." : "Ce navigateur ne garde plus rien : enregistrez votre fichier avant de fermer.", { duree: 6e3 });
 });
 $("#btn-confid-effacer").addEventListener("click", async () => {
   $("#dlg-confid").close();
@@ -11160,6 +11167,7 @@ document.addEventListener("keydown", (e) => {
 });
 var pasReprise = 0;
 var PAS_REPRISE = [
+  { titre: "Pour commencer : vous" },
   { titre: "Ce qu'il vous faut" },
   { titre: "Le bilan de l'an dernier" },
   { titre: "Vos biens et leurs amortissements" },
@@ -11169,8 +11177,8 @@ var PAS_REPRISE = [
 ];
 function controleReprise(n) {
   const v = resultat.valeurs, R = store.dossier.reprise;
-  if (n === 1) return v.ouv_ok ? "" : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dette).`;
-  if (n === 2) {
+  if (n === 2) return v.ouv_ok ? "" : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dette).`;
+  if (n === 3) {
     const pb = calculerImmos(store.dossier).filter((i) => i.problemes.length && i.statut !== "acquis");
     if (pb.length) return `${pl(pb.length, "bien incomplet", "biens incomplets")} : ${pb.map((i) => i.designation || "sans nom").join(", ")}.`;
     if (!v.repBrut.ok) return `Total des valeurs : ${euros(v.brut_deb)}, alors que le bilan indique ${euros(Number(R.brut) || 0)} (case 028).`;
@@ -11253,10 +11261,22 @@ $("#dlg-jl").addEventListener("close", () => {
   ligneOuverte = null;
   if (id) document.querySelector(`[data-jl="${CSS.escape(id)}"]`)?.focus();
 });
+function blocVous() {
+  const b = store.dossier.bien;
+  return `<p>On commence par le plus facile. Ces informations iront en tête de votre liasse. Elles restent dans votre fichier.</p><div class="champs champs-2">
+    ${champ("bien.prenom", "Prénom", b.prenom, { attrs: 'autocomplete="given-name" maxlength="40"' })}
+    ${champ("bien.nom", "Nom", b.nom, { ou: "Le nom du propriétaire qui déclare la location, écrit comme sur son avis d'impôt.", attrs: 'autocomplete="family-name" maxlength="150"' })}
+    ${champAdresse("bien.domicile", "Adresse de votre domicile", b.domicile, { domicile: true, ou: "Là où vous habitez, pas le logement loué." })}</div>`;
+}
+var vousRempli = () => {
+  const b = store.dossier.bien;
+  return !!(b.nom && b.prenom && b.domicile);
+};
 function corpsReprise() {
   const n = store.dossier.annee - 1, i = pasReprise, total3 = PAS_REPRISE.length;
   const erreur = controleReprise(i);
   const contenu = [
+    blocVous,
     () => `<p>Vous allez recopier votre liasse ${n} (faite par vous, un comptable ou un autre logiciel). Gardez ces documents sous la main :</p>
       <ul class="liste-docs"><li><strong>La liasse ${n}</strong> : le document qui porte les numéros 2031 et 2033-A à 2033-G. Si vous êtes au réel depuis plus d'un an, gardez aussi les liasses d'avant.</li>
       <li><strong>Le tableau d'amortissement</strong> (ou « état des immobilisations ») : une ligne par bien. Votre comptable le remet avec la liasse.</li>
@@ -11270,27 +11290,27 @@ function corpsReprise() {
     () => `${rappelFormulaires()}<div class="champs champs-bilan">${blocSuivis()}</div>`,
     () => {
       const cs2 = resultat.controles.filter((c) => c.etape === 2 || c.titre.startsWith("Reprise"));
-      const ok = [1, 2].every((k2) => !controleReprise(k2));
+      const ok = [2, 3].every((k2) => !controleReprise(k2));
       return `<div class="etat ${ok ? "pret" : "bloquant"}" role="status"><span>${ok ? `Votre liasse ${n} est reprise. Le bilan d'ouverture et le détail des biens tombent juste.` : "Il reste un écart : revenez à la partie signalée."}</span></div>
         <ul class="liste-docs">${cs2.map((c) => `<li><span class="niveau ${c.niveau}">${{ ok: "OK", verifier: "À vérifier", alerte: "Alerte" }[c.niveau]}</span> ${esc(c.titre)} — ${esc(c.detail)}</li>`).join("")}</ul>`;
     }
   ][i]();
   return `<div class="nl">
-    <div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Étape ${i + 1} sur ${total3}</p><h2 id="t-reprise">${esc(PAS_REPRISE[i].titre)}</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-reprise" aria-label="Fermer (vos saisies sont gardées)">✕</button></div>
+    <div class="nl-tete"><div><p class="nl-pas" aria-hidden="true">Partie ${i + 1} sur ${total3}</p><h2 id="t-reprise">${esc(PAS_REPRISE[i].titre)}</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-reprise" aria-label="Fermer (vos saisies sont gardées)">✕</button></div>
     <div class="nl-progres nl-progres-${total3}" aria-hidden="true">${PAS_REPRISE.map((_, k2) => `<i class="${k2 <= i ? "fait" : ""}"></i>`).join("")}</div>
-    <p class="sr-only">Étape ${i + 1} sur ${total3}.</p>
+    <p class="sr-only">Partie ${i + 1} sur ${total3}.</p>
     <div class="reprise-contenu">${contenu}</div>
     <div class="reprise-pied">${erreur ? `<p class="nl-erreur" role="alert" tabindex="-1">${esc(erreur)}</p>` : ""}
     <div class="nl-actions">${i > 0 ? '<button type="button" class="bouton" data-reprise="retour">Retour</button>' : "<span></span>"}
-      ${i < total3 - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ""}>${i === 0 ? "C'est parti" : "Suivant"}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
+      ${i < total3 - 1 ? `<button type="button" class="bouton citron" data-reprise="suivant" ${erreur ? 'aria-disabled="true"' : ""}>${i === 1 ? "C'est parti" : "Suivant"}</button>` : '<button type="button" class="bouton citron" data-reprise="fin">Terminer</button>'}</div></div>
   </div>`;
 }
 function redessiner(dlg4, zone2, html) {
   const a = document.activeElement;
-  const garde = a && dlg4.contains(a) ? { bind: a.dataset.bind, radio: a.type === "radio" ? a.value : null, deficit: a.dataset.deficit, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd, valeur: a.tagName === "INPUT" ? a.value : null, defaut: a.tagName === "INPUT" ? a.defaultValue : null } : null;
+  const garde = a && dlg4.contains(a) ? { bind: a.dataset.bind, radio: a.type === "radio" ? a.value : null, deficit: a.dataset.deficit, adresse: a.dataset.adresse, part: a.dataset.part, rep: a.dataset.reprise, debut: a.selectionStart, fin: a.selectionEnd, valeur: a.tagName === "INPUT" ? a.value : null, defaut: a.tagName === "INPUT" ? a.defaultValue : null } : null;
   zone2.innerHTML = html();
   if (garde) {
-    const sel = garde.bind ? `[data-bind="${CSS.escape(garde.bind)}"]${garde.radio === null ? "" : `[value="${CSS.escape(garde.radio)}"]`}` : garde.deficit ? `[data-deficit="${CSS.escape(garde.deficit)}"]` : garde.rep ? `[data-reprise="${CSS.escape(garde.rep)}"]` : null;
+    const sel = garde.bind ? `[data-bind="${CSS.escape(garde.bind)}"]${garde.radio === null ? "" : `[value="${CSS.escape(garde.radio)}"]`}` : garde.deficit ? `[data-deficit="${CSS.escape(garde.deficit)}"]` : garde.adresse ? `[data-adresse="${CSS.escape(garde.adresse)}"][data-part="${CSS.escape(garde.part)}"]` : garde.rep ? `[data-reprise="${CSS.escape(garde.rep)}"]` : null;
     const el2 = sel && dlg4.querySelector(sel);
     if (el2) {
       if (garde.valeur !== null && garde.valeur !== garde.defaut && el2.tagName === "INPUT") el2.value = garde.valeur;
@@ -11323,16 +11343,21 @@ for (const id of ["#dlg-reprise", "#dlg-zero", "#dlg-releve"]) $(id).addEventLis
 var messageAccueil = null;
 var A_REMPLIR = { 1: "votre nom, votre SIRET et vos adresses", 2: "le bilan au 1er janvier", 3: "vos biens amortis", 4: "votre prêt", 5: "vos loyers et vos dépenses", 6: "les derniers contrôles" };
 function retourAccueil(fait) {
+  const suite2 = vousRempli();
   const n = [1, 2, 3, 4, 5].find((e) => !etapeFaite2(e, store.dossier, resultat)) || 6;
-  messageAccueil = { fait, etape: n, titre: ETAPES2[n - 1].titre, quoi: A_REMPLIR[n], confirmer: n < 6 && !manques(n, store.dossier, resultat).length };
+  messageAccueil = { fait, etape: n, titre: ETAPES2[n - 1].titre, quoi: n === 1 && suite2 ? "votre SIRET, l'adresse du logement et votre situation" : A_REMPLIR[n], commencee: n === 1 && suite2, confirmer: n < 6 && !manques(n, store.dossier, resultat).length };
   allerA("accueil");
 }
 function ouvrirReprise() {
-  pasReprise = 0;
+  pasReprise = vousRempli() ? 1 : 0;
   $("#dlg-reprise").showModal();
   rendreReprise();
-  $("#dlg-reprise").querySelector('[data-reprise="suivant"]')?.focus();
+  const cases2 = [...$("#reprise-corps").querySelectorAll(".reprise-contenu input")];
+  (cases2.find((c) => !c.value) || $("#dlg-reprise").querySelector('[data-reprise="suivant"]'))?.focus();
 }
+$("#dlg-reprise").addEventListener("close", () => {
+  $("#reprise-corps").replaceChildren();
+});
 $("#dlg-reprise").addEventListener("click", (e) => {
   const b = e.target.closest("[data-reprise]");
   if (!b) return;
@@ -11582,9 +11607,15 @@ $("#dlg-choix-reprise").addEventListener("click", (e) => {
   }
   enregistrerDabord(() => {
     if (!zero) return ouvrirReprise();
-    pasZero = 0;
+    $("#zero-vous").innerHTML = blocVous();
+    bullesAide($("#zero-vous"));
+    pasZero = vousRempli() ? 1 : 0;
     montrerZero();
     $("#dlg-zero").showModal();
+    if (!pasZero) $("#zero-vous").querySelector("input")?.focus();
+  });
+  $("#dlg-zero").addEventListener("close", () => {
+    $("#zero-vous").replaceChildren();
   });
 });
 var pasZero = 0;
@@ -11594,7 +11625,7 @@ function montrerZero() {
     p2.hidden = i !== pasZero;
   });
   document.querySelectorAll("#dlg-zero .nl-progres i").forEach((t, i) => t.classList.toggle("fait", i <= pasZero));
-  $("#zero-num").textContent = `Étape ${pasZero + 1} sur ${pas.length}`;
+  $("#zero-num").textContent = `Partie ${pasZero + 1} sur ${pas.length}`;
   $("#t-zero").textContent = pas[pasZero].dataset.titre;
   $("#zero-retour").hidden = pasZero === 0;
   $("#zero-suivant").hidden = pasZero === pas.length - 1;
@@ -11608,7 +11639,7 @@ $("#dlg-zero").addEventListener("click", (e) => {
     montrerZero();
   }
   if (b.id === "zero-suivant") {
-    pasZero = Math.min(2, pasZero + 1);
+    pasZero = Math.min(document.querySelectorAll("#dlg-zero [data-zero-pas]").length - 1, pasZero + 1);
     montrerZero();
   }
   if (b.id === "zero-fin") {

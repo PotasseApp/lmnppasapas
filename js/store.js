@@ -19,7 +19,7 @@ import { MAX_LOGEMENTS } from './logements.js';
 export const PREFIXE_STOCKAGE = 'lmnp-pas-a-pas:';
 const CLE_BROUILLON = PREFIXE_STOCKAGE + 'brouillon';
 const CLE_ETAT = PREFIXE_STOCKAGE + 'etat'; // « modifié ? » et nom du fichier, pour les retrouver au rechargement
-const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « non » si le bailleur ne veut rien garder dans le navigateur
+const CLE_COPIE = PREFIXE_STOCKAGE + 'copie-navigateur'; // « oui » si la personne a choisi de garder une copie dans le navigateur ; sinon, rien n'y est gardé
 const CLE_ONGLET = PREFIXE_STOCKAGE + 'onglet';          // signal de présence entre onglets : valeur éphémère, sans donnée du dossier
 const CLE_EFFACE = PREFIXE_STOCKAGE + 'efface';          // sessionStorage : « l'effacement vient d'avoir lieu » (message après rechargement)
 
@@ -44,13 +44,16 @@ export async function texteFichier(dossier = store.dossier) {
   return protege;
 }
 
-/** Le bailleur garde-t-il une copie de travail dans ce navigateur ? (oui par défaut ; jamais pour un dossier protégé) */
+/**
+ * Le bailleur garde-t-il une copie de travail dans ce navigateur ? Non, sauf s'il l'a choisi ; jamais pour un dossier protégé.
+ * Avant la v0.40.1, la copie était gardée d'office : si elle existe déjà et que rien n'a été choisi, on la garde (sinon, travail perdu).
+ */
 export function copieNavigateur() {
   if (coffre) return false;   // une copie en clair à côté d'un fichier protégé ruinerait le mot de passe
-  try { return localStorage.getItem(CLE_COPIE) !== 'non'; } catch { return true; }
+  try { const c = localStorage.getItem(CLE_COPIE); return c === 'oui' || (c !== 'non' && localStorage.getItem(CLE_BROUILLON) !== null); } catch { return false; }
 }
 export function choisirCopieNavigateur(oui) {
-  try { if (oui) localStorage.removeItem(CLE_COPIE); else { localStorage.setItem(CLE_COPIE, 'non'); localStorage.removeItem(CLE_BROUILLON); localStorage.removeItem(CLE_ETAT); } } catch { /* stockage indisponible */ }
+  try { if (oui) localStorage.setItem(CLE_COPIE, 'oui'); else { localStorage.setItem(CLE_COPIE, 'non'); localStorage.removeItem(CLE_BROUILLON); localStorage.removeItem(CLE_ETAT); } } catch { /* stockage indisponible */ }
 }
 const ecouteurs = new Set();
 

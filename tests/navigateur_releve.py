@@ -10,7 +10,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         for nom, w, h, tactile in (('ordi', 1300, 850, False), ('tel', 375, 740, True)):
-            x = b.new_context(viewport={'width': w, 'height': h}, service_workers='block', has_touch=tactile, is_mobile=tactile); pg = x.new_page()
+            x = b.new_context(viewport={'width': w, 'height': h}, service_workers='block', has_touch=tactile, is_mobile=tactile); x.add_init_script("localStorage.setItem('lmnp-pas-a-pas:copie-navigateur', 'oui')"); pg = x.new_page()
             pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
             pg.on('request', lambda r: dehors.append(r.url) if '127.0.0.1' not in r.url and not r.url.startswith('data:') else None)
             def photo(n):

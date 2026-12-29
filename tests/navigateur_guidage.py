@@ -38,7 +38,7 @@ try:
             va = lambda n: (pg.evaluate(f"location.hash='etape-{n}'"), pg.wait_for_timeout(150))
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-1'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             # 1. Bulles : même « ? » partout, il ne bouge pas au survol ; la bulle vise le « ? », tient dans l'écran et laisse la case libre.
-            q = pg.locator('.bulle-btn').first; style = "e=>{const s=getComputedStyle(e);return [s.width,s.height,s.color,s.backgroundColor,s.opacity,s.borderColor].join()}"
+            q = pg.locator('main .bulle-btn').first; style = "e=>{const s=getComputedStyle(e);return [s.width,s.height,s.color,s.backgroundColor,s.opacity,s.borderColor].join()}"
             avant = q.evaluate(style); q.hover(); photo('1-bulle'); assert q.evaluate(style) == avant, 'le « ? » change au survol'
             pg.mouse.move(0, 0); mauvais = [x for x in pg.evaluate(BULLES, '.bulle-btn, .titre-q') if not (x['taille'] and x['dedans'] and x['vise'] and x['libre'] and x['h'])]; assert not mauvais, mauvais
             # 2. « Voir la case » : la fenêtre se ferme, la case ressort, et redevient normale une fois remplie.
@@ -87,6 +87,7 @@ try:
                 pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             # 6. Reprise de la liasse : mêmes cartes, fenêtre par-dessus la fenêtre.
             va(2); pg.click('#ouvrir-reprise'); pg.click('[data-choix=liasse]'); pg.wait_for_timeout(100); pg.click('#enreg-annuler'); pg.wait_for_timeout(100)
+            if pg.locator('#dlg-reprise [data-bind="bien.nom"]').count(): pg.click('[data-reprise=suivant]')
             pg.click('[data-reprise=suivant]'); pg.fill('#dlg-reprise [data-bind="reprise.brut"]', '120000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100)
             assert pg.locator('#dlg-reprise .nl-erreur').count() == 1; m = pg.evaluate(PIED); assert not m, ('bilan, message', m)
             [ (pg.fill(f'#dlg-reprise [data-bind="reprise.{k}"]', v), pg.keyboard.press('Tab'), pg.wait_for_timeout(60)) for k, v in (('brut', '120000'), ('amort', '4000'), ('capitaux', '116000')) ]
@@ -102,7 +103,7 @@ try:
             c1 = pg.locator('#dlg-reprise [data-bind="reprise.brut"]'); c1.fill('abc'); pg.keyboard.press('Tab'); pg.wait_for_timeout(300)
             m = pg.evaluate(MESSAGE); assert m['visible'] and m['entier'] and not m['cache'], m
             c1.fill('125000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(2800); pg.click('[data-reprise=suivant]', force=True); pg.wait_for_timeout(100)
-            assert not pg.evaluate(MESSAGE)['visible'] and pg.evaluate("document.activeElement.className") == 'nl-erreur' and '2 sur 6' in pg.locator('#dlg-reprise .nl-pas').inner_text()
+            assert not pg.evaluate(MESSAGE)['visible'] and pg.evaluate("document.activeElement.className") == 'nl-erreur' and '3 sur 7' in pg.locator('#dlg-reprise .nl-pas').inner_text()
             c1.fill('120000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(60)
             pg.click('[data-reprise=suivant]'); pg.wait_for_timeout(150); assert pg.locator('#dlg-reprise .bien-carte').count() == 3; photo('11-reprise')
             pg.locator('#dlg-reprise .bien-carte').nth(1).click(); assert pg.locator('dialog[open]').count() == 2; pg.keyboard.press('Escape'); assert pg.locator('#dlg-reprise[open]').count() == 1 and pg.locator('#dlg-bien[open]').count() == 0

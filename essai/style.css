@@ -1523,6 +1523,12 @@ body.vue-etape .principal {
   font-weight: 700;
   margin-bottom: 4px;
 }
+.enreg-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .enreg-champs .choix label,
 .enreg-case {
   display: flex;
@@ -2037,8 +2043,11 @@ small.case-liasse {
 .dlg-reprise::backdrop {
   background: rgba(10, 40, 44, .55);
 }
-.dlg-reprise .nl-progres-6 {
-  grid-template-columns: repeat(6, 1fr);
+.dlg-reprise .nl-progres-7 {
+  grid-template-columns: repeat(7, 1fr);
+}
+.dlg-reprise .nl-progres-4 {
+  grid-template-columns: repeat(4, 1fr);
 }
 .dlg-reprise .reprise-contenu {
   display: flex;

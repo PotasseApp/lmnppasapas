@@ -9,22 +9,22 @@
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.40.0"></script>
+<script src="js/anti-cadrage.js?v=0.40.1"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-annee.css?v=0.40.0">
-<link rel="stylesheet" href="css/m-categories.css?v=0.40.0">
-<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.40.0"></noscript>
-<script type="module" src="js/app.js?v=0.40.0"></script>
+<link rel="stylesheet" href="css/app.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-annee.css?v=0.40.1">
+<link rel="stylesheet" href="css/m-categories.css?v=0.40.1">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.40.1"></noscript>
+<script type="module" src="js/app.js?v=0.40.1"></script>
 </head>
 <body>
 <header class="entete">
@@ -67,7 +67,9 @@
         <label><input type="radio" name="lieu" value="telechargements"> Dans mes téléchargements</label>
         <label id="lieu-choisir-label"><input type="radio" name="lieu" value="choisir"> Choisir un dossier… <small>(ensuite, tout s'enregistre tout seul)</small></label>
       </fieldset>
-      <label class="enreg-case"><input type="checkbox" name="copie"> Garder aussi une copie dans ce navigateur</label>
+      <div class="enreg-ligne"><label class="enreg-case"><input type="checkbox" name="copie" aria-describedby="bulle-copie"> Garder aussi une copie de secours dans ce navigateur</label>
+        <button type="button" class="bulle-btn" aria-label="Aide : copie de secours dans ce navigateur" aria-describedby="bulle-copie" aria-expanded="false">?</button>
+        <div class="bulle" id="bulle-copie" role="tooltip"><strong>Case cochée :</strong> si la page se ferme par erreur, vous retrouvez votre travail ici, même non enregistré. Mais toute personne qui utilise ce navigateur peut l'ouvrir et lire votre SIRET, vos adresses et vos revenus.<br><strong>Case vide :</strong> rien ne reste dans le navigateur. Seul votre fichier compte : ce qui n'y est pas enregistré est perdu quand la page se ferme.<br><strong>Ordinateur partagé ou prêté :</strong> laissez vide.</div></div>
       <label class="enreg-case"><input type="checkbox" name="date"> Ajouter la date au nom du fichier</label>
       <label class="enreg-case" id="enreg-mdp-label"><input type="checkbox" name="protege" aria-controls="enreg-mdp"> Protéger ce fichier par un mot de passe</label>
       <div class="enreg-mdp" id="enreg-mdp" hidden>
@@ -113,7 +115,7 @@
 <dialog class="dlg dlg-enreg dlg-bien m-recurrences" id="dlg-rec" aria-labelledby="t-rec"></dialog>
 <dialog class="dlg dlg-enreg" id="dlg-confid" aria-labelledby="t-confid">
   <div class="dlg-tete"><h2 id="t-confid">Ce que ce navigateur garde</h2><button type="button" class="dlg-fermer" data-fermer="dlg-confid" aria-label="Fermer">✕</button></div>
-  <p class="dlg-intro">Rien n'est envoyé sur Internet. Mais, pour que vous retrouviez votre travail en rouvrant l'appli, ce navigateur garde <strong>une copie de travail de votre dossier, non chiffrée</strong> : identité, SIRET, adresses, revenus, emprunt, locataire. Il retient aussi le dossier des justificatifs si vous l'avez choisi.</p>
+  <p class="dlg-intro">Rien n'est envoyé sur Internet. Si vous l'avez choisi, pour que vous retrouviez votre travail en rouvrant l'appli, ce navigateur garde <strong>une copie de travail de votre dossier, non chiffrée</strong> : identité, SIRET, adresses, revenus, emprunt, locataire. Il retient aussi le dossier des justificatifs si vous l'avez choisi.</p>
   <p><strong>Sur un ordinateur partagé ou prêté</strong>, toute personne qui utilise ce navigateur après vous peut rouvrir cette copie. Une extension du navigateur peut aussi la lire.</p>
   <p class="confid-etat" id="confid-etat" role="status"></p>
   <ul class="confid-liste">
@@ -221,10 +223,11 @@
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-zero" aria-labelledby="t-zero">
   <div class="nl">
-    <div class="nl-tete"><div><p class="nl-pas" id="zero-num" aria-hidden="true">Étape 1 sur 3</p><h2 id="t-zero">Ce qu'il vous faut</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-zero" aria-label="Fermer">✕</button></div>
-    <div class="nl-progres nl-progres-3" aria-hidden="true"><i class="fait"></i><i></i><i></i></div>
+    <div class="nl-tete"><div><p class="nl-pas" id="zero-num" aria-hidden="true">Partie 1 sur 4</p><h2 id="t-zero">Pour commencer : vous</h2></div><button type="button" class="nl-fermer" data-fermer="dlg-zero" aria-label="Fermer">✕</button></div>
+    <div class="nl-progres nl-progres-4" aria-hidden="true"><i class="fait"></i><i></i><i></i><i></i></div>
     <div class="reprise-contenu">
-      <div data-zero-pas data-titre="Ce qu'il vous faut">
+      <div data-zero-pas data-titre="Pour commencer : vous" id="zero-vous"></div>
+      <div data-zero-pas data-titre="Ce qu'il vous faut" hidden>
         <p>C'est votre première année au réel, vous n'avez donc pas de liasse à recopier. Voici ce qu'il faut préparer. Vous saisirez les chiffres ensuite, étape par étape.</p>
         <h3>Rassemblez ces papiers</h3>
         <ul>
@@ -250,7 +253,7 @@
         </ol>
       </div>
       <div data-zero-pas data-titre="C'est parti" hidden>
-        <p>Vous avez tout ce qu'il faut. Vous revenez maintenant au tableau de bord : il vous dit quelle étape remplir. La première est l'étape 1 : votre nom, votre SIRET et vos adresses.</p>
+        <p>Vous avez tout ce qu'il faut. Vous revenez maintenant au tableau de bord : il vous dit quelle étape remplir. La première est l'étape 1 : votre SIRET, l'adresse du logement et votre situation.</p>
         <ul>
           <li>Gardez l'acte notarié et vos factures à côté de vous.</li>
           <li>Les bulles « ? » vous disent où trouver les chiffres.</li>
@@ -260,7 +263,7 @@
     </div>
     <div class="reprise-pied"><div class="nl-actions"><button type="button" class="bouton" id="zero-retour" hidden>Retour</button>
       <button type="button" class="bouton citron" id="zero-suivant">Suivant</button>
-      <button type="button" class="bouton citron" id="zero-fin" hidden>Commencer l'étape 2</button></div></div>
+      <button type="button" class="bouton citron" id="zero-fin" hidden>Terminer</button></div></div>
   </div>
 </dialog>
 <dialog class="dlg dlg-reprise" id="dlg-reprise" aria-labelledby="t-reprise">
@@ -288,7 +291,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.40.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.40.1</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>

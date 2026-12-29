@@ -111,8 +111,8 @@ export default {
     // Fin de la recopie de la liasse : ce qui est fait, et l'étape à remplir maintenant.
     const M = ctx.messageAccueil;
     const annonce = M ? `<section class="annonce" role="status"><div><p><strong>✓ ${esc(M.fait)}</strong></p>
-      <p>${M.confirmer ? `Il reste à confirmer l'étape ${M.etape}, « ${esc(M.titre)} ».` : `Maintenant, remplissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.`}</p></div>
-      <button type="button" class="bouton citron" data-etape="${M.etape}">${M.confirmer ? 'Ouvrir' : 'Remplir'} l'étape ${M.etape}</button></section>` : '';
+      <p>${M.confirmer ? `Il reste à confirmer l'étape ${M.etape}, « ${esc(M.titre)} ».` : M.commencee ? `Maintenant, finissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.` : `Maintenant, remplissez l'étape ${M.etape}, « ${esc(M.titre)} » : ${esc(M.quoi)}.`}</p></div>
+      <button type="button" class="bouton citron" data-etape="${M.etape}">${M.confirmer ? 'Ouvrir' : M.commencee ? 'Finir' : 'Remplir'} l'étape ${M.etape}</button></section>` : '';
 
     return `<div class="m-accueil">${annonce}
     <section class="heros" aria-labelledby="t-heros">

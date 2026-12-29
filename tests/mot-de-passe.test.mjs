@@ -46,8 +46,9 @@ test('fichier modifié, abîmé ou piégé : refusé, sans calcul démesuré', a
 
 test('un dossier protégé ne laisse aucune copie en clair dans le navigateur', async () => {
   const lisible = () => [...M.values()].join().includes('EXEMPLE');
+  S.choisirCopieNavigateur(true);
   S.remplacer(secret());
-  assert.ok(lisible(), 'sans mot de passe : la copie de travail habituelle');
+  assert.ok(lisible(), 'sans mot de passe : la copie de travail choisie');
   await S.proteger(MDP);
   assert.ok(!lisible() && !S.copieNavigateur());
   S.modifier('bien.prenom', 'Zoé'); S.ecrireCopie();
