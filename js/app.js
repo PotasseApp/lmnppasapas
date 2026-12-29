@@ -1,6 +1,9 @@
 // Interface « pas à pas ». Rendu en HTML simple, recalcul complet à chaque modification.
 import { pl, nomLoueur } from './mots.js';
-import { calculer, aUnEmprunt, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
+import { AIDE_POSTE } from './aides-bilan.js';
+import { assemblerAdresse, codePostalValide, decouperAdresse } from './adresse.js';
+import { aideSuperSimplifiee, figureFormulaires, rappelFormulaires, exempleBilan } from './figure-formulaires.js';
+import { calculer, aUnEmprunt, pretADemander, etatDossier, calculerImmos, dossierVide, POSTES_ACTIF, POSTES_PASSIF } from './engine.js';
 import { regles } from './millesimes/index.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES, CAT, POSTES } from './categories.js';
@@ -9,7 +12,7 @@ import { lireInscription, store, abonner, modifier, changer, remplacer, enregist
 import { chiffrementPossible, critiquer } from './chiffre.js';
 import { oublierTout } from './justificatifs.js';
 
-import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide } from './ui.js';
+import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide, bulleAide } from './ui.js';
 import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { caseChangee, caseFaite, cleLiasse, estValidee, etapeFaite as regleEtape, manques, pointsManquants, rappels, valider } from './etapes.js';
@@ -98,6 +101,27 @@ function optsLogement(sel) {
   return (sel ? '' : '<option value="" selected>— non attribué —</option>') + d.logements.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(libelleLogement(d, x.id))}</option>`).join('');
 }
 
+/** Adresse en trois cases ; le dossier garde une seule ligne. Ce qui n'est pas encore complet reste tel que tapé. */
+const adresseEnCours = new Map();
+function champAdresse(chemin, titre, valeur, { ou = '', aide = '', domicile = false } = {}) {
+  const tape = adresseEnCours.get(chemin), A = tape && assemblerAdresse(tape) === (valeur || '') ? tape : decouperAdresse(valeur);
+  const id = 'c-' + chemin.replace(/[^a-z0-9]/gi, '-'), auto = domicile ? ['address-line1', 'postal-code', 'address-level2'] : ['off', 'off', 'off'];
+  const c = (part, label, i, attrs = '') => `<div class="champ adr-${part}"><label for="${id}-${part}">${label}</label><input id="${id}-${part}" type="text" data-adresse="${esc(chemin)}" data-part="${part}" value="${esc(A[part])}" autocomplete="${auto[i]}" ${attrs}></div>`;
+  return `<fieldset class="adresse"><legend>${esc(titre)}</legend>${ou ? `<small class="note case-liasse">${ou}</small>` : ''}${aide ? `<small class="note case-liasse">${aide}</small>` : ''}
+    <div class="adresse-cases">${c('rue', 'Numéro et rue', 0, 'maxlength="130" placeholder="12 rue des Lilas"')}${c('cp', 'Code postal', 1, 'inputmode="numeric" maxlength="10" placeholder="72000"')}${c('ville', 'Ville', 2, 'maxlength="55" placeholder="Le Mans"')}</div></fieldset>`;
+}
+/** Une des trois cases a changé : l'adresse entière est réécrite dans le dossier. */
+function changerAdresse(el) {
+  const chemin = el.dataset.adresse, A = {};
+  for (const x of el.closest('.adresse').querySelectorAll('[data-part]')) A[x.dataset.part] = x.value.replace(/\s+/g, ' ').trim();
+  if (el.dataset.part === 'cp') {
+    if (/^\d[\d ]*$/.test(A.cp)) A.cp = A.cp.replace(/ /g, '');
+    if (!codePostalValide(A.cp)) toast('Un code postal français a 5 chiffres, par exemple 72000. Adresse à l\'étranger ? Vous pouvez continuer.', { duree: 6000 });
+  }
+  adresseEnCours.set(chemin, A);
+  modifier(chemin, assemblerAdresse(A));
+}
+
 // ---- étape 1 : plusieurs logements = une seule activité, une seule liasse (un onglet par logement)
 let logementActif = '';
 function blocLogements() {
@@ -108,7 +132,7 @@ function blocLogements() {
   return `<section class="carte"><div class="carte-tete"><h2>${L.length > 1 ? `Vos ${L.length} logements` : 'Le logement loué'}</h2></div><div class="carte-corps">
     <div class="biens-onglets" role="group" aria-label="Logements">${L.map((x, k) => `<button type="button" class="bien-onglet" data-logement="${esc(x.id)}" aria-pressed="${x.id === logementActif}">${esc(libelleLogement(d, x.id))}</button>`).join('')}
       ${L.length < MAX_LOGEMENTS ? '<button type="button" class="bien-onglet bien-ajout" id="ajout-logement">+ Ajouter un bien</button>' : ''}</div>
-    <div class="champs">${champ(`logements#${esc(l.id)}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}</div>
+    ${champAdresse(`logements#${l.id}.adresse`, L.length > 1 ? `Adresse du logement ${i + 1}` : 'Adresse du logement loué', l.adresse, { ou: 'Où : sur le bail.', aide: i === 0 ? 'Elle figure en tête de la liasse et sur les quittances.' : '' })}
     ${L.length > 1 ? `<p class="aide">Il y a une seule liasse pour tous vos logements meublés. Indiquez le logement sur chaque recette, dépense ou bien amorti : vous verrez le détail de chacun à l'étape 7.</p>
       ${i > 0 ? `<button type="button" class="bouton petit danger" data-suppr-logement="${esc(l.id)}">Retirer ce logement${nb(l.id) ? ` (${pl(nb(l.id), 'ligne ou bien repasse', 'lignes et biens repassent')} au logement 1)` : ''}</button>` : ''}` : ''}
   </div></section>`;
@@ -119,33 +143,35 @@ function vueBien() {
   const opt = d.optionSuperSimplifiee;
   return entete('Votre bien', "Quelques informations qui figurent en tête de la liasse. Vous ne les saisissez qu'une fois.") + `
   <section class="carte"><div class="carte-tete"><h2>Le loueur</h2></div><div class="carte-corps champs champs-2">
-    ${champ('bien.nom', 'Nom', d.bien.nom, { aide: 'Tel qu\'il figure sur votre avis de situation Insee. Avec votre prénom, il apparaît en tête de la liasse.', attrs: 'autocomplete="family-name" maxlength="150"' })}
-    ${champ('bien.prenom', 'Prénom', d.bien.prenom, { attrs: 'autocomplete="given-name" maxlength="40"' })}
-    ${champ('gestion.mailGestion', 'Votre adresse mail (facultatif)', d.gestion?.mailGestion, { type: 'email', aide: 'Pour préremplir « Nous écrire ». Elle reste dans votre dossier.', attrs: 'autocomplete="email" maxlength="200"' })}
-    ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: '14 chiffres, sur votre avis de situation Insee.', attrs: 'inputmode="numeric" maxlength="17"' })}
-    ${champ('bien.domicile', 'Adresse de votre domicile', d.bien.domicile)}
-    ${champ('bien.sie', "Service des impôts des entreprises (SIE)", d.bien.sie, { aide: "Indiqué dans votre espace professionnel." })}
-    ${champ('annee', "Année déclarée", d.annee, { type: 'number', attrs: 'min="2020" max="2100"' })}
+    ${champ('bien.nom', 'Nom', d.bien.nom, { aide: 'Avec votre prénom, il apparaît en tête de la liasse.', ou: 'Où : votre avis de situation Insee, gratuit sur avis-situation-sirene.insee.fr avec votre SIRET. Écrivez-le pareil.', attrs: 'autocomplete="family-name" maxlength="150"' })}
+    ${champ('bien.prenom', 'Prénom', d.bien.prenom, { ou: 'Où : sur le même avis Insee.', attrs: 'autocomplete="given-name" maxlength="40"' })}
+    ${champ('gestion.mailGestion', 'Votre adresse mail (facultatif)', d.gestion?.mailGestion, { type: 'email', aide: 'Pour préremplir « Nous écrire ». Elle reste dans votre dossier.', ou: 'Pas obligatoire : elle ne figure pas sur la liasse.', attrs: 'autocomplete="email" maxlength="200"' })}
+    ${champ('bien.siret', 'Numéro SIRET', d.bien.siret, { aide: 'Le numéro de votre activité de location, donné par l\'Insee à la création.', ou: 'Où : 14 chiffres, en haut de la page 2033-A de votre dernière liasse. Pas de liasse ? Cherchez votre nom sur annuaire-entreprises.data.gouv.fr. Location jamais déclarée ? Demandez d\'abord un SIRET sur le Guichet unique de l\'INPI (gratuit).', attrs: 'inputmode="numeric" maxlength="17"' })}
+    ${champAdresse('bien.domicile', 'Adresse de votre domicile', d.bien.domicile, { domicile: true, ou: 'Où : votre avis d\'impôt sur le revenu. C\'est chez vous, pas le logement loué.' })}
+    ${champ('bien.sie', "Service des impôts des entreprises (SIE)", d.bien.sie, { aide: 'Le bureau des impôts qui suit votre location. Son nom commence par « SIE ».', ou: 'Où : votre avis de CFE, dans votre espace professionnel sur impots.gouv.fr. Pas encore d\'avis ? Laissez vide : ce n\'est pas bloquant.' })}
+    ${champ('annee', "Année déclarée", d.annee, { type: 'number', ou: `L'année des loyers, pas celle où vous déclarez. Exemple : les loyers de ${d.annee} se déclarent au printemps ${d.annee + 1}, écrivez ${d.annee}.`, attrs: 'min="2020" max="2100"' })}
   </div></section>
   ${blocLogements()}
   <section class="carte"><div class="carte-tete"><h2>Votre situation</h2></div><div class="carte-corps champs champs-2">
-    <fieldset class="choix"><legend>Avez-vous opté pour la comptabilité super-simplifiée ?</legend>
+    <fieldset class="choix toute-largeur"><legend>Avez-vous choisi la comptabilité super-simplifiée pour ${d.annee} ?</legend>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="true" ${opt === true ? 'checked' : ''}> Oui</label>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="false" ${opt === false ? 'checked' : ''}> Non</label>
       <label><input type="radio" name="opt" data-bind="optionSuperSimplifiee" value="" ${opt !== true && opt !== false ? 'checked' : ''}> Je ne sais pas encore</label>
+      ${aideSuperSimplifiee(d.annee)}
     </fieldset>
     <fieldset class="choix"><legend>Louez-vous à la nuitée ou à la semaine (location de courte durée, type plateforme) ?</legend>
       <label><input type="radio" name="cd" data-bind="bien.courteDuree" value="non" ${d.bien.courteDuree === 'non' ? 'checked' : ''}> Non, bail d'au moins un mois</label>
       <label><input type="radio" name="cd" data-bind="bien.courteDuree" value="oui" ${d.bien.courteDuree === 'oui' ? 'checked' : ''}> Oui</label>
+      <small class="note case-liasse">Où : la durée écrite sur le bail. Bail d'un an, bail étudiant de 9 mois ou bail mobilité : Non. Airbnb ou Booking : Oui.</small>
     </fieldset>
-    ${champ('bien.debutActivite', "Date de début de la location meublée", d.bien.debutActivite, { type: 'date', aide: "Seulement si l'activité a commencé pendant l'année déclarée : le premier exercice s'ouvre à cette date." })}
-    ${champ('foyer.autresRevenus', "Autres revenus d'activité du foyer (€)", d.foyer.autresRevenus, { nombre: true, aide: 'Salaires, pensions, autres bénéfices, en net imposable, de cette année. Sert à vérifier que vous restez LMNP.' })}
+    ${champ('bien.debutActivite', "Date de début de la location meublée", d.bien.debutActivite, { type: 'date', aide: "Le premier exercice s'ouvre à cette date.", ou: 'Où : la date de début du tout premier bail meublé, même ancienne.' })}
+    ${champ('foyer.autresRevenus', `Autres revenus du foyer en ${d.annee} : salaires, retraites, bénéfices (€)`, d.foyer.autresRevenus, { nombre: true, aide: 'Sert à vérifier que vous restez loueur NON professionnel. La règle compare vos loyers aux autres revenus du foyer, après l\'abattement de 10 %.', ou: `Où : la fiche de paie de décembre ${d.annee}, ligne « cumul net imposable », moins 10 %. Plusieurs employeurs : la dernière fiche de chacun. Additionnez toutes les personnes de votre déclaration de revenus, et ajoutez les retraites (moins 10 % aussi) et les autres bénéfices. Ne comptez pas vos loyers. Aucun autre revenu : écrivez 0. Pas encore la fiche de décembre ? Laissez vide et revenez-y.` })}
   </div></section>` + navigation();
 }
 
 // ---- étape 2 (et assistant « Recopier ma liasse ») : blocs de saisie réutilisables
 // Un zéro s'affiche en grisé (placeholder) : sinon on tape devant « 0 » et 15 000 devient 150 000.
-const champR = (k, label, aide) => champ('reprise.' + k, label, store.dossier.reprise[k] || null, { nombre: true, aide, attrs: 'placeholder="0"' });
+const champR = (k, label, aide, ou = '') => champ('reprise.' + k, label, store.dossier.reprise[k] || null, { nombre: true, aide, ou, attrs: 'placeholder="0"' });
 const anneePrec = () => store.dossier.annee - 1;
 
 function blocBilanPrincipal() {
@@ -153,26 +179,37 @@ function blocBilanPrincipal() {
   if (store.dossier.reprise.premierReel) {
     return `<p class="aide">Pas de liasse l'an dernier : l'ouverture est calculée depuis vos biens (étape 3) et votre emprunt.
       ${store.dossier.immos.length ? `Biens ${euros(v.brut_deb)}, amortissements de la période au micro-BIC ${euros(v.amo_deb)}, capital d'ouverture ${euros(v.ouvCap)}.` : "Saisissez ici les soldes ci-dessous. Le reste se calculera quand vous aurez ajouté vos biens. Rien à saisir ? Passez à l'étape 3."}</p>
-      ${champR('emprunt', "Capital restant dû de l'emprunt au 1er janvier", "Tableau d'amortissement de la banque.")}`;
+      ${champR('emprunt', "Capital restant dû de l'emprunt au 1er janvier", 'Ce qu\'il vous restait à rembourser ce jour-là.', `Où : le tableau d'amortissement de votre banque, colonne « Capital restant dû », ligne de décembre ${n}. Pas de prêt : laissez à zéro.`)}`;
   }
-  return `${champR('brut', 'Valeur des biens (brut)', `Liasse ${n}, 2033-A, case 028 (colonne 1).`)}
-    ${champR('amort', 'Amortissements cumulés', `Liasse ${n}, 2033-A, case 030 (colonne 2).`)}
-    ${champR('capitaux', 'Capitaux propres (total I du passif)', `Liasse ${n}, 2033-A, case 142.`)}
-    ${champR('emprunt', "Capital restant dû de l'emprunt", `Liasse ${n}, 2033-A, case 156, sans le dépôt de garantie s'il y est compris.`)}`;
+  // Le numéro de la case reste sous les yeux ; le « ? » dit ce qu'elle veut dire.
+  const bilan = (k, label, c, aide) => champR(k, label, aide, c);
+  return `<p class="note toute-largeur">Bilan de votre liasse ${n}, page 2033-A.</p>
+    ${bilan('brut', 'Valeur des biens (brut)', 'Case 028 (colonne 1)', 'Le prix de tous vos biens (terrain, logement, meubles), avant amortissement.')}
+    ${bilan('amort', 'Amortissements cumulés', 'Case 030 (colonne 2)', 'Tout ce qui a déjà été amorti depuis le début.')}
+    ${bilan('capitaux', 'Capitaux propres (total I du passif)', 'Case 142. Montant négatif (entre parenthèses ou avec un moins) : tapez un moins devant.', 'Votre part : ce que valent vos biens, une fois les dettes retirées.')}
+    ${cautionVisible() ? bilan('emprunt', 'Emprunts et dettes assimilées', 'Case 156, sans la caution notée plus bas', 'Ce qu\'il restait à rembourser sur votre prêt.')
+    : bilan('emprunt', 'Emprunts et dettes assimilées', 'Case 156, telle quelle. Vide : laissez à zéro, c\'est normal sans prêt.', 'Ce qu\'il restait à rembourser sur votre prêt. Recopiez le montant tel quel, même s\'il comprend la caution de votre locataire.')}`;
+}
+
+/** La caution n'a sa ligne que si elle est déjà comptée à part (ancien dossier, année suivante), ou sans liasse à recopier. Sinon : la case 156, telle quelle. */
+function cautionVisible() {
+  const { reprise: R, cloture: C } = store.dossier;
+  return Number(R.bilan.depot) > 0 || (C.depot !== null && C.depot !== undefined && C.depot !== '');
 }
 
 function blocAutresPostes({ cloture = true } = {}) {
   const d = store.dossier, n = anneePrec(), B = d.reprise.bilan, C = d.cloture;
-  const ligne = (p, cote) => {
-    const v0 = B[p.cle], v1 = C[p.cle];
-    return `<tr><th scope="row">${esc(p.label)}<br><small class="note">2033-A, case ${p.c}${p.cle === 'depot' ? ' (souvent compté avec l\'emprunt)' : ''}</small></th>
-      <td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="${esc(p.label)} au 31/12/${n}" data-bind="reprise.bilan.${p.cle}" value="${esc(nombrePourSaisie(v0 || null))}" placeholder="0"></td>
+  const passif = POSTES_PASSIF.filter((p) => p.cle !== 'depot' || d.reprise.premierReel || cautionVisible());
+  const ligne = (p) => {
+    const v0 = B[p.cle], v1 = C[p.cle], aide = bulleAide(p.label, AIDE_POSTE[p.cle]);
+    return `<tr><th scope="row">${esc(p.label)}&nbsp;${aide.html}<br><small class="note">2033-A, case ${p.c}${p.cle === 'depot' ? ', avec le prêt' : ''}</small></th>
+      <td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="${esc(p.label)} au 31/12/${n}" aria-describedby="${aide.id}" data-bind="reprise.bilan.${p.cle}" value="${esc(nombrePourSaisie(v0 || null))}" placeholder="0"></td>
       ${cloture ? `<td class="num"><input class="nombre" inputmode="decimal" data-nombre aria-label="${esc(p.label)} au 31/12/${d.annee}" data-bind="cloture.${p.cle}" value="${esc(nombrePourSaisie(v1))}" placeholder="${esc(nombrePourSaisie(v0 || 0))}"></td>` : ''}</tr>`;
   };
   return `<div class="defile"><table class="grille postes-bilan"><thead><tr><th scope="col">Poste</th><th scope="col" class="num">Au 31/12/${n}</th>${cloture ? `<th scope="col" class="num">Au 31/12/${d.annee}</th>` : ''}</tr></thead>
     <tbody><tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">À l'actif</th></tr>${POSTES_ACTIF.map((p) => ligne(p)).join('')}
-    <tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">Au passif</th></tr>${POSTES_PASSIF.map((p) => ligne(p)).join('')}</tbody></table></div>
-    ${cloture ? `<p class="note">Dans la colonne ${d.annee}, laissez vide ce qui n'a pas changé : le montant du 1er janvier est repris. Pour la banque, indiquez toujours le solde au 31/12, ou 0 si vous n'avez pas de compte dédié.</p>
+    <tr class="sous-titre"><th colspan="${cloture ? 3 : 2}">Au passif</th></tr>${passif.map((p) => ligne(p)).join('')}</tbody></table></div>
+    ${cloture ? `<p class="note">Dans la colonne ${d.annee}, une case vide veut dire « même montant qu'au 1er janvier ». Un loyer ou une facture réglés depuis ? Écrivez 0. Pour la banque, indiquez toujours le solde au 31/12 : il est en bas du relevé de décembre ${d.annee}. Pas de compte réservé à la location : écrivez 0.</p>
     <p class="note">Un loyer de décembre payé en janvier va en « loyers à recevoir » : il compte dans les recettes de ${d.annee}. De même, une facture de ${d.annee} payée l'an prochain va en « fournisseurs ».</p>` : ''}`;
 }
 
@@ -187,16 +224,24 @@ function blocDeficits() {
     <td class="num"><input class="nombre" inputmode="decimal" data-nombre data-deficit="${a}" aria-label="Déficit de ${a} non encore déduit" value="${esc(nombrePourSaisie(montant(a)))}" placeholder="0"></td>
     <td><small class="note">case 5G${lettres[i]} cette année</small></td></tr>`).join('');
   const vieux = liste.filter((l) => l.annee < N - 10);
-  return `<p class="note">Les déficits LMNP ne servent que pendant 10 ans, sur vos seuls revenus de location meublée. Recopiez, année par année, ce qui n'a pas encore été déduit (déclaration de revenus et avis d'impôt de l'an dernier).</p>
+  return `<p class="encart"><strong>Tout est à zéro ? C'est normal.</strong> Si votre location a fait un bénéfice chaque année, vous n'avez aucun déficit à reporter : laissez tout vide et continuez.</p>
+    <p>Un déficit se cherche sur la <strong>2042-C-PRO</strong> (Cerfa n° 11222), l'annexe de votre déclaration de revenus de l'an dernier, cases 5GA à 5GJ et 5NY. Il n'est pas dans le bilan de la liasse.</p>
+    <details class="aide-annexe"><summary>Je ne trouve pas cette annexe</summary><p class="note">Sur impots.gouv.fr, espace particulier, ouvrez la déclaration de revenus de l'an dernier : l'annexe est dans le même document, après les premières pages. Elle n'y est pas ? Regardez la ligne 7 du formulaire 2031 de chacune de vos liasses, sur 10 ans. Bénéfice (7a) : rien à noter pour cette année-là. Déficit (7b) : notez-le sur la ligne de son année, moins ce qui a déjà été déduit depuis.</p>
+      <p class="note">Attention : le résultat de votre location devait être reporté sur cette annexe. Si elle manque vraiment, demandez aux impôts s'il faut corriger la déclaration de l'an dernier.</p></details>
+    <p class="note">Les déficits LMNP servent pendant 10 ans, sur vos seuls revenus de location meublée. Notez, année par année, ce qui n'a pas encore été déduit. Pour le savoir : regardez la case 5NA de la même page (5OA pour le déclarant 2). Vide : recopiez les déficits tels quels. Un bénéfice : retirez-le de vos déficits, en commençant par le plus ancien.</p>
     <div class="defile"><table class="grille deficits"><thead><tr><th scope="col">Année d'origine</th><th scope="col" class="num">Reste à déduire</th><th scope="col">Sur la déclaration ${N + 1}</th></tr></thead><tbody>${lignes}</tbody></table></div>
     ${vieux.length ? `<p class="etat a_revoir"><span>Déficits de plus de 10 ans ignorés : ${vieux.map((l) => `${l.annee} (${euros(l.montant)})`).join(', ')}.</span></p>` : ''}
     ${!liste.length && Number(d.reprise.deficit) > 0 ? `<p class="etat bloquant"><span>Ancien total sans année : ${euros(d.reprise.deficit)}. Ventilez-le par année ci-dessus.</span></p>` : ''}`;
 }
 
 function blocSuivis() {
-  return `${champR('ard', 'Amortissements mis de côté (art. 39 C)', "État de suivi joint à la liasse de l'an dernier : « amortissements restant à déduire ».")}
-    ${champR('alur', 'Fonds travaux ALUR réintégré (cumul)', 'Cotisations pas encore utilisées par le syndic.')}
-    ${champR('pv', "Amortissements de l'immeuble déjà déduits (cumul depuis le début)", 'Depuis 2025, ils sont réintégrés dans la plus-value en cas de vente : gardez le cumul exact.')}`;
+  // Où le trouver, toujours sous les yeux ; le « ? » dit à quoi ça sert.
+  const N = store.dossier.annee, premier = store.dossier.reprise.premierReel;
+  const suivi = (k, label, ou, aide) => champR(k, label, aide, premier ? '' : ou);
+  return `<p class="encart toute-largeur">${premier ? '<strong>Laissez tout à zéro.</strong> C\'est votre première année au réel : rien ne se reporte encore.' : '<strong>Les deux premières cases sont souvent à zéro, c\'est normal.</strong> La troisième se remplit presque toujours, dès que votre logement a été amorti.'}</p>
+    ${suivi('ard', 'Amortissements mis de côté (art. 39 C)', 'Où : la page « article 39 C » jointe à la liasse, ligne « amortissements restant à déduire ». Page absente ? Regardez la case 318 de la 2033-B, sur toutes vos liasses. Toujours vide : laissez à zéro. Un montant : additionnez les cases 318, puis retirez les amortissements déjà repris dans le détail de la case 350.', 'L\'amortissement ne peut pas créer de déficit. Ce qui dépasse est mis de côté et se déduit plus tard, sans limite de durée.')}
+    ${suivi('alur', 'Fonds travaux ALUR réintégré (cumul)', `Où : 2033-B, détail de la case 330, « fonds travaux ». Additionnez toutes vos années au réel jusqu'à ${N - 1}. Pas de copropriété, ou rien dans ce détail : laissez à zéro.`, 'Vos cotisations au fonds de travaux de la copropriété. Elles se déduisent le jour où le syndic les utilise : retirez ce qui a déjà servi.')}
+    ${suivi('pv', "Amortissements de l'immeuble déjà déduits (cumul depuis le début)", `Où : 2033-C, case 522 (constructions). Additionnez toutes vos années au réel jusqu'à ${N - 1}, sans la période au micro-BIC. Une année où la case 318 de la 2033-B est remplie : comptez seulement 522 × (254 − 318) ÷ 254.`, 'Aucun effet sur l\'impôt de cette année. Depuis 2025, ce cumul entre dans le calcul de la plus-value le jour où vous vendez : gardez-le exact.')}`;
 }
 
 function etatOuverture() {
@@ -241,7 +286,7 @@ function vueJournal() {
     const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
-      <td><input type="date" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
+      <td><input type="date" max="2099-12-31" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p}.libelle" value="${esc(l.libelle)}"></td>
       <td><select aria-label="Catégorie" data-bind="${p}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
@@ -251,7 +296,7 @@ function vueJournal() {
         : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Remplacer le justificatif de' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? 'Remplacer' : 'Joindre'}</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   }).join('');
-  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est toujours positif : c'est la catégorie qui dit si c'est une recette ou une dépense.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
+  return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est positif : c'est la catégorie qui dit si c'est une recette ou une dépense. Un moins devant : un remboursement, ou une caution rendue.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
@@ -274,20 +319,21 @@ function vueJournal() {
 // ---- étape 4
 /** « Avez-vous un prêt ? » : posée tant qu'aucun montant d'emprunt n'est saisi, pour qu'un prêt oublié ne passe pas en silence. */
 function questionPret() {
-  const d = store.dossier;
-  if (aUnEmprunt(d)) return '';
+  const d = store.dossier, c156 = d.reprise.premierReel !== true && Number(d.reprise.emprunt) > 0;
+  if (!pretADemander(d)) return '';
   return `<section class="carte"><div class="carte-corps"><fieldset class="choix"><legend>Avez-vous un prêt pour ce logement ?</legend>
       <label><input type="radio" name="pret" data-bind="emprunt.aucun" value="false" ${d.emprunt.aucun === false ? 'checked' : ''}> Oui</label>
       <label><input type="radio" name="pret" data-bind="emprunt.aucun" value="true" ${d.emprunt.aucun === true ? 'checked' : ''}> Non</label>
     </fieldset>
-    ${d.emprunt.aucun === true ? "<p class=\"aide\">C'est noté : vous n'avez rien à remplir ici, passez à l'étape 5.</p>" : ''}
-    ${d.emprunt.aucun === false ? `<p class="aide">Prêt déjà en cours au 1er janvier ${d.annee} : indiquez le capital restant dû à l'étape 2. Prêt obtenu en ${d.annee} : indiquez le montant débloqué ci-dessous.</p>` : ''}
+    ${d.emprunt.aucun === true && c156 ? `<p class="aide">${aUnEmprunt(d) ? `Pourtant, la case 156 de votre liasse indique ${euros(d.reprise.emprunt)} : c'est trop pour une simple caution. Relisez-la à l'étape 2, ou répondez Oui.` : `C'est noté. Les ${euros(d.reprise.emprunt)} de la case 156 sont donc comptés comme la caution de votre locataire. Passez à l'étape 5.`}</p>` : d.emprunt.aucun === true ? "<p class=\"aide\">C'est noté : vous n'avez rien à remplir ici, passez à l'étape 5.</p>" : ''}
+    ${d.emprunt.aucun === false && !c156 ? `<p class="aide">Prêt déjà en cours au 1er janvier ${d.annee} : indiquez le capital restant dû à l'étape 2. Prêt obtenu en ${d.annee} : indiquez le montant débloqué ci-dessous.</p>` : ''}
     </div></section>`;
 }
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
   const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-  let crd = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
+  const K = v.caution, repris = v.emprunt_ouv;
+  let crd = repris + (Number(d.emprunt.nouveau) || 0);
   const rows = d.emprunt.mois.map((m, i) => {
     crd -= Number(m.capital) || 0;
     const c = (k, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS[i]}" data-nombre data-bind="emprunt.mois.${i}.${k}" value="${esc(nombrePourSaisie(m[k]))}"></td>`;
@@ -296,16 +342,16 @@ function vueEmprunt() {
   return entete("L'emprunt", "Le tableau d'amortissement de votre banque suffit : ajoutez le fichier, l'appli le lit. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   ${questionPret()}
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
-    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(Number(d.reprise.emprunt) || 0, 2)}</strong> (étape 2).</p>
-    ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Seulement pour un prêt obtenu cette année (achat du logement, travaux) : le montant versé par la banque." })}
+    <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(repris, 2)}</strong> (étape 2${K.etat === 'deduite' ? `, case 156 moins ${euros(K.montant, 2)} de caution rendue` : ''}).</p>
+    ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: 'Le montant versé par la banque pour l\'achat du logement ou des travaux.', ou: `Où : votre offre de prêt, ou le relevé de compte du jour du versement. Pas de nouveau prêt en ${d.annee} : laissez vide.` })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce">Choisissez le PDF ou le CSV de votre banque : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0.</p>
+  <p class="aide carte-corps emp-astuce"><strong>Où : sur le site ou l'appli de votre banque</strong>, rubrique « Prêts » ou « Crédits », document « Tableau d'amortissement » ou « Échéancier ». Introuvable ? Demandez-le à votre conseiller. Choisissez ensuite le PDF ou le CSV : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0. Colonne assurance vide ? Votre assurance est peut-être ailleurs que dans votre banque : prenez l'échéancier de l'assureur. Pas d'assurance : laissez vide.</p>
   <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
-    ${champ('emprunt.crdBanque', 'Capital restant dû au 31/12 selon la banque (€)', d.emprunt.crdBanque, { nombre: true, aide: 'Pour vérifier que les 12 lignes sont justes.' })}
-    ${champ('foyer.rembN1', "Capital à rembourser l'an prochain (€)", d.foyer.rembN1, { nombre: true, aide: 'Somme des 12 échéances suivantes, part capital. Sert à la case 195 du bilan.' })}
+    ${champ('emprunt.crdBanque', 'Capital restant dû au 31/12 selon la banque (€)', d.emprunt.crdBanque, { nombre: true, aide: 'Pour vérifier que les 12 lignes sont justes.', ou: `Où : tableau de la banque, colonne « Capital restant dû », ligne de décembre ${d.annee}, une fois l'échéance payée. Prêt fini : écrivez 0.` })}
+    ${champ('foyer.rembN1', "Capital à rembourser l'an prochain (€)", d.foyer.rembN1, { nombre: true, aide: 'Sert à la case 195 du bilan.', ou: `Où : tableau de la banque, colonne « Capital » ou « Capital amorti ». Additionnez les 12 lignes de ${d.annee + 1}. Pas de prêt, ou prêt fini : écrivez 0. Avec le fichier de la banque, c'est rempli tout seul.` })}
   </div></section>` + navigation();
 }
 
@@ -797,6 +843,8 @@ function rendre() {
   // soldes lus dans un fichier N−1, dossier N+1 en attente, quittance en cours, filtres, saisies refusées.
   if (generationVue !== store.generation) {
     generationVue = store.generation;
+    adresseEnCours.clear();
+    messageAccueil = null;
     filtres = { ...FILTRES_VIDES };
     ongletLiasse = '2033-B';
     oublierMois();
@@ -850,6 +898,7 @@ const hashEcran = () => (vue ? '#vue-' + vue : '#etape-' + etape);
 if (!location.hash) history.replaceState({ ecran: true }, '', hashEcran());   // le premier écran a aussi son adresse : on peut y revenir
 function allerA(n) {
   surbrillance = [];
+  if (n !== 'accueil') messageAccueil = null;
   const bail = n === 'reglages';
   if (bail) { demanderBail(); n = 'quittances'; }
   if (typeof n === 'string' && !/^\d$/.test(n)) vue = n;
@@ -893,8 +942,34 @@ document.addEventListener('change', (e) => {
   saisieEnCours = true;
   try { surChangement(e); } finally { saisieEnCours = false; }
 });
+// Date tapée au clavier : le navigateur prévient à chaque chiffre de l'année (0002, 0020, 0202, 2023). On n'enregistre pas une
+// année à moitié tapée, et on ne redessine rien tant que le curseur est dans la case : sinon il repart au jour.
+let dateTapee = null, dateGardee = '';   // la case, et la dernière valeur déjà prise en compte
+const suivie = (el) => !!(el.dataset.bind || el.dataset.reglage || el.id === 'rec-limite');
+const dateIncomplete = (el) => el.validity.badInput || (el.value !== '' && !/^(19|20)\d\d-/.test(el.value));
+const enTrainDeDater = () => !!dateTapee && document.activeElement === dateTapee;
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (el.type !== 'date' || !suivie(el) || el === dateTapee || ['Tab', 'Escape', 'Enter', 'Shift'].includes(e.key)) return;
+  dateTapee = el; dateGardee = el.value;
+}, true);
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (el !== dateTapee) return;
+  dateTapee = null;
+  if (dateIncomplete(el)) { dessinEnAttente = true; toast('Date incomplète : tapez le jour, le mois et les quatre chiffres de l\'année, par exemple 15/03/2023.'); }
+  else if (el.value !== dateGardee) { saisieEnCours = true; try { surChangement({ target: el }); } finally { saisieEnCours = false; } }   // date effacée, ou tapée sans dernier « change »
+  if (dessinEnAttente) dessinerBientot();
+}, true);
+/** Redessine une fois le curseur posé, et jamais entre l'appui et le relâchement d'un bouton. */
+function dessinerBientot() {
+  dessinEnAttente = true;
+  if (!boutonEnfonce) setTimeout(() => { if (dessinEnAttente && !boutonEnfonce && !enTrainDeDater()) { dessinEnAttente = false; rendre(); planifierReprise(); } }, 0);
+}
 function surChangement(e) {
   const el = e.target;
+  // Pendant la frappe, l'élément actif peut être « body » le temps que le navigateur passe du mois au jour : on compare la case.
+  if (el === dateTapee) { if (dateIncomplete(el) || el.id === 'rec-limite') return; dateGardee = el.value; }
   surbrillance = surbrillance.filter((x) => !el.matches(x));   // case remplie : elle n'est plus à chercher
   if (CHAMPS_FILTRE[el.id] && el.id !== 'f-rech' && majFiltre(e)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
@@ -915,6 +990,7 @@ function surChangement(e) {
     if (store.dossier.reprise.deficits.length) store.dossier.reprise.deficit = 0;   // l'ancien total sans année n'a plus lieu d'être
     return changer();
   }
+  if (el.dataset.adresse) return changerAdresse(el);
   const chemin = el.dataset.bind;
   if (!chemin) return;
   let v = el.value;
@@ -1028,7 +1104,7 @@ document.addEventListener('click', (e) => {
     L.push({ id, adresse: '' });
     logementActif = id;
     changer();
-    document.querySelector(`[data-bind="logements#${CSS.escape(id)}.adresse"]`)?.focus();
+    document.querySelector(`[data-adresse="logements#${CSS.escape(id)}.adresse"]`)?.focus();
     toast('Logement ajouté : indiquez son adresse. Une seule liasse additionnera tous vos logements.');
     return;
   }
@@ -1105,8 +1181,36 @@ $('#dlg-valider').addEventListener('click', (e) => {
 });
 
 // ---- Fenêtre « Enregistrer mon dossier » : nom, emplacement, options. Tout reste sur l'ordinateur.
+// Premier geste d'un nouveau dossier : créer son fichier. On sait où il est, on remplit ensuite.
+let suiteEnregistrement = null, envoiEnCours = false, envoiEnTraitement = false;
+/** Demande d'abord où enregistrer, puis lance la suite. Déjà enregistré : la suite, tout de suite. */
+function enregistrerDabord(suite) {
+  if (store.fichier || store.nomFichier) return suite();
+  suiteEnregistrement = suite;
+  $('#btn-enregistrer').click();
+}
+$('#dlg-enreg').addEventListener('close', () => {
+  // Fermée sans enregistrer : on n'empêche pas de regarder, mais on le dit.
+  if (envoiEnCours) { envoiEnCours = false; return; }
+  if (!suiteEnregistrement) return;
+  const suite = suiteEnregistrement;
+  suiteEnregistrement = null;
+  suite();
+  toast('Votre dossier n\'est pas encore enregistré. Pour le faire : la disquette, en haut à droite.', { duree: 8000 });
+});
+$('#dlg-enregistre').addEventListener('close', () => { const suite = suiteEnregistrement; suiteEnregistrement = null; suite?.(); });
+function confirmerEnregistrement() {
+  $('#ok-nom').textContent = store.nomFichier;
+  $('#ok-lieu').textContent = store.auto ? 'dans le dossier que vous avez choisi, sur votre ordinateur' : 'dans les téléchargements de votre appareil';
+  $('#ok-suite').textContent = store.auto ? 'Vous n\'avez plus à y penser : tout ce que vous tapez s\'enregistre tout seul dans ce fichier.'
+    : 'À la fin de chaque séance, cliquez sur la disquette, en haut à droite : vous obtenez un nouveau fichier à jour. Gardez toujours le plus récent.';
+  $('#dlg-enregistre').showModal();
+}
 $('#btn-enregistrer').addEventListener('click', () => {
-  const f = $('#form-enreg');
+  const f = $('#form-enreg'), premier = !!suiteEnregistrement;
+  $('#t-enreg').textContent = premier ? 'D\'abord, créons votre fichier' : 'Enregistrer mon dossier';
+  $('#enreg-intro').textContent = premier ? 'Tout ce que vous allez remplir ira dans ce fichier. Il reste sur votre ordinateur, rien n\'est envoyé sur Internet.' : 'Le fichier reste sur votre ordinateur. Rien n\'est envoyé sur Internet.';
+  $('#enreg-annuler').textContent = premier ? 'Plus tard' : 'Annuler';
   const lie = !!store.fichier;
   $('#lieu-meme-label').hidden = !lie;
   $('#enreg-fichier').textContent = store.nomFichier || '';
@@ -1143,6 +1247,7 @@ $('#form-enreg').addEventListener('change', (e) => {
 $('#form-enreg').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
+  if (envoiEnTraitement) return;   // double clic
   const lieu = f.elements.lieu.value || 'telechargements';
   const gardait = copieNavigateur();
   const veut = f.elements.protege.checked, choisit = veut && !$('#enreg-mdp-champs').hidden;
@@ -1151,15 +1256,21 @@ $('#form-enreg').addEventListener('submit', async (e) => {
     $('#enreg-mdp-erreur').textContent = defaut;
     if (defaut) { f.elements.mdp.focus(); return; }
   }
+  envoiEnTraitement = true;
   if (choisit) await proteger(f.elements.mdp.value);
   else if (!veut && estProtege()) await proteger(null);
   f.elements.mdp.value = ''; f.elements.mdp2.value = '';
   if (!estProtege()) choisirCopieNavigateur(f.elements.copie.checked);
   const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
+  envoiEnCours = true;
   $('#dlg-enreg').close();
-  if (await enregistrer({ lieu, nom })) {
+  let fait = false;
+  try { fait = await enregistrer({ lieu, nom }); } finally { envoiEnTraitement = false; }
+  if (!fait && suiteEnregistrement) { if (estProtege()) montrerMotDePasse(false); $('#dlg-enreg').showModal(); }   // emplacement non choisi : on repose la question, avec le nom déjà tapé
+  if (fait) {
     if (f.elements.copie.checked) ecrireCopie();
-    toast(lieu === 'telechargements' ? `Dossier enregistré dans vos téléchargements : ${store.nomFichier}.` : 'Dossier enregistré sur votre ordinateur.');
+    if (suiteEnregistrement) confirmerEnregistrement();
+    else toast(lieu === 'telechargements' ? `Dossier enregistré dans vos téléchargements : ${store.nomFichier}.` : 'Dossier enregistré sur votre ordinateur.');
   }
   // Case décochée : comme « Ne rien garder dans ce navigateur » (l'accès mémorisé aux justificatifs est effacé aussi).
   if (!f.elements.copie.checked) {
@@ -1240,12 +1351,12 @@ const PAS_REPRISE = [
 ];
 function controleReprise(n) {
   const v = resultat.valeurs, R = store.dossier.reprise;
-  if (n === 1) return v.ouv_ok ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dépôt de garantie, dette).`;
+  if (n === 1) return v.ouv_ok ? '' : `Le bilan ne tombe pas juste : écart de ${euros(v.ecart_ouv)}. Vérifiez chaque montant, ou un poste oublié (banque, dette).`;
   if (n === 2) {
     const pb = calculerImmos(store.dossier).filter((i) => i.problemes.length && i.statut !== 'acquis');
     if (pb.length) return `${pl(pb.length, 'bien incomplet', 'biens incomplets')} : ${pb.map((i) => i.designation || 'sans nom').join(', ')}.`;
-    if (v.brut_deb !== Math.round(Number(R.brut) || 0)) return `Total des valeurs : ${euros(v.brut_deb)}, alors que le bilan indique ${euros(Number(R.brut) || 0)} (case 028).`;
-    if (v.amo_deb !== Math.round(Number(R.amort) || 0)) return `Total des cumuls : ${euros(v.amo_deb)}, alors que le bilan indique ${euros(Number(R.amort) || 0)} (case 030).`;
+    if (!v.repBrut.ok) return `Total des valeurs : ${euros(v.brut_deb)}, alors que le bilan indique ${euros(Number(R.brut) || 0)} (case 028).`;
+    if (!v.repAmort.ok) return `Total des cumuls : ${euros(v.amo_deb)}, alors que le bilan indique ${euros(Number(R.amort) || 0)} (case 030).`;
   }
   return '';
 }
@@ -1253,6 +1364,7 @@ function biensReprise() {
   const d = store.dossier, v = resultat.valeurs, immos = calculerImmos(d);
   return `${immos.length ? cartesBiens(immos, d, { avant: true, libelle: (id) => libelleLogement(d, id) }) : '<p class="vide">Aucun bien pour l\'instant.</p>'}
     ${totalBiens([['Valeurs (doit égaler la case 028)', v.brut_deb], ['Cumuls (doit égaler la case 030)', v.amo_deb]])}
+    ${[v.repBrut, v.repAmort].some((x) => x.ok && x.ecart) ? `<p class="note" role="status">Écart de ${[v.repBrut, v.repAmort].filter((x) => x.ok && x.ecart).map((x) => euros(Math.abs(x.ecart))).join(' et ')} avec votre liasse : c'est un arrondi, vous n'avez rien à corriger.</p>` : ''}
     <button type="button" class="bouton" data-ajout-immo>+ Ajouter un bien</button>`;
 }
 // ---- Fenêtre d'un bien amorti (étape 3, et reprise de la liasse) : chaque case s'enregistre dès qu'on la quitte.
@@ -1314,15 +1426,16 @@ function corpsReprise() {
   const erreur = controleReprise(i);
   const contenu = [
     () => `<p>Vous allez recopier votre liasse ${n} (faite par vous, un comptable ou un autre logiciel). Gardez ces documents sous la main :</p>
-      <ul class="liste-docs"><li><strong>La liasse ${n}</strong> : bilan 2033-A et tableau des immobilisations 2033-C.</li>
-      <li><strong>Le tableau d'amortissement</strong> détaillé, bien par bien (fourni par le comptable).</li>
-      <li><strong>L'état de suivi des amortissements non déduits</strong> (article 39 C), s'il y en a un.</li>
-      <li><strong>Votre déclaration de revenus ${n}</strong> (2042-C-PRO) ou votre avis d'impôt, pour les déficits.</li></ul>
-      <p>Comptez 15 minutes. L'appli vérifie chaque partie avant de passer à la suivante.</p>`,
-    () => `<p>Recopiez la colonne « Net » ou les cases indiquées de votre bilan ${n} (2033-A).</p><div class="champs">${blocBilanPrincipal()}</div>${blocAutresPostes({ cloture: false })}${etatOuverture()}`,
-    () => `<p>Une carte par bien, tel que dans le tableau d'amortissement : terrain (jamais amorti), chaque composant du logement (gros œuvre, toiture, installations…), puis les meubles. Le cumul est celui au 31/12/${n}.</p>${biensReprise()}`,
-    () => blocDeficits(),
-    () => `<div class="champs">${blocSuivis()}</div>`,
+      <ul class="liste-docs"><li><strong>La liasse ${n}</strong> : le document qui porte les numéros 2031 et 2033-A à 2033-G. Si vous êtes au réel depuis plus d'un an, gardez aussi les liasses d'avant.</li>
+      <li><strong>Le tableau d'amortissement</strong> (ou « état des immobilisations ») : une ligne par bien. Votre comptable le remet avec la liasse.</li>
+      <li><strong>La page « article 39 C »</strong>, jointe à la liasse. Elle peut être absente ou vide. L'appli vous dira où regarder à la place.</li>
+      <li><strong>La 2042-C-PRO</strong>, annexe de votre déclaration de revenus ${n} : dans votre espace particulier, sur impots.gouv.fr.</li></ul>
+      <h3>Où lire ces numéros ?</h3>${figureFormulaires()}
+      <p>Comptez 15 minutes. Chaque case vous dit où regarder, et quoi faire si vous ne trouvez rien.</p>`,
+    () => `<p>Recopiez les cases indiquées. Un « ? » explique chaque ligne.</p>${exempleBilan()}<div class="champs champs-bilan">${blocBilanPrincipal()}</div><p>Les autres lignes sont souvent vides : ne recopiez que celles qui ont un montant sur votre liasse.</p>${blocAutresPostes({ cloture: false })}${etatOuverture()}`,
+    () => `<p class="encart"><strong>Prenez le tableau d'amortissement</strong> (ou « état des immobilisations ») remis par votre comptable avec la liasse. Vous ne l'avez pas ? Demandez-le-lui : la liasse ne donne que les totaux, pas le détail de chaque bien.</p><p>Une carte par ligne de ce tableau : terrain (jamais amorti), chaque partie du logement (gros œuvre, toiture, aménagements intérieurs…), puis les meubles. Le « ? » d'une carte explique ce qu'elle contient. Le cumul est celui au 31/12/${n}.</p>${biensReprise()}`,
+    () => `${rappelFormulaires()}${blocDeficits()}`,
+    () => `${rappelFormulaires()}<div class="champs champs-bilan">${blocSuivis()}</div>`,
     () => {
       const cs = resultat.controles.filter((c) => c.etape === 2 || c.titre.startsWith('Reprise'));
       const ok = [1, 2].every((k) => !controleReprise(k));
@@ -1353,7 +1466,11 @@ function redessiner(dlg, zone, html) {
 }
 function rendreReprise() {
   const dlg = $('#dlg-reprise');
-  if (dlg.open) redessiner(dlg, $('#reprise-corps'), corpsReprise);
+  if (!dlg.open) return;
+  const rouvrirBulle = garderBulle(dlg);
+  redessiner(dlg, $('#reprise-corps'), corpsReprise);
+  dlg.querySelectorAll('.champs-bilan').forEach(bullesAide);
+  rouvrirBulle();
 }
 // Fenêtres dont les boutons restent en bas : la case active (touche Tab, clavier du téléphone) ne reste jamais dessous.
 function degagerCase(e) {
@@ -1365,6 +1482,14 @@ function degagerCase(e) {
   else if (r.top < haut) dlg.scrollTop -= haut - r.top;
 }
 for (const id of ['#dlg-reprise', '#dlg-zero', '#dlg-releve']) $(id).addEventListener('focusin', degagerCase);
+/** Fin d'un assistant : retour au tableau de bord, qui dit ce qui est fait et quelle étape remplir maintenant. */
+let messageAccueil = null;   // { fait, etape, quoi } ; effacé dès qu'on ouvre une étape
+const A_REMPLIR = { 1: 'votre nom, votre SIRET et vos adresses', 2: 'le bilan au 1er janvier', 3: 'vos biens amortis', 4: 'votre prêt', 5: 'vos loyers et vos dépenses', 6: 'les derniers contrôles' };
+function retourAccueil(fait) {
+  const n = [1, 2, 3, 4, 5].find((e) => !etapeFaite(e, store.dossier, resultat)) || 6;
+  messageAccueil = { fait, etape: n, titre: ETAPES[n - 1].titre, quoi: A_REMPLIR[n], confirmer: n < 6 && !manques(n, store.dossier, resultat).length };
+  allerA('accueil');
+}
 function ouvrirReprise() {
   pasReprise = 0;
   $('#dlg-reprise').showModal();
@@ -1383,8 +1508,7 @@ $('#dlg-reprise').addEventListener('click', (e) => {
   }
   if (b.dataset.reprise === 'fin') {
     dlg.close();
-    allerA(3);
-    toast(`Liasse ${store.dossier.annee - 1} reprise. Relisez vos biens et ajoutez ceux achetés en ${store.dossier.annee}.`);
+    retourAccueil(`Votre liasse ${store.dossier.annee - 1} est recopiée.`);
     return;
   }
   rendreReprise();
@@ -1419,8 +1543,8 @@ $('#dlg-depart').addEventListener('click', (e) => {
   const vierge = !store.depuisBrouillon && !store.fichier && !store.modifie;
   if ((choix === 'nouveau' || choix === 'liasse') && store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?')) return;
   dlg.close();
-  if (choix === 'nouveau') { remplacer(dossierDepart()); allerA(1); $('#btn-enregistrer').click(); return; }
-  if (choix === 'liasse') { const d = dossierDepart(); d.reprise.premierReel = false; remplacer(d); allerA(2); ouvrirReprise(); return; }
+  if (choix === 'nouveau') { remplacer(dossierDepart()); allerA(1); enregistrerDabord(() => $('#principal').focus({ preventScroll: true })); return; }
+  if (choix === 'liasse') { const d = dossierDepart(); d.reprise.premierReel = false; remplacer(d); allerA(2); enregistrerDabord(ouvrirReprise); return; }
   if (choix === 'ancien') apresOuverture = 'annee';
   if (vierge) store.modifie = false;
   $('#btn-ouvrir').click();
@@ -1451,6 +1575,7 @@ $('#btn-nouveau').addEventListener('click', () => {
   if (store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?')) return;
   remplacer(dossierVide());
   allerA(1);
+  enregistrerDabord(() => $('#principal').focus({ preventScroll: true }));
 });
 window.addEventListener('beforeunload', (e) => { if (store.modifie) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', () => {
@@ -1470,6 +1595,8 @@ window.addEventListener('hashchange', () => {
 
 // Contexte donné aux modules (js/vues/*.js)
 const ctx = {
+  dessinerBientot: () => dessinerBientot(),
+  get messageAccueil() { return messageAccueil; },
   store, changer, modifier, remplacer, toast, uid, calculer,
   get resultat() { return resultat; },
   get dossier() { return store.dossier; },
@@ -1486,9 +1613,9 @@ const ctx = {
 // de suite (les actions du clic voient les bons chiffres), et le dessin attend la fin du clic.
 let boutonEnfonce = false, dessinEnAttente = false, secours = 0;
 document.addEventListener('pointerdown', (e) => {
-  // Seulement un clic sur un bouton ou un lien : une liste déroulante, un calendrier ou un sélecteur de fichier
+  // Seulement un clic sur un bouton, un lien, un choix ou une case à cocher : une liste déroulante, un calendrier ou un sélecteur de fichier
   // peuvent ne jamais renvoyer « pointerup ».
-  if (!e.target.closest?.('button, a[href], [role="button"]')) return;
+  if (!e.target.closest?.('button, a[href], [role="button"], summary, label:has(input[type="radio"], input[type="checkbox"])')) return;
   boutonEnfonce = true;
   clearTimeout(secours);
   secours = setTimeout(finClic, 600); // bouton relâché hors de la fenêtre : on redessine quand même
@@ -1512,11 +1639,11 @@ document.addEventListener('pointercancel', finClic, true);
 // est immédiat ; le dessin attend que le curseur soit posé, puis le remet sur la bonne case.
 let saisieEnCours = false, dessinDiffere = 0;
 abonner(() => {
-  if (boutonEnfonce) { resultat = calculer(store.dossier); dessinEnAttente = true; return; }
+  if (boutonEnfonce || (enTrainDeDater() && generationVue === store.generation)) { resultat = calculer(store.dossier); dessinEnAttente = true; return; }
   if (saisieEnCours) {
     resultat = calculer(store.dossier);
     clearTimeout(dessinDiffere);
-    dessinDiffere = setTimeout(() => { if (!boutonEnfonce) { rendre(); planifierReprise(); } else dessinEnAttente = true; }, 0);
+    dessinDiffere = setTimeout(() => { if (!boutonEnfonce && !enTrainDeDater()) { rendre(); planifierReprise(); } else dessinEnAttente = true; }, 0);
     return;
   }
   dessinEnAttente = false;
@@ -1547,8 +1674,7 @@ $('#dlg-choix-reprise').addEventListener('click', (e) => {
   $('#dlg-choix-reprise').close();
   const zero = b.dataset.choix === 'zero';
   if (store.dossier.reprise.premierReel !== zero) { modifier('reprise.premierReel', zero); changer(); }
-  if (!zero) return ouvrirReprise();
-  pasZero = 0; montrerZero(); $('#dlg-zero').showModal();
+  enregistrerDabord(() => { if (!zero) return ouvrirReprise(); pasZero = 0; montrerZero(); $('#dlg-zero').showModal(); });
 });
 let pasZero = 0;
 function montrerZero() {
@@ -1566,5 +1692,5 @@ $('#dlg-zero').addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'zero-retour') { pasZero = Math.max(0, pasZero - 1); montrerZero(); }
   if (b.id === 'zero-suivant') { pasZero = Math.min(2, pasZero + 1); montrerZero(); }
-  if (b.id === 'zero-fin') { $('#dlg-zero').close(); allerA(2); }
+  if (b.id === 'zero-fin') { $('#dlg-zero').close(); retourAccueil('C\'est noté.'); }
 });

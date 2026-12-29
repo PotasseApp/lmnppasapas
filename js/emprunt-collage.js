@@ -6,6 +6,7 @@
 // Module sans accès à l'écran : il est testé seul (tests/emprunt-collage.test.mjs).
 
 import { lireNombre } from './ui.js';
+import { PLAFOND_CAUTION } from './engine.js';
 
 export const ROLES = ['capital', 'interets', 'assurance', 'echeance', 'crd', 'autre', 'mixte', 'horsass'];
 export const LIBELLE_ROLE = {
@@ -430,7 +431,7 @@ function choisirFormatDates(L, dire) {
  *             roles (choix de l'utilisateur, un rôle par colonne), debut ({ a, m } si le tableau n'a pas de dates),
  *             mode ('remplacer' | 'ajouter') }
  */
-export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = null, roles: rolesChoisis = null, debut = null, mode = 'remplacer' } = {}) {
+export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = null, liasse = false, roles: rolesChoisis = null, debut = null, mode = 'remplacer' } = {}) {
   if (crdRepris === null || crdRepris === undefined) crdRepris = crdAttendu;
   const constats = [];
   const dire = (niveau, texteC) => constats.push({ niveau, texte: texteC });
@@ -723,6 +724,7 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     if (mode === 'ajouter') dire('info', `Ce prêt : ${eurosTxt(res.crdDebut)} restant dû au 1er janvier. Le contrôle avec l’étape 2 porte sur l’ensemble de vos prêts : voyez l’étape 6.`);
     else if (crdAttendu !== null && crdAttendu !== undefined) {
       if (egal(res.crdDebut, crdAttendu, 1)) dire('ok', `Capital restant dû au 1er janvier : ${eurosTxt(res.crdDebut)}, comme à l’étape 2.`);
+      else if (liasse && egal(crdAttendu, crdRepris, 0.01) && crdAttendu > res.crdDebut && crdAttendu - res.crdDebut <= PLAFOND_CAUTION) dire('avertissement', `Votre liasse de l’an dernier indique ${eurosTxt(c2(crdAttendu - res.crdDebut))} de plus que ce tableau au 1er janvier. C’est souvent la caution de votre locataire, comptée dans la case 156 : dans ce cas, vous n’avez rien à faire. Sinon, relisez la case 156 (étape 2).`);
       else dire('avertissement', `Capital restant dû au 1er janvier selon ce tableau : ${eurosTxt(res.crdDebut)}. L’appli attend ${eurosTxt(crdAttendu)} (étape 2, plus l’emprunt débloqué cette année). Prêt débloqué en ${annee} : indiquez-le dans « Emprunt débloqué » ; sinon vérifiez l’étape 2.`);
     }
     dire('ok', `Capital restant dû au 31/12/${annee} selon la banque : ${eurosTxt(res.crdFin)}.`);

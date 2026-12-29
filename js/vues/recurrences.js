@@ -59,12 +59,12 @@ function formulaire(d) {
       ${case_('variable', 'Le montant', `<select id="ra-variable" name="variable">${options([['fixe', 'Toujours le même'], ['variable', 'Change à chaque fois']], b.variable ? 'variable' : 'fixe')}</select>`, { aide: 'S\'il change, la ligne est créée sans montant. Vous le complétez à l\'étape 5 quand la facture arrive.' })}
       ${case_('montant', 'Montant (€)', `<input id="ra-montant" name="montant" inputmode="decimal" class="nombre" maxlength="14" autocomplete="off" value="${v('montant')}">`, { si: 'fixe', aide: 'Toujours positif, pour une recette comme pour une dépense.' })}
       ${case_('frequence', 'Fréquence', `<select id="ra-frequence" name="frequence">${options(FREQ, b.frequence)}</select>`)}
-      ${case_('debut', 'Première date', `<input id="ra-debut" name="debut" type="date" value="${v('debut')}">`, { aide: 'La date du premier paiement. Les suivants tombent le même jour. Un 31 devient le dernier jour des mois plus courts.' })}
+      ${case_('debut', 'Première date', `<input id="ra-debut" name="debut" type="date" max="2099-12-31" value="${v('debut')}">`, { aide: 'La date du premier paiement. Les suivants tombent le même jour. Un 31 devient le dernier jour des mois plus courts.' })}
       ${case_('dates', 'Les dates', `<input id="ra-dates" name="dates" value="${v('dates')}" maxlength="300" placeholder="15/01, 15/07">`, { si: 'dates', aide: 'Jour et mois, séparés par des virgules. Elles reviennent chaque année.' })}
       ${d.logements.length > 1 ? case_('logement', 'Logement', `<select id="ra-logement" name="logement"><option value="">Choisir…</option>${options(d.logements.map((l) => [l.id, libelleLogement(d, l.id)]), b.logement)}</select>`) : ''}
     </div>
     <details class="bien-sortie" ${plus ? 'open' : ''}><summary>Plus d'options</summary><div class="champs champs-2">
-      ${case_('fin', 'Dernière date (facultatif)', `<input id="ra-fin" name="fin" type="date" value="${v('fin')}">`, { aide: 'Vide : elle continue sans fin.' })}
+      ${case_('fin', 'Dernière date (facultatif)', `<input id="ra-fin" name="fin" type="date" max="2099-12-31" value="${v('fin')}">`, { aide: 'Vide : elle continue sans fin.' })}
       ${case_('justif', 'Justificatif', `<select id="ra-justif" name="justif">${options(JUSTIFS, b.justif)}</select>`, { aide: '« Un par échéance » : une pièce à joindre à chaque ligne. « Un pour la période » : un seul document (contrat, échéancier) pour toutes les lignes. « Aucun » : les lignes sont marquées sans justificatif.' })}
       ${case_('lien', 'Nom du document', `<input id="ra-lien" name="lien" value="${v('lien')}" maxlength="500" placeholder="facultatif">`, { si: 'periode', aide: 'Il est recopié sur chaque ligne. Vous pourrez aussi le joindre plus tard, dans Justificatifs.' })}
       ${case_('remarque', 'Remarque', `<input id="ra-remarque" name="remarque" value="${v('remarque')}" maxlength="500">`)}
@@ -164,7 +164,7 @@ function blocGeneration(d) {
     ${parRec ? `<ul class="apercu">${parRec}</ul>` : ''}
     ${ign ? `<ul class="apercu ignorees">${ign}</ul>` : ''}
     <div class="boutons">
-      <button type="button" class="bouton plein" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? '' : 'disabled'}>${g.total ? `Créer ${pl(g.total, 'ligne', 'lignes')} dans le journal` : 'Rien à créer'}</button>
+      <button type="button" class="bouton plein" id="rec-creer" data-action="recGenerer" data-limite="${esc(lim)}" ${g.total ? '' : 'disabled'}>${g.total ? `Créer ${pl(g.total, 'ligne', 'lignes')} dans le journal` : 'Rien à créer'}</button>
       <button type="button" class="bouton" data-etape="5">Voir le journal</button>
     </div>
   </div></section>`;
@@ -233,6 +233,8 @@ export default {
       ctx.toast('Récurrence supprimée.');
     },
     recGenerer(b, ctx) {
+      // Date changée juste avant ce clic : le bouton annonçait encore l'ancien nombre. On montre le nouveau avant de créer.
+      if (borner(ctx.dossier, limite || aujourdhui()) !== b.dataset.limite) { ctx.rendre(); ctx.toast('La date a changé : vérifiez le nouveau nombre de lignes, puis cliquez de nouveau.'); return; }
       const g = generer(ctx.dossier, b.dataset.limite, { ecrire: true, uid: ctx.uid });
       ctx.toast(textesGeneration.fait(g));
       ctx.changer();
@@ -240,7 +242,7 @@ export default {
   },
 
   onChange(el, ctx) {
-    if (el.id === 'rec-limite') { limite = el.value; ctx.rendre(); return true; }
+    if (el.id === 'rec-limite') { limite = el.value; ctx.dessinerBientot(); return true; }
     // Une récurrence ne se modifie que par sa fenêtre, après contrôle : aucune case ne l'écrit directement.
     if (String(el.dataset?.bind || '').startsWith('recurrences#')) return true;
     const form = el.closest?.('#form-rec');

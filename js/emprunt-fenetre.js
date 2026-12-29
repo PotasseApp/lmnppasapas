@@ -4,6 +4,7 @@
 // Tout le texte lu est affiché par esc() : il peut contenir n'importe quoi.
 
 import { store, modifierMontants } from './store.js';
+import { separerCaution } from './engine.js';
 import { $, esc, euros, toast } from './ui.js';
 import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
 import { decoderFichier } from './releve.js';
@@ -14,7 +15,7 @@ const etat = { roles: null, debut: null, analyse: null, texteLu: '' };
 const dlg = () => $('#dlg-emprunt');
 const mode = () => (dlg().querySelector('input[name="emp-mode"]:checked') || {}).value || 'remplacer';
 const crdAttendu = () => {
-  const d = store.dossier;
+  const d = separerCaution(store.dossier).dossier;   // caution déjà retirée de la case 156, s'il y a lieu
   return (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0);
 };
 
@@ -65,7 +66,7 @@ async function lireFichier(f) {
   }
 }
 
-const analyser = (texte, roles, debut) => analyserCollage(texte, { annee: store.dossier.annee, crdAttendu: crdAttendu(), crdRepris: Number(store.dossier.reprise.emprunt) || 0, roles, debut, mode: mode() });
+const analyser = (texte, roles, debut) => analyserCollage(texte, { annee: store.dossier.annee, crdAttendu: crdAttendu(), crdRepris: Number(separerCaution(store.dossier).dossier.reprise.emprunt) || 0, liasse: store.dossier.reprise.premierReel !== true, roles, debut, mode: mode() });
 function lire() {
   const texte = $('#emp-texte').value;
   if (texte !== etat.texteLu) { etat.roles = null; etat.debut = null; }

@@ -1085,6 +1085,9 @@ table.grille {
     display: block;
   }
 }
+dialog .bulle {
+  max-width: min(300px, calc(100vw - 62px));
+}
 @media (pointer: coarse) {
   .bulle-btn::after,
   .titre-q::after {
@@ -1880,6 +1883,135 @@ h1 {
 }
 .postes-bilan th[scope=row] {
   font-weight: 400;
+}
+.defile:has(> .postes-bilan) {
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.defile > table.postes-bilan:not(.fige-libelle) tr > :first-child {
+  position: static;
+}
+.champs > .toute-largeur {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.aide-annexe {
+  margin: 0 0 12px;
+}
+.aide-annexe summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--canard);
+}
+.figure-formulaires {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+.figure-formulaires figure {
+  margin: 0;
+  max-width: 280px;
+}
+.figure-formulaires svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: var(--ombre);
+}
+.figure-formulaires figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.exemple-formulaire {
+  overflow-x: auto;
+  margin: 8px 0 16px;
+  border: 1px solid var(--brume);
+}
+.exemple-formulaire img {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+}
+.adresse {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.adresse legend {
+  padding: 0;
+  font-weight: 700;
+}
+.adresse-cases {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .adresse-cases {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .adresse-cases .adr-rue {
+    grid-column: 1 / -1;
+  }
+}
+.explication {
+  flex-basis: 100%;
+  margin-top: 6px;
+}
+.explication p {
+  margin: 0 0 10px;
+}
+.explication ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.figure-case {
+  margin: 0 0 14px;
+  max-width: 560px;
+}
+.figure-case img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--brume);
+}
+.figure-case figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.annonce {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 0 18px;
+  padding: 16px 20px;
+  background: #fff;
+  border-left: 6px solid var(--citron);
+  box-shadow: var(--ombre);
+}
+.annonce p {
+  margin: 0;
+}
+.annonce p + p {
+  margin-top: 4px;
+  font-size: 18px;
+}
+small.case-liasse {
+  display: block;
+  margin-top: 3px;
+}
+.postes-bilan .bulle-btn {
+  vertical-align: middle;
+  margin-left: 4px;
 }
 .postes-bilan tr.sous-titre th {
   padding-top: 14px;
@@ -3112,6 +3244,35 @@ fieldset.a-voir {
     min-width: 0;
   }
 }
+@media (max-width: 480px) {
+  #principal .postes-bilan,
+  #principal .postes-bilan :is(thead, tbody) {
+    display: block;
+  }
+  #principal .postes-bilan tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #principal .postes-bilan tr > :first-child {
+    grid-column: 1 / -1;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  #principal .postes-bilan thead tr > :first-child {
+    display: none;
+  }
+  #principal .postes-bilan input.nombre {
+    width: 100%;
+    max-width: none;
+  }
+}
+.grille.postes-bilan input.nombre {
+  padding-left: 6px;
+  padding-right: 8px;
+}
+.dlg-reprise .grille.postes-bilan input.nombre {
+  width: 112px;
+}
 .bouton.plein.a-voir {
   background: var(--canard);
 }
@@ -3134,6 +3295,18 @@ fieldset.a-voir {
 }
 .bien-carte:hover {
   border-color: var(--canard);
+}
+.bien-boite {
+  position: relative;
+  display: grid;
+}
+.bien-boite > .bulle-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.bien-boite .bien-nature {
+  padding-right: 26px;
 }
 .bien-carte strong {
   font-size: 18px;
@@ -5673,7 +5846,7 @@ dialog textarea {
   outline: 3px solid #3D8A91;
   outline-offset: 2px;
 }
-@media (max-width:660px) {
+@media (max-width: 660px) {
   #ess main {
     margin: 0;
     padding: 22px;

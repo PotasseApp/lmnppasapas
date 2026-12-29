@@ -52,7 +52,7 @@ try:
             va(2); assert pg.locator('#dlg-choix-reprise[open]').count() == 1; photo('4-question')
             pg.keyboard.press('Escape'); assert pg.locator('[name=premier-reel]').count() == 0
             pg.evaluate('scrollTo(0,99999)'); pg.locator('[data-valider]').click(); pg.locator('.valider-liste button').first.click(); assert pg.locator('#dlg-choix-reprise[open]').count() == 1, 'la réponse manquante rouvre la question'
-            pg.click('[data-choix=zero]'); pg.evaluate("document.getElementById('dlg-zero').close()"); pg.wait_for_timeout(100)
+            pg.click('[data-choix=zero]'); pg.wait_for_timeout(100); pg.click('#enreg-annuler'); pg.wait_for_timeout(100); pg.evaluate("document.getElementById('dlg-zero').close()"); pg.wait_for_timeout(100)
             assert 'Première année au réel' in pg.locator('#principal').inner_text(); photo('5-etape2'); assert etroit()
             va(1); va(2); assert pg.locator('dialog[open]').count() == 0, 'répondu : la question ne revient pas'
             pg.click('#changer-reprise'); assert pg.locator('#dlg-choix-reprise[open]').count() == 1; pg.keyboard.press('Escape')
@@ -86,7 +86,7 @@ try:
                 assert pg.locator('.a-voir').count() or pg.locator('#dlg-choix-reprise[open]').count(), f'« {titre} » : aucune case mise en évidence'
                 pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             # 6. Reprise de la liasse : mêmes cartes, fenêtre par-dessus la fenêtre.
-            va(2); pg.click('#ouvrir-reprise'); pg.click('[data-choix=liasse]'); pg.wait_for_timeout(100)
+            va(2); pg.click('#ouvrir-reprise'); pg.click('[data-choix=liasse]'); pg.wait_for_timeout(100); pg.click('#enreg-annuler'); pg.wait_for_timeout(100)
             pg.click('[data-reprise=suivant]'); pg.fill('#dlg-reprise [data-bind="reprise.brut"]', '120000'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100)
             assert pg.locator('#dlg-reprise .nl-erreur').count() == 1; m = pg.evaluate(PIED); assert not m, ('bilan, message', m)
             [ (pg.fill(f'#dlg-reprise [data-bind="reprise.{k}"]', v), pg.keyboard.press('Tab'), pg.wait_for_timeout(60)) for k, v in (('brut', '120000'), ('amort', '4000'), ('capitaux', '116000')) ]
@@ -127,7 +127,7 @@ try:
         pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-1'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
         pg.locator('[data-bind="bien.nom"]').tap(); pg.keyboard.type('Exemple'); pg.locator('.bulle-btn[aria-label*="SIRET"]').tap()
         for _ in range(2):
-            pg.wait_for_timeout(900); u = pg.locator('.bulle:visible'); assert u.count() == 1 and '14 chiffres' in u.inner_text()
+            pg.wait_for_timeout(900); u = pg.locator('.bulle:visible'); assert u.count() == 1 and 'Le numéro de votre activité' in u.inner_text()
             n = pg.locator('label', has_text='Numéro SIRET').bounding_box(); r = u.bounding_box(); assert r['y'] + r['height'] <= n['y'], (r, n)
         if cap: pg.screenshot(path=str(cap / 'doigt-bulle.png'))
         pg.locator('#principal .carte-tete').first.tap(); assert pg.locator('.bulle:visible').count() == 0

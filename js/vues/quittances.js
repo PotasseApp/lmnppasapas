@@ -189,6 +189,7 @@ export default {
           <div class="champ"><label for="q-loyer">Loyer hors charges reçu (€)</label><input id="q-loyer" name="loyer" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s.loyer))}" autocomplete="off" maxlength="12"></div>
           <div class="champ"><label for="q-charges">Charges reçues (€)</label><input id="q-charges" name="charges" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s.charges))}" autocomplete="off" maxlength="12"></div>
           <div class="champ"><label for="q-paiement">Payé le</label><input id="q-paiement" name="paiement" type="date" value="${esc(s.paiement)}" min="${d.annee}-01-01" max="${d.annee + 1}-01-31"></div>
+          <p class="note toute-largeur">Où : le virement du locataire, sur votre relevé de compte. Le partage entre loyer et charges est sur le bail.</p>
           ${etat.erreurs.length ? `<p class="erreur" role="alert">${esc(etat.erreurs.join(' '))}</p>` : ''}
           <div class="q-actions"><button type="submit" class="bouton plein" ${manque.length ? 'disabled' : ''}>Voir la quittance</button></div>
         </form>`}

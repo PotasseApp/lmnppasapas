@@ -125,7 +125,7 @@ test('silences corrigés : journal, prêt et bilan', () => {
     assert.ok(dit(), k); d.cloture[k] = 0; assert.ok(!dit(), k);
   }
   const dg = avec((d) => { d.reprise.bilan.depot = 700; d.reprise.capitaux -= 700; d.journal.push({ ...loyer(6), id: 'dg', categorie: 'depot_garantie', montant: -700 }); d.cloture.depot = 700; });
-  assert.equal(niveau(dg, 'Dépôt de garantie au 31 décembre'), 'verifier'); dg.cloture.depot = 0; assert.equal(niveau(dg, 'Dépôt de garantie au 31 décembre'), undefined);
+  assert.equal(niveau(dg, 'Caution au 31 décembre'), 'verifier'); dg.cloture.depot = 0; assert.equal(niveau(dg, 'Caution au 31 décembre'), undefined);
   const p = avec((d) => { d.emprunt.aucun = null; d.reprise.emprunt = 6000.4; d.reprise.capitaux -= 6000; d.emprunt.mois.forEach((m, i) => { if (i < 8) Object.assign(m, { capital: 750.05, interets: 5, assurance: 1 }); }); d.foyer.rembN1 = 0; d.emprunt.crdBanque = 0; });
   assert.equal(niveau(p, "Échéances de l'emprunt"), undefined, 'prêt soldé en août');
   p.foyer.rembN1 = 5000; assert.equal(niveau(p, "Capital à rembourser l'an prochain"), 'alerte');

@@ -23,7 +23,7 @@ export const POSTES_ACTIF = [
   { cle: 'cca', label: 'Charges constatées d\'avance', c: A2026.actif.cca[0] },
 ];
 export const POSTES_PASSIF = [
-  { cle: 'depot', label: 'Dépôt de garantie reçu', c: A2026.passif.emprunts },
+  { cle: 'depot', label: 'Caution de votre locataire (dépôt de garantie)', c: A2026.passif.emprunts },
   { cle: 'fournisseurs', label: 'Fournisseurs (factures non payées)', c: A2026.passif.fournisseurs },
   { cle: 'autresDettes', label: 'Autres dettes', c: A2026.passif.autresDettes },
   { cle: 'pca', label: 'Loyers perçus d\'avance (produits constatés d\'avance)', c: A2026.passif.pca },
@@ -202,9 +202,80 @@ function controlerPlafond2027(dossier, immos, add) {
   add('verifier', 3, 'Budget 2027', `Règle votée, pas encore en vigueur au ${PLAFOND_2027.etatAu} : ${regle}. Le vôtre est de ${fmt(dotation)} ; la limite serait d'environ ${fmt(limite)}. ${dossier.annee === 2026 ? "On ne sait pas encore si 2026 est concernée." : 'Elle est prévue pour 2027.'} Rien à faire pour l'instant : continuez votre saisie. L'appli sera mise à jour une fois la loi publiée, avant la période de déclaration : attendez cette mise à jour pour déposer.`);
 }
 
+// ---------------------------------------------------------------- caution du locataire (dépôt de garantie)
+
+/** Au-delà, par logement, un écart ou une case 156 sans prêt n'est plus vraisemblablement une caution (deux mois de loyer au plus). */
+export const PLAFOND_CAUTION = 5000;
+const plafondCaution = (d) => PLAFOND_CAUTION * Math.max(1, (d.logements || []).length);
+const rempli = (x) => x !== null && x !== undefined && x !== '';
+const sansEcheance = (d) => !(Number(d.emprunt.nouveau) > 0) && d.emprunt.mois.every((m) => ['capital', 'interets', 'assurance'].every((k) => !(Number(m[k]) !== 0)));
+
+/** « Pas de prêt » alors que la case 156 est remplie : ce montant est la caution du locataire (s'il en a la taille). */
+export const cautionSansPret = (d) => d.reprise.premierReel !== true && d.emprunt.aucun === true && sansEcheance(d)
+  && Number(d.reprise.emprunt) > 0 && Number(d.reprise.emprunt) <= plafondCaution(d);
+/** Case 156 remplie, mais trop petite pour être sûr qu'il y a un prêt : on demande « Avez-vous un prêt ? ». */
+export const pretADemander = (d) => !aUnEmprunt(d) || (d.reprise.premierReel !== true && sansEcheance(d) && !rempli(d.emprunt.crdBanque)
+  && (d.emprunt.aucun === true || Number(d.reprise.emprunt) <= plafondCaution(d)));
+
+/**
+ * La case 156 de la liasse additionne le prêt et la caution du locataire. On la recopie telle quelle : personne ne sait dire si
+ * son comptable y a compté la caution. Tant que la caution ne bouge pas, le total de la case 156 reste juste sans la distinguer.
+ * Quand elle est rendue (ligne « Caution » négative au journal), on la retire de la case 156, mais seulement si la banque montre
+ * qu'elle y était : case 156 − capital remboursé − capital dû selon la banque ≥ montant rendu.
+ *
+ * Renvoie { dossier, etat, montant, exces } : dossier = copie où prêt et caution sont séparés (l'original n'est pas modifié).
+ *   etat : ''            rien à faire ;  'recue'       caution reçue dans l'année, ajoutée au bilan ;
+ *          'rendue'      caution rendue, déjà comptée à part au 1er janvier (ou reçue dans l'année) ;
+ *          'deduite'     caution rendue, retirée de la case 156 ;  'sans_pret' : la case 156 entière est la caution ;
+ *          'absente'     caution rendue, qui n'était pas dans la case 156 ;  'a_confirmer' : il manque le montant de la banque ;
+ *          'trop_rendue' caution rendue plus grande que celle qui était au bilan ;
+ *          'manuelle'    caution au 31 décembre saisie à la main : on la garde.
+ *   ambigu : une caution rendue suit une caution reçue la même année, et rien ne dit si c'est la même.
+ */
+export function separerCaution(dossier) {
+  const R = dossier.reprise, E = dossier.emprunt;
+  const total = eur(cts(R.emprunt)), ouv = eur(cts(R.bilan?.depot));
+  const capital = E.mois.reduce((s, m) => s + cts(m.capital), 0);
+  // Ce que la liasse compte en plus de la banque ; null tant que la banque ou des échéances manquent.
+  const exces = R.premierReel !== true && total > 0 && rempli(E.crdBanque) && Number.isFinite(Number(E.crdBanque)) && empruntFait(dossier)
+    ? eur(cts(total) + cts(Math.max(0, Number(E.nouveau) || 0)) - capital - cts(E.crdBanque)) : null;
+  const rien = { dossier, etat: '', montant: 0, exces };
+  if (rempli(dossier.cloture?.depot)) return { ...rien, etat: 'manuelle' };
+  const mvts = (dossier.journal || []).filter((l) => l.categorie === 'depot_garantie' && lireDate(l.date)?.a === dossier.annee && cts(l.montant) !== 0)
+    .map((l) => ({ t: cle(lireDate(l.date)), c: cts(l.montant) })).sort((a, b) => a.t - b.t || a.c - b.c);   // le même jour : le départ de l'ancien locataire, puis l'arrivée du nouveau
+  const sansPret = cautionSansPret(dossier);
+  if (!mvts.length && !sansPret) return rien;
+
+  const depart = cts(ouv) + (sansPret ? cts(total) : 0);
+  let solde = depart, bas = depart;
+  let recu = false, croise = false;   // une caution rendue après une reçue de l'année : la même, ou celle du locataire d'avant ?
+  for (const m of mvts) { solde += m.c; bas = Math.min(bas, solde); if (m.c > 0) recu = true; else if (recu) croise = true; }
+  const manque = eur(Math.max(0, -bas));   // rendu de plus que ce qui était compté à part
+  const rendu = eur(-mvts.filter((m) => m.c < 0).reduce((s, m) => s + m.c, 0));
+  // Si la banque montre que la case 156 comptait tout ce qui a été rendu, les deux lectures donnent le même total.
+  const ambigu = croise && !(eur(depart) + Math.max(0, exces ?? 0) >= rendu - 1);
+  const avec = (emprunt, depot, clo) => ({ ...dossier, reprise: { ...R, emprunt, bilan: { ...R.bilan, depot } }, cloture: { ...dossier.cloture, depot: clo } });
+  const emprunt = sansPret ? 0 : R.emprunt, depot = sansPret ? eur(depart) : (R.bilan?.depot ?? 0);
+  if (!manque) return { dossier: avec(emprunt, depot, eur(solde)), etat: sansPret ? 'sans_pret' : rendu ? 'rendue' : 'recue', montant: sansPret ? total : rendu || eur(solde - depart), exces: sansPret ? null : exces, ambigu };
+
+  const fin = eur(solde + cts(manque));
+  // Première année au réel : pas de liasse à relire, la caution rendue était bien due au 1er janvier.
+  if (R.premierReel === true) return { dossier: avec(emprunt, eur(cts(depot) + cts(manque)), fin), etat: 'rendue', montant: rendu, exces: null, ambigu };
+  const horsBilan = (etat) => ({ dossier: avec(emprunt, depot, fin), etat, montant: manque, exces, ambigu });
+  const trop = () => ({ ...horsBilan('trop_rendue'), montant: rendu, compte: eur(cts(rendu) - cts(manque)) });   // compte : la part qui était au bilan
+  if (sansPret) return trop();
+  if (!(total > 0)) return depart > 0 ? trop() : horsBilan('absente');
+  if (exces === null) return horsBilan('a_confirmer');
+  if (exces < manque - 1) return depart > 0 ? trop() : horsBilan('absente');
+  // Retirée à l'euro : la somme prêt + caution au 1er janvier reste exactement la case 156 recopiée.
+  return { dossier: avec(eur(cts(total) - cts(arrondi(manque))), eur(cts(depot) + cts(manque)), fin), etat: 'deduite', montant: manque, exces: eur(cts(exces) - cts(manque)), ambigu };
+}
+
 // ---------------------------------------------------------------- calcul principal
 
-export function calculer(dossier) {
+export function calculer(original) {
+  const caution = separerCaution(original);
+  const dossier = caution.dossier;   // prêt et caution séparés ; tout le reste est identique
   const annee = dossier.annee;
   const R = dossier.reprise;
   const foyer = dossier.foyer;
@@ -347,7 +418,7 @@ export function calculer(dossier) {
   // ne laisse ainsi pas de centimes fantômes, et clôture N = ouverture N+1 à l'euro près.
   const bq = dossier.emprunt.crdBanque;
   const avecPret = (Number(R.emprunt) || 0) > 0 || nouveauPret > 0 || capRemb !== 0; // sans emprunt, un solde saisi seul ne crée pas de dette
-  const crdReprise = avecPret && Number(bq) >= 0 && bq !== null && bq !== '' && bq !== undefined && Math.abs(Number(bq) - crdCalcule) <= 1 ? Number(bq) : crdCalcule;
+  const crdReprise = avecPret && Number(bq) >= 0 && bq !== null && bq !== '' && bq !== undefined && Math.abs(Number(bq) - crdCalcule) <= 1 ? Number(bq) : crdCalcule < 0 && crdCalcule >= -1 ? 0 : crdCalcule;   // centimes d'un prêt soldé : jamais −1 €
   const emp_fin = arrondi(crdReprise);
   const emp_ouv = arrondi(R.emprunt);
   // Remboursé net des déblocages de l'année (négatif si l'emprunt a été souscrit dans l'année)
@@ -368,7 +439,14 @@ export function calculer(dossier) {
   // 100 001). Cet euro est absorbé dans le capital, comme le font les prestataires ; au-delà, c'est une erreur de saisie.
   const ouv_ok = Math.abs(ecart_ouv) <= 1;
   const arrondi_ouv = ouv_ok ? ecart_ouv : 0;
-  const cap120 = ouvCap + arrondi_ouv - prelev;
+  // Le tableau d'amortissement du comptable est arrondi bien par bien, la liasse au total : ils peuvent différer d'un euro ou
+  // deux (au plus un demi-euro par bien, 3 € en tout). Cet écart d'arrondi est absorbé dans le capital ; au-delà, c'est une erreur.
+  const nAnciens = immos.filter((i) => Number(i.cumulDebut) || i.statut === 'ancien').length;
+  const tolBiens = Math.max(1, Math.min(3, Math.ceil(nAnciens / 2)));
+  const ecartBiens = (a, b) => ({ ecart: a - b, ok: Math.abs(a - b) <= (nAnciens ? tolBiens : 0) });
+  const repBrut = ecartBiens(brut_deb, ouvBrut), repAmort = ecartBiens(amo_deb, ouvAmort);
+  const arrondi_biens = (repBrut.ok ? repBrut.ecart : 0) - (repAmort.ok ? repAmort.ecart : 0);
+  const cap120 = ouvCap + arrondi_ouv + arrondi_biens - prelev;
   const cap142 = cap120 + r310;
   const passif = cap142 + emp_fin + dettes_fin;
   const actif = imm_net + circ_fin;
@@ -410,9 +488,10 @@ export function calculer(dossier) {
     annee, poste, poste2033C: Object.fromEntries(Object.entries(poste).map(([k, x]) => [k, vue2033C(x)])), c2033, brut_deb, acq, brut_fin, dim, amo_deb, c254, amo_fin, dimAmo,
     p218, p230, p232, c242, c243, c244, c264, r270, c294, r310,
     plaf_ch, plaf, dot_ded, r318, r330, alur_use, avant_imp, ard_use, ard_fin, d350, rf, def_imp, def_fin, c330, c350,
-    imm_net, emp_fin, remb, prelev, cap120, cap142, passif, actif, ecart, ecart_ouv, ouv_ok, arrondi_ouv, ouvCap, dette_lt,
+    imm_net, emp_fin, remb, prelev, cap120, cap142, passif, actif, ecart, ecart_ouv, ouv_ok, arrondi_ouv, arrondi_biens, repBrut, repAmort, ouvCap, dette_lt,
     ouv, clo, circ_ouv, circ_fin, dettes_ouv, dettes_fin, defs, deficit_dispo: deficit,
     alur_fin, pv_ex, pv_fin, recettes: p218, recettesExactes, moisLoyer,
+    caution: { etat: caution.etat, montant: caution.montant, exces: caution.exces, ambigu: !!caution.ambigu, compte: caution.compte ?? 0 }, emprunt_ouv: Number(R.emprunt) || 0,
     crd_reprise: crdReprise, capRemb, interets, assurance, crdCalcule, nouveauPret, emp_ouv, varProduits, varCharges, totCat: Object.fromEntries(CATEGORIES.map((c) => [c.id, totCat(c.id)])),
   };
   const RG = regles(annee);
@@ -425,6 +504,7 @@ const fmt = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).
 
 /** Le dossier a-t-il un emprunt : en cours au 1er janvier, débloqué dans l'année, ou des échéances saisies ? */
 export function aUnEmprunt(d) {
+  if (cautionSansPret(d)) return false;   // la case 156 ne contient que la caution
   return Number(d.reprise.emprunt) > 0 || Number(d.emprunt.nouveau) > 0 || d.emprunt.mois.some((m) => ['capital', 'interets', 'assurance'].some((k) => Number(m[k]) !== 0));
 }
 
@@ -446,18 +526,21 @@ export function repriseSaisie(d) {
  *  - aucun emprunt : quand l'utilisateur a répondu « Non » à « Avez-vous un prêt ? », ou si le dossier vient de l'année
  *    précédente, où l'appli sait qu'il n'y en avait plus.
  */
-export function empruntFait(d) {
+export function empruntFait(d, { strict = false } = {}) {
   if (!aUnEmprunt(d)) return d.emprunt.aucun === true || !!d.source?.annee;
   const plein = (x) => x !== null && x !== undefined && x !== '';
-  const M = d.emprunt.mois, enCours = Number(d.reprise.emprunt) > 0;
-  if (!enCours && !(Number(d.emprunt.nouveau) > 0)) return false;   // des échéances, mais aucun prêt déclaré
+  const M = d.emprunt.mois, nouveau = Number(d.emprunt.nouveau) > 0;
+  // Petite case 156 à côté d'un prêt obtenu cette année : la caution du locataire, pas un prêt qui aurait des échéances dès janvier.
+  // strict : sans ces deux tolérances ; sert à dire « des mois sont vides » au lieu de l'ignorer.
+  const enCours = Number(d.reprise.emprunt) > (nouveau && !strict ? plafondCaution(d) : 0);
+  if (!enCours && !nouveau) return false;   // des échéances, mais aucun prêt déclaré
   const saisi = (m) => plein(m.capital) || (!enCours && (plein(m.interets) || plein(m.assurance)));
   const premier = M.findIndex(saisi);
   if (premier < 0) return !enCours && plein(d.emprunt.crdBanque);
   let dernier = 11;
   while (!saisi(M[dernier])) dernier--;
   const reste = (Number(d.reprise.emprunt) || 0) + (Number(d.emprunt.nouveau) || 0) - M.reduce((t, m) => t + (Number(m.capital) || 0), 0);
-  const solde = Math.abs(reste) < 1;
+  const solde = Math.abs(reste) < 1 || (!strict && plein(d.emprunt.crdBanque) && Number(d.emprunt.crdBanque) === 0);   // la banque dit qu'il ne reste rien
   return M.slice(enCours ? 0 : premier, solde ? dernier + 1 : 12).every(saisi);
 }
 
@@ -626,14 +709,19 @@ function controler(dossier, v, lignes, immos, RG) {
   if (sansDepart) add('alerte', 4, 'Emprunt sans capital de départ', `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`,
     vide(dossier.emprunt.mois[0].capital) ? 4 : 2);   // rien en janvier : prêt sans doute obtenu dans l'année (étape 4)
   else if (!aEmprunt && (v.interets || v.assurance)) add('verifier', 4, 'Intérêts sans emprunt déclaré', `Des intérêts ou une assurance (${fmt(v.interets + v.assurance)}) sont déduits, mais aucun prêt n'est déclaré : indiquez le capital restant dû au 1er janvier (étape 2) ou l'emprunt débloqué cette année (étape 4), sinon la dette manque au bilan.`);
+  else if (v.caution.etat === 'sans_pret') add('verifier', 4, 'Prêt', `Vous avez répondu : pas de prêt. Les ${fmt(v.caution.montant)} de la case ${A.passif.emprunts} de l'an dernier sont donc comptés comme la caution de votre locataire. Si c'est autre chose, relisez votre liasse.`);
   else if (!aEmprunt && !dossier.source?.annee) add(dossier.emprunt.aucun === true ? 'ok' : 'verifier', 4, 'Prêt', dossier.emprunt.aucun === true ? 'Vous avez répondu : pas de prêt.' : "Avez-vous un prêt pour ce logement ? Répondez à l'étape 4 : les intérêts et l'assurance se déduisent, et la dette doit figurer au bilan.");
   else if (aEmprunt) {
     const complet = empruntFait(dossier);   // un prêt soldé en août ou débloqué en mars n'a pas 12 échéances
-    add(complet ? 'ok' : 'verifier', 4, 'Échéances de l\'emprunt', complet ? 'Toutes les échéances sont renseignées.' : `${nEch} mois sur 12 renseignés.`);
+    if (complet && !empruntFait(dossier, { strict: true })) add('verifier', 4, 'Échéances de l\'emprunt', `${nEch} mois sur 12 renseignés. Votre prêt s'est terminé, ou a commencé, en cours d'année ? C'est bon. Sinon, des échéances manquent : ajoutez-les.`);
+    else add(complet ? 'ok' : 'verifier', 4, 'Échéances de l\'emprunt', complet ? 'Toutes les échéances sont renseignées.' : `${nEch} mois sur 12 renseignés.`);
     if (Number(F.rembN1) > v.crd_reprise + 1) add('alerte', 4, "Capital à rembourser l'an prochain", `${fmt(Number(F.rembN1))} à rembourser l'an prochain, plus que le capital restant dû au 31 décembre (${fmt(v.crd_reprise)}). Corrigez l'un des deux.`);
     const b = dossier.emprunt.crdBanque;
-    if (v.crdCalcule < 0) add('alerte', 4, 'Capital restant dû', 'Le capital remboursé dépasse le capital dû au 1er janvier.');
+    if (v.crdCalcule < -1) add('alerte', 4, 'Capital restant dû', 'Le capital remboursé dépasse le capital dû au 1er janvier.');
     else if (b === null || b === '') add('verifier', 4, 'Capital restant dû', `Calculé : ${fmt(v.crdCalcule)}. Saisissez le montant de la banque au 31/12 pour le contrôler.`);
+    else if (v.caution.exces > 1 && v.caution.exces <= plafondCaution(dossier) && v.caution.etat !== 'manuelle') add('verifier', 4, 'Capital restant dû', v.caution.etat === 'deduite'
+      ? `La caution rendue (${fmt(v.caution.montant)}) est retirée de la case ${A.passif.emprunts}, mais il reste ${fmt(v.caution.exces)} de plus que chez votre banque. Une autre caution encore chez vous ? Rien à faire. Une partie gardée pour des réparations ? Notez à l'étape 5 la caution entière comme rendue, puis le montant gardé en « Autre recette ».`
+      : `Votre liasse de l'an dernier indique ${fmt(v.caution.exces)} de plus que votre banque. C'est souvent la caution de votre locataire, comptée dans la case ${A.passif.emprunts} : dans ce cas, vous n'avez rien à faire. Sinon, relisez la case ${A.passif.emprunts} (étape 2) et vérifiez qu'il ne manque aucune échéance.`);
     else add(Math.abs(v.crdCalcule - Number(b)) > 1 ? 'alerte' : 'ok', 4, 'Capital restant dû', `Calculé : ${fmt(v.crdCalcule)} · banque : ${fmt(Number(b))}.`);
   }
 
@@ -643,15 +731,15 @@ function controler(dossier, v, lignes, immos, RG) {
     // Liasse recopiée mais total différent : c'est le plus souvent un bien (ou son cumul) qui manque à l'étape 3.
     const ou = Number(R.brut) > 0 ? 3 : 2;
     const conseil = (egal) => (egal ? '' : " Vérifiez vos biens à l'étape 3, puis le chiffre recopié à l'étape 2.");
-    const brutOk = v.brut_deb === arrondi(R.brut), amoOk = v.amo_deb === arrondi(R.amort);
-    add(brutOk ? 'ok' : 'alerte', ou, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.${conseil(brutOk)}`);
-    add(amoOk ? 'ok' : 'alerte', ou, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.${conseil(amoOk)}`);
+    const arr = (x) => (x.ok && x.ecart ? ` Écart de ${fmt(Math.abs(x.ecart))}, dû aux arrondis : l'appli l'absorbe, vous n'avez rien à corriger.` : '');
+    add(v.repBrut.ok ? 'ok' : 'alerte', ou, 'Reprise : valeur des biens', `Biens anciens : ${fmt(v.brut_deb)} · liasse précédente : ${fmt(Number(R.brut) || 0)}.${arr(v.repBrut)}${conseil(v.repBrut.ok)}`);
+    add(v.repAmort.ok ? 'ok' : 'alerte', ou, 'Reprise : amortissements cumulés', `Biens : ${fmt(v.amo_deb)} · liasse précédente : ${fmt(Number(R.amort) || 0)}.${arr(v.repAmort)}${conseil(v.repAmort.ok)}`);
     if (!(Number(R.brut) > 0) && !dossier.source?.annee) add(commence ? 'alerte' : 'verifier', 2, "Liasse de l'an dernier", R.premierReel === false
       ? "Vous avez répondu que vous aviez une liasse au réel l'an dernier, mais la valeur des biens (case 028) n'est pas recopiée."
       : "Aviez-vous une liasse au régime réel l'an dernier ? Répondez en haut de l'étape 2 : le bilan de départ en dépend.");
   }
   if (v.ecart_ouv !== 0 && v.ouv_ok) add('verifier', 2, "Reprise : écart d'arrondi de la liasse précédente", `Écart de ${fmt(v.ecart_ouv)} entre l'actif et le passif de la liasse précédente, dû à ses arrondis à l'euro : il est absorbé dans le capital (case ${A.passif.capital}). Vérifiez seulement que vous avez bien recopié chaque case.`);
-  else add(v.ouv_ok ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif ${R.premierReel ? 'au 1er janvier' : 'de la liasse précédente'} − passif). Un dépôt de garantie, un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
+  else add(v.ouv_ok ? 'ok' : 'alerte', 2, "Reprise : bilan d'ouverture équilibré", `Écart : ${fmt(v.ecart_ouv)} (actif ${R.premierReel ? 'au 1er janvier' : 'de la liasse précédente'} − passif). Un compte bancaire ou une dette de la liasse précédente se saisit à l'étape 2, « Autres postes du bilan ».`);
   for (const [k, quoi, effet] of [
     ['fournisseurs', 'de factures restaient à payer', 'la dépense serait comptée deux fois'],
     ['pca', "de loyers étaient perçus d'avance", 'ces loyers ne seraient jamais comptés'],
@@ -673,17 +761,29 @@ function controler(dossier, v, lignes, immos, RG) {
     ? `Les loyers n'ont pas couvert toutes les dépenses${achats > 0 ? ', les achats' : ''} et le prêt : vous avez complété de votre poche, pour ${fmt(poche)}. Si ce n'est pas le cas, vérifiez le solde bancaire et les autres postes au 31 décembre.`
     : `Des biens qui étaient à vous entrent dans la location, pour ${fmt(apports)} : c'est un apport.`);
   else if (v.prelev > v.p232 + Math.max(0, -v.remb)) add('verifier', 6, 'Prélèvements de l\'exploitant', `Prélèvements de ${fmt(v.prelev)}, plus que les loyers de l'année : vérifiez le solde bancaire et les autres postes au 31 décembre.`);
-  const mvtDepot = lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie' && Number(l.montant)).length;
-  const depotInchange = (dossier.cloture?.depot === null || dossier.cloture?.depot === undefined || dossier.cloture?.depot === '');
-  if (mvtDepot && depotInchange) add('alerte', 6, 'Dépôt de garantie au 31 décembre', `${pl(mvtDepot, 'mouvement', 'mouvements')} de dépôt de garantie dans le journal : indiquez le dépôt détenu au 31 décembre (étape 2, « Autres postes du bilan »).`, 2);
-  if (mvtDepot && !depotInchange) {
-    const mouvements = eur(lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie').reduce((t, l) => t + cts(l.montant), 0)), attendu = v.ouv.depot + mouvements;
-    if (Math.abs(attendu - v.clo.depot) > 1) add('verifier', 6, 'Dépôt de garantie au 31 décembre', `${fmt(v.ouv.depot)} au 1er janvier et ${fmt(mouvements)} de mouvements donnent ${fmt(attendu)}, mais ${fmt(v.clo.depot)} est indiqué au 31 décembre. Un dépôt rendu se note en négatif au journal.`, 2);
+  // Caution du locataire : la case 156 suit le journal toute seule ; on dit toujours ce qui a été fait.
+  const K = v.caution, c156 = `case ${A.passif.emprunts}`;
+  if (K.ambigu) add('verifier', 5, 'Caution reçue puis rendue', `Vous avez noté une caution reçue, puis une caution rendue la même année. L'appli suppose que c'est la même. Celle qui a été rendue était au locataire d'avant ? Donnez à son départ une date plus ancienne que l'arrivée du nouveau : la ${c156} se corrigera.`);
+  if (K.etat === 'recue') add('ok', 5, 'Caution du locataire', `Caution reçue : ${fmt(K.montant)}, ajoutés à la ${c156} du bilan.`);
+  else if (K.etat === 'trop_rendue') add('verifier', 5, 'Caution du locataire', `Caution rendue : ${fmt(K.montant)}, mais le bilan n'en comptait que ${fmt(K.compte)} : seuls ces ${fmt(K.compte)} sont retirés. Vérifiez le montant rendu.`);
+  else if (K.etat === 'rendue') add((dossier.logements || []).length > 1 ? 'verifier' : 'ok', 5, 'Caution du locataire', `Caution rendue : ${fmt(K.montant)}, retirés du bilan.${(dossier.logements || []).length > 1 ? ' Vous avez plusieurs logements : vérifiez que c\'est bien la caution de ce locataire qui y était comptée.' : ''}`);
+  else if (K.etat === 'deduite') add((dossier.logements || []).length > 1 ? 'verifier' : 'ok', 5, 'Caution du locataire', `Caution rendue : ${fmt(K.montant)}, retirés de la ${c156}, où votre liasse de l'an dernier les comptait.${(dossier.logements || []).length > 1 ? ' Vous avez plusieurs logements : vérifiez que c\'est bien la caution de ce locataire qui y était comptée.' : ''}`);
+  else if (K.etat === 'absente') add(K.exces > 1 ? 'verifier' : 'ok', 5, 'Caution du locataire', K.exces > 1
+    ? `Caution rendue : ${fmt(K.montant)}, mais votre liasse de l'an dernier ne compte que ${fmt(K.exces)} de plus que votre banque. Rien n'est retiré de la ${c156} : vérifiez le montant rendu et le tableau de la banque.`
+    : `Caution rendue : ${fmt(K.montant)}. Votre liasse de l'an dernier ne la comptait pas dans la ${c156} : rien à retirer.`);
+  else if (K.etat === 'a_confirmer' && pretADemander(dossier)) add('alerte', 4, 'Caution ou prêt', `Caution rendue : ${fmt(K.montant)}. La ${c156} de l'an dernier est-elle un prêt, ou la caution de votre locataire ? Répondez à « Avez-vous un prêt pour ce logement ? » (étape 4).`);
+  else if (K.etat === 'a_confirmer') add('alerte', 4, 'Caution rendue', `Caution rendue : ${fmt(K.montant)}. Pour savoir si votre liasse de l'an dernier la comptait dans la ${c156}, il faut les 12 mois du prêt et le capital restant dû au 31 décembre selon la banque (étape 4).`);
+  else if (K.etat === 'manuelle' && (K.exces > 1 || cautionSansPret(dossier))) add('alerte', 2, 'Caution au 31 décembre', `La caution au 31 décembre (${fmt(v.clo.depot)}) a été tapée à la main à l'étape 2, alors que la ${c156} de l'an dernier la contient déjà${K.exces > 1 ? ` (${fmt(K.exces)} de plus que votre banque)` : ''} : elle serait comptée deux fois, ou pas retirée. Videz cette case : l'appli la calcule toute seule.`);
+  else if (K.etat === 'manuelle' && K.exces === null && !R.premierReel && Number(R.emprunt) > 0 && !(v.ouv.depot > 0)) add('verifier', 2, 'Caution au 31 décembre', `La caution au 31 décembre (${fmt(v.clo.depot)}) a été tapée à la main à l'étape 2. La ${c156} de l'an dernier la comptait peut-être déjà : videz cette case, l'appli la calcule toute seule.`);
+  else if (K.etat === 'manuelle') {
+    const mv = lignes.filter((l) => l.dansExercice && l.categorie === 'depot_garantie' && Number(l.montant));
+    const mouvements = eur(mv.reduce((t, l) => t + cts(l.montant), 0)), attendu = v.ouv.depot + mouvements;
+    if (mv.length && Math.abs(attendu - v.clo.depot) > 1) add('verifier', 6, 'Caution au 31 décembre', `${fmt(v.ouv.depot)} au 1er janvier et ${fmt(mouvements)} de mouvements donnent ${fmt(attendu)}, mais ${fmt(v.clo.depot)} est indiqué au 31 décembre. Une caution rendue se note en négatif au journal.`, 2);
   }
   if (v.ard_fin > 0 && v.rf > 0 && !v.r318) add('ok', 6, 'Amortissements encore de côté', `${fmt(v.ard_fin)} restent de côté alors que l'année est bénéficiaire : ils ne se déduisent que dans la limite des loyers moins les charges du logement. Ils serviront les années suivantes.`);
   if (v.r318 + v.ard_use > 0) add('verifier', 6, 'Amortissements limités (art. 39 C)', `${v.plaf <= 0 ? 'Vos charges dépassent déjà vos loyers : aucun amortissement ne se déduit cette année, il est gardé pour plus tard.' : `Limite de l'année ${fmt(v.plaf)}`} · non déduits cette année ${fmt(v.r318)} · amortissements reportés utilisés ${fmt(v.ard_use)}${v.alur_use ? ` · fonds ALUR utilisé ${fmt(v.alur_use)}` : ''}. Gardez l'état de suivi.`);
   add(v.rf < 0 ? 'verifier' : 'ok', 6, 'Résultat fiscal', v.rf < 0 ? `Déficit de ${fmt(-v.rf)} : reportable 10 ans sur les seuls bénéfices de location meublée non professionnelle.` : `Bénéfice de ${fmt(v.rf)}.`);
-  add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? "À indiquer une fois : la réponse est cochée en haut de votre dernière déclaration 2031." : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
+  add(dossier.optionSuperSimplifiee === null ? 'verifier' : 'ok', 1, 'Comptabilité super-simplifiée', dossier.optionSuperSimplifiee === null ? "Répondez à l'étape 1. La réponse est en haut à droite de votre 2031 de l'an dernier, case « Option pour la comptabilité super-simplifiée »." : `Option : ${dossier.optionSuperSimplifiee ? 'oui' : 'non'}.`);
   if (v.dette_lt !== null) add('ok', 4, 'Capital à rembourser l\'an prochain', aEmprunt ? 'Renseigné.' : 'Sans objet.');
   // Contrôles repris du classeur (onglet Contrôles) qui manquaient
   const aCompleter = lignes.filter((l) => l.categorie && (l.montant === null || l.montant === '' || l.montant === undefined) && (!l.d || l.dansExercice)).length;
@@ -839,7 +939,7 @@ function liasse(dossier, v, RG) {
 
   const opt = dossier.optionSuperSimplifiee;
   add('2031', '', 'Régime', "Simplifié d'imposition", 'Case à cocher en tête du formulaire.');
-  add('2031', '', 'Option pour la comptabilité super-simplifiée', opt === null || opt === undefined ? 'À renseigner' : (opt ? 'Cocher' : 'Ne pas cocher'), 'Selon l\'étape 1 (choix à garder d\'une année sur l\'autre).');
+  add('2031', '', 'Option pour la comptabilité super-simplifiée', opt === null || opt === undefined ? 'À renseigner' : (opt ? 'Cocher' : 'Ne pas cocher'), 'Selon votre réponse à l\'étape 1. Case en haut à droite de la page 1, sous « Régime simplifié d\'imposition ».');
   add('2031', '', 'Activité exercée', B.activite || 'Location meublée non professionnelle');
     // Cadre C du 2031 : la liasse écrit « C » suivi du numéro de ligne.
   const ligne7 = L31.bicNonProBenefice.replace(/[a-z]$/, '');

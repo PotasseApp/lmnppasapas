@@ -35,7 +35,10 @@ test('prêt : la question reste posée tant qu\'on n\'a pas répondu', () => {
   d.emprunt.aucun = true;
   assert.equal(c(d, 'Prêt').niveau, 'ok');
   assert.ok(valider(4, d, calculer(d)) && etapeFaite(4, d, calculer(d)));
-  d.reprise.emprunt = 1000;
+  d.reprise.emprunt = 1000;   // petit montant en case 156 et « pas de prêt » : la caution du locataire, à vérifier
+  assert.equal(c(d, 'Prêt').niveau, 'verifier');
+  assert.match(c(d, 'Prêt').detail, /caution/);
+  d.reprise.emprunt = 100000;
   assert.equal(c(d, 'Prêt'), undefined);
   assert.ok(!etapeFaite(4, d, calculer(d)), 'un prêt saisi l\'emporte sur la réponse');
 });

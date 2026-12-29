@@ -13,7 +13,7 @@
 // Le plan de comptes suit le plan comptable général ; les sous-comptes à six chiffres sont une convention de l'appli.
 // Module sans accès à l'écran : il est testé seul.
 
-import { calculer, lireDate } from './engine.js';
+import { calculer, lireDate, separerCaution } from './engine.js';
 
 const cle = (d) => d.a * 10000 + d.m * 100 + d.j;
 import { CAT } from './categories.js';
@@ -95,11 +95,12 @@ const vide = (x) => x === null || x === undefined || x === '';
  * Un FEC n'est produit que si le dossier est prêt : aucune alerte à l'étape 6, aucune ligne de l'année sans montant
  * ou sans catégorie (une écriture fausse ou manquante ne doit jamais partir en silence).
  */
-export function genererFEC(dossier, { dateValidation = null } = {}) {
+export function genererFEC(original, { dateValidation = null } = {}) {
+  const dossier = separerCaution(original).dossier;   // mêmes soldes que la liasse : prêt (164) et caution (165) séparés
   const erreurs = [], avertissements = [];
   const res = { ok: false, erreurs, avertissements, ecritures: [], nomFichier: '', texte: '', soldes: {} };
   const annee = dossier.annee;
-  const r = calculer(dossier);
+  const r = calculer(original);
   const v = r.valeurs;
 
   // ---- Le dossier doit être prêt.
@@ -151,7 +152,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   // (un demi-euro par case arrondie, plus l'écart d'arrondi de cette liasse) : sinon les biens repris ne sont pas ceux
   // de la liasse.
   const soldeAN = an.reduce((s, x) => s + x.debit - x.credit, 0);
-  const capitalAttendu = cts(v.ouvCap + v.arrondi_ouv);
+  const capitalAttendu = cts(v.ouvCap + v.arrondi_ouv + v.arrondi_biens);
   if (Math.abs(soldeAN - capitalAttendu) > 100 + 50 * an.filter((x) => x.debit || x.credit).length) {
     erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 3.`);
     return res;
@@ -268,7 +269,7 @@ export function genererFEC(dossier, { dateValidation = null } = {}) {
   if (ecarts.length) { erreurs.push(`Le FEC ne retombe pas sur la liasse : ${ecarts.join(' ; ')}. Rien n'est produit ; signalez-nous ce dossier.`); return res; }
   for (const [cat, nb] of Object.entries(ignorees)) if (nb) avertissements.push({
     achat_amortissable: `${nb} ligne${nb > 1 ? 's' : ''} « achat amortissable » : passée${nb > 1 ? 's' : ''} depuis l'étape 3 (valeur et date de mise en service), pas en double.`,
-    depot_garantie: `${nb} ligne${nb > 1 ? 's' : ''} « dépôt de garantie » : le FEC reprend le dépôt détenu au 31 décembre (étape 2), pas chaque mouvement.`,
+    depot_garantie: `${nb} ligne${nb > 1 ? 's' : ''} « dépôt de garantie » : le FEC reprend la caution détenue au 31 décembre, pas chaque mouvement.`,
     alur_utilise: `${nb} ligne${nb > 1 ? 's' : ''} « fonds ALUR utilisé » : déduction fiscale (case 350), sans écriture comptable.`,
   }[cat]);
   res.texte = lignesTexte.join('\r\n') + '\r\n';

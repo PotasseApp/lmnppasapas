@@ -3,7 +3,7 @@
 // « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture ».
 
 import { nomLoueur } from './mots.js';
-import { calculer, etatDossier, POSTES_BILAN } from './engine.js';
+import { calculer, etatDossier, separerCaution, POSTES_BILAN } from './engine.js';
 
 /** Correspondance clôture N → ouverture N+1 (section 8 de Calculs). Clé de reprise ← valeur calculée. */
 export const REPRISE = [
@@ -22,7 +22,8 @@ const copie = (x) => JSON.parse(JSON.stringify(x));
 export const aujourdhui = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Soldes de clôture d'un dossier : reprise du suivant + cumul d'amortissement de fin de chaque bien (non arrondi). */
-export function soldesCloture(dossier, resultat = calculer(dossier)) {
+export function soldesCloture(original, resultat = calculer(original)) {
+  const dossier = separerCaution(original).dossier;   // caution rendue ou reçue : le prêt et la caution passent séparés
   const v = resultat.valeurs;
   const reprise = Object.fromEntries(REPRISE.map((r) => [r.cle, v[r.source]]));
   reprise.ardImm = v.ardImm_fin;   // part de l'immeuble dans les amortissements mis de côté

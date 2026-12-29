@@ -58,7 +58,7 @@ export function fenetreLigne(l, { categories, logements }) {
     <div class="champs jl-champs">
       ${champ('libelle', 'Libellé', `<input id="jl-libelle" data-bind="${p}.libelle" value="${esc(l.libelle)}" maxlength="200">`)}
       ${champ('categorie', 'Catégorie', `<select id="jl-categorie" data-bind="${p}.categorie">${categories}</select><button type="button" class="lien-bouton jl-plus" data-cat-perso="${esc(l.id)}">+ Ajouter une catégorie</button>`)}
-      <div class="jl-deux">${champ('date', 'Date', `<input type="date" id="jl-date" data-bind="${p}.date" value="${esc(l.date)}">`)}
+      <div class="jl-deux">${champ('date', 'Date', `<input type="date" max="2099-12-31" id="jl-date" data-bind="${p}.date" value="${esc(l.date)}">`)}
       ${champ('montant', 'Montant (€)', `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
       ${logements ? champ('logement', 'Logement', `<select id="jl-logement" data-bind="${p}.logement">${logements}</select>`) : ''}
     </div>

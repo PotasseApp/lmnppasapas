@@ -9,22 +9,22 @@
 <meta name="theme-color" content="#0F5C63">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<script src="js/anti-cadrage.js?v=0.39.5"></script>
+<script src="js/anti-cadrage.js?v=0.40.0"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icone-192.png">
 <link rel="preload" href="fonts/outfit-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-accueil.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-recurrences.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-reglages.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-quittances.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-justificatifs.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-formulaires.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-annee.css?v=0.39.5">
-<link rel="stylesheet" href="css/m-categories.css?v=0.39.5">
-<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.39.5"></noscript>
-<script type="module" src="js/app.js?v=0.39.5"></script>
+<link rel="stylesheet" href="css/app.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-accueil.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-recurrences.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-reglages.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-quittances.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-justificatifs.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-formulaires.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-annee.css?v=0.40.0">
+<link rel="stylesheet" href="css/m-categories.css?v=0.40.0">
+<noscript><link rel="stylesheet" href="css/sans-script.css?v=0.40.0"></noscript>
+<script type="module" src="js/app.js?v=0.40.0"></script>
 </head>
 <body>
 <header class="entete">
@@ -59,7 +59,7 @@
 <dialog class="dlg dlg-enreg" id="dlg-enreg" aria-labelledby="t-enreg">
   <form id="form-enreg" method="dialog" novalidate>
     <div class="dlg-tete"><h2 id="t-enreg">Enregistrer mon dossier</h2><button type="button" class="dlg-fermer" data-fermer="dlg-enreg" aria-label="Fermer">✕</button></div>
-    <p class="dlg-intro">Le fichier reste sur votre ordinateur. Rien n'est envoyé sur Internet.</p>
+    <p class="dlg-intro" id="enreg-intro">Le fichier reste sur votre ordinateur. Rien n'est envoyé sur Internet.</p>
     <div class="enreg-champs">
       <div class="champ"><label for="enreg-nom">Nom du fichier</label><input id="enreg-nom" name="nom" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>
       <fieldset class="choix"><legend>Où l'enregistrer ?</legend>
@@ -80,8 +80,15 @@
         <p class="note" id="enreg-mdp-note"><strong>Mot de passe oublié : dossier perdu.</strong> Personne ne peut le retrouver, nous non plus. Notez-le en lieu sûr. Ce navigateur ne gardera pas de copie de travail, et un ancien fichier sans mot de passe reste lisible : supprimez-le.</p>
       </div>
     </div>
-    <div class="dlg-actions"><button type="button" class="bouton" data-fermer="dlg-enreg">Annuler</button><button type="submit" class="bouton citron">Enregistrer</button></div>
+    <div class="dlg-actions"><button type="button" class="bouton" id="enreg-annuler" data-fermer="dlg-enreg">Annuler</button><button type="submit" class="bouton citron">Enregistrer</button></div>
   </form>
+</dialog>
+<dialog class="dlg dlg-enreg" id="dlg-enregistre" aria-labelledby="t-enregistre">
+  <div class="dlg-tete"><h2 id="t-enregistre" tabindex="-1">C'est enregistré</h2><button type="button" class="dlg-fermer" data-fermer="dlg-enregistre" aria-label="Fermer et commencer">✕</button></div>
+  <p class="etat pret"><span>Votre dossier s'appelle <strong id="ok-nom"></strong>. Il est <span id="ok-lieu"></span>.</span></p>
+  <p id="ok-suite"></p>
+  <p class="note"><strong>La prochaine fois :</strong> ouvrez l'appli, cliquez sur « Ouvrir mon dossier en cours », puis choisissez ce fichier.</p>
+  <div class="dlg-actions"><button type="button" class="bouton citron" data-fermer="dlg-enregistre">Commencer</button></div>
 </dialog>
 <dialog class="dlg dlg-enreg" id="dlg-mdp" aria-labelledby="t-mdp">
   <form id="form-mdp" method="dialog" novalidate>
@@ -119,7 +126,7 @@
 <dialog class="dlg dlg-depart" id="dlg-depart" aria-labelledby="t-depart">
   <div class="dlg-tete"><h2 id="t-depart">Par quoi commence-t-on ?</h2><button type="button" class="dlg-fermer" data-fermer="dlg-depart" aria-label="Fermer">✕</button></div>
   <div class="grille-depart">
-    <button type="button" class="carte-depart" data-depart="nouveau" autofocus><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Commencer un nouveau dossier</strong><span>Votre première déclaration avec l'appli. On vous demande ensuite où l'enregistrer.</span></button>
+    <button type="button" class="carte-depart" data-depart="nouveau" autofocus><span class="carte-depart-ico" aria-hidden="true">+</span><strong>Commencer un nouveau dossier</strong><span>Votre première déclaration avec l'appli. On crée d'abord votre fichier, puis on remplit.</span></button>
     <button type="button" class="carte-depart" data-depart="ouvrir"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><strong>Ouvrir mon dossier en cours</strong><span>Votre fichier .lmnp de cette année, pour reprendre où vous en étiez.</span></button>
     <button type="button" class="carte-depart" data-depart="liasse"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><strong>Recopier ma liasse de l'an dernier</strong><span>L'an dernier, vous avez déclaré sans l'appli. On vous montre quels chiffres recopier, et où.</span></button>
     <button type="button" class="carte-depart" data-depart="ancien"><span class="carte-depart-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></span><strong>Continuer depuis mon dossier .lmnp de l'an dernier</strong><span>L'an dernier, vous aviez déjà l'appli. Elle reprend vos soldes et prépare la nouvelle année.</span></button>
@@ -235,14 +242,15 @@
       <div data-zero-pas data-titre="Dans quel ordre" hidden>
         <p>Suivez les étapes dans l'ordre.</p>
         <ol>
-          <li><strong>Étape 2 · Le bilan</strong> : indiquez le capital restant dû de votre prêt et le solde du compte de la location au 1er janvier, et un dépôt de garantie reçu s'il y en a un. L'appli calcule le reste à partir de vos biens.</li>
+          <li><strong>Étape 1 · Votre bien</strong> : votre nom, votre SIRET, l'adresse du logement et votre situation.</li>
+          <li><strong>Étape 2 · Le bilan</strong> : indiquez le capital restant dû de votre prêt et le solde du compte de la location au 1er janvier, et la caution de votre locataire s'il vous en a versé une. L'appli calcule le reste à partir de vos biens.</li>
           <li><strong>Étape 3 · Biens amortis</strong> : créez le logement (prix d'achat, part du terrain, date de début), puis vos meubles et vos travaux de plus de 500 €. Notez les frais de notaire et d'agence à part : l'étape 3 vous dit comment les compter.</li>
           <li><strong>Étape 4 · L'emprunt</strong> : les 12 échéances de l'année (capital, intérêts, assurance). Prêt obtenu cette année ? Indiquez d'abord le montant débloqué. Pas de prêt ? Répondez « Non » et passez à la suite.</li>
           <li><strong>Étape 5 · Recettes et dépenses</strong> : les loyers et les factures de l'année.</li>
         </ol>
       </div>
       <div data-zero-pas data-titre="C'est parti" hidden>
-        <p>Vous avez tout ce qu'il faut. On commence par l'étape 2, juste derrière cette fenêtre.</p>
+        <p>Vous avez tout ce qu'il faut. Vous revenez maintenant au tableau de bord : il vous dit quelle étape remplir. La première est l'étape 1 : votre nom, votre SIRET et vos adresses.</p>
         <ul>
           <li>Gardez l'acte notarié et vos factures à côté de vous.</li>
           <li>Les bulles « ? » vous disent où trouver les chiffres.</li>
@@ -280,7 +288,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.39.5</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="./">Présentation de l'appli</a> · <a href="conditions.html">Conditions</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="securite.html">Sécurité</a> · <a href="faq.html">FAQ</a> · <a href="contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.40.0</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="sans-script">LMNP pas à pas a besoin de JavaScript : tous les calculs se font dans votre navigateur.</p></noscript>

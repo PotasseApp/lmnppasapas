@@ -27,7 +27,7 @@ export const CATEGORIES = [
   { id: 'cfe', label: 'CFE', type: 'charge', ligne: 244, plafond39C: false, reintegree: false, aide: "Cotisation foncière des entreprises (avis dans l'espace professionnel)." },
   { id: 'autres_impots', label: 'Autres impôts et taxes', type: 'charge', ligne: 244, plafond39C: true, reintegree: false, aide: 'Autre taxe liée au logement.' },
   { id: 'achat_amortissable', label: 'Achat amortissable (meuble de plus de 500 €, travaux)', type: 'immobilisation', ligne: null, plafond39C: false, reintegree: false, aide: "Ne passe pas en charge : à déclarer aussi à l'étape « Biens amortis »." },
-  { id: 'depot_garantie', label: 'Dépôt de garantie (reçu ou rendu)', type: 'hors_resultat', ligne: null, plafond39C: false, reintegree: false, aide: 'Ni recette ni dépense : noté pour mémoire, sans effet sur le résultat.' },
+  { id: 'depot_garantie', label: 'Caution du locataire (reçue ou rendue)', type: 'hors_resultat', ligne: null, plafond39C: false, reintegree: false, aide: "Le dépôt de garantie. Ni recette ni dépense : aucun effet sur l'impôt. L'appli met le bilan à jour toute seule." },
 ];
 
 // Sans prototype : une catégorie « constructor » ou « __proto__ » venue d'un fichier ou d'un collage n'existe pas.

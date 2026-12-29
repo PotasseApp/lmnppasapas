@@ -56,6 +56,7 @@ export function carteBail(ctx) {
       ${c('gestion.locMail', { type: 'email' })}
     </div>
       <p class="note">Vous êtes responsable de ces informations. Dites à votre locataire que vous les utilisez pour ses quittances. Nous ne les recevons pas.</p>
+      <p class="note"><strong>Où : tout est sur le bail signé.</strong> Loyer, charges et dépôt de garantie : article « Conditions financières ». IRL : article « Révision du loyer ». Un seul montant « charges comprises » ? Écrivez-le dans le loyer, et 0 dans les charges.</p>
       <div class="champs">
         ${c('gestion.bailDebut', { type: 'date', aide: "Commencé en cours d'année ? Le premier loyer est souvent au prorata : corrigez-le à l'étape 5." })}
         ${c('gestion.bailType', { options: TYPES_BAIL })}

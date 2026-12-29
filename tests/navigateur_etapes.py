@@ -27,7 +27,7 @@ try:
             suivant(); pg.click('[data-validation=passer]'); assert '#etape-2' in pg.url and faites() == 0, 'on peut passer, sans valider'
             assert pg.locator('#dlg-choix-reprise[open]').count() == 1, "étape 2 jamais commencée : la question s'ouvre toute seule"; pg.keyboard.press('Escape')
             pg.go_back(); pg.wait_for_timeout(200)
-            remplir('bien.siret', '12345678900011'); pg.locator('[data-bind$=".adresse"]').first.fill('1 rue de l\'Exemple'); pg.keyboard.press('Tab'); pg.check('[data-bind="bien.courteDuree"][value=non]')
+            remplir('bien.siret', '12345678900011'); pg.locator('[data-adresse$=".adresse"]').first.fill('1 rue de l\'Exemple'); pg.keyboard.press('Tab'); pg.check('[data-bind="bien.courteDuree"][value=non]')
             assert faites() == 0, 'tout est rempli, rien n\'est confirmé'
             pg.wait_for_timeout(300); pg.locator('.validation').scroll_into_view_if_needed(); photo(pg, f'{nom}-2-attend')
             suivant(); pg.wait_for_timeout(100); assert pg.locator('[data-validation=passer]').count() == 1; photo(pg, f'{nom}-3-confirmer'); assert 'Avez-vous tout rempli' in pg.locator('#dlg-valider h2').inner_text()

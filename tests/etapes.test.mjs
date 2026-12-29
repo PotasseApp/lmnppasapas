@@ -40,8 +40,8 @@ test('étapes : le canapé illustre les biens amortis, les pièces illustrent le
 });
 
 test('étapes : assistants et messages mènent au bon écran', () => {
-  assert.match(app, /dlg\.close\(\);\s*allerA\(3\);\s*toast\(`Liasse \$\{store\.dossier\.annee - 1\} reprise\. Relisez vos biens/, 'fin de la reprise → biens');
-  assert.match(app, /'zero-fin'\) \{ \$\('#dlg-zero'\)\.close\(\); allerA\(2\); \}/, 'fin de l\'assistant de première année → étape 2');
+  assert.match(app, /dlg\.close\(\);\s*retourAccueil\(`Votre liasse/, 'fin de la reprise → tableau de bord, qui nomme l\'étape à remplir');
+  assert.match(app, /'zero-fin'\) \{ \$\('#dlg-zero'\)\.close\(\); retourAccueil\(/, 'fin de l\'assistant de première année → idem');
   assert.match(lire('js/nouvelle-ligne.js'), /'Ouvrir l\\'étape 3', fn: \(\) => ctx\.aller\(3\)/);
   assert.match(lire('js/depot.js'), /À l'étape 3 « Revenus et charges »/, 'étape du site impots.gouv.fr, pas la nôtre');
   assert.equal([...lire('tests/navigateur_injection.py').matchAll(/#etape-5'\)/g)].length, 2, 'le contrôle de sécurité ouvre bien le journal');

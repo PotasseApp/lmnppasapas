@@ -7,7 +7,8 @@ import { CAT } from './categories.js';
 import { regles } from './millesimes/index.js';
 
 const texte = (x) => String(x).replace(/["\\]/g, '\\$&').replace(/[\n\r\f]/g, ' ');
-export const caseDe = (chemin) => `[data-bind="${texte(chemin)}"]`;
+// Une adresse est en trois cases : on mène à la rue.
+export const caseDe = (chemin) => (/(^bien\.domicile|\.adresse)$/.test(chemin) ? `[data-adresse="${texte(chemin)}"][data-part="rue"]` : `[data-bind="${texte(chemin)}"]`);
 const cases = (etape, ...chemins) => ({ etape, sel: chemins.map(caseDe) });
 const AJOUT_BIEN = { etape: 3, sel: ['#ajout-immo'] }, AJOUT_LIGNE = { etape: 5, sel: ['#ajout-journal'] };
 const vide = (x) => x === null || x === undefined || x === '';
@@ -35,7 +36,9 @@ const FIXES = {
   'Banque au 31 décembre': cases(2, 'cloture.dispo'),
   'Loyers à recevoir': cases(2, 'cloture.clients'),
   'Loyers à recevoir du 1er janvier': cases(2, 'cloture.clients'),
-  'Dépôt de garantie au 31 décembre': cases(2, 'cloture.depot'),
+  'Caution au 31 décembre': cases(2, 'cloture.depot'),
+  'Caution rendue': cases(4, 'emprunt.crdBanque'),
+  'Caution ou prêt': cases(4, 'emprunt.aucun'),
   "Reprise : bilan d'ouverture équilibré": { etape: 2, sel: ['#etat-ouverture'] },
   'Déficits antérieurs à ventiler': { etape: 2, sel: ['[data-deficit]'] },
   'Reports de la période avant le réel': cases(2, 'reprise.ard'),

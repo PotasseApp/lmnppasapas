@@ -75,12 +75,13 @@ export function toast(msg, { action = null, duree = 2600 } = {}) {
  * Champ de formulaire lié au dossier. chemin : "bien.nom", "gestion.loyerHC", "recurrences#<id>.libelle"…
  * La modification est enregistrée à l'événement « change » par app.js (data-bind).
  */
-export const champ = (chemin, label, valeur, { type = 'text', aide = '', nombre = false, attrs = '' } = {}) => {
+// ou : où trouver l'information (papier, page, case), toujours visible sous la case. aide : ce que ça veut dire, dans le « ? ».
+export const champ = (chemin, label, valeur, { type = 'text', aide = '', nombre = false, attrs = '', ou = '' } = {}) => {
   const id = 'c-' + chemin.replace(/[^a-z0-9]/gi, '-');
   const v = nombre ? nombrePourSaisie(valeur) : valeur ?? '';
   return `<div class="champ"><label for="${id}">${esc(label)}</label>
-    <input id="${id}" type="${type}" ${nombre ? 'inputmode="decimal" class="nombre"' : ''} data-bind="${esc(chemin)}" ${nombre ? 'data-nombre' : ''} value="${esc(v)}" ${attrs}>
-    ${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
+    <input id="${id}" type="${type}" ${nombre ? 'inputmode="decimal" class="nombre"' : ''} data-bind="${esc(chemin)}" ${nombre ? 'data-nombre' : ''} value="${esc(v)}" ${type === 'date' && !/max=/.test(attrs) ? 'max="2099-12-31" ' : ''}${attrs}>
+    ${ou ? `<small class="note case-liasse">${ou}</small>` : ''}${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
 };
 
 /** Liste déroulante liée au dossier. options : [[valeur, libellé], …] */
@@ -89,6 +90,13 @@ export const choix = (chemin, label, valeur, options, { aide = '', vide = true }
   return `<div class="champ"><label for="${id}">${esc(label)}</label>
     <select id="${id}" data-bind="${esc(chemin)}">${vide ? '<option value="">Choisir…</option>' : ''}${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(valeur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     ${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
+};
+
+/** « ? » et sa bulle, à poser dans un cadre en position relative. texte : écrit par l'appli. id : à rattacher à la case (aria-describedby). */
+let nBulleTexte = 0;
+export const bulleAide = (titre, texte) => {
+  const id = 'aide-' + (++nBulleTexte);
+  return { id, html: `<button type="button" class="bulle-btn" tabindex="-1" aria-label="Aide : ${esc(titre)}" aria-describedby="${id}" aria-expanded="false">?</button><div class="bulle" id="${id}" role="tooltip">${esc(texte)}</div>` };
 };
 
 /** En-tête standard d'un écran. */

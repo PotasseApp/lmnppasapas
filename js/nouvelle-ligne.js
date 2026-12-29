@@ -4,13 +4,14 @@ import { esc, lireNombre } from './ui.js';
 import { creerLoyersAnnee, moisACreer } from './loyers.js';
 import { valeurPerso } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
+import { OU_CATEGORIE } from './aides-bilan.js';
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
 // Les catégories les plus courantes, en tuiles ; les autres restent dans « Autre catégorie ».
 const TUILES = {
   depense: [
-    ['taxe_fonciere', 'Taxe foncière', "L'avis de septembre, montant total"],
+    ['taxe_fonciere', 'Taxe foncière', "L'avis de septembre, total de l'année"],
     ['copro', 'Copropriété', 'Les appels de fonds du syndic'],
     ['pno', 'Assurance du logement', 'Assurance propriétaire non occupant'],
     ['entretien', 'Entretien, réparation', 'Plombier, peinture, remise en état'],
@@ -26,6 +27,8 @@ const TUILES = {
 };
 
 let etat = null;
+/** Une caution reçue (« Recette ») ou rendue (« Dépense ») : le libellé le dit. */
+const nomCaution = (id) => (id !== 'depot_garantie' ? '' : etat.sens === 'recette' ? 'Caution reçue du locataire' : 'Caution rendue au locataire');
 
 function aujourdhui(annee) {
   const d = new Date();
@@ -118,15 +121,16 @@ function rendre(ctx) {
     ${tete(3, 'Les informations')}
     ${recap}
     ${periode}
-    ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}
+    ${aide ? `<p class="nl-aide">${esc(aide)}</p>` : ''}${OU_CATEGORIE[etat.categorie] ? `<p class="nl-aide"><strong>${esc(OU_CATEGORIE[etat.categorie])}</strong></p>` : ''}
     ${etat.categorie === 'achat_amortissable' ? '<p class="nl-aide nl-attention">Un gros achat ne se déduit pas d\'un coup : il doit aussi figurer à l\'étape 3, « Biens amortis ».</p>' : ''}
     <div class="nl-deux">
-      <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date de la facture'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
+      <div class="champ"><label for="nl-date">${etat.sens === 'recette' ? 'Mois du loyer ou date' : 'Date du paiement'}</label><input id="nl-date" type="date" value="${esc(etat.date)}" min="${ctx.dossier.annee}-01-01" max="${ctx.dossier.annee}-12-31" required></div>
       <div class="champ"><label for="nl-montant">Montant (€)</label><input id="nl-montant" class="nombre" inputmode="decimal" value="${esc(etat.montant)}" autocomplete="off" maxlength="14" required></div>
     </div>
     ${champMois(ctx)}
     ${champLogement(ctx)}
     <div class="champ"><label for="nl-libelle">Libellé</label><input id="nl-libelle" value="${esc(etat.libelle)}" maxlength="200" placeholder="${etat.sens === 'recette' ? 'Loyer de janvier' : 'Plombier — fuite évier'}"></div>
+    ${etat.sens === 'recette' ? '' : `<p class="note">Date du paiement : le jour où l'argent a quitté votre compte. Facture de ${ctx.dossier.annee} payée seulement en ${ctx.dossier.annee + 1} ? N'ajoutez pas de ligne : notez-la à l'étape 2, « Fournisseurs ».</p>`}
     <p class="note">Justificatif : une fois la ligne ajoutée, utilisez « Joindre » sur la ligne de l'étape 5 pour ranger la facture dans votre dossier de justificatifs.</p>
     <p class="nl-erreur" id="nl-erreur" role="alert">${esc(etat.erreur || '')}</p>
     <div class="nl-actions"><button type="button" class="bouton" data-nl="retour">Retour</button><button type="submit" class="bouton citron">Enregistrer la ligne</button></div>
@@ -139,7 +143,7 @@ function choisirCategorie(id, dossier) {
   etat.perso = mienne?.id || '';
   if (mienne) id = mienne.base;
   etat.categorie = id;
-  if (!etat.libelle || etat.libelle === avant) etat.libelle = mienne?.nom || TUILES[etat.sens].find(([x]) => x === id)?.[1] || CAT[id].label;
+  if (!etat.libelle || etat.libelle === avant || /^Caution (reçue du|rendue au) locataire$/.test(etat.libelle)) etat.libelle = mienne?.nom || TUILES[etat.sens].find(([x]) => x === id)?.[1] || nomCaution(id) || CAT[id].label;
   etat.erreur = '';
   etat.pas = 3;
 }
@@ -222,17 +226,19 @@ export function ouvrirNouvelleLigne(ctx) {
         ctx.changer();
         return;
       }
-      const m = lireNombre(etat.montant);
+      let m = lireNombre(etat.montant);
+      // Une caution qui sort (« Dépense ») est une caution rendue : au journal, elle se note en négatif.
+      if (etat.sens === 'depense' && etat.categorie === 'depot_garantie' && typeof m === 'number') m = -Math.abs(m);
       if (!etat.categorie) etat.erreur = 'Choisissez ce que c\'est.';
       else if (typeof m !== 'number' || m === 0) etat.erreur = 'Indiquez un montant (par exemple 96,50).';
       // Un montant négatif est un avoir ou un remboursement (trop-perçu, régularisation) : permis, après confirmation.
       else if (m < 0 && ['alur', 'alur_utilise', 'non_deductible', 'achat_amortissable'].includes(etat.categorie)) etat.erreur = 'Pas de montant négatif pour cette catégorie : un avoir se saisit dans la catégorie de la dépense qu\'il rembourse.';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
-      else if (m < 0 && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
+      else if (m < 0 && etat.categorie !== 'depot_garantie' && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
-      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx), ...(etat.perso ? { perso: etat.perso } : {}),
+      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || nomCaution(etat.categorie) || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx), ...(etat.perso ? { perso: etat.perso } : {}),
         // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') && etat.mois !== String(etat.date).slice(0, 7) ? { mois: etat.mois } : {}) });
       dlg.close();
