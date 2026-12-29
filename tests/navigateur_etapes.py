@@ -16,7 +16,7 @@ try:
             pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if 'Content Security' in m.text else None)
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-1'); pg.wait_for_timeout(400)
             pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
-            faites = lambda: pg.locator('.marches-grandes .marche[aria-label*="(faite"]').count()
+            faites = lambda: pg.locator('.fil-traits i.faite').count()
             suivant = lambda: pg.locator('[data-suivante]:visible').first.click()
             def remplir(k, v): pg.fill(f'[data-bind="{k}"]', v); pg.keyboard.press('Tab')
             remplir('bien.nom', 'EXEMPLE Camille'); remplir('bien.prenom', 'Camille')
@@ -35,7 +35,7 @@ try:
             pg.click('[data-validation=non]'); assert '#etape-1' in pg.url and faites() == 0
             suivant(); pg.keyboard.press('Escape'); assert faites() == 0, 'fermer ne valide pas'
             suivant(); pg.click('[data-validation=oui]'); assert '#etape-2' in pg.url and faites() == 1; pg.keyboard.press('Escape')
-            (pg.locator('.marche[data-etape="1"]').first.click() if w > 760 else (pg.click('.fil-outils-tel summary'), pg.click('.fil-etape[data-etape="1"]'))); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'; pg.keyboard.press('Escape')
+            pg.click('.fil-outils-tel summary'); pg.click('.fil-etape[data-etape="1"]'); suivant(); assert '#etape-2' in pg.url, 'déjà confirmée : pas de fenêtre'; pg.keyboard.press('Escape')
             pg.go_back(); pg.wait_for_timeout(200); photo(pg, f'{nom}-4-faite'); pg.click('[data-rouvrir]'); assert faites() == 0
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-accueil'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
             assert 'à confirmer' in pg.locator('.carte-etape').first.inner_text(); photo(pg, f'{nom}-5-tableau')

@@ -89,7 +89,7 @@ let filtres = { ...FILTRES_VIDES };
 function etatValidation() {
   if (etape > 6) return '';
   if (etapeFaite(etape, resultat)) return `<p class="validation faite"><span>Vous avez confirmé que cette étape est terminée.</span> <button type="button" class="bouton petit" data-rouvrir="${etape}">Ce n'est pas fini</button></p>`;
-  return `<p class="validation"><span>${manques(etape, store.dossier, resultat).length ? 'Cette étape n\'est pas terminée.' : 'Cette étape attend votre confirmation.'}</span> <button type="button" class="bouton petit" data-valider="${etape}" aria-haspopup="dialog">J'ai tout rempli</button></p>`;
+  return `<p class="validation"><span>${manques(etape, store.dossier, resultat).length ? 'Cette étape n\'est pas terminée.' : 'Cette étape attend votre confirmation.'}</span> <button type="button" class="bouton petit" data-valider="${etape}" aria-haspopup="dialog">Valider cette étape</button></p>`;
 }
 const navigation = () => `${etatValidation()}<div class="navigation nav-bas">
   ${etape > 1 ? `<button type="button" class="bouton" data-etape="${etape - 1}">${esc(ETAPES[etape - 2].titre)}</button>` : '<span></span>'}
@@ -647,26 +647,20 @@ function filOutils(mod) {
 function filEtapes(mod) {
   if (mod && OUTILS_BOITE.some(([id]) => id === mod.id)) return filOutils(mod);
   const n = mod ? 7 : etape;   // « La liasse en PDF » fait partie de l'étape 7
-  // Même bandeau à chaque étape : marche jaune = page en cours ; chiffre jaune = étape faite, blanc = à faire.
-  const marches = ETAPES.map((e) => {
-    const faite = etapeFaite(e.n, resultat);
-    const ici = e.n === n;
-    const etat = ici ? (faite ? ' (faite, vous êtes ici)' : ' (vous êtes ici)') : (faite ? ' (faite)' : '');
-    return `<button type="button" class="marche ${ici ? 'ici' : (faite ? 'faite' : '')}" data-etape="${e.n}" ${ici ? 'aria-current="step"' : ''} aria-label="Étape ${e.n} : ${esc(e.titre)}${etat}">${e.n}</button>`;
-  }).join('');
-  // Téléphone : une seule ligne. « Étape 3 sur 7 » s'ouvre sur la liste, avec les noms (celui de l'étape en cours est déjà le titre de la page) ; sept traits montrent l'avancement.
+  // Ordinateur et téléphone : « Étape 3 sur 7 » s'ouvre sur la liste, avec les noms et ce qui est fait ; sept traits montrent l'avancement.
+  // Le nom de l'étape en cours ne s'écrit dans la barre que sur ordinateur (sur téléphone, c'est déjà le titre, juste dessous).
   const lignes = ETAPES.map((e) => {
     const faite = etapeFaite(e.n, resultat);
     return `<button type="button" class="fil-etape${e.n === n ? ' ici' : ''}${faite ? ' faite' : ''}" data-etape="${e.n}" ${e.n === n ? 'aria-current="step"' : ''}><span class="fil-etape-n" aria-hidden="true">${e.n}</span><span>${esc(e.titre)}</span>${faite ? '<span class="fil-etape-ok">Fait</span>' : ''}</button>`;
   }).join('');
-  const tel = `<details class="fil-outils-tel"><summary><span class="fil-tel-nom">Étape ${n} sur 7</span><span class="sr-only">, choisir une autre étape</span></summary><div class="fil-etapes-liste">${lignes}</div></details>
+  const tel = `<details class="fil-outils-tel"><summary><span class="fil-tel-nom">Étape ${n} sur 7<span class="fil-tel-titre"> · ${esc(ETAPES[n - 1].titre)}</span></span><span class="sr-only">, choisir une autre étape</span></summary><div class="fil-etapes-liste">${lignes}</div></details>
     <div class="fil-traits" aria-hidden="true">${ETAPES.map((e) => `<i class="${e.n === n ? 'ici' : ''}${etapeFaite(e.n, resultat) ? ' faite' : ''}"></i>`).join('')}</div>`;
-  // Sur ordinateur, le bouton « suivant » remplace le nom de l'étape (les boutons du bas restent sur téléphone).
+  // Sur ordinateur, à droite : valider l'étape, puis passer à la suivante (sur téléphone, les boutons du bas).
   const suite = mod ? '<button type="button" class="bouton citron fil-suivant" data-etape="7">Retour à l\'étape 7</button>' : etape < 7
-    ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">${esc(ETAPES[etape].titre)}</button>`
+    ? `<button type="button" class="bouton citron fil-suivant" data-suivante="${etape + 1}" ${etapeFaite(etape, resultat) ? `aria-label="Étape suivante : ${esc(ETAPES[etape].titre)}">Étape suivante` : '>Valider cette étape'}</button>`
     : acces.ouvert ? '<button type="button" class="bouton citron fil-suivant" data-vue="formulaires">La liasse en PDF</button>' : '';
   return `<div class="m-accueil fil-accueil"><nav class="fil heros fil-des-etapes" aria-label="Étapes">${RETOUR}
-    <div class="marches-grandes" role="group" aria-label="Avancement des 7 étapes">${marches}</div>${tel}${suite}</nav></div>`;
+    ${tel}${suite}</nav></div>`;
 }
 
 // ---------------------------------------------------------------- bulles d'aide « ? »
@@ -866,7 +860,7 @@ function rendre() {
   // Titre de l'onglet : l'étape ou l'outil en cours (pratique avec plusieurs onglets, lu par les lecteurs d'écran).
   document.title = `${vue === 'accueil' ? 'Tableau de bord' : mod ? mod.titre : `Étape ${etape} · ${ETAPES[etape - 1].titre}`} — LMNP pas à pas`;
   rendreEtapes();
-  // Étapes 1 à 5 : ce qui manque est dit par la fenêtre « J'ai tout rempli », avec un bouton vers la case ; tout se relit à l'étape 6.
+  // Étapes 1 à 5 : ce qui manque est dit par la fenêtre « Valider cette étape », avec un bouton vers la case ; tout se relit à l'étape 6.
   $('#aside').innerHTML = mod?.aside ? mod.aside(ctx) : '';
   $('#dossier-nom').textContent = `Déclaration ${store.dossier.annee} · ${nomLoueur(store.dossier.bien) || 'Nouveau dossier'}`;
   $('#btn-enregistrer').classList.toggle('modifie', store.modifie);
@@ -1648,7 +1642,7 @@ function finClic() {
 }
 document.addEventListener('keydown', finClic, true);
 document.addEventListener('pointerup', finClic, true);
-// Liste ouverte dans la barre (téléphone) : toucher ailleurs, ou Échap, la referme.
+// Liste ouverte dans la barre : cliquer ailleurs, ou Échap, la referme.
 const fermerListes = (sauf) => document.querySelectorAll('.fil-outils-tel[open]').forEach((x) => { if (!x.contains(sauf)) x.open = false; });
 document.addEventListener('click', (e) => fermerListes(e.target));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerListes(null); });

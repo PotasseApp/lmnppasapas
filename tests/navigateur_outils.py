@@ -22,14 +22,14 @@ try:
                 if tel: pg.click('.fil-outils-tel summary'); pg.click(f'.fil-outils-liste [data-vue={o}]')
                 else: pg.click(f'.fil-outils [data-vue={o}]')
                 assert pg.evaluate('location.hash') == '#vue-' + o and pg.evaluate('document.documentElement.scrollWidth') <= w, (nom, o)
-                assert pg.locator('.fil .marche').count() == 0
+                assert pg.locator('.fil .fil-etape').count() == 0
                 hors = pg.evaluate("[...document.querySelectorAll('.fil button,.fil summary')].filter(x=>{const r=x.getBoundingClientRect(),f=x.closest('.fil').getBoundingClientRect();return r.width&&x.checkVisibility()&&(r.left<f.left||r.right>f.right||x.scrollWidth>x.clientWidth+1)}).map(x=>x.textContent)"); assert not hors, (nom, hors)
             if tel: pg.click('.fil-outils-tel summary')
             photo('1-barre'); pg.evaluate("location.hash='vue-reglages'"); pg.wait_for_timeout(150); photo('2-bail'); assert pg.evaluate('location.hash') == '#vue-quittances' and pg.locator('#carte-bail[open]').count() == 1 and pg.locator('[data-reglage^="bien."]').count() == 0
             pg.fill('#rg-gestion-loyerHC', '650'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100); assert pg.locator('#carte-bail[open]').count() == 1, 'la carte reste ouverte pendant la saisie'
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-bail'); pg.wait_for_timeout(200)
             # Récurrences : ajout depuis l'étape 5, lignes proposées, carte, modification.
-            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(150); photo('3-etape5'); assert pg.locator('.fil .marche').count() == 7 and pg.locator('#principal [data-action=j-choisir-dossier]').count() == 1
+            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(150); photo('3-etape5'); assert pg.locator('.fil .fil-etape').count() == 7 and pg.locator('#principal [data-action=j-choisir-dossier]').count() == 1
             pg.click('#principal [data-action=recAjouter]'); photo('4-ajout'); f = pg.locator('#dlg-rec')
             assert f.locator('.aide:visible').count() == 0 and f.locator('.bulle-btn').count() >= 6 and not f.locator('#ra-dates').is_visible() and pg.evaluate('document.documentElement.scrollWidth') <= w
             f.locator('[type=submit]').click(); assert 'Il manque le nom, la catégorie et le montant' in f.locator('[role=alert]').inner_text()
@@ -43,7 +43,7 @@ try:
             f.locator('[type=submit]').click(); assert '14' in k.inner_text() and '12,50' not in k.inner_text(), k.inner_text(); pg.wait_for_timeout(150); assert pg.evaluate("document.activeElement.id") == 'rec-R1', pg.evaluate("document.activeElement.outerHTML.slice(0,200)")
             k.click(); pg.keyboard.press('Escape'); assert not f.is_visible(), 'rien de changé : elle se ferme'
             k.click(); pg.once('dialog', lambda x: x.accept()); f.locator('[data-action=recSupprimer]').click(); assert k.count() == 0 and not f.is_visible()
-            pg.evaluate("location.hash='vue-formulaires'"); pg.wait_for_timeout(150); photo('8-pdf'); assert pg.locator('.fil .marche.ici').text_content() == '7'
+            pg.evaluate("location.hash='vue-formulaires'"); pg.wait_for_timeout(150); photo('8-pdf'); assert pg.locator('.fil .fil-etape.ici .fil-etape-n').text_content() == '7'
             c.close()
         # Téléphone : la barre tient sur une ligne ; sa liste s'ouvre, se referme, et mène à l'étape. Tableaux : la première colonne reste en place.
         c = b.new_context(viewport={'width': 360, 'height': 720}, has_touch=True, is_mobile=True, service_workers='block'); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
