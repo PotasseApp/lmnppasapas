@@ -29,7 +29,14 @@ with sync_playwright() as p:
             q.locator('button', has_text='Livret A').click(); pg.wait_for_selector('#rel-recap:not([hidden])'); t = pg.inner_text('#rel-contenu'); assert 'LIVRET' in t.upper() and 'EDF' not in t, t[:400]; pg.click('#rel-retour'); assert not q.is_visible()
         # Refus : une phrase, et la fenêtre reste prête.
         pg.set_input_files('#rel-fichier', F('vide.xls')); pg.locator('#rel-erreur', has_text='est vide').wait_for(timeout=5000)
-        pg.set_input_files('#rel-fichier', [F('releve.xlsx'), F('releve.xls')]); pg.locator('#rel-erreur', has_text='un seul fichier Excel').wait_for(timeout=5000)
+        # Plusieurs fichiers d'un coup : réunis, et les opérations communes ne comptent qu'une fois ; deux feuilles : à choisir seul.
+        pg.set_input_files('#rel-fichier', [F('releve.xlsx'), F('releve.xls')]); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000)
+        t = pg.locator('#rel-contenu').text_content(); assert '2 fichiers' in t and 'en double' in t, t[:500]; assert tient('dlg-releve'); photo('deux-fichiers'); pg.click('#rel-retour')
+        pg.set_input_files('#rel-fichier', [F('releve.xlsx'), F('deux-comptes.xls')]); pg.locator('#rel-erreur', has_text='choisissez-le seul').wait_for(timeout=5000)
+        # Un CSV à en-tête de banque et libellé sur deux lignes, et un QIF.
+        pg.set_input_files('#rel-fichier', [{'name': 'ca.csv', 'mimeType': 'text/csv', 'buffer': 'Compte n° 0;\nSolde au 31/03/2026 1 034,56 €\nDate;Libellé;Débit euros;Crédit euros;\n05/03/2026;"VIREMENT\nLOCATAIRE FICTIF";;650,00;\n'.encode('cp1252')},
+            {'name': 'b.qif', 'mimeType': 'application/qif', 'buffer': b'!Type:Bank\nD12/03/2026\nT-45.20\nPENERGIE FICTIVE\n^\n'}]); pg.wait_for_selector('#rel-recap:not([hidden])')
+        t = pg.locator('#rel-contenu').text_content(); assert 'LOCATAIRE FICTIF' in t and '650,00' in t and '45,20' in t, t[:500]; pg.click('#rel-retour')
         # Jusqu'au journal.
         pg.set_input_files('#rel-fichier', F('releve.xls')); pg.wait_for_selector('#rel-recap:not([hidden])')
         if pg.locator('#rel-accepter').count(): pg.click('#rel-accepter')

@@ -1,5 +1,5 @@
 // Étape 5 : fenêtre « Importer un relevé bancaire ».
-// 1. Relevés en PDF, fichier CSV/OFX ou tableau collé. 2. Récapitulatif : chaque opération de l'année, rangée (déjà saisie, échéance
+// 1. Relevés en PDF, fichiers Excel, CSV, OFX ou QIF, ou tableau collé. 2. Récapitulatif : chaque opération de l'année, rangée (déjà saisie, échéance
 // d'emprunt, doublon, à ajouter) ; l'utilisateur choisit les catégories. 3. Ajout d'un coup (ou rien), annulable.
 // Tout le texte du relevé est affiché par esc() : il peut contenir n'importe quoi.
 
@@ -10,6 +10,7 @@ import { CAT } from './categories.js';
 import { nomChoix, valeurPerso, choixLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { nomOperation, motifOperation, memeOperation, apprendre } from './habitudes.js';
+import { assemblerFichiers } from './releve-csv.js';
 import { demanderFeuille, ouvrirFichierBanque } from './fichier-banque.js';
 import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
 
@@ -252,28 +253,36 @@ dlg().addEventListener('change', (e) => {
 let lectureEnCours = 0;   // une lecture finie après la fermeture, ou après un autre choix, ne compte plus
 function attente(texte) {
   $('#rel-depot').classList.toggle('occupe', !!texte);
-  $('#rel-depot-texte').textContent = texte || 'PDF, Excel, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.';
+  $('#rel-depot-texte').textContent = texte || 'PDF, Excel, CSV, OFX ou QIF. Vous pouvez choisir plusieurs fichiers à la fois.';
 }
-/** Un fichier Excel, CSV ou OFX, ou un ou plusieurs relevés PDF. Au moindre fichier illisible, rien n'est lu et le fichier est nommé. */
+/** Un ou plusieurs relevés PDF, ou un ou plusieurs fichiers Excel, CSV, OFX ou QIF. Au moindre fichier illisible, rien n'est lu et le fichier est nommé. */
 async function lireFichiers(fichiers) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $('#rel-erreur').textContent = '';
   demanderFeuille($('#rel-feuilles'), []);
   try {
     if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
-    const releves = [];
-    let texte = null, feuilles = null;
+    const releves = [], textes = [];
     for (const [i, f] of fichiers.entries()) {
       const nom = f.name.slice(0, 80);
       attente(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ''}`);
       const { octets, pdf, feuilles: F } = await ouvrirFichierBanque(f).catch((e) => { throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; });
-      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier Excel, CSV ou OFX.`);
+      if (pdf ? textes.length : releves.length) throw new Error('Des PDF et d\'autres fichiers ensemble : choisissez d\'abord les uns, puis les autres.');
       if (pdf) releves.push(await lireRelevePdf(octets, nom).catch((e) => { throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; }));
-      else if (F) feuilles = F;
-      else texte = decoderFichier(octets);
+      else textes.push({ nom, feuilles: F || [{ nom: '', texte: decoderFichier(octets) }] });
       if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
     }
-    if (feuilles) {
+    if (textes.length > 1) {
+      const lus = textes.map(({ nom, feuilles }) => {
+        const L = feuilles.map((f) => lireReleve(f.texte)), bonnes = L.filter((l) => l.ops.length || l.colonnes);
+        if (bonnes.length > 1) throw new Error(`« ${nom} » a plusieurs feuilles d'opérations : choisissez-le seul, pour dire laquelle lire.`);
+        return { nom, lecture: bonnes[0] || L[0] };
+      });
+      Object.assign(etat, { texte: '', roles: null, choix: {}, lecture: assemblerFichiers(lus), source: `${lus.length} fichiers` });
+      return retenir();
+    }
+    if (textes.length) {
+      const { feuilles } = textes[0];
       const source = `fichier ${fichiers[0].name.slice(0, 80)}`;
       // Les feuilles où l'on trouve des opérations (ou des colonnes à préciser) ; plusieurs : c'est à la personne de dire laquelle.
       const lisibles = feuilles.map((f) => ({ ...f, lecture: lireReleve(f.texte) })).filter((f) => f.lecture.ops.length || f.lecture.colonnes);
@@ -282,7 +291,6 @@ async function lireFichiers(fichiers) {
       const nb = (n) => `${n} opération${n > 1 ? 's' : ''}`;
       return demanderFeuille($('#rel-feuilles'), lisibles.map((f) => ({ ...f, detail: f.lecture.ops.length ? nb(f.lecture.ops.length) : '' })), lireFeuille);
     }
-    if (texte !== null) return lire(texte, `fichier ${fichiers[0].name.slice(0, 80)}`);
     Object.assign(etat, { texte: '', roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
     retenir();
   } catch (e) {

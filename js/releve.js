@@ -1,5 +1,5 @@
-// Étape 5 : import d'un relevé de compte bancaire (fichier Excel, CSV ou OFX de la banque, copier-coller de son site, ou PDF
-// lu par js/pdf-releve.js).
+// Étape 5 : import d'un relevé de compte bancaire (fichier Excel, CSV, OFX ou QIF de la banque, copier-coller de son site, ou PDF).
+// Les tableaux sont lus par js/releve-csv.js, les PDF par js/pdf-releve.js.
 //
 // Principe, comme pour le tableau d'emprunt : rien n'est écrit en silence.
 //   1. lireReleve() lit les opérations (date, libellé, montant signé : + crédit, − débit).
@@ -10,20 +10,18 @@
 
 import { lireNombre } from './ui.js';
 import { trouverDate } from './emprunt-collage.js';
+import { AUCUNE, LIMITE_OPERATIONS, RE_RESUME, finDeMois, iso, lireQIF, lireTableauBanque, norm, reunir } from './releve-csv.js';
 import { CAT, CATEGORIES } from './categories.js';
 import { baseDe, lireChoix, nomChoix } from './categories-perso.js';
 import { habitude, libelleJournal, remarqueImport, libelleBanque } from './habitudes.js';
 
+export { LIMITE_OPERATIONS };
 export const LIMITE_CARACTERES = 2000000;   // un relevé d'un an : quelques dizaines de Ko ; 2 Mo au plus
-export const LIMITE_OPERATIONS = 2500;
-export const LIMITE_COLONNES = 40;
 export const ECART_JOURS = 10;              // rapprochement : une ligne du journal à moins de 10 jours, même montant
 const c2 = (x) => Math.round(x * 100) / 100;
 const cts = (x) => Math.round(x * 100);
 const eurosTxt = (n) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + '\u00a0€';
 const ESPACES = /[\u00a0\u202f\u2007\u2009]/g;
-const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-const iso = (d) => `${d.a}-${String(d.m).padStart(2, '0')}-${String(d.j).padStart(2, '0')}`;
 // Numéro de jour d'une date AAAA-MM-JJ, gardé en mémoire (au plus quelques centaines de dates différentes).
 const NUM_JOUR = new Map();
 const numJour = (a) => {
@@ -56,6 +54,7 @@ const entites = (s) => s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (t
 /** Montant OFX : point décimal (norme), signe éventuel, virgules de milliers tolérées. */
 function montantOFX(s) {
   let t = String(s || '').replace(/\s/g, '').replace(/^\+/, '');
+  if (/^-?\d{1,3}(,\d{3})+$/.test(t)) return null;   // « 1,250 » : mille deux cent cinquante, ou un et quart ?
   if (/\.\d{1,2}$/.test(t)) t = t.replace(/,/g, '').replace('.', ',');
   const n = lireNombre(t);
   return typeof n === 'number' ? n : null;
@@ -71,184 +70,28 @@ function lireOFX(texte) {
     let m = /^(\d{4})(\d{2})(\d{2})/.exec(dt);
     if (m && !(m[2] >= 1 && m[2] <= 12 && m[3] >= 1 && m[3] <= finDeMois(Number(m[1]), Number(m[2])))) m = null; // date impossible : illisible
     const montant = montantOFX(champ('TRNAMT'));
-    const libelle = [champ('NAME'), champ('MEMO')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    const libelle = reunir([champ('NAME'), champ('MEMO')].map((x) => x.replace(/\s+/g, ' ').trim()));
     ops.push({ n: i + 1, date: m ? `${m[1]}-${m[2]}-${m[3]}` : null, libelle, montant: typeof montant === 'number' ? c2(montant) : null, brut: `${dt} ${champ('TRNAMT')} ${libelle}` });
   });
-  return { format: 'OFX', ops, colonnes: null, ...(comptes.size > 1 ? { plusieursComptes: comptes.size } : {}) };
+  const devise = /<CURDEF>\s*([A-Z]{3})/i.exec(texte)?.[1].toUpperCase();
+  return { format: 'OFX', ops, colonnes: null, comptes: [...comptes].filter(Boolean), ...(devise && devise !== 'EUR' ? { constats: [{ niveau: 'erreur', texte: `Ce compte est en ${devise}, pas en euros : ses montants ne peuvent pas aller tels quels dans le journal.` }] } : {}), ...(comptes.size > 1 ? { plusieursComptes: comptes.size } : {}) };
 }
-
-function decouperCSV(ligne, sep) {
-  const out = [];
-  let cour = '', guil = false;
-  for (let i = 0; i < ligne.length; i++) {
-    const ch = ligne[i];
-    if (guil) { if (ch === '"' && ligne[i + 1] === '"') { cour += '"'; i++; } else if (ch === '"') guil = false; else cour += ch; }
-    else if (ch === '"') guil = true;
-    else if (ch === sep) { out.push(cour); cour = ''; }
-    else cour += ch;
-  }
-  out.push(cour);
-  return out.map((c) => c.replace(ESPACES, ' ').trim());
-}
-
-const ROLES_TITRES = [
-  [null, /^(n°|no\b|num[ée]ro|id\b|identifiant)/],
-  ['solde', /solde|balance/],
-  ['devise', /^devise$|^currency$/],
-  ['valeur', /date.*valeur|valeur/],
-  ['date', /date|^jour$/],
-  ['sens', /^sens$|^type$|^d[ée]bit ?\/ ?cr[ée]dit$|^cr[ée]dit ?\/ ?d[ée]bit$|^d ?\/ ?c$/],
-  ['debit', /d[ée]bit|sortie|retrait|d[ée]pense|d[ée]caissement/],
-  ['credit', /cr[ée]dit|entr[ée]e|recette|encaissement|versement/],
-  ['montant', /montant|amount|somme/],
-  ['libelle', /libell|description|op[ée]ration|d[ée]tail|intitul|nature|label|motif|r[ée]f[ée]rence|tiers|b[ée]n[ée]ficiaire/],
-];
-const roleTitre = (t) => { const x = norm(t).toLowerCase().trim(); for (const [r, re] of ROLES_TITRES) if (re.test(x)) return r; return null; };
-const finDeMois = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
-// Une cellule de date, éventuellement suivie de l'heure (« 2026-02-12 10:11:12 », « 12/02/2026 à 10h11 ») ; une date
-// impossible (31/02) n'en est pas une.
-// eslint-disable-next-line security/detect-unsafe-regex -- groupes optionnels sans ambiguïté, mesuré linéaire (tests)
-const HEURE = /(?:T|\s|à) ?\d{1,2}[:h]\d{2}(?::\d{2}(?:[.,]\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
-const estDate = (s) => {
-  const t = String(s || '').replace(ESPACES, ' ').trim().replace(HEURE, '');
-  const d = trouverDate(t);
-  return d && !/[\p{L}\d]/u.test(d.reste) && d.date.m <= 12 && d.date.j && d.date.j <= finDeMois(d.date.a, d.date.m) ? d.date : null;
-};
-// Colonne « sens » : D / C, débit / crédit.
-const SENS = (s) => { const x = norm(s).trim().replace(/\.$/, ''); return /^(D|DB|DEBIT|-)$/.test(x) ? -1 : /^(C|CR|CREDIT|\+)$/.test(x) ? 1 : 0; };
-const SENS_LETTRE = (s) => (/[A-Z]/.test(norm(s)) ? SENS(s) : 0);
-// Ligne de solde, de total ou de report : le libellé commence par ces mots.
-export const RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
-const estNombre = (s) => { const t = String(s || '').replace(/€|eur\b/gi, '').trim(); if (!t) return null; const n = lireNombre(t.replace(/^\((.*)\)$/, '-$1').replace(/^\+/, '')); return typeof n === 'number' ? n : null; };
 
 /**
  * Lit un relevé collé ou un fichier. Renvoie { format, ops:[{n, date 'AAAA-MM-JJ'|null, libelle, montant|null, brut}],
- * colonnes:[{titre, role}]|null, erreur? }. roles : choix de l'utilisateur (un rôle par colonne) pour un CSV.
+ * colonnes:[{titre, role}]|null, constats?, erreur? }. roles : choix de l'utilisateur (un rôle par colonne) pour un tableau.
  */
 export function lireReleve(texte, { roles = null } = {}) {
-  const t = String(texte ?? '').replace(/\r\n?/g, '\n');
+  const t = String(texte ?? '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
   if (!t.trim()) return { erreur: 'Rien n’a été collé ni choisi.', ops: [] };
   if (t.length > LIMITE_CARACTERES) return { erreur: 'Le relevé est trop long (plus de 2 Mo) : exportez une seule année.', ops: [] };
   if (/<STMTTRN>/i.test(t)) return lireOFX(t);
+  if (/^\s*!(Type|Account|Option)\b/i.test(t)) return lireQIF(t);
+  const tableau = lireTableauBanque(t, Array.isArray(roles) ? roles : null);
+  if (tableau) return tableau;
   const lignes = t.split('\n').map((b, i) => ({ n: i + 1, brut: b })).filter((l) => l.brut.trim());
   if (lignes.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
-  // Séparateur : tabulation, point-virgule ou virgule (champs entre guillemets respectés).
-  const sep = ['\t', ';', ','].find((s) => lignes.filter((l) => decouperCSV(l.brut, s).length >= 3).length >= lignes.length * 0.6);
-  if (!sep) return lireEspaces(lignes);
-  const cel = lignes.map((l) => ({ ...l, c: decouperCSV(l.brut, sep) }));
-  const nbCol = Math.max(...cel.map((l) => l.c.length));
-  if (nbCol > LIMITE_COLONNES) return { erreur: `Plus de ${LIMITE_COLONNES} colonnes : ce fichier n'est pas un relevé de compte.`, ops: [] };
-  // Lignes de solde ou de total sans date (en tête ou en pied de relevé) : pas des opérations. Une ligne datée n'est
-  // jamais sautée ici : « VIR REPORT LOYER » ou « PRLV TOTAL ENERGIES » sont de vraies opérations ; une ligne datée qui
-  // commence par « Solde » est signalée dans le récapitulatif.
-  const resume = (l) => !l.c.some(estDate) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && estNombre(x) === null).join(' ')) && l.c.filter((x) => x && !estDate(x) && estNombre(x) === null).length <= 1;
-  const donnees = cel.filter((l) => !resume(l) && l.c.some(estDate) && l.c.some((x) => estNombre(x) !== null && !estDate(x)));
-  if (!donnees.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.', ops: [] };
-  // Titres : dernière ligne sans date avant la première opération. Les opérations commencent à la première ligne datée
-  // qui suit les titres (une opération illisible en tête n'est pas sautée).
-  const premiereDonnee = cel.indexOf(donnees[0]);
-  // Une ligne de titres nomme au moins deux colonnes (« Solde au 15/12 » seul n'en est pas une).
-  const titres = cel.slice(0, premiereDonnee).filter((l) => !l.c.some(estDate) && l.c.filter((x) => roleTitre(x)).length >= 2).at(-1);
-  const debut = titres ? cel.indexOf(titres) + 1 : cel.findIndex((l) => !resume(l) && l.c.some(estDate));
-  const premiere = debut;
-  let r = Array.from({ length: nbCol }, (_, k) => (titres ? roleTitre(titres.c[k]) : null));
-  const type = Array.from({ length: nbCol }, (_, k) => {
-    const vs = donnees.map((l) => l.c[k]).filter((x) => x);
-    if (!vs.length) return 'vide';
-    if (vs.filter(estDate).length >= vs.length * 0.6) return 'date';
-    if (vs.filter((x) => estNombre(x) !== null).length >= vs.length * 0.6) return 'nombre';
-    return 'texte';
-  });
-  let devine = false;
-  if (Array.isArray(roles) && roles.length === nbCol) r = roles.map((x) => (['date', 'libelle', 'montant', 'debit', 'credit', 'sens'].includes(x) ? x : null));
-  else {
-    const valeurs = (k) => donnees.map((l) => l.c[k]).filter((x) => x);
-    // Un titre ne suffit pas : une colonne « Type » (virement, prélèvement…) n'est pas un sens D / C, et une colonne de
-    // texte (« Nature de la dépense ») n'est pas un montant.
-    r = r.map((x, k) => (x === 'sens' && !(valeurs(k).length && valeurs(k).every((y) => SENS(y))) ? null : x));
-    r = r.map((x, k) => (['debit', 'credit', 'montant'].includes(x) && type[k] === 'texte' ? null : x));
-    // Deux colonnes de montant : celle en euros, pas celle en devise d'origine.
-    const mt = r.map((x, k) => (x === 'montant' ? k : -1)).filter((k) => k >= 0);
-    if (mt.length > 1) {
-      const t = (k) => norm(titres.c[k] || '');
-      const garde = mt.find((k) => /\bEUR|€/.test(t(k))) ?? mt.find((k) => !/DEVISE|ORIGINE/.test(t(k))) ?? mt[0];
-      r = r.map((x, k) => (x === 'montant' && k !== garde ? null : x));
-    }
-    // Des montants déjà signés font foi : la colonne de sens est alors ignorée (« Statut » = C pour comptabilisé…).
-    const signes = type.some((x, k) => x === 'nombre' && r[k] !== 'solde' && valeurs(k).some((y) => estNombre(y) < 0));
-    if (signes) r = r.map((x) => (x === 'sens' ? null : x));
-    // Sans titre, une colonne de sens doit contenir des D et des C.
-    else if (!r.includes('sens')) {
-      const k = type.findIndex((x, i) => x === 'texte' && !r[i] && valeurs(i).every((y) => SENS_LETTRE(y)) && valeurs(i).some((y) => SENS(y) > 0) && valeurs(i).some((y) => SENS(y) < 0));
-      if (k >= 0) r[k] = 'sens';
-    }
-    // Sans titres (ou titres incomplets) : déduits des contenus.
-    if (!r.includes('date')) { const k = type.indexOf('date'); if (k >= 0) r[k] = 'date'; }
-    if (!r.includes('libelle')) {
-      const textes = type.map((x, k) => (x === 'texte' && !r[k] ? k : -1)).filter((k) => k >= 0);
-      const long = (k) => donnees.reduce((s, l) => s + String(l.c[k] || '').length, 0);
-      if (textes.length) r[textes.sort((a, b) => long(b) - long(a))[0]] = 'libelle';
-    }
-    if (!r.includes('montant') && !(r.includes('debit') && r.includes('credit'))) {
-      const nombres = type.map((x, k) => (x === 'nombre' && !r[k] ? k : -1)).filter((k) => k >= 0);
-      if (nombres.length === 1) r[nombres[0]] = 'montant';
-      else if (nombres.length === 2) {
-        // Débit et crédit : jamais remplis sur la même ligne.
-        const [a, b] = nombres;
-        const exclusifs = donnees.every((l) => !(l.c[a] && l.c[b] && estNombre(l.c[a]) && estNombre(l.c[b])));
-        if (exclusifs) { r[a] = 'debit'; r[b] = 'credit'; devine = 'montants'; }
-      }
-    }
-  }
-  // Sans ligne de titres et sans choix de l'utilisateur, les colonnes sont devinées : c'est dit.
-  if (!titres && !(Array.isArray(roles) && roles.length === nbCol)) devine = 'titres';
-  // Plusieurs colonnes de dates : la date d'opération (pas la date de valeur ni la date comptable).
-  if (r.filter((x) => x === 'date').length > 1) {
-    const op = r.findIndex((x, k) => x === 'date' && titres && /op[ée]ration/i.test(titres.c[k] || ''));
-    const garde = op >= 0 ? op : r.indexOf('date');
-    r = r.map((x, k) => (x === 'date' && k !== garde ? null : x));
-  }
-  const colonnes = Array.from({ length: nbCol }, (_, k) => ({ titre: titres ? titres.c[k] || '' : '', role: r[k] || null, exemple: donnees[0].c[k] || '' }));
-  const k = (role) => r.indexOf(role);
-  if (k('date') < 0 || (k('montant') < 0 && (k('debit') < 0 || k('credit') < 0))) {
-    return { format: 'CSV', ops: [], colonnes, erreur: 'Colonnes non reconnues : indiquez la date, le libellé et le montant (ou le débit et le crédit) dans les listes au-dessus des colonnes.' };
-  }
-  const ops = [];
-  // Libellé : toutes les colonnes de libellé, à la suite (« Libellé » + « Détail »).
-  const kLib = r.map((x, i) => (x === 'libelle' ? i : -1)).filter((i) => i >= 0);
-  const kSens = k('sens');
-  for (const l of cel.slice(premiere)) {
-    if (resume(l)) continue;
-    const d = estDate(l.c[k('date')]);
-    const lib = kLib.map((i) => l.c[i]).filter(Boolean).join(' ');
-    let montant = null;
-    if (k('montant') >= 0) {
-      montant = estNombre(l.c[k('montant')]);
-      // Montant sans signe et colonne « sens » (D / C) : le signe vient du sens.
-      if (montant !== null && kSens >= 0) { const sg = SENS(l.c[kSens]); montant = sg ? sg * Math.abs(montant) : null; }
-    } else {
-      const de = estNombre(l.c[k('debit')]), cr = estNombre(l.c[k('credit')]);
-      if (de !== null && cr !== null && de && cr) montant = null; // les deux remplis : illisible
-      else if (de) montant = -Math.abs(de);
-      else if (cr) montant = Math.abs(cr);
-      else if (de === 0 || cr === 0) montant = 0;
-    }
-    if (!d && montant === null && !l.c.some(estDate)) {
-      // Suite du libellé de l'opération précédente (libellé sur plusieurs lignes) : rattachée, pas perdue.
-      const pleines = l.c.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
-      const prec = ops.at(-1);
-      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm(l.c[pleines[0]]))) { prec.base ??= prec.libelle; prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200); }
-      // Une ligne bien remplie, mais sans date ni montant lisibles (« 05/02 ; EDF ; 12,00- ») : signalée, pas sautée.
-      if (pleines.length >= 3) ops.push({ n: l.n, date: null, libelle: String(lib || '').slice(0, 200), montant: null, brut: l.brut.slice(0, 300) });
-      continue; // ligne de texte (titre, total) : pas une opération
-    }
-    const libelle = String(lib || '').slice(0, 200);
-    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant === null ? null : c2(montant), brut: l.brut.slice(0, 300), ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
-  }
-  // Seule la dernière opération peut être suivie d'un pied de page (« Votre agence vous remercie ») : sa catégorie se
-  // propose sur son libellé d'origine.
-  ops.slice(0, -1).forEach((o) => { delete o.base; });
-  return { format: 'CSV', ops, colonnes, ...(devine ? { devine } : {}) };
+  return lireEspaces(lignes);
 }
 
 /** Copie d'une page web sans tabulation : « date libellé montant », montant signé en fin de ligne. */
@@ -266,7 +109,7 @@ function lireEspaces(lignes) {
     const libelle = (reste.slice(0, m.index) + ' ' + reste.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().slice(0, 200);
     ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === 'number' ? c2(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...(!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}), ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
   }
-  if (!ops.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque.', ops: [] };
+  if (!ops.length) return { erreur: AUCUNE, ops: [] };
   return { format: 'texte', ops, colonnes: null };
 }
 
@@ -429,7 +272,8 @@ export function analyserReleve(lecture, dossier) {
   if (lecture.devine) dire('avertissement', (lecture.devine === 'montants' ? 'Les titres des deux colonnes de montants n\'ont pas été reconnus' : 'Le relevé n\'a pas de ligne de titres') + ' : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d\'une opération connue : un loyer doit être un crédit (+).');
   if (lecture.plusieursComptes) dire('avertissement', `Le fichier contient ${lecture.plusieursComptes} comptes bancaires : seules les opérations du compte de la location doivent être importées (« Ne pas importer » pour les autres).`);
   const dansAnnee = lignes.filter((o) => o.date && o.date.startsWith(String(annee)) && o.montant !== null && o.montant !== 0);
-  if (lecture.format === 'CSV' && dansAnnee.length >= 3 && dansAnnee.every((o) => o.montant > 0)) dire('avertissement', 'Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.');
+  const debit = (o) => /^(PRLV|PRELEVEMENT|CB|CARTE|RETRAIT|ACHAT|FACTURE CARTE|PAIEMENT)\b/.test(norm(o.libelle));
+  if (['CSV', 'QIF', 'fichiers'].includes(lecture.format) && dansAnnee.every((o) => o.montant > 0) && (dansAnnee.length >= 3 || dansAnnee.some(debit))) dire('avertissement', 'Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.');
   if (n('doublon')) dire('avertissement', `${n('doublon')} opération${n('doublon') > 1 ? 's' : ''} en double dans le relevé (relevés qui se chevauchent ?) : non importée${n('doublon') > 1 ? 's' : ''}, sauf si vous la choisissez.`);
   if (n('hors')) dire('info', `${n('hors')} opération${n('hors') > 1 ? 's' : ''} d'une autre année (ou de montant nul) ignorée${n('hors') > 1 ? 's' : ''}.`);
   if (n('illisible')) {
@@ -439,7 +283,7 @@ export function analyserReleve(lecture, dossier) {
   for (const o of lignes) if (o.milliers && o.statut !== 'hors') o.note = `Montant à vérifier : lu ${eurosTxt(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
   const milliers = lignes.filter((o) => o.milliers && o.statut !== 'hors').length;
   if (milliers) dire('avertissement', `${milliers} montant${milliers > 1 ? 's' : ''} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
-  if (lecture.format === 'texte' && lignes.some((o) => o.sansSigne)) dire('avertissement', 'Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.');
+  if (lignes.some((o) => o.sansSigne)) dire('avertissement', 'Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.');
   return { lignes, constats, annee };
 }
 

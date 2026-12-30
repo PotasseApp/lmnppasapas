@@ -137,7 +137,9 @@ async function ouvrirZip(o) {
   let reste = TABLEUR_LIMITES.decompresse;
   return {
     a: (nom) => entrees.has(nom.toLowerCase()),
-    async texte(nom) {
+    noms: () => [...entrees.keys()],
+    async texte(nom) { const o = await this.octets(nom); return o === null ? null : o[0] === 0xff && o[1] === 0xfe ? new TextDecoder('utf-16le').decode(o) : new TextDecoder().decode(o); },
+    async octets(nom) {
       const e = entrees.get(nom.toLowerCase());
       if (!e) return null;
       if (e.chiffre) throw refus(PROTEGE);
@@ -160,7 +162,7 @@ async function ouvrirZip(o) {
       let q = 0;
       for (const m of morceaux) { tout.set(m, q); q += m.length; }
       if (crc32(tout) !== e.crc) throw refus(ABIME);
-      return tout[0] === 0xff && tout[1] === 0xfe ? new TextDecoder('utf-16le').decode(tout) : new TextDecoder().decode(tout);
+      return tout;
     },
   };
 }
@@ -178,8 +180,19 @@ async function liens(zip, chemin) {
 }
 const colonneDe = (ref) => { let n = 0; for (const ch of ref.toUpperCase()) { const k = ch.charCodeAt(0) - 64; if (k < 1 || k > 26) break; n = n * 26 + k; } return n - 1; };
 
-async function lireXlsx(octets) {
+/** Archive .zip qui contient des CSV (Fortuneo les livre ainsi) : une feuille par fichier. */
+async function lireArchive(zip, decoder) {
+  const noms = zip.noms().filter((n) => /\.(csv|txt|tsv|ofx|qif)$/.test(n) && !/(^|\/)[._]/.test(n)), F = [];
+  if (noms.length > 24) throw refus(`Cette archive contient ${noms.length} fichiers : ouvrez-la, puis choisissez les relevés qu'il vous faut.`);
+  for (const n of noms) F.push({ nom: propre(n.split('/').pop()).slice(0, 60), texte: decoder(await zip.octets(n)) });
+  return F;
+}
+async function lireXlsx(octets, decoder) {
   const zip = await ouvrirZip(octets);
+  if (!zip.a('[content_types].xml')) {
+    if (zip.noms().some((n) => /\.(csv|txt|tsv|ofx|qif)$/.test(n))) return { archive: await lireArchive(zip, decoder) };
+    if (!zip.a('mimetype')) throw refus('Ce fichier .zip ne contient pas de relevé que l\'appli sait lire. Ouvrez-le, puis choisissez les fichiers qu\'il contient.');
+  }
   const racine = [...(await liens(zip, '')).values()].find((l) => l.type === 'officedocument');
   const classeur = racine ? racine.chemin : 'xl/workbook.xml';
   if (/\.bin$/i.test(classeur) || zip.a('xl/workbook.bin')) throw refus(`Les fichiers Excel « .xlsb » ne sont pas lus. ${CONSEIL}`);
@@ -424,7 +437,7 @@ function lireXml2003(x) {
 export async function lireTableur(octets, decoder) {
   let F;
   try {
-    if (debute(octets, 0x50, 0x4b, 3, 4)) F = await lireXlsx(octets);
+    if (debute(octets, 0x50, 0x4b, 3, 4)) { F = await lireXlsx(octets, decoder); if (F.archive) return F.archive; }
     else if (debute(octets, 0xd0, 0xcf, 0x11, 0xe0)) F = lireXls(octets);
     else if (octets[0] === 9 && [0, 2, 4].includes(octets[1]) && [4, 6].includes(octets[2]) && octets[3] === 0) throw refus(`Ce fichier vient d'une version d'Excel trop ancienne (avant 1997). ${CONSEIL}`);
     else {
