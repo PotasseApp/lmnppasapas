@@ -1542,6 +1542,20 @@ body.vue-etape .principal {
 .enreg-champs [hidden] {
   display: none;
 }
+.enreg-champs .choix label {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.enreg-champs .choix small {
+  display: block;
+  line-height: 1.35;
+}
+#enreg-lieu-note {
+  margin: 8px 0 0;
+}
+#enreg-lieu-note:empty {
+  display: none;
+}
 .enreg-mdp,
 #enreg-mdp-champs {
   display: flex;

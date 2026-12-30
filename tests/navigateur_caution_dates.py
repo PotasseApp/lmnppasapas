@@ -50,7 +50,7 @@ try:
             pg.check('#form-enreg [name=copie]'); pg.check('#form-enreg [name=protege]'); assert not pg.is_checked('#form-enreg [name=copie]') and pg.is_disabled('#form-enreg [name=copie]'); pg.uncheck('#form-enreg [name=protege]'); assert pg.is_checked('#form-enreg [name=copie]'); pg.uncheck('#form-enreg [name=copie]')
             if auto:
                 pg.click('#form-enreg [type=submit]'); pg.wait_for_timeout(200); assert pg.locator('#dlg-enreg[open]').count() == 1 and pg.locator('#dlg-enregistre[open]').count() == 0, 'emplacement refusé : on repose la question'
-                pg.click('#form-enreg [type=submit]'); pg.wait_for_timeout(200); assert pg.evaluate('ecrits.length') == 1 and 's’enregistre tout seul' in pg.locator('#ok-suite').inner_text().replace("'", '’')
+                pg.click('#form-enreg [type=submit]'); pg.wait_for_timeout(200); assert pg.evaluate('ecrits.length') == 1 and 'cliquez sur la disquette' in pg.locator('#ok-suite').inner_text().replace("'", '’')
             else:
                 with pg.expect_download() as dl: pg.click('#form-enreg [type=submit]')
                 assert dl.value.suggested_filename.endswith('.lmnp'); pg.wait_for_timeout(150); assert 'téléchargements' in pg.locator('#ok-lieu').inner_text()

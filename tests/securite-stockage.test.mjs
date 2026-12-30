@@ -98,7 +98,7 @@ test('La poignée du dossier des justificatifs et sa base IndexedDB sont effacé
   const corps = app.slice(debut, app.indexOf('\n}\n', debut));
   for (const appel of ['effacerStockage()', 'await oublierTout()', 'location.reload()']) assert.ok(corps.includes(appel), `effacerNavigateur() appelle ${appel}`);
   assert.ok(corps.indexOf('confirm(msg)') < corps.indexOf('effacerStockage()'), 'rien n\'est effacé avant la confirmation');
-  assert.match(app, /\$\('#btn-effacer'\)\.addEventListener\('click', \(\) => \{[^}]*effacerNavigateur\(\)/);
+  assert.match(app, /\$\('#btn-confid-effacer'\)\.addEventListener\('click', async \(\) => \{[^}]*effacerNavigateur\(\)/);
 });
 
 test('Un second onglet est détecté à son ouverture et quand il écrit', () => {

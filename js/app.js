@@ -773,7 +773,7 @@ function rendreAvis() {
         ['Afficher celui de l\'autre onglet', () => { if (!store.modifie || confirm('Ce dossier a des modifications non enregistrées dans votre fichier : elles seront perdues. Afficher quand même le dossier de l\'autre onglet ?')) { store.modifie = false; location.reload(); } }, 'onglet-recharger']]));
   } else if (store.autreOnglet === 'efface') {
     bandeaux.push(bandeauAvis('bloquant', 'La copie de travail a été effacée depuis un autre onglet',
-      ['Cet onglet affiche encore le dossier. Sur un ordinateur partagé, fermez-le, ou choisissez Dossier, puis « Effacer de ce navigateur ». Sinon, enregistrez ce dossier dans son fichier.'],
+      ['Cet onglet affiche encore le dossier. Sur un ordinateur partagé, fermez-le, ou choisissez Dossier, « Ordinateur partagé… », puis « Tout effacer maintenant ». Sinon, enregistrez ce dossier dans son fichier.'],
       [['J\'ai compris', () => oublierAutreOnglet(), 'onglet-compris']]));
   } else if (store.autreOnglet === 'ouvert') {
     bandeaux.push(bandeauAvis('a_revoir', 'LMNP pas à pas est ouvert dans un autre onglet de ce navigateur',
@@ -869,10 +869,10 @@ function rendre() {
   const etatDisquette = store.modifie ? 'modifications non enregistrées' : (heure ? `dernier enregistrement à ${heure}` : 'rien à enregistrer');
   $('#btn-enregistrer').title = `Enregistrer sur mon ordinateur (${etatDisquette})`;
   $('#btn-enregistrer').setAttribute('aria-label', `Enregistrer sur mon ordinateur, ${etatDisquette}`);
+  // Mêmes mots partout : « À enregistrer » ou « Enregistré dans… ».
   $('#etat-sauvegarde').textContent = store.erreurAuto
-    || (store.auto ? (store.modifie ? 'Enregistrement…' : `Enregistré automatiquement dans ${store.nomFichier}${heure ? ' à ' + heure : ''}.`)
-    : (store.modifie ? (store.nomFichier ? `Modifications non enregistrées dans ${store.nomFichier}.` : 'Enregistrez votre dossier une fois : ensuite, tout s\'enregistre automatiquement (Chrome, Edge).')
-    : (heure ? `Enregistré à ${heure}.` : '')));
+    || (store.modifie ? (store.auto ? 'Enregistrement…' : `À enregistrer${store.nomFichier && !store.telecharge ? ` dans ${store.nomFichier}` : ''} : cliquez sur la disquette, en haut à droite.`)
+    : heure ? `Enregistré dans ${store.nomFichier} à ${heure}${store.telecharge ? ' (dans vos téléchargements)' : ''}.` : store.nomFichier ? `${store.nomFichier} est ouvert.` : '');
   $('#etat-sauvegarde').classList.toggle('alerte-sauvegarde', !!store.erreurAuto);
   rendreAvis();
   majConfidentialite();
@@ -1196,30 +1196,55 @@ $('#dlg-enregistre').addEventListener('close', () => { const suite = suiteEnregi
 function confirmerEnregistrement() {
   $('#ok-nom').textContent = store.nomFichier;
   $('#ok-lieu').textContent = store.auto ? 'dans le dossier que vous avez choisi, sur votre ordinateur' : 'dans les téléchargements de votre appareil';
-  $('#ok-suite').textContent = store.auto ? 'Vous n\'avez plus à y penser : tout ce que vous tapez s\'enregistre tout seul dans ce fichier.'
-    : `Avant de fermer la page, cliquez sur la disquette, en haut à droite : vous obtenez un nouveau fichier à jour. Gardez toujours le plus récent.${copieNavigateur() ? '' : ' Sans cela, ce que vous avez tapé depuis est perdu.'}`;
+  $('#ok-lequel').textContent = store.auto ? 'ce fichier' : 'la copie la plus récente, dans vos téléchargements';
+  // Une seule consigne, quel que soit le navigateur : la disquette avant de fermer.
+  $('#ok-suite').textContent = store.auto ? 'Avant de fermer la page, cliquez sur la disquette, en haut à droite. Entre-temps, ce que vous tapez s\'enregistre aussi tout seul dans ce fichier.'
+    : `Avant de fermer la page, cliquez sur la disquette, en haut à droite : une nouvelle copie à jour arrive dans vos téléchargements, avec le jour et l'heure dans son nom.${copieNavigateur() ? '' : ' Sans cela, ce que vous avez tapé depuis est perdu.'}`;
   $('#dlg-enregistre').showModal();
 }
-$('#btn-enregistrer').addEventListener('click', () => {
+/** Ce qui vient d'être fait, avec le nom du fichier : on doit savoir lequel rouvrir. */
+function direEnregistre() {
+  const h = store.derniereSauvegarde.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const echec = store.nonEcrit ? `Impossible d'écrire dans ${store.nonEcrit} : fichier déplacé, ou autorisation refusée. ` : '';
+  if (store.telecharge) toast(`${echec}Nouvelle copie dans vos téléchargements : ${store.nomFichier}. C'est elle qu'il faudra rouvrir ; les anciennes ne changent pas.`, { duree: 9000 });
+  else toast(`Enregistré dans ${store.nomFichier} à ${h}.`);
+}
+// La disquette enregistre. Elle ne pose de question que si l'on ne sait pas encore où (première fois, page rechargée).
+let disquetteEnCours = false;
+$('#btn-enregistrer').addEventListener('click', async () => {
+  if (suiteEnregistrement || !(store.fichier || (store.telecharge && !choixEmplacementPossible()))) return ouvrirEnregistrement();
+  if (disquetteEnCours) return;
+  disquetteEnCours = true;
+  try { if (await enregistrer({ lieu: store.fichier ? 'meme' : 'telechargements' })) direEnregistre(); } finally { disquetteEnCours = false; }
+});
+/** La fenêtre : nom, emplacement, copie de secours, mot de passe. */
+function ouvrirEnregistrement() {
   const f = $('#form-enreg'), premier = !!suiteEnregistrement;
   $('#t-enreg').textContent = premier ? 'D\'abord, créons votre fichier' : 'Enregistrer mon dossier';
   $('#enreg-intro').textContent = premier ? 'Tout ce que vous allez remplir ira dans ce fichier. Il reste sur votre ordinateur, rien n\'est envoyé sur Internet.' : 'Le fichier reste sur votre ordinateur. Rien n\'est envoyé sur Internet.';
   $('#enreg-annuler').textContent = premier ? 'Plus tard' : 'Annuler';
   const lie = !!store.fichier;
-  $('#lieu-meme-label').hidden = !lie;
+  $('#enreg-lieux').hidden = !lie;
   $('#enreg-fichier').textContent = store.nomFichier || '';
-  $('#lieu-choisir-label').hidden = !choixEmplacementPossible();
-  f.elements.nom.value = (store.nomFichier || nomParDefaut()).replace(/\.lmnp$/i, '');
-  f.elements.lieu.value = lie ? 'meme' : (choixEmplacementPossible() ? 'choisir' : 'telechargements');
+  f.elements.nom.value = (store.telecharge ? store.nomFichier.replace(/ \d{4}-\d\d-\d\d \d\dh\d\d\.lmnp$/, '') : store.nomFichier || nomParDefaut()).replace(/\.lmnp$/i, '');
+  f.elements.lieu.value = lie ? 'meme' : 'autre';
   f.elements.nom.disabled = lie;
   f.elements.copie.disabled = false;
   f.elements.copie.checked = copieNavigateur();   // vide au départ : c'est à la personne de choisir
-  f.elements.date.checked = false;
   $('#enreg-mdp-label').hidden = !chiffrementPossible();
   f.elements.protege.checked = estProtege();
   montrerMotDePasse(false);
+  montrerLieu();
   $('#dlg-enreg').showModal();
-});
+}
+/** Où ira le fichier. La fenêtre est la même partout ; seule cette phrase dépend du navigateur. */
+function montrerLieu() {
+  const nom = !store.fichier && !store.telecharge && store.nomFichier;
+  $('#enreg-lieu-note').textContent = $('#form-enreg').elements.lieu.value === 'meme' ? ''
+    : !choixEmplacementPossible() ? 'Il arrivera dans vos téléchargements, avec le jour et l\'heure à la fin du nom.'
+    : nom ? `Pour mettre à jour ${nom} : après « Enregistrer », choisissez ce fichier et acceptez de le remplacer.`
+    : 'Après « Enregistrer », choisissez où le ranger : dans Documents, par exemple.';
+}
 /** Partie « mot de passe » de la fenêtre : les deux cases pour en choisir un, ou l'état s'il y en a déjà un. */
 function montrerMotDePasse(changer) {
   const f = $('#form-enreg'), oui = f.elements.protege.checked, saisir = oui && (changer || !estProtege());
@@ -1239,13 +1264,13 @@ $('#enreg-mdp-changer').addEventListener('click', () => montrerMotDePasse(true))
 $('#form-enreg').addEventListener('change', (e) => {
   const f = e.currentTarget;
   if (e.target.name === 'protege') montrerMotDePasse(e.target.checked && !estProtege());
-  if (e.target.name === 'lieu') f.elements.nom.disabled = f.elements.lieu.value === 'meme';
+  if (e.target.name === 'lieu') { f.elements.nom.disabled = f.elements.lieu.value === 'meme'; montrerLieu(); }
 });
 $('#form-enreg').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
   if (envoiEnTraitement) return;   // double clic
-  const lieu = f.elements.lieu.value || 'telechargements';
+  const lieu = f.elements.lieu.value === 'meme' ? 'meme' : choixEmplacementPossible() ? 'choisir' : 'telechargements';
   const gardait = copieNavigateur();
   const veut = f.elements.protege.checked, choisit = veut && !$('#enreg-mdp-champs').hidden;
   if (choisit) {
@@ -1258,7 +1283,7 @@ $('#form-enreg').addEventListener('submit', async (e) => {
   else if (!veut && estProtege()) await proteger(null);
   f.elements.mdp.value = ''; f.elements.mdp2.value = '';
   if (!estProtege()) choisirCopieNavigateur(f.elements.copie.checked);
-  const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value, { date: f.elements.date.checked });
+  const nom = lieu === 'meme' ? null : nomFichierSur(f.elements.nom.value);
   envoiEnCours = true;
   $('#dlg-enreg').close();
   let fait = false;
@@ -1267,7 +1292,7 @@ $('#form-enreg').addEventListener('submit', async (e) => {
   if (fait) {
     if (f.elements.copie.checked) ecrireCopie();
     if (suiteEnregistrement) confirmerEnregistrement();
-    else toast(lieu === 'telechargements' ? `Dossier enregistré dans vos téléchargements : ${store.nomFichier}.` : 'Dossier enregistré sur votre ordinateur.');
+    else direEnregistre();
   }
   // Case décochée : comme « Ne rien garder dans ce navigateur » (l'accès mémorisé aux justificatifs est effacé aussi).
   if (!f.elements.copie.checked) {
@@ -1303,11 +1328,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-fermer]');
   if (b) document.getElementById(b.dataset.fermer)?.close();
 });
-$('#btn-enregistrer-sous').addEventListener('click', async () => {
-  $('#menu-dossier').open = false;
-  if (await enregistrer({ sous: true })) toast('Dossier enregistré sur votre ordinateur.');
-});
-$('#btn-effacer').addEventListener('click', () => { $('#menu-dossier').open = false; effacerNavigateur(); });
+$('#btn-enregistrer-sous').addEventListener('click', () => { $('#menu-dossier').open = false; ouvrirEnregistrement(); });
 // Fenêtre « Ce que ce navigateur garde » : avertissement « ordinateur partagé », mode « ne rien garder », effacement.
 for (const id of ['btn-confid', 'btn-menu-confid']) $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; majConfidentialite(); $('#dlg-confid').showModal(); });
 $('#btn-confid-mode').addEventListener('click', async () => {
@@ -1317,7 +1338,7 @@ $('#btn-confid-mode').addEventListener('click', async () => {
   toast(garder ? 'Ce navigateur garde maintenant une copie de travail.' : 'Ce navigateur ne garde plus rien : enregistrez votre fichier avant de fermer.', { duree: 6000 });
 });
 $('#btn-confid-effacer').addEventListener('click', async () => { $('#dlg-confid').close(); await effacerNavigateur(); });
-['btn-ouvrir', 'btn-nouveau'].forEach((id) => $('#' + id).addEventListener('click', () => { $('#menu-dossier').open = false; }));
+$('#btn-ouvrir').addEventListener('click', () => { $('#menu-dossier').open = false; });
 document.addEventListener('click', (e) => { const m = $('#menu-dossier'); if (m.open && !m.contains(e.target)) m.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#menu-dossier').open = false; });
 // ---- Bulle « Un souci ? » : ouvre la page « Nous écrire » à part, car l'appli n'a pas le droit d'envoyer quoi que ce soit.
@@ -1573,7 +1594,7 @@ $('#btn-ouvrir').addEventListener('click', async () => {
       const auto = await activerAuto(h);
       rendre();
       suiteOuverture();
-      return toast(auto ? 'Dossier ouvert. Vos modifications s\'enregistreront toutes seules dans ce fichier.' : 'Dossier ouvert.');
+      return toast(auto ? 'Dossier ouvert.' : 'Dossier ouvert. Avant de fermer, cliquez sur la disquette. Si le navigateur demande l\'autorisation de modifier le fichier, acceptez.');
     } catch (e) { if (e.name === 'AbortError') return; if (e.message) return toast(e.message); }
   }
   $('#fichier').click();
@@ -1583,12 +1604,6 @@ $('#fichier').addEventListener('change', async (e) => {
   if (!f) return;
   try { await ouvrirDepuisFichier(f); toast('Dossier ouvert.'); suiteOuverture(); } catch (err) { toast(err.message); }
   e.target.value = '';
-});
-$('#btn-nouveau').addEventListener('click', () => {
-  if (store.modifie && !confirm('Votre dossier actuel a des modifications non enregistrées. Commencer un nouveau dossier quand même ?')) return;
-  remplacer(dossierVide());
-  allerA(1);
-  enregistrerDabord(() => $('#principal').focus({ preventScroll: true }));
 });
 window.addEventListener('beforeunload', (e) => { if (store.modifie) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', () => {

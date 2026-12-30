@@ -40,12 +40,10 @@
   <details class="menu-dossier" id="menu-dossier">
     <summary class="bouton fantome">Dossier</summary>
     <div class="menu-liste">
-      <button class="menu-item" id="btn-depart" type="button">Choisir mon point de départ…</button>
       <button class="menu-item" id="btn-ouvrir" type="button">Ouvrir un dossier…</button>
-      <button class="menu-item" id="btn-enregistrer-sous" type="button">Enregistrer sous…</button>
-      <button class="menu-item" id="btn-nouveau" type="button">Nouveau dossier</button>
-      <button class="menu-item" id="btn-effacer" type="button">Effacer de ce navigateur</button>
-      <button class="menu-item" id="btn-menu-confid" type="button" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé : ne rien garder…</button>
+      <button class="menu-item" id="btn-depart" type="button" aria-haspopup="dialog" aria-controls="dlg-depart">Nouveau dossier…</button>
+      <button class="menu-item" id="btn-enregistrer-sous" type="button" aria-haspopup="dialog" aria-controls="dlg-enreg">Enregistrer sous…</button>
+      <button class="menu-item" id="btn-menu-confid" type="button" aria-haspopup="dialog" aria-controls="dlg-confid">Ordinateur partagé…</button>
     </div>
   </details>
   <button class="bouton btn-disquette" id="btn-enregistrer" type="button" aria-label="Enregistrer sur mon ordinateur"><span class="pastille-modif" aria-hidden="true"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><path d="M7 21v-7h10v7"/></svg></button>
@@ -64,15 +62,14 @@
     <p class="dlg-intro" id="enreg-intro">Le fichier reste sur votre ordinateur. Rien n'est envoyé sur Internet.</p>
     <div class="enreg-champs">
       <div class="champ"><label for="enreg-nom">Nom du fichier</label><input id="enreg-nom" name="nom" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>
-      <fieldset class="choix"><legend>Où l'enregistrer ?</legend>
-        <label id="lieu-meme-label" hidden><input type="radio" name="lieu" value="meme"> <span>Dans le même fichier (<span id="enreg-fichier"></span>)</span></label>
-        <label><input type="radio" name="lieu" value="telechargements"> Dans mes téléchargements</label>
-        <label id="lieu-choisir-label"><input type="radio" name="lieu" value="choisir"> Choisir un dossier… <small>(ensuite, tout s'enregistre tout seul)</small></label>
+      <p class="note" id="enreg-lieu-note"></p>
+      <fieldset class="choix" id="enreg-lieux" hidden><legend>Où l'enregistrer ?</legend>
+        <label><input type="radio" name="lieu" value="meme"> <span>Dans le même fichier <small id="enreg-fichier"></small></span></label>
+        <label><input type="radio" name="lieu" value="autre"> <span>Dans un autre fichier <small>L'ancien reste tel quel.</small></span></label>
       </fieldset>
       <div class="enreg-ligne"><label class="enreg-case"><input type="checkbox" name="copie" aria-describedby="bulle-copie"> Garder aussi une copie de secours dans ce navigateur</label>
         <button type="button" class="bulle-btn" aria-label="Aide : copie de secours dans ce navigateur" aria-describedby="bulle-copie" aria-expanded="false">?</button>
         <div class="bulle" id="bulle-copie" role="tooltip"><strong>Case cochée :</strong> si la page se ferme par erreur, vous retrouvez votre travail ici, même non enregistré. Mais toute personne qui utilise ce navigateur peut l'ouvrir et lire votre SIRET, vos adresses et vos revenus.<br><strong>Case vide :</strong> rien ne reste dans le navigateur. Seul votre fichier compte : ce qui n'y est pas enregistré est perdu quand la page se ferme.<br><strong>Ordinateur partagé ou prêté :</strong> laissez vide.</div></div>
-      <label class="enreg-case"><input type="checkbox" name="date"> Ajouter la date au nom du fichier</label>
       <label class="enreg-case" id="enreg-mdp-label"><input type="checkbox" name="protege" aria-controls="enreg-mdp"> Protéger ce fichier par un mot de passe</label>
       <div class="enreg-mdp" id="enreg-mdp" hidden>
         <p class="enreg-mdp-etat" id="enreg-mdp-etat" hidden>Ce fichier a déjà un mot de passe. <button type="button" class="bouton petit" id="enreg-mdp-changer">Le changer</button></p>
@@ -91,7 +88,7 @@
   <div class="dlg-tete"><h2 id="t-enregistre" tabindex="-1">C'est enregistré</h2><button type="button" class="dlg-fermer" data-fermer="dlg-enregistre" aria-label="Fermer et commencer">✕</button></div>
   <p class="etat pret"><span>Votre dossier s'appelle <strong id="ok-nom"></strong>. Il est <span id="ok-lieu"></span>.</span></p>
   <p id="ok-suite"></p>
-  <p class="note"><strong>La prochaine fois :</strong> ouvrez l'appli, cliquez sur « Ouvrir mon dossier en cours », puis choisissez ce fichier.</p>
+  <p class="note"><strong>La prochaine fois :</strong> ouvrez l'appli, cliquez sur « Ouvrir mon dossier en cours », puis choisissez <span id="ok-lequel">ce fichier</span>.</p>
   <div class="dlg-actions"><button type="button" class="bouton citron" data-fermer="dlg-enregistre">Commencer</button></div>
 </dialog>
 <dialog class="dlg dlg-enreg" id="dlg-mdp" aria-labelledby="t-mdp">
@@ -295,7 +292,7 @@
 <footer class="pied">
   <p><strong>LMNP pas à pas</strong> · lmnp-pas-a-pas.fr · Votre déclaration, sans faux pas.</p>
   <p>LMNP pas à pas explique les règles en général et fait les calculs ; il ne remplace pas le conseil d'un professionnel sur votre situation.</p>
-  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.41.0</span></p>
+  <p class="droits">© 2026 LMNP pas à pas, tous droits réservés · <a href="../">Présentation de l'appli</a> · <a href="../conditions.html">Conditions</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../securite.html">Sécurité</a> · <a href="../faq.html">FAQ</a> · <a href="../contact.html" target="_blank" rel="noopener">Nous écrire</a> · <a href="../mentions-legales.html">Mentions légales</a><span hidden> · <a id="lien-renoncer" target="_blank" rel="noopener noreferrer">Renoncer au contrat ici</a></span> · <span class="version-appli">v0.41.1</span></p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

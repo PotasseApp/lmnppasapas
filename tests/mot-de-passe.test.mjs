@@ -79,3 +79,8 @@ test('année suivante : le nouveau fichier garde le mot de passe du dossier ouve
   assert.ok(!/JSON\.stringify/.test(s), 'pas d\'écriture en clair hors de texteFichier()');
   assert.equal((s.match(/await texteFichier\(dossier\)/g) || []).length, 2);
 });
+
+test('Nom d\'une copie téléchargée : jour et heure, une seule fois', () => {
+  const q = new Date(2026, 11, 30, 20, 5);
+  for (const n of ['LMNP-A-2026.lmnp', 'LMNP-A-2026 (2).lmnp', 'LMNP-A-2026 2026-12-29 09h30.lmnp', 'LMNP-A-2026 2026-12-29 09h30 (1).lmnp', 'LMNP-A-2026']) assert.equal(S.nomCopie(n, q), 'LMNP-A-2026 2026-12-30 20h05.lmnp', n);
+});

@@ -63,6 +63,12 @@ export const store = {
   nomFichier: null,
   modifie: false,
   derniereSauvegarde: null,
+  // Le dernier enregistrement a téléchargé une copie : le fichier d'avant n'a pas bougé (à dire, sinon on rouvre le mauvais).
+  telecharge: false,
+  // Nom du fichier où l'écriture vient d'échouer (déplacé, autorisation refusée), ou null.
+  nonEcrit: null,
+  // Compte les modifications : une écriture qui finit ne marque « enregistré » que ce qu'elle a vraiment écrit.
+  revision: 0,
   // Enregistrement automatique : actif quand le navigateur a une poignée d'écriture sur le fichier (Chrome, Edge)
   auto: false,
   erreurAuto: '',
@@ -496,6 +502,7 @@ export function modifierMontants(liste) {
 
 export function changer() {
   store.modifie = true;
+  store.revision += 1;
   enregistrerBrouillon();
   notifier();
   programmerAuto();
@@ -518,12 +525,14 @@ async function ecrireAuto() {
   try {
     const perm = store.fichier.queryPermission ? await store.fichier.queryPermission({ mode: 'readwrite' }) : 'granted';
     if (perm !== 'granted') throw new Error('permission');
-    await ecrireFichier(store.fichier, await texteFichier());
+    const rev = store.revision, fichier = store.fichier;
+    await ecrireFichier(fichier, await texteFichier());
+    if (fichier !== store.fichier) return;   // un autre dossier a été ouvert pendant l'écriture
     store.erreurAuto = '';
-    terminer();
+    terminer(rev);
   } catch {
     store.auto = false;
-    store.erreurAuto = 'L\'enregistrement automatique s\'est arrêté : cliquez sur Enregistrer pour le relancer.';
+    store.erreurAuto = 'L\'enregistrement automatique s\'est arrêté : cliquez sur la disquette, en haut à droite, pour le relancer.';
     notifier();
   } finally {
     enCours = false;
@@ -557,17 +566,28 @@ export function remplacer(dossier, { fichier = null, nomFichier = null, avis = [
   store.avis = Array.isArray(avis) ? avis.slice(0, 20) : [];
   store.fichier = fichier;
   if (!fichier) store.auto = false;
+  store.telecharge = false;
+  store.derniereSauvegarde = null;   // l'heure affichée est celle de CE fichier
   store.nomFichier = nomFichier;
   store.modifie = false;
   enregistrerBrouillon();
   notifier();
 }
 
+/**
+ * Nom d'une copie téléchargée : jour et heure à la fin. Le navigateur ne peut pas remplacer la copie d'avant ; sans cela,
+ * il ajoute « (1) », « (2) » et on ne sait plus laquelle rouvrir.
+ */
+export function nomCopie(nom, quand = new Date()) {
+  const d = (n) => String(n).padStart(2, '0');
+  const base = String(nom || nomParDefaut()).replace(/\.lmnp$/i, '').replace(/( \(\d{1,3}\))+$/, '').replace(/ \d{4}-\d{2}-\d{2}( a)? \d{2}h\d{2}( \(\d{1,3}\))?$/, '').trim();
+  return `${base} ${quand.getFullYear()}-${d(quand.getMonth() + 1)}-${d(quand.getDate())} ${d(quand.getHours())}h${d(quand.getMinutes())}.lmnp`;
+}
+
 /** Nom de fichier sûr : lettres, chiffres, espaces, « - » et « _ » ; extension .lmnp ajoutée. */
-export function nomFichierSur(nom, { date = false } = {}) {
+export function nomFichierSur(nom) {
   let n = String(nom || '').replace(/\.lmnp$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!n) n = nomParDefaut().replace(/\.lmnp$/, '');
-  if (date) n += ' ' + new Date().toISOString().slice(0, 10);
   return n + '.lmnp';
 }
 
@@ -588,6 +608,7 @@ export async function enregistrer(options = {}) {
 }
 
 async function enregistrerFichier({ sous = false, nom = null, lieu = null } = {}) {
+  store.nonEcrit = null;
   // lieu : 'meme' (le fichier déjà choisi), 'choisir' (l'utilisateur choisit l'emplacement), 'telechargements'
   if (lieu === 'telechargements') { store.fichier = null; store.auto = false; return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut()); }
   if (lieu === 'choisir') sous = true;
@@ -600,14 +621,16 @@ async function enregistrerFichier({ sous = false, nom = null, lieu = null } = {}
         });
         store.nomFichier = store.fichier.name;
       }
+      const rev = store.revision;
       await ecrireFichier(store.fichier, await texteFichier());
       store.auto = true;            // les prochaines modifications s'enregistrent toutes seules
       store.erreurAuto = '';
-      return terminer();
+      return terminer(rev);
     } catch (e) {
       if (e && e.name === 'AbortError') return false;
       if (e instanceof DossierTropGros) throw e;
-      store.fichier = null; // repli sur le téléchargement
+      store.nonEcrit = store.nomFichier;
+      store.fichier = null; store.auto = false;   // fichier déplacé, ou écriture refusée : une copie est téléchargée, et c'est dit
     }
   }
   return telecharger(await texteFichier(), nom || store.nomFichier || nomParDefaut());
@@ -619,17 +642,23 @@ function telecharger(texte, nom) {
   const url = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = nom;
+  a.download = nomCopie(nom);
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   store.nomFichier = a.download;
-  return terminer();
+  terminer();
+  store.telecharge = true;
+  notifier();
+  return true;
 }
 
-function terminer() {
-  store.modifie = false;
+/** Fin d'une écriture. rev : la dernière modification qu'elle contenait ; ce qui a été tapé pendant ce temps reste à écrire. */
+function terminer(rev = store.revision) {
+  store.telecharge = false;
+  store.modifie = rev !== store.revision;
+  if (store.modifie) programmerAuto();
   store.derniereSauvegarde = new Date();
   noterEtat();
   notifier();
