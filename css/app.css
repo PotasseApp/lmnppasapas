@@ -550,6 +550,10 @@ html.cadre-inconnu body { display: none !important; }
 .emp-depot.occupe strong { visibility: hidden; height: 0; padding: 0; }
 .emp-prive { margin: 8px 0 0; }
 #emp-erreur, #rel-erreur { margin-top: 10px; }
+.emp-feuilles { margin: 10px 0; padding: 12px 14px; border-left: 6px solid var(--citron); background: #fff; box-shadow: var(--ombre); }
+.emp-feuilles p { margin: 0 0 10px; font-weight: 700; }
+.emp-feuilles-choix { display: flex; flex-wrap: wrap; gap: 10px; }
+.emp-feuilles-choix .bouton { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
 .emp-coller { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--brume); }
 .emp-coller summary { color: var(--canard); cursor: pointer; }
 .emp-coller .bouton { margin-top: 10px; }
@@ -630,6 +634,7 @@ html.cadre-inconnu body { display: none !important; }
   .rel-cat { flex: 1 1 50%; }
   .rel-cat + .bouton { flex: 0 0 auto; }
 }
+@media (max-width: 360px) { .rel-actions .bouton { min-width: 0; } .rel-actions .bouton.rel-court { min-width: 52px; padding-left: 8px; padding-right: 8px; } .rel-actions { gap: 6px; } }
 @media (max-width: 640px) { .toast { left: 12px; transform: none; max-width: calc(100vw - 82px); } }   /* à côté de la bulle « Un souci ? » */
 /* Journal sur téléphone */
 .jl-liste, .jl-filtrer { display: none; }

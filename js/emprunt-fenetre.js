@@ -1,5 +1,5 @@
 // Étape 4 : fenêtre « Ajouter le tableau de votre prêt ».
-// 1. On choisit le fichier de la banque (PDF, CSV), ou on colle le tableau. 2. Un récapitulatif montre ce qui a été lu, les contrôles et ce qui sera écrit.
+// 1. On choisit le fichier de la banque (PDF, Excel, CSV), ou on colle le tableau. 2. Un récapitulatif montre ce qui a été lu, les contrôles et ce qui sera écrit.
 // 3. Validation : tout est écrit d'un coup (ou rien), avec un bouton Annuler juste après.
 // Tout le texte lu est affiché par esc() : il peut contenir n'importe quoi.
 
@@ -9,7 +9,7 @@ import { $, esc, euros, toast } from './ui.js';
 import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
 import { decoderFichier } from './releve.js';
 import { lirePdf } from './pdf-tableau.js';
-import { ouvrirFichierBanque } from './fichier-banque.js';
+import { demanderFeuille, ouvrirFichierBanque } from './fichier-banque.js';
 
 const etat = { roles: null, debut: null, analyse: null, texteLu: '' };
 const dlg = () => $('#dlg-emprunt');
@@ -27,6 +27,7 @@ export function ouvrirCollageEmprunt() {
   $('#emp-mode').hidden = !dejaSaisi(d);
   $('#emp-erreur').textContent = '';
   $('#emp-fichier').value = '';
+  demanderFeuille($('#emp-feuilles'), []);
   attente('');
   montrer('collage');
   dlg().showModal();
@@ -42,17 +43,21 @@ function montrer(vue) {
 let lectureEnCours = 0;   // une lecture finie après la fermeture, ou après le choix d'un autre fichier, ne compte plus
 function attente(texte) {
   $('#emp-depot').classList.toggle('occupe', !!texte);
-  $('#emp-depot-texte').textContent = texte || 'PDF ou CSV. Vous pouvez aussi le glisser ici.';
+  $('#emp-depot-texte').textContent = texte || 'PDF, Excel ou CSV. Vous pouvez aussi le glisser ici.';
 }
 async function lireFichier(f) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $('#emp-erreur').textContent = '';
+  demanderFeuille($('#emp-feuilles'), []);
   attente(`Lecture de ${f.name.slice(0, 80)}…`);
   try {
-    const { octets, pdf } = await ouvrirFichierBanque(f);
-    const lectures = pdf ? await lirePdf(octets) : [decoderFichier(octets)];
+    const { octets, pdf, feuilles } = await ouvrirFichierBanque(f);
+    const lectures = pdf ? await lirePdf(octets) : feuilles ? feuilles.map((f) => f.texte) : [decoderFichier(octets)];
     if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
-    // Plusieurs lectures du même PDF : celle que les calculs confirment le mieux.
+    // Fichier Excel avec un tableau de prêt par feuille : c'est à la personne de dire lequel.
+    const prets = (feuilles || []).filter((f) => { const a = analyser(f.texte, null, null); return a.colonnes.length && a.mois; });
+    if (prets.length > 1) return demanderFeuille($('#emp-feuilles'), prets, (f) => { $('#emp-texte').value = f.texte; lire(); });
+    // Plusieurs lectures du même fichier : celle que les calculs confirment le mieux.
     const notes = lectures.map((t) => { const a = analyser(t, null, null), nb = (n) => a.constats.filter((c) => c.niveau === n).length; return (a.ok && a.mois ? 0 : 1000) + (a.colonnes.length ? 0 : 1000) + nb('erreur') * 20 + nb('avertissement'); });
     const meilleure = lectures[notes.indexOf(Math.min(...notes))];
     if (!analyser(meilleure, null, null).colonnes.length) throw new Error('Aucun tableau de prêt trouvé dans ce fichier. Il doit montrer, mois par mois, le capital et les intérêts. Vous pouvez aussi copier-coller le tableau ci-dessous.');

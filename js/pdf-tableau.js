@@ -106,7 +106,7 @@ export async function chargerLecteur() {
 
 const CONSEILS = {
   pages: 'gardez seulement le tableau d\'amortissement.',
-  scan: 'Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.',
+  scan: 'Demandez à votre banque le tableau en PDF, en Excel ou en CSV, ou saisissez les 12 mois à la main.',
   autrement: 'copiez-collez le tableau',
 };
 

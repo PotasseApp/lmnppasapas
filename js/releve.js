@@ -1,4 +1,4 @@
-// Étape 5 : import d'un relevé de compte bancaire (fichier CSV ou OFX de la banque, copier-coller de son site, ou PDF
+// Étape 5 : import d'un relevé de compte bancaire (fichier Excel, CSV ou OFX de la banque, copier-coller de son site, ou PDF
 // lu par js/pdf-releve.js).
 //
 // Principe, comme pour le tableau d'emprunt : rien n'est écrit en silence.
@@ -143,7 +143,7 @@ export function lireReleve(texte, { roles = null } = {}) {
   // commence par « Solde » est signalée dans le récapitulatif.
   const resume = (l) => !l.c.some(estDate) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && estNombre(x) === null).join(' ')) && l.c.filter((x) => x && !estDate(x) && estNombre(x) === null).length <= 1;
   const donnees = cel.filter((l) => !resume(l) && l.c.some(estDate) && l.c.some((x) => estNombre(x) !== null && !estDate(x)));
-  if (!donnees.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.', ops: [] };
+  if (!donnees.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.', ops: [] };
   // Titres : dernière ligne sans date avant la première opération. Les opérations commencent à la première ligne datée
   // qui suit les titres (une opération illisible en tête n'est pas sautée).
   const premiereDonnee = cel.indexOf(donnees[0]);
@@ -266,7 +266,7 @@ function lireEspaces(lignes) {
     const libelle = (reste.slice(0, m.index) + ' ' + reste.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().slice(0, 200);
     ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === 'number' ? c2(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...(!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}), ...(RE_RESUME.test(norm(libelle)) ? { resume: true } : {}) });
   }
-  if (!ops.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque.', ops: [] };
+  if (!ops.length) return { erreur: 'Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque.', ops: [] };
   return { format: 'texte', ops, colonnes: null };
 }
 
@@ -439,7 +439,7 @@ export function analyserReleve(lecture, dossier) {
   for (const o of lignes) if (o.milliers && o.statut !== 'hors') o.note = `Montant à vérifier : lu ${eurosTxt(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
   const milliers = lignes.filter((o) => o.milliers && o.statut !== 'hors').length;
   if (milliers) dire('avertissement', `${milliers} montant${milliers > 1 ? 's' : ''} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
-  if (lecture.format === 'texte' && lignes.some((o) => o.sansSigne)) dire('avertissement', 'Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en CSV ou OFX depuis le site de la banque.');
+  if (lecture.format === 'texte' && lignes.some((o) => o.sansSigne)) dire('avertissement', 'Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.');
   return { lignes, constats, annee };
 }
 

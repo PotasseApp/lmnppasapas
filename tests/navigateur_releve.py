@@ -23,7 +23,7 @@ try:
                 pg.set_input_files('#rel-fichier', sys.argv[2]); pg.wait_for_selector('#rel-recap:not([hidden])', timeout=20000); photo('vrai-1'); assert tient()
                 pg.locator('[data-rel=choisir]').first.click(); photo('vrai-2-categories'); pg.click('#dlg-rel-cat [data-rel-cat=ignorer]'); photo('vrai-3'); pg.click('#rel-ignorer'); photo('vrai-4'); pg.click('#rel-retour')
             # Fichiers refusés : le bon fichier est nommé, et la fenêtre reste prête.
-            for f, attendu in ((P('scan'), 'scan'), (P('quadrille'), 'CSV ou OFX'), ([P('releve-valeur'), P('scan')], '« scan.pdf »'), ([P('releve-valeur'), str(R / 'README.md')], 'un seul fichier CSV')):
+            for f, attendu in ((P('scan'), 'scan'), (P('quadrille'), 'CSV ou OFX'), ([P('releve-valeur'), P('scan')], '« scan.pdf »'), ([P('releve-valeur'), str(R / 'README.md')], 'un seul fichier Excel, CSV')):
                 pg.set_input_files('#rel-fichier', f); pg.locator('#rel-erreur', has_text=attendu).wait_for(timeout=20000); assert pg.locator('#rel-saisie').is_visible()
             photo('releve-2-refus')
             # Solde faux : rien ne peut être ajouté.

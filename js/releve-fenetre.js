@@ -10,7 +10,7 @@ import { CAT } from './categories.js';
 import { nomChoix, valeurPerso, choixLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { nomOperation, motifOperation, memeOperation, apprendre } from './habitudes.js';
-import { ouvrirFichierBanque } from './fichier-banque.js';
+import { demanderFeuille, ouvrirFichierBanque } from './fichier-banque.js';
 import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
 
 const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, onglet: 'aclasser', page: 1, lu: false, avant: null, enCours: 0 };
@@ -20,6 +20,7 @@ export function ouvrirReleve() {
   if (etat.generation !== store.generation) { Object.assign(etat, { generation: store.generation, texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, logement: '' }); $('#rel-texte').value = ''; $('#rel-contenu').replaceChildren(); }
   $('#rel-erreur').textContent = '';
   $('#rel-fichier').value = '';
+  demanderFeuille($('#rel-feuilles'), []);
   attente('');
   montrer('saisie');
   dlg().showModal();
@@ -116,7 +117,7 @@ function dessiner() {
     ${choixLogement}
     <div class="rel-onglets" role="group" aria-label="Opérations de ${a.annee}">${ONGLETS.map(([k, t]) => `<button type="button" class="rel-onglet" data-rel-onglet="${k}" aria-pressed="${k === etat.onglet}" ${listes[k].length ? '' : 'disabled'}><strong>${listes[k].length}</strong> ${t}</button>`).join('')}</div>
     ${L.length ? `<p class="aide">${aide}</p>` : ''}
-    ${etat.onglet === 'aclasser' && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ''}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ''}
+    ${etat.onglet === 'aclasser' && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ''}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : L.length - proposees.length === 1 ? 'Écarter l\'autre' : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ''}
     <ul class="rel-liste">${L.slice(0, etat.page * PAR_PAGE).map((o) => carteOperation(o, etat.onglet)).join('')}</ul>
     ${L.length > etat.page * PAR_PAGE ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-suite">Afficher la suite (${L.length - etat.page * PAR_PAGE})</button></p>` : ''}
     ${aRelire() ? `<label class="emp-lu"><input type="checkbox" id="rel-lu" ${etat.lu ? 'checked' : ''}> J'ai vérifié les catégories et les points « À vérifier ».</label>` : ''}`;
@@ -251,24 +252,35 @@ dlg().addEventListener('change', (e) => {
 let lectureEnCours = 0;   // une lecture finie après la fermeture, ou après un autre choix, ne compte plus
 function attente(texte) {
   $('#rel-depot').classList.toggle('occupe', !!texte);
-  $('#rel-depot-texte').textContent = texte || 'PDF, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.';
+  $('#rel-depot-texte').textContent = texte || 'PDF, Excel, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.';
 }
-/** Un CSV ou OFX, ou un ou plusieurs relevés PDF. Au moindre fichier illisible, rien n'est lu et le fichier est nommé. */
+/** Un fichier Excel, CSV ou OFX, ou un ou plusieurs relevés PDF. Au moindre fichier illisible, rien n'est lu et le fichier est nommé. */
 async function lireFichiers(fichiers) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $('#rel-erreur').textContent = '';
+  demanderFeuille($('#rel-feuilles'), []);
   try {
     if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
     const releves = [];
-    let texte = null;
+    let texte = null, feuilles = null;
     for (const [i, f] of fichiers.entries()) {
       const nom = f.name.slice(0, 80);
       attente(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ''}`);
-      const { octets, pdf } = await ouvrirFichierBanque(f).catch((e) => { throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; });
-      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier CSV ou OFX.`);
+      const { octets, pdf, feuilles: F } = await ouvrirFichierBanque(f).catch((e) => { throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; });
+      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier Excel, CSV ou OFX.`);
       if (pdf) releves.push(await lireRelevePdf(octets, nom).catch((e) => { throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e; }));
+      else if (F) feuilles = F;
       else texte = decoderFichier(octets);
       if (moi !== lectureEnCours || !dlg().open || store.dossier !== dossier) return;
+    }
+    if (feuilles) {
+      const source = `fichier ${fichiers[0].name.slice(0, 80)}`;
+      // Les feuilles où l'on trouve des opérations (ou des colonnes à préciser) ; plusieurs : c'est à la personne de dire laquelle.
+      const lisibles = feuilles.map((f) => ({ ...f, lecture: lireReleve(f.texte) })).filter((f) => f.lecture.ops.length || f.lecture.colonnes);
+      const lireFeuille = (f) => lire(f.texte, feuilles.length > 1 ? `${source}, feuille « ${f.nom} »` : source);
+      if (lisibles.length < 2) return lireFeuille(lisibles[0] || feuilles[0]);
+      const nb = (n) => `${n} opération${n > 1 ? 's' : ''}`;
+      return demanderFeuille($('#rel-feuilles'), lisibles.map((f) => ({ ...f, detail: f.lecture.ops.length ? nb(f.lecture.ops.length) : '' })), lireFeuille);
     }
     if (texte !== null) return lire(texte, `fichier ${fichiers[0].name.slice(0, 80)}`);
     Object.assign(etat, { texte: '', roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
@@ -289,6 +301,7 @@ for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) dlg().addEventL
 });
 dlg().addEventListener('close', () => { lectureEnCours++; attente(''); });
 function lireCollage() {
+  demanderFeuille($('#rel-feuilles'), []);
   const t = $('#rel-texte');
   // Le champ s'arrête à sa longueur maximale : un collage coupé ne doit pas passer pour complet.
   if (t.maxLength > 0 && t.value.length >= t.maxLength) { $('#rel-erreur').textContent = 'Collage trop long, il a été coupé : collez une seule année, ou choisissez le fichier de la banque.'; montrer('saisie'); return; }

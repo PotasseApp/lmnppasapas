@@ -1149,7 +1149,7 @@ function recurrencesDuBail(dossier) {
     debut = cleDe(a, m, Math.min(jour, joursMois(a, m)));
   }
   const existantes = (dossier.recurrences || []).filter((r) => !estVide(r) && estActive(r)).map((r) => r.categorie);
-  const crees = [], faites = [], refus2 = [];
+  const crees = [], faites = [], refus3 = [];
   for (const [libelle, categorie, montant5] of [["Loyer", "loyers", G.loyerHC], ["Charges", "charges_refact", G.charges]]) {
     if (!(Number(montant5) > 0)) continue;
     if (existantes.includes(categorie)) continue;
@@ -1157,9 +1157,9 @@ function recurrencesDuBail(dossier) {
     if (r.ok) {
       crees.push(r.rec);
       faites.push(libelle);
-    } else refus2.push(r.erreur);
+    } else refus3.push(r.erreur);
   }
-  let raison = refus2.join(" ");
+  let raison = refus3.join(" ");
   if (!faites.length && !raison) {
     raison = Number(G.loyerHC) > 0 || Number(G.charges) > 0 ? "elles existent déjà (récurrences actives de même catégorie)" : "indiquez le loyer hors charges";
   }
@@ -5416,7 +5416,7 @@ async function chargerLecteur() {
 }
 var CONSEILS = {
   pages: "gardez seulement le tableau d'amortissement.",
-  scan: "Demandez à votre banque le tableau en PDF ou en CSV, ou saisissez les 12 mois à la main.",
+  scan: "Demandez à votre banque le tableau en PDF, en Excel ou en CSV, ou saisissez les 12 mois à la main.",
   autrement: "copiez-collez le tableau"
 };
 async function lirePdf(octets2) {
@@ -8204,7 +8204,7 @@ function lireReleve(texte3, { roles = null } = {}) {
   if (nbCol > LIMITE_COLONNES) return { erreur: `Plus de ${LIMITE_COLONNES} colonnes : ce fichier n'est pas un relevé de compte.`, ops: [] };
   const resume2 = (l) => !l.c.some(estDate2) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && estNombre2(x) === null).join(" ")) && l.c.filter((x) => x && !estDate2(x) && estNombre2(x) === null).length <= 1;
   const donnees = cel.filter((l) => !resume2(l) && l.c.some(estDate2) && l.c.some((x) => estNombre2(x) !== null && !estDate2(x)));
-  if (!donnees.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.", ops: [] };
+  if (!donnees.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.", ops: [] };
   const premiereDonnee = cel.indexOf(donnees[0]);
   const titres = cel.slice(0, premiereDonnee).filter((l) => !l.c.some(estDate2) && l.c.filter((x) => roleTitre(x)).length >= 2).at(-1);
   const debut = titres ? cel.indexOf(titres) + 1 : cel.findIndex((l) => !resume2(l) && l.c.some(estDate2));
@@ -8325,7 +8325,7 @@ function lireEspaces(lignes3) {
     const libelle = (reste.slice(0, m.index) + " " + reste.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim().slice(0, 200);
     ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm3(libelle)) ? { resume: true } : {} });
   }
-  if (!ops.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format CSV ou OFX depuis le site de votre banque.", ops: [] };
+  if (!ops.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque.", ops: [] };
   return { format: "texte", ops, colonnes: null };
 }
 var REGLES = [
@@ -8510,7 +8510,7 @@ function analyserReleve(lecture, dossier) {
   for (const o of lignes3) if (o.milliers && o.statut !== "hors") o.note = `Montant à vérifier : lu ${eurosTxt2(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
   const milliers = lignes3.filter((o) => o.milliers && o.statut !== "hors").length;
   if (milliers) dire2("avertissement", `${milliers} montant${milliers > 1 ? "s" : ""} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
-  if (lecture.format === "texte" && lignes3.some((o) => o.sansSigne)) dire2("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en CSV ou OFX depuis le site de la banque.");
+  if (lecture.format === "texte" && lignes3.some((o) => o.sansSigne)) dire2("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.");
   return { lignes: lignes3, constats, annee };
 }
 var CATEGORIES_RELEVE = CATEGORIES.filter((c) => c.id !== "alur_utilise");
@@ -8553,14 +8553,659 @@ function lignesAEcrire(analyse, choix2, dossier, logement) {
   return { ok: !erreurs.length, erreurs, lignes: out };
 }
 
-// site/js/fichier-banque.js
+// site/js/tableur.js
+var TABLEUR_LIMITES = { decompresse: 60 * 1024 * 1024, lignes: 2e4, colonnes: 200 };
+var CONSEIL = "Dans votre tableur, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.";
+var ABIME = `Ce fichier Excel est abîmé ou incomplet. Téléchargez-le de nouveau. Sinon : ${CONSEIL.charAt(0).toLowerCase()}${CONSEIL.slice(1)}`;
+var PROTEGE = `Ce fichier Excel est protégé par un mot de passe. Ouvrez-le avec Excel, enregistrez-le sans mot de passe, puis choisissez-le de nouveau.`;
+var refus2 = (m) => Object.assign(new Error(m), { tableur: true });
 var debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
+var deux = (n) => String(n).padStart(2, "0");
+var DATES_RESERVEES = /* @__PURE__ */ new Set([14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
+var HEURES_RESERVEES = /* @__PURE__ */ new Set([18, 19, 20, 21, 32, 33, 34, 35, 45, 46, 47]);
+var POURCENTS_RESERVES = /* @__PURE__ */ new Set([9, 10]);
+var DECIMALES_RESERVEES = /* @__PURE__ */ new Set([2, 4, 7, 8, 39, 40, 43, 44]);
+function genreFormat(id, code) {
+  if (code === void 0 || code === null || code === "") {
+    return DATES_RESERVEES.has(id) ? "date" : HEURES_RESERVEES.has(id) ? "heure" : POURCENTS_RESERVES.has(id) ? "pourcent" : DECIMALES_RESERVEES.has(id) ? "decimales" : "";
+  }
+  const c = String(code).slice(0, 300).replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/[\\_*]./g, "").split(";")[0].toLowerCase();
+  if (/general|standard/.test(c)) return "";
+  if (/[yd]/.test(c) && !/[0#]/.test(c.replace(/\.0+/g, ""))) return "date";
+  if (/[hs]/.test(c) && !/#/.test(c)) return "heure";
+  if (/m/.test(c) && !/[0#]/.test(c)) return "date";
+  if (c.includes("%")) return "pourcent";
+  return /[.,]0/.test(c) && /\.0/.test(c) ? "decimales" : "";
+}
+function dateExcel(n, depuis1904 = false) {
+  const jour = Math.floor(n + 1e-9);
+  if (!(jour >= 1 && jour < 2958466)) return null;
+  const d = new Date((depuis1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, jour < 60 ? 31 : 30)) + jour * 864e5);
+  return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
+}
+function ecrireNombre(n, decimales) {
+  if (!Number.isFinite(n)) return "";
+  const a = Math.abs(n);
+  if (a >= 1e15) return String(n);
+  const c = a < 1e-6 ? 0 : Math.round(Number(`${Number(a.toPrecision(15))}e2`));
+  const t = c % 100 || decimales ? `${Math.floor(c / 100)},${deux(c % 100)}` : String(c / 100);
+  return n < 0 && c ? `-${t}` : t;
+}
+function ecrireValeur(n, genre, depuis1904) {
+  if (genre === "date") {
+    const d = dateExcel(n, depuis1904);
+    if (d) return d;
+  }
+  if (genre === "heure" && n >= 0) {
+    if (n >= 367) {
+      const d = dateExcel(n, depuis1904);
+      if (d) return d;
+    }
+    const m = Math.round(n % 1 * 1440) % 1440;
+    return `${deux(Math.floor(m / 60))}:${deux(m % 60)}`;
+  }
+  if (genre === "pourcent") return `${String(Math.round(n * 1e6) / 1e4).replace(".", ",")}%`;
+  return ecrireNombre(n, genre === "decimales");
+}
+var propre2 = (s) => String(s ?? "").replace(/_x000[dDaA9]_/g, " ").replace(/"/g, "'").replace(/[\s\u0000-\u001f]+/g, " ").trim().slice(0, 1e3);
+var Feuille = class {
+  constructor(nom, masquee = false) {
+    this.nom = propre2(nom).slice(0, 60) || "Feuille";
+    this.masquee = masquee;
+    this.lignes = /* @__PURE__ */ new Map();
+  }
+  poser(l, c, valeur2) {
+    const v = propre2(valeur2);
+    if (!v || !(c >= 0) || c >= TABLEUR_LIMITES.colonnes || !(l >= 0)) return;
+    if (l >= TABLEUR_LIMITES.lignes) throw refus2(`Plus de ${TABLEUR_LIMITES.lignes} lignes dans ce fichier : exportez une seule année.`);
+    let r = this.lignes.get(l);
+    if (!r) this.lignes.set(l, r = /* @__PURE__ */ new Map());
+    r.set(c, v);
+  }
+  /** Colonnes entièrement vides retirées ; les autres restent alignées. */
+  texte() {
+    const colonnes = [...new Set([...this.lignes.values()].flatMap((r) => [...r.keys()]))].sort((a, b) => a - b);
+    const derniere = Math.max(-1, ...this.lignes.keys());
+    return Array.from({ length: derniere + 1 }, (_, l) => {
+      const r = this.lignes.get(l);
+      return r ? colonnes.map((c) => r.get(c) || "").join("	") : "";
+    }).join("\n");
+  }
+};
+var ENTITES2 = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", euro: "€", eacute: "é", egrave: "è", ecirc: "ê", agrave: "à", acirc: "â", ccedil: "ç", ocirc: "ô", ucirc: "û", ugrave: "ù", icirc: "î", iuml: "ï", euml: "ë", deg: "°", Eacute: "É", Egrave: "È", Agrave: "À" };
+var entites2 = (s) => s.includes("&") ? s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (t, e) => {
+  if (e[0] !== "#") return ENTITES2[e] ?? ENTITES2[e.toLowerCase()] ?? t;
+  const c = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+  return c > 31 && c < 1114112 && !(c >= 55296 && c <= 57343) ? String.fromCodePoint(c) : " ";
+}) : s;
+function parcourir(x, { ouvre, ferme, texte: texte3 }) {
+  let i = 0;
+  while (i < x.length) {
+    const d = x.indexOf("<", i);
+    if (d < 0) {
+      texte3(entites2(x.slice(i)));
+      return;
+    }
+    if (d > i) texte3(entites2(x.slice(i, d)));
+    if (x.startsWith("<!--", d)) {
+      const f3 = x.indexOf("-->", d + 4);
+      if (f3 < 0) return;
+      i = f3 + 3;
+      continue;
+    }
+    if (x.startsWith("<![CDATA[", d)) {
+      const f3 = x.indexOf("]]>", d + 9);
+      if (f3 < 0) return;
+      texte3(x.slice(d + 9, f3));
+      i = f3 + 3;
+      continue;
+    }
+    let f = d + 1, g = "";
+    for (; f < x.length; f++) {
+      const ch = x[f];
+      if (g) {
+        if (ch === g) g = "";
+      } else if (ch === ">") break;
+      else if (ch === '"' || ch === "'") g = ch;
+    }
+    if (f >= x.length) return;
+    const b = x.slice(d + 1, f);
+    i = f + 1;
+    if (b[0] === "!" || b[0] === "?") continue;
+    const nom = /^\/?([\w:.-]{1,80})/.exec(b);
+    if (!nom) continue;
+    const court = nom[1].slice(nom[1].indexOf(":") + 1).toLowerCase();
+    if (b[0] === "/") {
+      ferme(court);
+      continue;
+    }
+    const vide7 = b.endsWith("/");
+    ouvre(court, b.slice(nom[0].length, vide7 ? -1 : void 0), vide7);
+    if (vide7) ferme(court);
+  }
+}
+function attribut(attrs, nom) {
+  for (const m of attrs.matchAll(/([\w:.-]{1,60})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]{1,200}))/g)) {
+    if (m[1].slice(m[1].indexOf(":") + 1).toLowerCase() === nom) return entites2(m[2] ?? m[3] ?? m[4] ?? "");
+  }
+  return null;
+}
+var vrai = (s) => /^(1|true|on)$/i.test(s || "");
+var CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k2 = 0; k2 < 8; k2++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
+  return n;
+});
+var crc32 = (o) => {
+  let c = 4294967295;
+  for (let i = 0; i < o.length; i++) c = CRC[(c ^ o[i]) & 255] ^ c >>> 8;
+  return (c ^ 4294967295) >>> 0;
+};
+async function ouvrirZip(o) {
+  const v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+  let fin = -1;
+  for (let i = o.length - 22; i >= Math.max(0, o.length - 65558); i--) if (v.getUint32(i, true) === 101010256) {
+    fin = i;
+    break;
+  }
+  if (fin < 0) throw refus2(ABIME);
+  const nb2 = v.getUint16(fin + 10, true), entrees = /* @__PURE__ */ new Map();
+  let p2 = v.getUint32(fin + 16, true);
+  for (let k2 = 0; k2 < nb2; k2++) {
+    if (p2 + 46 > o.length || v.getUint32(p2, true) !== 33639248) throw refus2(ABIME);
+    const ln = v.getUint16(p2 + 28, true);
+    const nom = new TextDecoder().decode(o.subarray(p2 + 46, p2 + 46 + ln)).replace(/\\/g, "/").replace(/^\//, "").toLowerCase();
+    entrees.set(nom, { chiffre: v.getUint16(p2 + 8, true) & 1, methode: v.getUint16(p2 + 10, true), crc: v.getUint32(p2 + 16, true), taille: v.getUint32(p2 + 20, true), place: v.getUint32(p2 + 42, true) });
+    p2 += 46 + ln + v.getUint16(p2 + 30, true) + v.getUint16(p2 + 32, true);
+  }
+  let reste = TABLEUR_LIMITES.decompresse;
+  return {
+    a: (nom) => entrees.has(nom.toLowerCase()),
+    async texte(nom) {
+      const e = entrees.get(nom.toLowerCase());
+      if (!e) return null;
+      if (e.chiffre) throw refus2(PROTEGE);
+      if (e.place + 30 > o.length || v.getUint32(e.place, true) !== 67324752) throw refus2(ABIME);
+      const d = e.place + 30 + v.getUint16(e.place + 26, true) + v.getUint16(e.place + 28, true), brut = o.subarray(d, d + e.taille);
+      if (brut.length < e.taille || e.methode !== 0 && e.methode !== 8) throw refus2(ABIME);
+      const morceaux = [];
+      if (e.methode === 0) {
+        morceaux.push(brut);
+        reste -= brut.length;
+      } else {
+        if (typeof DecompressionStream === "undefined") throw refus2(`Votre navigateur est trop ancien pour lire les fichiers Excel. ${CONSEIL}`);
+        const lecteur2 = new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+        try {
+          for (; ; ) {
+            const { done, value } = await lecteur2.read();
+            if (done) break;
+            morceaux.push(value);
+            reste -= value.length;
+            if (reste < 0) break;
+          }
+        } catch {
+          throw refus2(ABIME);
+        }
+        if (reste < 0) lecteur2.cancel().catch(() => {
+        });
+      }
+      if (reste < 0) throw refus2("Ce fichier Excel est trop gros une fois ouvert : exportez une seule année.");
+      const tout = new Uint8Array(morceaux.reduce((s, m) => s + m.length, 0));
+      let q = 0;
+      for (const m of morceaux) {
+        tout.set(m, q);
+        q += m.length;
+      }
+      if (crc32(tout) !== e.crc) throw refus2(ABIME);
+      return tout[0] === 255 && tout[1] === 254 ? new TextDecoder("utf-16le").decode(tout) : new TextDecoder().decode(tout);
+    }
+  };
+}
+async function liens(zip, chemin) {
+  const i = chemin.lastIndexOf("/") + 1, dossier = chemin.slice(0, i), L = /* @__PURE__ */ new Map();
+  const x = await zip.texte(`${dossier}_rels/${chemin.slice(i)}.rels`);
+  if (x) parcourir(x, { ferme() {
+  }, texte() {
+  }, ouvre(nom, a) {
+    if (nom !== "relationship") return;
+    const cible = attribut(a, "target") || "", morceaux = [];
+    for (const m of (cible.startsWith("/") ? cible.slice(1) : dossier + cible).split("/")) {
+      if (m === "..") morceaux.pop();
+      else if (m && m !== ".") morceaux.push(m);
+    }
+    L.set(attribut(a, "id"), { chemin: morceaux.join("/"), type: (attribut(a, "type") || "").split("/").pop().toLowerCase() });
+  } });
+  return L;
+}
+var colonneDe = (ref) => {
+  let n = 0;
+  for (const ch of ref.toUpperCase()) {
+    const k2 = ch.charCodeAt(0) - 64;
+    if (k2 < 1 || k2 > 26) break;
+    n = n * 26 + k2;
+  }
+  return n - 1;
+};
+async function lireXlsx(octets2) {
+  const zip = await ouvrirZip(octets2);
+  const racine = [...(await liens(zip, "")).values()].find((l) => l.type === "officedocument");
+  const classeur = racine ? racine.chemin : "xl/workbook.xml";
+  if (/\.bin$/i.test(classeur) || zip.a("xl/workbook.bin")) throw refus2(`Les fichiers Excel « .xlsb » ne sont pas lus. ${CONSEIL}`);
+  if (zip.a("content.xml") && zip.a("mimetype")) throw refus2(`Les fichiers LibreOffice « .ods » ne sont pas lus. ${CONSEIL}`);
+  const xc = /word|ppt/i.test(classeur) ? null : await zip.texte(classeur);
+  if (!xc) throw refus2("Ce fichier n'est pas un tableau Excel. Choisissez le fichier téléchargé sur le site de votre banque.");
+  const L = await liens(zip, classeur), feuilles = [];
+  let depuis1904 = false;
+  parcourir(xc, { ferme() {
+  }, texte() {
+  }, ouvre(nom, a) {
+    if (nom === "workbookpr") depuis1904 = vrai(attribut(a, "date1904"));
+    if (nom === "sheet") feuilles.push({ nom: attribut(a, "name"), id: attribut(a, "id"), masquee: /hidden/i.test(attribut(a, "state") || "") });
+  } });
+  const parType = (t) => [...L.values()].find((l) => l.type === t)?.chemin;
+  const partages = [], xs = parType("sharedstrings") && await zip.texte(parType("sharedstrings"));
+  if (xs) {
+    let s = "", t = false, ph = 0;
+    parcourir(xs, {
+      ouvre(nom) {
+        if (nom === "si") s = "";
+        else if (nom === "t") t = true;
+        else if (nom === "rph") ph++;
+      },
+      ferme(nom) {
+        if (nom === "si") partages.push(s);
+        else if (nom === "t") t = false;
+        else if (nom === "rph") ph--;
+      },
+      texte(x) {
+        if (t && !ph) s += x;
+      }
+    });
+  }
+  const genres = [], xt = parType("styles") && await zip.texte(parType("styles"));
+  if (xt) {
+    const codes = /* @__PURE__ */ new Map();
+    let dedans = false;
+    parcourir(xt, {
+      texte() {
+      },
+      ouvre(nom, a) {
+        if (nom === "numfmt") codes.set(Number(attribut(a, "numfmtid")), attribut(a, "formatcode"));
+        else if (nom === "cellxfs") dedans = true;
+        else if (nom === "xf" && dedans) {
+          const id = Number(attribut(a, "numfmtid")) || 0;
+          genres.push(genreFormat(id, codes.get(id)));
+        }
+      },
+      ferme(nom) {
+        if (nom === "cellxfs") dedans = false;
+      }
+    });
+  }
+  const lues = [];
+  for (const f of feuilles) {
+    const lien = L.get(f.id);
+    if (!lien || lien.type !== "worksheet") continue;
+    const x = await zip.texte(lien.chemin);
+    if (x === null) throw refus2(ABIME);
+    const F2 = new Feuille(f.nom, f.masquee);
+    let l = -1, c = -1, cas = null, ou = "", ph = 0;
+    parcourir(x, {
+      ouvre(nom, a) {
+        if (nom === "row") {
+          const r = Number(attribut(a, "r"));
+          l = r > 0 ? r - 1 : l + 1;
+          c = -1;
+        } else if (nom === "c") {
+          const r = attribut(a, "r");
+          c = r ? colonneDe(r) : c + 1;
+          cas = { type: attribut(a, "t") || "n", genre: genres[Number(attribut(a, "s")) || 0] || "", v: "", t: "" };
+        } else if (cas && nom === "v") ou = "v";
+        else if (cas && nom === "t") ou = "t";
+        else if (nom === "rph") ph++;
+      },
+      ferme(nom) {
+        if (nom === "v" || nom === "t") ou = "";
+        else if (nom === "rph") ph--;
+        else if (nom === "c" && cas) {
+          const { type, v, t, genre } = cas;
+          if (type === "s") F2.poser(l, c, partages[Number(v)] ?? "");
+          else if (type === "inlineStr") F2.poser(l, c, t);
+          else if (type === "str" || type === "e") F2.poser(l, c, v);
+          else if (type === "d") F2.poser(l, c, v.slice(0, 10));
+          else if (type === "n" && v.trim() !== "") {
+            const n = Number(v);
+            F2.poser(l, c, Number.isFinite(n) ? ecrireValeur(n, genre, depuis1904) : v);
+          }
+          cas = null;
+        }
+      },
+      texte(s) {
+        if (cas && ou && !ph) cas[ou] += s;
+      }
+    });
+    lues.push(F2);
+  }
+  return lues;
+}
+function ouvrirOle(o) {
+  const v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+  if (o.length < 512) throw refus2(ABIME);
+  const T = 1 << v.getUint16(30, true), t = 1 << v.getUint16(32, true);
+  if (T < 512 || T > 4096 || t !== 64) throw refus2(ABIME);
+  const place = (s) => (s + 1) * T, maxi = Math.ceil(o.length / T) + 1;
+  const table = [], fat = [];
+  for (let i = 0; i < 109; i++) table.push(v.getUint32(76 + i * 4, true));
+  for (let s = v.getUint32(68, true), k2 = 0; s < 4294967290 && k2 < maxi; k2++) {
+    if (place(s) + T > o.length) throw refus2(ABIME);
+    for (let i = 0; i < T / 4 - 1; i++) table.push(v.getUint32(place(s) + i * 4, true));
+    s = v.getUint32(place(s) + T - 4, true);
+  }
+  for (const s of table) {
+    if (s >= 4294967290) continue;
+    if (place(s) + T > o.length) throw refus2(ABIME);
+    for (let i = 0; i < T / 4; i++) fat.push(v.getUint32(place(s) + i * 4, true));
+  }
+  const suite2 = (s, T0, chaine, source, debut) => {
+    const m = [];
+    for (let k2 = 0; s < 4294967290; k2++) {
+      if (k2 > chaine.length || s >= chaine.length) throw refus2(ABIME);
+      m.push(source.subarray(debut(s), debut(s) + T0));
+      s = chaine[s];
+    }
+    const r = new Uint8Array(m.reduce((n, x) => n + x.length, 0));
+    let q = 0;
+    for (const x of m) {
+      r.set(x, q);
+      q += x.length;
+    }
+    return r;
+  };
+  const grand = (s) => suite2(s, T, fat, o, place);
+  const rep = grand(v.getUint32(48, true)), vr = new DataView(rep.buffer), flux = /* @__PURE__ */ new Map();
+  let mini = null, miniFat = null;
+  for (let p2 = 0; p2 + 128 <= rep.length; p2 += 128) {
+    const type = rep[p2 + 66], ln = Math.min(64, vr.getUint16(p2 + 64, true));
+    if (type !== 2 && type !== 5) continue;
+    const e = { debut: vr.getUint32(p2 + 116, true), taille: vr.getUint32(p2 + 120, true) };
+    if (type === 5) {
+      if (e.taille) mini = e;
+    } else flux.set(new TextDecoder("utf-16le").decode(rep.subarray(p2, p2 + Math.max(0, ln - 2))).toLowerCase(), e);
+  }
+  const entier2 = (x, n) => {
+    if (x.length < n) throw refus2(ABIME);
+    return x.subarray(0, n);
+  };
+  return {
+    a: (nom) => flux.has(nom.toLowerCase()),
+    lire(nom) {
+      const e = flux.get(nom.toLowerCase());
+      if (e.taille >= v.getUint32(56, true)) return entier2(grand(e.debut), e.taille);
+      if (!mini) throw refus2(ABIME);
+      if (!miniFat) {
+        const f = grand(v.getUint32(60, true));
+        const vf = new DataView(f.buffer);
+        miniFat = Array.from({ length: f.length >> 2 }, (_, i) => vf.getUint32(i * 4, true));
+        mini.octets = grand(mini.debut);
+      }
+      return entier2(suite2(e.debut, t, miniFat, mini.octets, (s) => s * t), e.taille);
+    }
+  };
+}
+var Suite = class {
+  constructor(blocs) {
+    this.b = blocs;
+    this.i = 0;
+    this.p = 0;
+  }
+  passer() {
+    while (this.i < this.b.length && this.p >= this.b[this.i].length) {
+      this.p -= this.b[this.i].length;
+      this.i++;
+    }
+  }
+  octet() {
+    this.passer();
+    if (this.i >= this.b.length) throw refus2(ABIME);
+    return this.b[this.i][this.p++];
+  }
+  u16() {
+    return this.octet() | this.octet() << 8;
+  }
+  u32() {
+    return (this.u16() | this.u16() << 16) >>> 0;
+  }
+  texte(n) {
+    const f = this.octet(), riche = f & 8 ? this.u16() : 0, asie = f & 4 ? this.u32() : 0;
+    let large = f & 1, s = "";
+    while (n > 0) {
+      if (this.i >= this.b.length) throw refus2(ABIME);
+      if (this.p >= this.b[this.i].length) {
+        this.i++;
+        this.p = 0;
+        if (this.i >= this.b.length) throw refus2(ABIME);
+        large = this.b[this.i][this.p++] & 1;
+        continue;
+      }
+      const bloc = this.b[this.i], k2 = Math.min(n, large ? bloc.length - this.p >> 1 : bloc.length - this.p);
+      if (!k2) throw refus2(ABIME);
+      const m = bloc.subarray(this.p, this.p + k2 * (large ? 2 : 1));
+      for (let q = 0; q < m.length; q += large ? 2 : 1) s += String.fromCharCode(large ? m[q] | m[q + 1] << 8 : m[q]);
+      this.p += m.length;
+      n -= k2;
+    }
+    this.p += riche * 4 + asie;
+    this.passer();
+    return s;
+  }
+};
+function lireXls(octets2) {
+  const ole = ouvrirOle(octets2);
+  if (ole.a("EncryptedPackage")) throw refus2(PROTEGE);
+  if (!ole.a("Workbook")) throw refus2(ole.a("Book") ? `Ce fichier vient d'une version d'Excel trop ancienne (avant 1997). ${CONSEIL}` : "Ce fichier n'est pas un tableau Excel. Choisissez le fichier téléchargé sur le site de votre banque.");
+  const o = ole.lire("Workbook"), v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+  const suivant = (p2) => {
+    const n = p2 + 4 > o.length ? -1 : v.getUint16(p2 + 2, true);
+    if (n < 0 || p2 + 4 + n > o.length) throw refus2(ABIME);
+    return { type: v.getUint16(p2, true), p: p2 + 4, n, fin: p2 + 4 + n };
+  };
+  const bloc = (r) => o.subarray(r.p, r.fin);
+  const avecSuite = (r) => {
+    const b = [bloc(r)];
+    for (let s = suivant(r.fin); s && s.type === 60; s = suivant(s.fin)) b.push(bloc(s));
+    return new Suite(b);
+  };
+  const codes = /* @__PURE__ */ new Map(), xfs = [], feuilles = [], partages = [];
+  let depuis1904 = false;
+  for (let r = suivant(0); r && r.type !== 10; r = suivant(r.fin)) {
+    if (r.type === 47) throw refus2(PROTEGE);
+    else if (r.type === 34) depuis1904 = v.getUint16(r.p, true) === 1;
+    else if (r.type === 1054) codes.set(v.getUint16(r.p, true), new Suite([o.subarray(r.p + 4, r.fin)]).texte(v.getUint16(r.p + 2, true)));
+    else if (r.type === 224) xfs.push(v.getUint16(r.p + 2, true));
+    else if (r.type === 133 && o[r.p + 5] === 0) feuilles.push({ place: v.getUint32(r.p, true), masquee: (o[r.p + 4] & 3) !== 0, nom: new Suite([o.subarray(r.p + 7, r.fin)]).texte(o[r.p + 6]) });
+    else if (r.type === 252) {
+      const s = avecSuite(r);
+      s.u32();
+      const nb2 = s.u32();
+      for (let i = 0; i < nb2; i++) partages.push(s.texte(s.u16()));
+    }
+  }
+  const genres = xfs.map((id) => genreFormat(id, codes.get(id)));
+  const rk = (n) => {
+    let x;
+    if (n & 2) x = n >> 2;
+    else {
+      const d = new DataView(new ArrayBuffer(8));
+      d.setUint32(4, (n & 4294967292) >>> 0, true);
+      x = d.getFloat64(0, true);
+    }
+    return n & 1 ? x / 100 : x;
+  };
+  return feuilles.map((f) => {
+    const F2 = new Feuille(f.nom, f.masquee);
+    const nombre = (l, c, xf, n) => F2.poser(l, c, ecrireValeur(n, genres[xf] || "", depuis1904));
+    let profondeur = 0, attend = null;
+    for (let r = suivant(f.place); r; r = suivant(r.fin)) {
+      if (r.type === 2057) {
+        profondeur++;
+        continue;
+      }
+      if (r.type === 10) {
+        if (--profondeur <= 0) break;
+        continue;
+      }
+      if (profondeur !== 1) continue;
+      const u = (i) => v.getUint16(r.p + i, true);
+      if (r.type === 515) nombre(u(0), u(2), u(4), v.getFloat64(r.p + 6, true));
+      else if (r.type === 638) nombre(u(0), u(2), u(4), rk(v.getInt32(r.p + 6, true)));
+      else if (r.type === 189) for (let i = 0; 4 + i * 6 + 6 <= r.n - 2; i++) nombre(u(0), u(2) + i, u(4 + i * 6), rk(v.getInt32(r.p + 6 + i * 6, true)));
+      else if (r.type === 253) F2.poser(u(0), u(2), partages[v.getUint32(r.p + 6, true)] ?? "");
+      else if (r.type === 516 || r.type === 214) F2.poser(u(0), u(2), avecSuite({ ...r, p: r.p + 8 }).texte(u(6)));
+      else if (r.type === 6) {
+        if (u(12) !== 65535) nombre(u(0), u(2), u(4), v.getFloat64(r.p + 6, true));
+        else if (o[r.p + 6] === 0) attend = [u(0), u(2)];
+      } else if (r.type === 519 && attend) {
+        F2.poser(...attend, avecSuite({ ...r, p: r.p + 2 }).texte(u(0)));
+        attend = null;
+      }
+    }
+    return F2;
+  });
+}
+function lireHtml(x) {
+  const F2 = [];
+  const pile = [];
+  let muet = 0;
+  const fermerCase = (T) => {
+    if (T.cas) {
+      T.f.poser(T.l, T.c, T.cas.t);
+      T.c += T.cas.large;
+      T.cas = null;
+    }
+  };
+  parcourir(x, {
+    ouvre(nom, a, vide7) {
+      const T = pile.at(-1);
+      if ((nom === "script" || nom === "style") && !vide7) muet++;
+      else if (nom === "table") {
+        const f = new Feuille(`Tableau ${F2.length + 1}`);
+        F2.push(f);
+        pile.push({ f, l: -1, c: 0, cas: null });
+      } else if (!T) return;
+      else if (nom === "tr") {
+        fermerCase(T);
+        T.l++;
+        T.c = 0;
+      } else if (nom === "td" || nom === "th") {
+        fermerCase(T);
+        if (T.l < 0) T.l = 0;
+        T.cas = { t: "", large: Math.min(TABLEUR_LIMITES.colonnes, Math.max(1, Number(attribut(a, "colspan")) || 1)) };
+      } else if (T.cas && /^(br|p|div)$/.test(nom)) T.cas.t += " ";
+    },
+    ferme(nom) {
+      const T = pile.at(-1);
+      if (nom === "script" || nom === "style") muet = Math.max(0, muet - 1);
+      else if (T && (nom === "td" || nom === "th" || nom === "tr")) fermerCase(T);
+      else if (T && nom === "table") {
+        fermerCase(T);
+        pile.pop();
+      }
+    },
+    texte(t) {
+      const T = pile.at(-1);
+      if (T?.cas && !muet) T.cas.t += t;
+    }
+  });
+  return F2;
+}
+function lireXml2003(x) {
+  const F2 = [], styles = /* @__PURE__ */ new Map();
+  let f = null, l = -1, c = -1, style = "", cas = null, id = "";
+  parcourir(x, {
+    ouvre(nom, a) {
+      if (nom === "style") id = attribut(a, "id");
+      else if (nom === "numberformat") {
+        const k2 = attribut(a, "format") || "";
+        styles.set(id, /percent/i.test(k2) ? "pourcent" : /^(fixed|standard|currency|euro currency)$/i.test(k2) ? "decimales" : genreFormat(0, k2));
+      } else if (nom === "worksheet") {
+        f = new Feuille(attribut(a, "name"));
+        F2.push(f);
+        l = -1;
+      } else if (nom === "row") {
+        const i = Number(attribut(a, "index"));
+        l = i > 0 ? i - 1 : l + 1;
+        c = -1;
+      } else if (nom === "cell") {
+        const i = Number(attribut(a, "index"));
+        c = i > 0 ? i - 1 : c + 1;
+        style = attribut(a, "styleid") || "";
+      } else if (nom === "data" && f) cas = { type: (attribut(a, "type") || "").toLowerCase(), t: "" };
+    },
+    ferme(nom) {
+      if (nom !== "data" || !cas) return;
+      const n = Number(cas.t);
+      f.poser(l, c, cas.type === "datetime" ? cas.t.slice(0, 10) : cas.type === "number" && cas.t.trim() && Number.isFinite(n) ? ecrireValeur(n, styles.get(style) || "", false) : cas.t);
+      cas = null;
+    },
+    texte(t) {
+      if (cas) cas.t += t;
+    }
+  });
+  return F2;
+}
+async function lireTableur(octets2, decoder) {
+  let F2;
+  try {
+    if (debute(octets2, 80, 75, 3, 4)) F2 = await lireXlsx(octets2);
+    else if (debute(octets2, 208, 207, 17, 224)) F2 = lireXls(octets2);
+    else if (octets2[0] === 9 && [0, 2, 4].includes(octets2[1]) && [4, 6].includes(octets2[2]) && octets2[3] === 0) throw refus2(`Ce fichier vient d'une version d'Excel trop ancienne (avant 1997). ${CONSEIL}`);
+    else {
+      const tete3 = decoder(octets2.subarray(0, 4096 - 4096 % 2));
+      if (!/^\s*</.test(tete3) || /<ofx\b|ofxheader/i.test(tete3)) return null;
+      const x = decoder(octets2);
+      if (/schemas-microsoft-com:office:spreadsheet/i.test(tete3) && /<(?:\w+:)?worksheet[\s>]/i.test(x)) F2 = lireXml2003(x);
+      else if (/<table[\s>]/i.test(x)) F2 = lireHtml(x);
+      else return null;
+    }
+  } catch (e) {
+    if (e.tableur) throw e;
+    throw Object.assign(refus2(ABIME), { cause: e });
+  }
+  const pleines = F2.filter((f) => f.lignes.size), visibles = pleines.filter((f) => !f.masquee);
+  const gardees = visibles.length ? visibles : pleines;
+  if (!gardees.length) throw refus2("Ce fichier Excel est vide.");
+  return gardees.map((f) => ({ nom: f.nom, texte: f.texte() }));
+}
+
+// site/js/fichier-banque.js
 async function ouvrirFichierBanque(f) {
   if (f.size > PDF_MAX_OCTETS) throw new Error("Ce fichier est trop lourd (plus de 15 Mo).");
   const octets2 = new Uint8Array(await f.arrayBuffer());
-  if (debute(octets2, 80, 75, 3, 4) || debute(octets2, 208, 207, 17, 224)) throw new Error("C'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.");
   if (/^(image|video|audio)\//.test(f.type)) throw new Error("Une photo ne peut pas être lue. Il faut le fichier de la banque.");
-  return { octets: octets2, pdf: String.fromCharCode(...octets2.subarray(0, 1024)).includes("%PDF-") };
+  const pdf = String.fromCharCode(...octets2.subarray(0, 1024)).includes("%PDF-");
+  return { octets: octets2, pdf, feuilles: pdf ? null : await lireTableur(octets2, decoderFichier) };
+}
+function demanderFeuille(zone2, feuilles, lire7) {
+  zone2.replaceChildren();
+  zone2.hidden = !feuilles.length;
+  if (!feuilles.length) return;
+  const p2 = document.createElement("p");
+  p2.textContent = `Ce fichier a ${feuilles.length} feuilles à lire. Laquelle voulez-vous ? Pour en lire une autre ensuite, choisissez de nouveau ce fichier.`;
+  const boutons = feuilles.map((f) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bouton petit";
+    b.textContent = f.detail ? `${f.nom} (${f.detail})` : f.nom;
+    b.addEventListener("click", () => {
+      demanderFeuille(zone2, []);
+      lire7(f);
+    });
+    return b;
+  });
+  const div = document.createElement("div");
+  div.className = "emp-feuilles-choix";
+  div.append(...boutons);
+  zone2.append(p2, div);
+  boutons[0].focus();
 }
 
 // site/js/emprunt-fenetre.js
@@ -8589,6 +9234,7 @@ function ouvrirCollageEmprunt() {
   $("#emp-mode").hidden = !dejaSaisi(d);
   $("#emp-erreur").textContent = "";
   $("#emp-fichier").value = "";
+  demanderFeuille($("#emp-feuilles"), []);
   attente("");
   montrer("collage");
   dlg2().showModal();
@@ -8601,16 +9247,25 @@ function montrer(vue2) {
 var lectureEnCours = 0;
 function attente(texte3) {
   $("#emp-depot").classList.toggle("occupe", !!texte3);
-  $("#emp-depot-texte").textContent = texte3 || "PDF ou CSV. Vous pouvez aussi le glisser ici.";
+  $("#emp-depot-texte").textContent = texte3 || "PDF, Excel ou CSV. Vous pouvez aussi le glisser ici.";
 }
 async function lireFichier(f) {
   const moi = ++lectureEnCours, dossier = store.dossier;
   $("#emp-erreur").textContent = "";
+  demanderFeuille($("#emp-feuilles"), []);
   attente(`Lecture de ${f.name.slice(0, 80)}…`);
   try {
-    const { octets: octets2, pdf } = await ouvrirFichierBanque(f);
-    const lectures = pdf ? await lirePdf(octets2) : [decoderFichier(octets2)];
+    const { octets: octets2, pdf, feuilles } = await ouvrirFichierBanque(f);
+    const lectures = pdf ? await lirePdf(octets2) : feuilles ? feuilles.map((f3) => f3.texte) : [decoderFichier(octets2)];
     if (moi !== lectureEnCours || !dlg2().open || store.dossier !== dossier) return;
+    const prets = (feuilles || []).filter((f3) => {
+      const a = analyser(f3.texte, null, null);
+      return a.colonnes.length && a.mois;
+    });
+    if (prets.length > 1) return demanderFeuille($("#emp-feuilles"), prets, (f3) => {
+      $("#emp-texte").value = f3.texte;
+      lire4();
+    });
     const notes = lectures.map((t) => {
       const a = analyser(t, null, null), nb2 = (n) => a.constats.filter((c) => c.niveau === n).length;
       return (a.ok && a.mois ? 0 : 1e3) + (a.colonnes.length ? 0 : 1e3) + nb2("erreur") * 20 + nb2("avertissement");
@@ -8856,11 +9511,11 @@ var COMPTE_CATEGORIE = {
 };
 var MOIS5 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
 var cts4 = (x) => Math.round((Number(x) || 0) * 100);
-var deux = (n) => String(n).padStart(2, "0");
-var dateFEC = (a, m, j) => `${a}${deux(m)}${deux(j)}`;
+var deux2 = (n) => String(n).padStart(2, "0");
+var dateFEC = (a, m, j) => `${a}${deux2(m)}${deux2(j)}`;
 var finDeMois2 = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
-var montantFEC = (c) => c === 0 ? "0,00" : `${Math.floor(c / 100)},${deux(c % 100)}`;
-var propre2 = (s, max = 200) => String(s ?? "").replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").replace(/^[\s"'=+\-@\uff1d\uff0b\uff0d\uff20]+/, "").trim().slice(0, max);
+var montantFEC = (c) => c === 0 ? "0,00" : `${Math.floor(c / 100)},${deux2(c % 100)}`;
+var propre3 = (s, max = 200) => String(s ?? "").replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").replace(/^[\s"'=+\-@\uff1d\uff0b\uff0d\uff20]+/, "").trim().slice(0, max);
 var vide6 = (x) => x === null || x === void 0 || x === "";
 function genererFEC(original, { dateValidation = null } = {}) {
   const dossier = separerCaution(original).dossier;
@@ -8888,7 +9543,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
     if (!lg.length) return;
     const d = lg.reduce((s, x) => s + x.debit, 0), c = lg.reduce((s, x) => s + x.credit, 0);
     if (d !== c) throw new Error(`Écriture déséquilibrée (${lib2}) : ${d} ≠ ${c}`);
-    ecritures.push({ journal, date: date2, piece: propre2(piece, 40), lib: propre2(lib2), lignes: lg });
+    ecritures.push({ journal, date: date2, piece: propre3(piece, 40), lib: propre3(lib2), lignes: lg });
   };
   const D = ([compte, lib2], c) => c >= 0 ? { compte, lib: lib2, debit: c, credit: 0 } : { compte, lib: lib2, debit: 0, credit: -c };
   const C = ([compte, lib2], c) => c >= 0 ? { compte, lib: lib2, debit: 0, credit: c } : { compte, lib: lib2, debit: -c, credit: 0 };
@@ -8929,7 +9584,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
     }
     if (!compte) throw new Error(`Catégorie sans compte : ${l.categorie}`);
     const date2 = dateFEC(l.d.a, l.d.m, l.d.j);
-    const lib2 = propre2(l.libelle) || cat.label;
+    const lib2 = propre3(l.libelle) || cat.label;
     const piece = l.justificatif ? `J${n} ${l.justificatif.split(/[\\/]/).pop()}` : `J${n}`;
     if (cat.type === "produit") ecrire("BQ", date2, piece, lib2, [D(COMPTES.dispo, montant5), C(compte, montant5)]);
     else ecrire("BQ", date2, piece, lib2, [D(compte, montant5), C(COMPTES.dispo, montant5)]);
@@ -8961,7 +9616,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
     ecrire(
       "BQ",
       dateFEC(annee, i + 1, finDeMois2(annee, i + 1)),
-      `EMP${deux(i + 1)}`,
+      `EMP${deux2(i + 1)}`,
       `Echeance d'emprunt ${MOIS5[i]} ${annee}`,
       [D(COMPTES.emprunt, cap), D(COMPTES.interets, int), D(COMPTES.assuranceEmprunt, ass), C(COMPTES.dispo, cap + int + ass)]
     );
@@ -9017,7 +9672,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
         e.num,
         e.date,
         x.compte,
-        propre2(x.lib),
+        propre3(x.lib),
         "",
         "",
         e.piece,
@@ -9184,8 +9839,8 @@ var VENTE = Object.freeze({ "ouverte": true, "mode": "e", "produits": { "declara
 var RELEVES_MAX = 24;
 var CONSEILS2 = {
   pages: "choisissez les relevés mois par mois.",
-  scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en CSV ou OFX.",
-  autrement: "exportez plutôt les opérations en CSV ou OFX depuis le site de votre banque"
+  scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en Excel, CSV ou OFX.",
+  autrement: "exportez plutôt les opérations en Excel, CSV ou OFX depuis le site de votre banque"
 };
 var norm4 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var euros3 = (c) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100)} €`;
@@ -9407,7 +10062,7 @@ function assemblerReleves(releves, annee) {
   let justes = 0;
   for (const { nom, lecture: L } of garde) for (const c of L.comptes) {
     if (c.preuve === "juste") justes++;
-    else if (c.preuve === "faux") dire2("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en CSV ou OFX depuis le site de votre banque.`);
+    else if (c.preuve === "faux") dire2("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en Excel, CSV ou OFX depuis le site de votre banque.`);
     else dire2("avertissement", `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
     const rangs = /* @__PURE__ */ new Map();
     for (const o of c.ops) {
@@ -9428,7 +10083,7 @@ function assemblerReleves(releves, annee) {
 }
 async function lireRelevePdf(octets2, nom) {
   const lecture = lireRelevePages(await lirePages(octets2, CONSEILS2));
-  if (lecture.erreur) throw new Error(`« ${nom} » n'est pas un relevé que l'appli sait lire : ${lecture.erreur}. Exportez les opérations en CSV ou OFX depuis le site de votre banque.`);
+  if (lecture.erreur) throw new Error(`« ${nom} » n'est pas un relevé que l'appli sait lire : ${lecture.erreur}. Exportez les opérations en Excel, CSV ou OFX depuis le site de votre banque.`);
   return { nom, lecture };
 }
 
@@ -9443,6 +10098,7 @@ function ouvrirReleve() {
   }
   $("#rel-erreur").textContent = "";
   $("#rel-fichier").value = "";
+  demanderFeuille($("#rel-feuilles"), []);
   attente2("");
   montrer2("saisie");
   dlg3().showModal();
@@ -9539,7 +10195,7 @@ function dessiner2() {
     ${choixLogement}
     <div class="rel-onglets" role="group" aria-label="Opérations de ${a.annee}">${ONGLETS.map(([k2, t]) => `<button type="button" class="rel-onglet" data-rel-onglet="${k2}" aria-pressed="${k2 === etat5.onglet}" ${listes[k2].length ? "" : "disabled"}><strong>${listes[k2].length}</strong> ${t}</button>`).join("")}</div>
     ${L.length ? `<p class="aide">${aide}</p>` : ""}
-    ${etat5.onglet === "aclasser" && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ""}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ""}
+    ${etat5.onglet === "aclasser" && L.length > 2 ? `<p class="rel-reste">${proposees.length > 1 ? `<button type="button" class="bouton" id="rel-accepter">Accepter les ${proposees.length} proposées</button>` : ""}<button type="button" class="bouton" id="rel-ignorer">${L.length === proposees.length || !proposees.length ? `Non pour les ${L.length}` : L.length - proposees.length === 1 ? "Écarter l'autre" : `Écarter les ${L.length - proposees.length} autres`}</button></p>` : ""}
     <ul class="rel-liste">${L.slice(0, etat5.page * PAR_PAGE).map((o) => carteOperation(o, etat5.onglet)).join("")}</ul>
     ${L.length > etat5.page * PAR_PAGE ? `<p class="rel-reste"><button type="button" class="bouton" id="rel-suite">Afficher la suite (${L.length - etat5.page * PAR_PAGE})</button></p>` : ""}
     ${aRelire() ? `<label class="emp-lu"><input type="checkbox" id="rel-lu" ${etat5.lu ? "checked" : ""}> J'ai vérifié les catégories et les points « À vérifier ».</label>` : ""}`;
@@ -9704,27 +10360,37 @@ dlg3().addEventListener("change", (e) => {
 var lectureEnCours2 = 0;
 function attente2(texte3) {
   $("#rel-depot").classList.toggle("occupe", !!texte3);
-  $("#rel-depot-texte").textContent = texte3 || "PDF, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.";
+  $("#rel-depot-texte").textContent = texte3 || "PDF, Excel, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.";
 }
 async function lireFichiers(fichiers) {
   const moi = ++lectureEnCours2, dossier = store.dossier;
   $("#rel-erreur").textContent = "";
+  demanderFeuille($("#rel-feuilles"), []);
   try {
     if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
     const releves = [];
-    let texte3 = null;
+    let texte3 = null, feuilles = null;
     for (const [i, f] of fichiers.entries()) {
       const nom = f.name.slice(0, 80);
       attente2(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ""}`);
-      const { octets: octets2, pdf } = await ouvrirFichierBanque(f).catch((e) => {
+      const { octets: octets2, pdf, feuilles: F2 } = await ouvrirFichierBanque(f).catch((e) => {
         throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
       });
-      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier CSV ou OFX.`);
+      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier Excel, CSV ou OFX.`);
       if (pdf) releves.push(await lireRelevePdf(octets2, nom).catch((e) => {
         throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
       }));
+      else if (F2) feuilles = F2;
       else texte3 = decoderFichier(octets2);
       if (moi !== lectureEnCours2 || !dlg3().open || store.dossier !== dossier) return;
+    }
+    if (feuilles) {
+      const source = `fichier ${fichiers[0].name.slice(0, 80)}`;
+      const lisibles = feuilles.map((f) => ({ ...f, lecture: lireReleve(f.texte) })).filter((f) => f.lecture.ops.length || f.lecture.colonnes);
+      const lireFeuille = (f) => lire5(f.texte, feuilles.length > 1 ? `${source}, feuille « ${f.nom} »` : source);
+      if (lisibles.length < 2) return lireFeuille(lisibles[0] || feuilles[0]);
+      const nb2 = (n) => `${n} opération${n > 1 ? "s" : ""}`;
+      return demanderFeuille($("#rel-feuilles"), lisibles.map((f) => ({ ...f, detail: f.lecture.ops.length ? nb2(f.lecture.ops.length) : "" })), lireFeuille);
     }
     if (texte3 !== null) return lire5(texte3, `fichier ${fichiers[0].name.slice(0, 80)}`);
     Object.assign(etat5, { texte: "", roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
@@ -9750,6 +10416,7 @@ dlg3().addEventListener("close", () => {
   attente2("");
 });
 function lireCollage() {
+  demanderFeuille($("#rel-feuilles"), []);
   const t = $("#rel-texte");
   if (t.maxLength > 0 && t.value.length >= t.maxLength) {
     $("#rel-erreur").textContent = "Collage trop long, il a été coupé : collez une seule année, ou choisissez le fichier de la banque.";
@@ -10044,7 +10711,7 @@ function vueEmprunt() {
     ${champ("emprunt.nouveau", `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: "Le montant versé par la banque pour l'achat du logement ou des travaux.", ou: `Où : votre offre de prêt, ou le relevé de compte du jour du versement. Pas de nouveau prêt en ${d.annee} : laissez vide.` })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce"><strong>Où : sur le site ou l'appli de votre banque</strong>, rubrique « Prêts » ou « Crédits », document « Tableau d'amortissement » ou « Échéancier ». Introuvable ? Demandez-le à votre conseiller. Choisissez ensuite le PDF ou le CSV : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0. Colonne assurance vide ? Votre assurance est peut-être ailleurs que dans votre banque : prenez l'échéancier de l'assureur. Pas d'assurance : laissez vide.</p>
+  <p class="aide carte-corps emp-astuce"><strong>Où : sur le site ou l'appli de votre banque</strong>, rubrique « Prêts » ou « Crédits », document « Tableau d'amortissement » ou « Échéancier ». Introuvable ? Demandez-le à votre conseiller. Choisissez ensuite le fichier (PDF, Excel ou CSV) : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0. Colonne assurance vide ? Votre assurance est peut-être ailleurs que dans votre banque : prenez l'échéancier de l'assureur. Pas d'assurance : laissez vide.</p>
   <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
   <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">

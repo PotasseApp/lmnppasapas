@@ -2385,6 +2385,27 @@ input[type=radio] {
 #rel-erreur {
   margin-top: 10px;
 }
+.emp-feuilles {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-left: 6px solid var(--citron);
+  background: #fff;
+  box-shadow: var(--ombre);
+}
+.emp-feuilles p {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+.emp-feuilles-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.emp-feuilles-choix .bouton {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .emp-coller {
   margin-top: 16px;
   padding-top: 12px;
@@ -2763,6 +2784,19 @@ input[type=radio] {
   }
   .rel-cat + .bouton {
     flex: 0 0 auto;
+  }
+}
+@media (max-width: 360px) {
+  .rel-actions .bouton {
+    min-width: 0;
+  }
+  .rel-actions .bouton.rel-court {
+    min-width: 52px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .rel-actions {
+    gap: 6px;
   }
 }
 @media (max-width: 640px) {

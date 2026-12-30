@@ -1,12 +1,33 @@
-// Fichier choisi par l'utilisateur (tableau de prêt, relevé de compte) : son contenu, et s'il s'agit d'un PDF.
+// Fichier choisi par l'utilisateur (tableau de prêt, relevé de compte) : un PDF, les feuilles d'un fichier Excel, ou du texte.
 // Un fichier qu'on ne sait pas lire est refusé avec la raison. Le contenu fait foi, pas l'extension.
 import { PDF_MAX_OCTETS } from './pdf-tableau.js';
+import { decoderFichier } from './releve.js';
+import { lireTableur } from './tableur.js';
 
-const debute = (o, ...codes) => codes.every((c, i) => o[i] === c);
+/** { octets, pdf, feuilles } : feuilles = [{ nom, texte }] pour un fichier Excel, sinon null. */
 export async function ouvrirFichierBanque(f) {
   if (f.size > PDF_MAX_OCTETS) throw new Error('Ce fichier est trop lourd (plus de 15 Mo).');
   const octets = new Uint8Array(await f.arrayBuffer());
-  if (debute(octets, 0x50, 0x4b, 3, 4) || debute(octets, 0xd0, 0xcf, 0x11, 0xe0)) throw new Error('C\'est un fichier Excel ou Word. Dans Excel, choisissez « Enregistrer sous », puis CSV. Ou copiez-collez le tableau ci-dessous.');
   if (/^(image|video|audio)\//.test(f.type)) throw new Error('Une photo ne peut pas être lue. Il faut le fichier de la banque.');
-  return { octets, pdf: String.fromCharCode(...octets.subarray(0, 1024)).includes('%PDF-') };
+  const pdf = String.fromCharCode(...octets.subarray(0, 1024)).includes('%PDF-');
+  return { octets, pdf, feuilles: pdf ? null : await lireTableur(octets, decoderFichier) };
+}
+
+/** Fichier Excel dont plusieurs feuilles conviennent : un bouton par feuille. Sans feuilles, la question disparaît. */
+export function demanderFeuille(zone, feuilles, lire) {
+  zone.replaceChildren();
+  zone.hidden = !feuilles.length;
+  if (!feuilles.length) return;
+  const p = document.createElement('p');
+  p.textContent = `Ce fichier a ${feuilles.length} feuilles à lire. Laquelle voulez-vous ? Pour en lire une autre ensuite, choisissez de nouveau ce fichier.`;
+  const boutons = feuilles.map((f) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'bouton petit'; b.textContent = f.detail ? `${f.nom} (${f.detail})` : f.nom;
+    b.addEventListener('click', () => { demanderFeuille(zone, []); lire(f); });
+    return b;
+  });
+  const div = document.createElement('div');
+  div.className = 'emp-feuilles-choix'; div.append(...boutons);
+  zone.append(p, div);
+  boutons[0].focus();
 }

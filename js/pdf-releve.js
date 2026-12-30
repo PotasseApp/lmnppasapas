@@ -9,8 +9,8 @@ import { lirePages, rangeesDe } from './pdf-tableau.js';
 export const RELEVES_MAX = 24;
 const CONSEILS = {
   pages: 'choisissez les relevés mois par mois.',
-  scan: 'Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en CSV ou OFX.',
-  autrement: 'exportez plutôt les opérations en CSV ou OFX depuis le site de votre banque',
+  scan: 'Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en Excel, CSV ou OFX.',
+  autrement: 'exportez plutôt les opérations en Excel, CSV ou OFX depuis le site de votre banque',
 };
 const cts = (x) => Math.round(x * 100);
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
@@ -198,7 +198,7 @@ export function assemblerReleves(releves, annee) {
   let justes = 0;
   for (const { nom, lecture: L } of garde) for (const c of L.comptes) {
     if (c.preuve === 'juste') justes++;
-    else if (c.preuve === 'faux') dire('erreur', `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros(c.calcule)} ; le relevé dit ${euros(c.fermeture)}.` : 'Les opérations lues ne donnent pas les totaux du relevé.'} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en CSV ou OFX depuis le site de votre banque.`);
+    else if (c.preuve === 'faux') dire('erreur', `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros(c.calcule)} ; le relevé dit ${euros(c.fermeture)}.` : 'Les opérations lues ne donnent pas les totaux du relevé.'} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en Excel, CSV ou OFX depuis le site de votre banque.`);
     else dire('avertissement', `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
     const rangs = new Map();
     for (const o of c.ops) {
@@ -225,6 +225,6 @@ export function assemblerReleves(releves, annee) {
 /** Un PDF (octets) → relevé lu. Lève une erreur dont le message est à montrer tel quel. */
 export async function lireRelevePdf(octets, nom) {
   const lecture = lireRelevePages(await lirePages(octets, CONSEILS));
-  if (lecture.erreur) throw new Error(`« ${nom} » n'est pas un relevé que l'appli sait lire : ${lecture.erreur}. Exportez les opérations en CSV ou OFX depuis le site de votre banque.`);
+  if (lecture.erreur) throw new Error(`« ${nom} » n'est pas un relevé que l'appli sait lire : ${lecture.erreur}. Exportez les opérations en Excel, CSV ou OFX depuis le site de votre banque.`);
   return { nom, lecture };
 }
