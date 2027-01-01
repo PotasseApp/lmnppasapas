@@ -10,9 +10,12 @@ import {
   SANS_JUSTIF, verifierFichier, cheminJustificatif, appliquerJustificatif, recurrencesPeriode,
   lignesSansJustificatif, aUnFichier, apiDossierDisponible, memoriserDossier, lireDossierMemorise,
   permission, copierDansDossier, lireDansDossier, typeOuvrableSur, telechargerCopie, surTelephone } from '../justificatifs.js';
-import { copieNavigateur } from '../store.js';
 import { lienExterne } from '../securite.js';
 import { montrerApercu } from '../apercu.js';
+import { ouvrirATraiter, preparerDossierTravail } from '../a-traiter-fenetre.js';
+import { NOM_A_TRAITER, CONSIGNE_CHOIX, messageChoixDossier, messageAccesRefuse } from '../a-traiter.js';
+import { copieNavigateur, store, enregistrer, nomFichierSur, nomParDefaut, choixEmplacementPossible } from '../store.js';
+import { confirmer } from '../confirmer.js';
 
 // État de l'écran (gardé ici : le HTML est recalculé à chaque modification du dossier)
 const etat = {
@@ -25,6 +28,9 @@ const etat = {
   perm: 'denied',       // 'granted' | 'prompt' | 'denied'
   enCours: false,
   dernier: null,        // { chemin, lignes, propagees, recurrences, repli }
+  aide: '',             // pourquoi le choix du dossier de travail n'a pas abouti, et quoi faire
+  parent: null,         // dossier où « LMNP pas à pas » vient d'être créé (cette visite seulement)
+  lmnpIci: null,        // le fichier .lmnp ouvert est-il dans le dossier de travail ? (null : pas encore vérifié)
 };
 let ctxCourant = null;
 const TYPES_ACCEPTES = 'application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic';
@@ -105,34 +111,57 @@ function resume(ctx) {
     <button type="button" class="bouton plein" data-action="j-joindre" ${etat.enCours ? 'aria-disabled="true"' : ''}>${etat.enCours ? 'Copie en cours…' : 'Joindre le justificatif'}</button>`;
 }
 
-/** Étape 5 : choisir le dossier, ou redonner l'accord. Rien si c'est déjà fait, ou si le navigateur ne le permet pas (Firefox, téléphone). */
+/** Étape 5, en tête du journal : le même bouton dans tous les navigateurs. La fenêtre dit ensuite quoi faire. */
 export function boutonDossier() {
-  if (!apiDossierDisponible() || (etat.racine && etat.perm === 'granted')) return '';
-  return etat.racine
-    ? `<button type="button" class="bouton" data-action="j-autoriser">Autoriser le dossier des justificatifs</button>`
-    : '<button type="button" class="bouton" data-action="j-choisir-dossier">Choisir le dossier des justificatifs</button>';
+  return '<button type="button" class="bouton" data-action="at-ouvrir">Rattacher des justificatifs</button>';
 }
+
+/** Accès au dossier de travail, pour la fenêtre « Rattacher des justificatifs » (js/a-traiter-fenetre.js). */
+const accesTravail = (ctx) => ({
+  racine: () => etat.racine,
+  perm: () => etat.perm,
+  autoriser: async () => { etat.perm = await permission(etat.racine, true); return etat.perm; },
+  choisir: () => choisirDossier(ctx, { muet: true }),
+});
 
 function carteDossier() {
   if (!apiDossierDisponible()) {
     return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">
       <p>À chaque pièce jointe, une copie va dans les <strong>téléchargements</strong> de votre ${surTelephone() ? 'téléphone' : 'ordinateur'}, avec un nom clair : date, catégorie, libellé. Ce nom s’inscrit dans la ligne du journal.</p>
-      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? 'Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome et Edge le permettent sur un ordinateur.' : 'Avec Chrome ou Edge, l’appli les range elle-même dans un dossier et sait les rouvrir.'}</p></div></section>`;
+      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? 'Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome, Edge et Opera le permettent sur un ordinateur.' : 'Avec Chrome, Edge ou Opera, l’appli les range elle-même dans un dossier de travail et sait les rouvrir.'}</p></div></section>`;
   }
+  const aide = etat.aide ? `<p class="nl-erreur j-aide" role="alert">${esc(etat.aide)}</p>` : '';
   let corps;
   if (!etat.racine) {
-    corps = `<p>Choisissez une fois pour toutes un dossier sur votre ordinateur, par exemple « Justificatifs LMNP » dans vos Documents. L’appli y copiera chaque fichier joint, rangé par année puis par catégorie.</p>
-      <button type="button" class="bouton plein" data-action="j-choisir-dossier">Choisir le dossier des justificatifs</button>`;
+    corps = `<p>Choisissez une fois pour toutes un dossier de travail sur votre ordinateur. L’appli y crée « ${esc(NOM_A_TRAITER)} », où vous déposerez vos factures, et y range chaque fichier joint, par année puis par catégorie.</p>
+      <p class="j-consigne">${esc(CONSIGNE_CHOIX)}</p>${aide}
+      <button type="button" class="bouton plein" data-action="j-choisir-dossier">Choisir le dossier de travail</button>`;
   } else if (etat.perm !== 'granted') {
-    corps = `<p>Dossier choisi : <strong>« ${esc(etat.racine.name)} »</strong>. Le navigateur demande votre accord à chaque nouvelle session.</p>
+    corps = `<p>Dossier de travail : <strong>« ${esc(etat.racine.name)} »</strong>. Le navigateur demande votre accord à chaque nouvelle visite : cliquez, puis acceptez (« Modifier les fichiers »).</p>${aide}
       <div class="j-boutons"><button type="button" class="bouton plein" data-action="j-autoriser">Autoriser l’accès à ce dossier</button>
       <button type="button" class="bouton" data-action="j-choisir-dossier">Choisir un autre dossier</button></div>`;
   } else {
-    corps = `<p class="j-ok">Dossier des justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>, accessible.</p>
-      <p class="note">Les fichiers y sont copiés : l’original reste où il était. Pensez à sauvegarder ce dossier avec votre fichier .lmnp.</p>
+    const lmnp = !choixEmplacementPossible() ? ''
+      : etat.lmnpIci ? `<p class="j-ok">Votre fichier ${esc(store.nomFichier || '')} est aussi dans ce dossier.</p>`
+      : `<p class="note">Votre fichier .lmnp ${store.fichier ? `(${esc(store.nomFichier || '')}) est ailleurs` : 'n’est pas encore enregistré ici'}. Tout au même endroit, c’est plus simple à sauvegarder :</p>
+        <button type="button" class="bouton" data-action="j-lmnp-ici">Enregistrer aussi mon fichier .lmnp dans ce dossier</button>`;
+    corps = `<p class="j-ok">Dossier de travail : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ''}, accessible.</p>
+      <ul class="j-contenu"><li><strong>« ${esc(NOM_A_TRAITER)} »</strong> : déposez-y vos factures, puis « Rattacher des justificatifs ».</li>
+      <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; un fichier de « Justificatifs à traiter » y est déplacé.</li></ul>
+      ${lmnp}${aide}
+      <p class="note">Pensez à sauvegarder ce dossier (clé USB, cloud) avec votre fichier .lmnp.</p>
       <button type="button" class="bouton" data-action="j-choisir-dossier">Choisir un autre dossier</button>`;
   }
-  return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">${corps}</div></section>`;
+  return `<section class="carte"><div class="carte-tete"><h2>Votre dossier de travail</h2></div><div class="carte-corps">${corps}</div></section>`;
+}
+
+function carteATraiter() {
+  const ou = apiDossierDisponible()
+    ? (etat.racine ? `Mettez vos factures dans « ${esc(NOM_A_TRAITER)} » (dans « ${esc(etat.racine.name)} »), puis cliquez ici : l’appli lit le dossier.` : 'La fenêtre vous guide pour choisir le dossier de travail, ou pour choisir les fichiers directement.')
+    : 'Choisissez toutes vos factures d’un coup (PDF ou photos).';
+  return `<section class="carte"><div class="carte-tete"><h2>Plusieurs justificatifs d’un coup</h2></div><div class="carte-corps">
+    <p>${ou} Pour chaque fichier, l’appli propose la ligne qui lui correspond (date, montant, mots du nom) ; vous vérifiez, puis vous confirmez.</p>
+    <button type="button" class="bouton plein" data-action="at-ouvrir">Rattacher des justificatifs</button></div></section>`;
 }
 
 function carteDernier() {
@@ -192,22 +221,77 @@ function majResume(ctx) {
 
 // ---------------------------------------------------------------- actions
 
-const REFUS = (nom) => `Le navigateur refuse que l’appli écrive dans « ${nom} ». Choisissez un autre dossier, ou joignez quand même : la copie ira dans vos téléchargements.`;
+/**
+ * Choisit le dossier de travail, le prépare (« Justificatifs à traiter », et « LMNP pas à pas » s'il faut), le mémorise.
+ * Renvoie { racine, parent, cree }, ou { erreur } : un texte qui dit ce qui s'est passé et quoi faire.
+ */
 async function choisirDossier(ctx, { muet = false } = {}) {
+  let h;
   try {
-    const h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', mode: 'readwrite', startIn: 'documents' });
-    etat.racine = h;
-    etat.perm = await permission(h, true);
-    // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
-    if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
-    if (etat.perm !== 'granted') { if (!muet) ctx.toast(REFUS(h.name), { duree: 7000 }); }
-    else if (!muet) ctx.toast(copieNavigateur() ? `Dossier « ${h.name} » choisi.` : `Dossier « ${h.name} » choisi pour cette visite : ce navigateur ne le retiendra pas.`);
-    ctx.rendre();
-    return h;
+    h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', mode: 'readwrite', startIn: 'documents' });
   } catch (e) {
-    if (e && e.name !== 'AbortError') ctx.toast('Impossible d’utiliser ce dossier : ' + (e.message || e.name));
-    return null;
+    // Le navigateur répond de la même façon à « fenêtre fermée » et à « dossier système refusé » : le message couvre les deux.
+    etat.aide = messageChoixDossier(e);
+    if (!muet) ctx.rendre();
+    return { erreur: etat.aide };
   }
+  const perm = await permission(h, true);
+  if (perm !== 'granted') {
+    etat.aide = messageAccesRefuse(h.name);
+    if (!muet) ctx.rendre();
+    return { erreur: etat.aide };
+  }
+  let prep;
+  try { prep = await preparerDossierTravail(h); } catch (e) {
+    etat.aide = `Le dossier « ${h.name} » a été choisi, mais l’appli n’a pas pu y créer « ${NOM_A_TRAITER} » (${e?.message || e?.name || 'erreur'}). Choisissez un dossier placé dans Documents, par exemple un nouveau dossier « LMNP pas à pas ».`;
+    if (!muet) ctx.rendre();
+    return { erreur: etat.aide };
+  }
+  etat.racine = prep.racine; etat.perm = 'granted'; etat.aide = ''; etat.parent = prep.parent; etat.lmnpIci = null;
+  verifierLmnpIci();
+  // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
+  h = prep.racine;
+  if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
+  if (!muet) ctx.toast(`Dossier de travail prêt : « ${prep.racine.name} »${prep.parent ? ` (dans « ${prep.parent} »)` : ''}. Déposez vos factures dans « ${NOM_A_TRAITER} ».${copieNavigateur() ? '' : ' Ce navigateur ne le retiendra pas.'}`, { duree: 7000 });
+  ctx.rendre();
+  return prep;
+}
+
+/** Le fichier .lmnp ouvert est-il dans le dossier de travail ? (resolve : Chrome, Edge, Opera) */
+async function verifierLmnpIci() {
+  const avant = etat.lmnpIci;
+  try { etat.lmnpIci = !!(store.fichier && etat.racine?.resolve && (await etat.racine.resolve(store.fichier))); } catch { etat.lmnpIci = false; }
+  if (avant !== etat.lmnpIci && ctxCourant && /vue-justificatifs/.test(location.hash)) ctxCourant.rendre();
+}
+
+/** Enregistre le dossier ouvert dans le dossier de travail ; c'est ensuite ce fichier-là qui se met à jour. */
+async function lmnpIci(ctx) {
+  if (!etat.racine || etat.perm !== 'granted') return;
+  const nom = nomFichierSur(store.nomFichier && !store.telecharge ? store.nomFichier : nomParDefaut());
+  let existe = false;
+  try { await etat.racine.getFileHandle(nom); existe = true; } catch { /* absent : il sera créé */ }
+  const oui = await confirmer({
+    titre: `Enregistrer votre dossier dans « ${etat.racine.name} » ?`,
+    lignes: [['Fichier', nom], ['Dossier de travail', etat.racine.name], ['Fichier actuel', store.fichier ? store.nomFichier : (store.nomFichier ? `${store.nomFichier} (copie téléchargée)` : 'pas encore enregistré')]],
+    note: `${existe ? `Un fichier ${nom} existe déjà dans ce dossier : il sera remplacé par le dossier ouvert. ` : ''}Ensuite, c’est ce fichier qui se met à jour tout seul. ${store.nomFichier ? 'L’ancien ne change plus : c’est le nouveau qu’il faudra rouvrir.' : ''}`,
+    oui: existe ? 'Remplacer et enregistrer ici' : 'Enregistrer ici',
+  });
+  if (!oui) return;
+  const ancien = { fichier: store.fichier, nomFichier: store.nomFichier };
+  try {
+    store.fichier = await etat.racine.getFileHandle(nom, { create: true });
+    store.nomFichier = nom;
+    if (!(await enregistrer({}))) throw new Error('écriture refusée');
+    if (store.telecharge || !store.fichier) throw new Error('le fichier n’a pas pu être écrit dans ce dossier');
+  } catch (e) {
+    if (!store.telecharge) { store.fichier = ancien.fichier; store.nomFichier = ancien.nomFichier; }
+    ctx.toast(`Le fichier n’a pas été enregistré dans « ${etat.racine.name} » (${e?.message || e?.name}). Votre dossier n’est pas perdu : enregistrez-le avec la disquette.`, { duree: 8000 });
+    ctx.rendre();
+    return;
+  }
+  etat.lmnpIci = true;
+  ctx.toast(`Dossier enregistré dans « ${etat.racine.name} » : ${nom}. C’est ce fichier qu’il faudra rouvrir.`, { duree: 7000 });
+  ctx.rendre();
 }
 
 async function ouvrirChemin(chemin, ctx) {
@@ -268,7 +352,7 @@ async function rattacher(ctx, demande, { telechargement = !apiDossierDisponible(
     // Le navigateur ne pose sa question que juste après un clic. Si choisir le fichier a pris du temps, un bouton la repose.
     if (etat.perm !== 'granted' && navigator.userActivation && !navigator.userActivation.isActive) return demanderOuRanger(ctx, demande, '', true);
     if (etat.perm !== 'granted') etat.perm = await permission(etat.racine, true);
-    if (etat.perm !== 'granted') return demanderOuRanger(ctx, demande, `Le navigateur refuse que l’appli écrive dans « ${etat.racine.name} ».`);
+    if (etat.perm !== 'granted') return demanderOuRanger(ctx, demande, messageAccesRefuse(etat.racine.name, 'mettre la copie dans vos téléchargements (bouton « Mes téléchargements »)'));
     etat.enCours = true; majResume(ctx);
     try {
       chemin = await copierDansDossier(etat.racine, dossiers, nom, fichier);
@@ -321,11 +405,19 @@ function demanderOuRanger(ctx, demande, erreur = '', autoriser = false) {
     parId('rg-dossier').addEventListener('click', async () => {
       const q = demandeEnCours;
       if (q && parId('rg-dossier').dataset.autoriser) return rattacher(ctxRanger, q);
-      if (q && (await choisirDossier(ctxRanger, { muet: true })) && demandeEnCours === q) await rattacher(ctxRanger, q);
+      if (!q) return;
+      const r = await choisirDossier(ctxRanger, { muet: true });
+      if (r.erreur) { parId('rg-erreur').textContent = r.erreur.replace('choisir les fichiers à la place', 'mettre la copie dans vos téléchargements (bouton « Mes téléchargements »)'); return; }
+      if (demandeEnCours === q) await rattacher(ctxRanger, q);
     });
     parId('rg-telecharger').addEventListener('click', () => { if (demandeEnCours) rattacher(ctxRanger, demandeEnCours, { telechargement: true }); });
     dlg.addEventListener('close', () => { demandeEnCours = null; });
+    // Ce que le navigateur acceptera, dit avant d'ouvrir sa fenêtre (Documents, Bureau, Téléchargements eux-mêmes sont refusés).
+    const consigne = document.createElement('p');
+    consigne.className = 'note rg-consigne'; consigne.id = 'rg-consigne';
+    parId('rg-dossier').closest('.dlg-actions').before(consigne);
   }
+  parId('rg-consigne').textContent = etat.racine ? '' : CONSIGNE_CHOIX;
   demandeEnCours = demande; ctxRanger = ctx;
   parId('rg-quoi').textContent = demande.fichier.name;
   parId('rg-erreur').textContent = erreur;
@@ -357,6 +449,7 @@ export default {
     return `<div class="m-justificatifs">
     ${entete('Outils', 'Justificatifs', 'Joignez chaque facture, quittance ou avis à sa ligne du journal. Un même justificatif pour plusieurs lignes ? Cochez-les ici. Les pièces se gardent 6 ans.')}
     ${carteDernier()}
+    ${carteATraiter()}
     ${carteDossier()}
     <section class="carte" aria-labelledby="j-titre-joindre"><div class="carte-tete"><h2 id="j-titre-joindre">Joindre un justificatif</h2></div><div class="carte-corps j-grille">
       <div class="j-etape">
@@ -381,16 +474,20 @@ export default {
   },
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi garder les pièces ?</h3><p>En cas de contrôle, chaque recette et chaque dépense doit pouvoir être prouvée. Les justificatifs se gardent 6 ans.</p></div>
-    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome et Edge copient le fichier dans votre dossier des justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
+    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome, Edge et Opera copient le fichier dans votre dossier de travail : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
+    <div class="encart"><h3>Le navigateur refuse un dossier ?</h3><p>« Ce dossier contient des fichiers système » : Chrome, Edge et Opera refusent Documents, le Bureau et les Téléchargements eux-mêmes. Créez un dossier DANS Documents (« Nouveau dossier », par exemple « LMNP pas à pas ») et choisissez celui-là.</p></div>
     <div class="encart"><h3>Un document pour l’année</h3><p>Échéancier, avis de taxe, attestation d’assurance : si la récurrence est réglée sur « justificatif pour la période », joignez-le une fois. Il est rattaché à toutes ses échéances, même celles générées plus tard.</p></div>
     <div class="encart"><h3>À sauvegarder aussi</h3><p class="note">Votre fichier .lmnp ne contient pas les justificatifs eux-mêmes. Sauvegardez aussi leur dossier.</p></div>`;
   },
   actions: {
     'j-choisir-dossier': (b, ctx) => { choisirDossier(ctx); },
+    'at-ouvrir': (b, ctx) => { ouvrirATraiter(ctx, accesTravail(ctx)); },
+    'j-lmnp-ici': (b, ctx) => { lmnpIci(ctx); },
     'j-autoriser': async (b, ctx) => {
       etat.perm = await permission(etat.racine, true);
+      etat.aide = etat.perm === 'granted' ? '' : messageAccesRefuse(etat.racine.name);
+      if (etat.perm === 'granted') verifierLmnpIci();
       ctx.rendre();
-      if (etat.perm !== 'granted') ctx.toast(REFUS(etat.racine.name), { duree: 7000 });
     },
     'j-joindre': (b, ctx) => { joindre(ctx); },
     // Journal (étape 5) et liste des lignes sans justificatif : data-action="j-preparer" data-ligne="<id>"
@@ -437,6 +534,7 @@ export default {
         if (!h) return;
         etat.racine = h;
         etat.perm = await permission(h, false);
+        if (etat.perm === 'granted') verifierLmnpIci();
         if (/vue-justificatifs/.test(location.hash)) ctx.rendre();
       }).catch(() => {});
     }

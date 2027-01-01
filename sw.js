@@ -40,6 +40,8 @@ const FICHIERS = [
   './js/simulateur.js',
   './js/pdf.js',
   './js/quittances.js',
+  './js/a-traiter.js',
+  './js/a-traiter-fenetre.js',
   './js/loyers.js',
   './js/filtres.js',
   './js/vues/quittances.js',

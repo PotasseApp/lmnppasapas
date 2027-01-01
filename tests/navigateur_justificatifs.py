@@ -75,7 +75,7 @@ try:
 
         # Ordinateur, accès refusé : jamais d'impasse, les téléchargements restent possibles. Fermer ne joint rien.
         pg = page(viewport={'width': 1366, 'height': 800}); r = pg.locator('#dlg-ranger'); pg.evaluate("__mode='refus'"); choisir('l1'); pg.keyboard.press('Escape'); note(pg, 'l1', None) if 'justificatif' not in ligne(pg, 'l1') else note(pg, 'l1', '')
-        choisir('l1'); pg.click('#rg-dossier'); pg.wait_for_timeout(500); assert r.is_visible() and 'refuse' in r.inner_text(); photo(pg, 'ordi-3-refus')
+        choisir('l1'); pg.click('#rg-dossier'); pg.wait_for_timeout(500); assert r.is_visible() and 'refuse' in r.inner_text(), r.inner_text(); photo(pg, 'ordi-3-refus')
         with pg.expect_download() as dl: pg.click('#rg-telecharger')
         note(pg, 'l1', dl.value.suggested_filename); assert not r.is_visible(); b.close()
     assert not errs, errs

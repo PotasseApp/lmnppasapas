@@ -944,3 +944,47 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
 .pb-rappel { margin: 0 0 16px; padding: 10px 14px; background: var(--verif-fond); color: var(--verif); }
 .pb-rappel-titre { display: inline-block; margin-right: 6px; padding: 1px 8px; background: var(--citron); color: var(--encre); font-size: 13px; font-weight: 700; }
 .pb-corps { min-width: 0; overflow-x: clip; overflow-clip-margin: 4px; }
+
+/* ---- Fenêtre « Rattacher des justificatifs » (js/a-traiter-fenetre.js) */
+.dlg-a-traiter { width: min(760px, calc(100vw - 24px)); }
+.dlg-a-traiter .at-corps { min-width: 0; }
+.dlg-a-traiter .at-titre { margin: 8px 0 6px; font-size: 17px; color: var(--canard); }
+.dlg-a-traiter .at-etapes { margin: 0 0 12px; padding-left: 22px; }
+.dlg-a-traiter .at-etapes li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.dlg-a-traiter .at-consigne { margin: 8px 0; padding: 10px 14px; background: var(--fond); border-left: 4px solid var(--canard); }
+.dlg-a-traiter .at-info { display: block; margin: 0 0 14px; font-weight: 400; overflow-wrap: anywhere; }
+.dlg-a-traiter .nl-erreur { margin: 0 0 12px; padding: 10px 14px; background: var(--alerte-fond); font-weight: 400; overflow-wrap: anywhere; }
+.dlg-a-traiter .nl-erreur .bouton { margin-top: 8px; }
+.dlg-a-traiter .at-progres { margin: 18px 0; font-weight: 700; }
+.dlg-a-traiter .at-liste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--brume); }
+.dlg-a-traiter .at-liste > li { padding: 12px 0; border-bottom: 1px solid var(--brume); min-width: 0; overflow-wrap: anywhere; }
+.dlg-a-traiter .at-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dlg-a-traiter .at-nom { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.dlg-a-traiter .at-note { margin: 6px 0; font-size: 14px; }
+.dlg-a-traiter .at-ignore .at-note, .dlg-a-traiter .at-doublon .at-note { color: var(--gris); }
+.dlg-a-traiter .at-choix { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; }
+.dlg-a-traiter .at-choix .champ { flex: 1 1 320px; min-width: 0; }
+.dlg-a-traiter .at-choix select { width: 100%; max-width: 100%; min-height: 44px; }
+.dlg-a-traiter .j-option { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; }
+.dlg-a-traiter .j-option input[type="checkbox"] { width: 24px; height: 24px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--canard); }
+.dlg-a-traiter .j-option input:disabled + label { color: var(--gris); }
+.dlg-a-traiter .at-detail { margin: 2px 0 0; font-size: 13px; }
+.dlg-a-traiter .at-detail:empty { display: none; }
+.dlg-a-traiter .j-etiquette { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.dlg-a-traiter .j-etiquette.ok { background: var(--ok-fond); color: var(--ok); }
+.dlg-a-traiter .j-etiquette.verif { background: var(--verif-fond); color: var(--verif); }
+.dlg-a-traiter .j-etiquette.neutre { background: var(--fond); color: var(--gris); }
+.dlg-a-traiter .j-chemin { color: var(--gris); font-size: 13px; word-break: break-all; }
+.dlg-a-traiter .at-recap { margin: 10px 0 0; font-weight: 700; }
+.dlg-a-traiter .at-recap.alerte, .dlg-a-traiter .at-alerte { color: var(--alerte); }
+.dlg-a-traiter .at-pied { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 8px 24px 16px; background: #fff; border-top: 1px solid var(--brume); }
+.dlg-a-traiter .at-pied .dlg-actions { margin-top: 10px; }
+@media (max-height: 560px) { .dlg-a-traiter .at-pied { position: static; margin: 0; padding: 8px 0 0; } }
+.dlg-a-traiter .bouton[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.dlg-a-traiter .at-changer { margin-right: auto; align-self: center; }
+@media (max-width: 560px) {
+  .dlg-a-traiter { padding: 16px; }
+  .dlg-a-traiter .at-pied { position: static; margin: 0; padding: 8px 0 0; border-top: 0; }
+  .dlg-a-traiter .dlg-actions { flex-direction: column-reverse; align-items: stretch; }
+  .dlg-a-traiter .at-changer { margin: 4px 0 0; }
+}

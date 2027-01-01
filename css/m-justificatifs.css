@@ -52,3 +52,9 @@
 /* Un libellé de banque sans espace revient à la ligne : il n'élargit plus la page */
 .m-justificatifs .j-etape { min-width: 0; }
 .m-justificatifs .j-lib { min-width: 0; overflow-wrap: anywhere; }
+
+/* Dossier de travail et « Justificatifs à traiter » */
+.m-justificatifs .j-consigne { margin: 8px 0; padding: 10px 14px; background: var(--fond); border-left: 4px solid var(--canard); }
+.m-justificatifs .j-aide { margin: 8px 0; overflow-wrap: anywhere; }
+.m-justificatifs .j-contenu { margin: 6px 0 10px; padding-left: 20px; }
+.m-justificatifs .j-contenu li { margin-bottom: 4px; }

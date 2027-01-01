@@ -206,13 +206,14 @@ export function noter(lu, l, prep = motsLigne(l)) {
   const c = typeof l.montant === 'number' && Number.isFinite(l.montant) ? Math.round(Math.abs(l.montant) * 100) : 0;
   if (c > 0) {
     if (lu.nom.montants.surs.includes(c)) { points += 45; montant = true; raisons.push(`même montant (${euros(c)}) dans le nom`); }
-    else if (lu.texte && lu.texte.montants.surs.includes(c)) { points += 38; montant = true; raisons.push(`montant ${euros(c)} trouvé dans le PDF`); }
+    else if (lu.texte && lu.texte.montants.surs.includes(c)) { points += 40; montant = true; raisons.push(`montant ${euros(c)} trouvé dans le PDF`); }
     else if (lu.nom.montants.faibles.includes(c)) { points += 25; montant = true; raisons.push(`le nombre ${c / 100} du nom est le montant de la ligne`); }
   }
   const dn = pointsDate(lu.nom.dates.jours, lu.nom.dates.mois, l.date, 1);
   const dt = lu.texte ? pointsDate(lu.texte.dates.jours, lu.texte.dates.mois, l.date, 0.6) : null;
   const d = dn && (!dt || dn.points >= dt.points) ? dn : dt;
   if (d) { points += d.points; date = d.points >= 9; raisons.push(d === dt ? `${d.texte} dans le PDF` : d.texte); }
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(l.date || '') && (lu.nom.dates.jours.length || lu.nom.dates.mois.length)) points -= 15;   // le nom donne une autre date : ce n'est sans doute pas cette ligne
   // Mots : ceux du nom comptent plus que ceux du texte (un PDF contient beaucoup de mots).
   const cleNom = new Set(lu.nom.mots.map(cle));
   const vusNom = prep.lib.filter((m) => cleNom.has(cle(m)));
@@ -395,6 +396,6 @@ export function messageChoixDossier(e) {
 }
 
 /** Accès refusé à un dossier déjà choisi : quoi faire pour le rendre. */
-export function messageAccesRefuse(nom) {
-  return `Le navigateur n’a pas donné l’accès à « ${nom} » : la question a été refusée ou fermée. Cliquez de nouveau et acceptez (« Modifier les fichiers »). Si aucune question ne s’affiche, l’accès est bloqué pour ce site : cliquez sur le cadenas à gauche de l’adresse, puis « Paramètres du site », et remettez « Modification des fichiers » sur « Demander ». Vous pouvez aussi choisir les fichiers à la place.`;
+export function messageAccesRefuse(nom, autre = 'choisir les fichiers à la place') {
+  return `Le navigateur refuse l’accès à « ${nom} » : sa question a été refusée ou fermée. Cliquez de nouveau et acceptez (« Modifier les fichiers »). Si aucune question ne s’affiche, l’accès est bloqué pour ce site : cliquez sur le cadenas à gauche de l’adresse, puis « Paramètres du site », et remettez « Modification des fichiers » sur « Demander ». Vous pouvez aussi ${autre}.`;
 }

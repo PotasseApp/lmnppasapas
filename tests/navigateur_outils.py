@@ -29,7 +29,7 @@ try:
             pg.fill('#rg-gestion-loyerHC', '650'); pg.keyboard.press('Tab'); pg.wait_for_timeout(100); assert pg.locator('#carte-bail[open]').count() == 1, 'la carte reste ouverte pendant la saisie'
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#vue-bail'); pg.wait_for_timeout(200)
             # Récurrences : ajout depuis l'étape 5, lignes proposées, carte, modification.
-            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(150); photo('3-etape5'); assert pg.locator('.fil .fil-etape').count() == 7 and pg.locator('#principal [data-action=j-choisir-dossier]').count() == 1
+            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(150); photo('3-etape5'); assert pg.locator('.fil .fil-etape').count() == 7 and pg.locator('#principal [data-action=at-ouvrir]').count() == 1
             pg.click('#principal [data-action=recAjouter]'); photo('4-ajout'); f = pg.locator('#dlg-rec')
             assert f.locator('.aide:visible').count() == 0 and f.locator('.bulle-btn').count() >= 6 and not f.locator('#ra-dates').is_visible() and pg.evaluate('document.documentElement.scrollWidth') <= w
             f.locator('[type=submit]').click(); assert 'Il manque le nom, la catégorie et le montant' in f.locator('[role=alert]').inner_text()
