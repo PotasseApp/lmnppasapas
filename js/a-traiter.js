@@ -387,7 +387,7 @@ export const CONSIGNE_CHOIX = 'Dans la fenêtre qui s’ouvre : allez où vous v
 export function messageChoixDossier(e) {
   const nom = e && e.name;
   if (nom === 'AbortError') {
-    return 'Pas de dossier choisi. Le navigateur refuse Documents, le Bureau et les Téléchargements eux-mêmes : cliquez de nouveau sur « Créer mon dossier de justificatifs », puis sur « Nouveau dossier » dans la fenêtre, et sélectionnez ce nouveau dossier.';
+    return 'Pas de dossier choisi. Le navigateur refuse Documents, le Bureau et les Téléchargements eux-mêmes : créez un dossier dedans (« Nouveau dossier ») et sélectionnez-le. Si ce message revient, utilisez « Choisir des fichiers à la place ».';
   }
   if (nom === 'SecurityError' || nom === 'NotAllowedError') {
     return 'Le navigateur n’a pas ouvert la fenêtre de choix : elle ne s’ouvre que juste après un clic. Cliquez de nouveau sur le bouton.';

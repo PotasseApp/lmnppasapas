@@ -25,6 +25,9 @@ FAUX = """(() => { window.__mode = 'ok'; window.__parent = 'Papiers';
   window.showDirectoryPicker = async () => { const m = window.__mode;
     if (m === 'systeme') throw new DOMException('The user aborted a request.', 'AbortError');
     const h = await (await navigator.storage.getDirectory()).getDirectoryHandle(window.__parent, { create: true });
+    // « plustard » : le navigateur ne pose pas la question juste après le choix (pas de clic récent), puis accepte au clic suivant.
+    if (m === 'plustard') { let n = 0, ok = false; Object.defineProperty(h, 'queryPermission', { value: async () => ok ? 'granted' : 'prompt' });
+      Object.defineProperty(h, 'requestPermission', { value: async () => { if (n++ === 0) throw new DOMException('User activation is required', 'SecurityError'); ok = true; return 'granted'; } }); }
     if (m === 'refus') { Object.defineProperty(h, 'queryPermission', { value: async () => 'prompt' }); Object.defineProperty(h, 'requestPermission', { value: async () => 'denied' }); }
     return h; };
   window.showSaveFilePicker = async (o) => (await navigator.storage.getDirectory()).getFileHandle(o.suggestedName, { create: true }); })()"""
@@ -87,8 +90,9 @@ with sync_playwright() as p:
         assert 'Pas de dossier choisi' in t and 'Nouveau dossier' in t and len(texte(pg, '#dlg-a-traiter .nl-erreur')) < 260, t; photo(pg, 'ordi-2-refus-systeme')
         pg.evaluate("__mode='refus'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg); assert "refuse l'accès à « Factures appart »" in t and 'cadenas' in t, t
         # Le dossier choisi sert tel quel, avec son nom : rien n'y est créé.
-        pg.evaluate("__mode='ok'"); pg.click('#at-travail'); pg.wait_for_timeout(500); t = texte(pg)
-        assert 'votre dossier de justificatifs est « Factures appart »' in t and 'Lire le dossier' in t, t; photo(pg, 'ordi-3-pret')
+        # Choix en lecture seule ; l'accord pour modifier, pas encore donné, est demandé au clic sur « Lire le dossier ».
+        pg.evaluate("__mode='plustard'"); pg.click('#at-travail'); pg.wait_for_timeout(500); t = texte(pg)
+        assert 'votre dossier de justificatifs est « Factures appart »' in t and 'Lire le dossier' in t and 'Modifier les fichiers' in t and 'refuse' not in t, t; photo(pg, 'ordi-3-pret')
         L = pg.evaluate(LISTER); assert L == ['Factures appart/', 'Factures appart/impots.pdf'], L
         pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert '1 fichier lu' in texte(pg), texte(pg)
         pg.locator('#dlg-a-traiter .dlg-actions button', has_text='Retour').click(); pg.wait_for_timeout(200)

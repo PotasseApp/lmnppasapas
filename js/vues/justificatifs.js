@@ -233,7 +233,9 @@ function majResume(ctx) {
 async function choisirDossier(ctx, { muet = false } = {}) {
   let h;
   try {
-    h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', mode: 'readwrite', startIn: 'documents' });
+    // Lecture seule d'abord : l'accord pour modifier est demandé à part (ci-dessous, ou au clic sur « Lire le dossier »).
+    // Ainsi un refus de modifier ne se confond plus avec « pas de dossier choisi » (essai d'Anne-Laure, Opera, 01/01/2027).
+    h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', startIn: 'documents' });
   } catch (e) {
     // Le navigateur répond de la même façon à « fenêtre fermée » et à « dossier système refusé » : le message couvre les deux.
     etat.aide = messageChoixDossier(e);
@@ -241,7 +243,7 @@ async function choisirDossier(ctx, { muet = false } = {}) {
     return { erreur: etat.aide };
   }
   const perm = await permission(h, true);
-  if (perm !== 'granted') {
+  if (perm === 'denied') {
     etat.aide = messageAccesRefuse(h.name);
     if (!muet) ctx.rendre();
     return { erreur: etat.aide };
@@ -252,7 +254,7 @@ async function choisirDossier(ctx, { muet = false } = {}) {
     if (!muet) ctx.rendre();
     return { erreur: etat.aide };
   }
-  etat.racine = prep.racine; etat.perm = 'granted'; etat.aide = ''; etat.parent = prep.parent; etat.lmnpIci = null;
+  etat.racine = prep.racine; etat.perm = perm; etat.aide = ''; etat.parent = prep.parent; etat.lmnpIci = null;
   verifierLmnpIci();
   // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
   h = prep.racine;

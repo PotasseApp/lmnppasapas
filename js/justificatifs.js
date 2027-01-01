@@ -226,11 +226,11 @@ export async function oublierTout() {
 export async function permission(h, demander = false) {
   if (!h) return 'denied';
   const opts = { mode: 'readwrite' };
-  try {
-    let p = await h.queryPermission(opts);
-    if (p !== 'granted' && demander) p = await h.requestPermission(opts);
-    return p;
-  } catch { return 'denied'; }
+  let p;
+  try { p = await h.queryPermission(opts); } catch { return 'denied'; }
+  if (p === 'granted' || !demander) return p;
+  // Sans clic récent, le navigateur refuse de poser la question (SecurityError) : ce n'est pas un refus, on redemandera au prochain clic.
+  try { return await h.requestPermission(opts); } catch (e) { return e?.name === 'SecurityError' || e?.name === 'NotAllowedError' ? 'prompt' : 'denied'; }
 }
 
 async function existe(dir, nom) {

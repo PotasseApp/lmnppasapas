@@ -3596,8 +3596,7 @@ function decouperChemin(chemin) {
   return String(chemin || "").split("/").map((s3) => s3.trim()).filter((s3) => s3 && s3 !== "." && s3 !== "..");
 }
 var surTelephone = () => typeof navigator !== "undefined" && (navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
-var estOpera = () => typeof navigator !== "undefined" && ((navigator.userAgentData?.brands || []).some((b) => /Opera/i.test(b.brand)) || /\bOPR\//.test(navigator.userAgent || ""));
-var apiDossierDisponible = () => typeof window !== "undefined" && !surTelephone() && !estOpera() && "showDirectoryPicker" in window && typeof indexedDB !== "undefined";
+var apiDossierDisponible = () => typeof window !== "undefined" && !surTelephone() && "showDirectoryPicker" in window && typeof indexedDB !== "undefined";
 var BASE = "lmnp-essai-appli";
 var MAGASIN = "poignees";
 var CLE2 = "justificatifs";
@@ -3654,12 +3653,17 @@ async function oublierTout() {
 async function permission(h, demander = false) {
   if (!h) return "denied";
   const opts = { mode: "readwrite" };
+  let p3;
   try {
-    let p3 = await h.queryPermission(opts);
-    if (p3 !== "granted" && demander) p3 = await h.requestPermission(opts);
-    return p3;
+    p3 = await h.queryPermission(opts);
   } catch {
     return "denied";
+  }
+  if (p3 === "granted" || !demander) return p3;
+  try {
+    return await h.requestPermission(opts);
+  } catch (e) {
+    return e?.name === "SecurityError" || e?.name === "NotAllowedError" ? "prompt" : "denied";
   }
 }
 async function existe(dir, nom) {
@@ -6038,7 +6042,7 @@ var CONSIGNE_CHOIX = "Dans la fenêtre qui s’ouvre : allez où vous voulez (pa
 function messageChoixDossier(e) {
   const nom = e && e.name;
   if (nom === "AbortError") {
-    return "Pas de dossier choisi. Le navigateur refuse Documents, le Bureau et les Téléchargements eux-mêmes : cliquez de nouveau sur « Créer mon dossier de justificatifs », puis sur « Nouveau dossier » dans la fenêtre, et sélectionnez ce nouveau dossier.";
+    return "Pas de dossier choisi. Le navigateur refuse Documents, le Bureau et les Téléchargements eux-mêmes : créez un dossier dedans (« Nouveau dossier ») et sélectionnez-le. Si ce message revient, utilisez « Choisir des fichiers à la place ».";
   }
   if (nom === "SecurityError" || nom === "NotAllowedError") {
     return "Le navigateur n’a pas ouvert la fenêtre de choix : elle ne s’ouvre que juste après un clic. Cliquez de nouveau sur le bouton.";
@@ -6188,7 +6192,7 @@ function vueDepart() {
         el("li", { texte: surTelephone() ? "Touchez chaque facture (PDF ou photo) pour la sélectionner, puis « Ouvrir » ou « OK »." : "Sélectionnez toutes vos factures d’un coup : maintenez la touche Ctrl (Cmd sur Mac) enfoncée en cliquant sur chacune, puis « Ouvrir »." }),
         el("li", { texte: "L’appli propose pour chaque fichier la ligne qui lui correspond. Vous vérifiez, puis « Rattacher »." })
       ),
-      el("p", { classe: "note", texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? "" : " Avec Chrome ou Edge sur un ordinateur, l’appli peut aussi lire et ranger un dossier de justificatifs."}` }),
+      el("p", { classe: "note", texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? "" : " Avec Chrome, Edge ou Opera sur un ordinateur, l’appli peut aussi lire et ranger un dossier de justificatifs."}` }),
       el("div", { classe: "dlg-actions" }, bouton("Annuler", () => dlg.close()), bouton("Choisir les fichiers", choisirFichiers, "bouton plein", { id: "at-choisir" }))
     );
     return;
@@ -6673,7 +6677,7 @@ function carteDossier() {
   if (!apiDossierDisponible()) {
     return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">
       <p>À chaque pièce jointe, une copie va dans les <strong>téléchargements</strong> de votre ${surTelephone() ? "téléphone" : "ordinateur"}, avec un nom clair : date, catégorie, libellé. Ce nom s’inscrit dans la ligne du journal.</p>
-      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? "Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome et Edge le permettent sur un ordinateur." : "Avec Chrome ou Edge, l’appli les range elle-même dans un dossier de justificatifs et sait les rouvrir."}</p></div></section>`;
+      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? "Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome, Edge et Opera le permettent sur un ordinateur." : "Avec Chrome, Edge ou Opera, l’appli les range elle-même dans un dossier de justificatifs et sait les rouvrir."}</p></div></section>`;
   }
   const aide = etat.aide ? `<p class="nl-erreur j-aide" role="alert">${esc(etat.aide)}</p>` : "";
   let corps2;
@@ -6752,14 +6756,14 @@ function majResume(ctx2) {
 async function choisirDossier(ctx2, { muet = false } = {}) {
   let h;
   try {
-    h = await window.showDirectoryPicker({ id: "lmnp-justificatifs", mode: "readwrite", startIn: "documents" });
+    h = await window.showDirectoryPicker({ id: "lmnp-justificatifs", startIn: "documents" });
   } catch (e) {
     etat.aide = messageChoixDossier(e);
     if (!muet) ctx2.rendre();
     return { erreur: etat.aide };
   }
   const perm = await permission(h, true);
-  if (perm !== "granted") {
+  if (perm === "denied") {
     etat.aide = messageAccesRefuse(h.name);
     if (!muet) ctx2.rendre();
     return { erreur: etat.aide };
@@ -6773,7 +6777,7 @@ async function choisirDossier(ctx2, { muet = false } = {}) {
     return { erreur: etat.aide };
   }
   etat.racine = prep.racine;
-  etat.perm = "granted";
+  etat.perm = perm;
   etat.aide = "";
   etat.parent = prep.parent;
   etat.lmnpIci = null;
@@ -7036,8 +7040,8 @@ var justificatifs_default = {
   },
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi garder les pièces ?</h3><p>En cas de contrôle, chaque recette et chaque dépense doit pouvoir être prouvée. Les justificatifs se gardent 6 ans.</p></div>
-    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome et Edge copient le fichier dans votre dossier de justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
-    <div class="encart"><h3>Le navigateur refuse un dossier ?</h3><p>« Ce dossier contient des fichiers système » : Chrome et Edge refusent Documents, le Bureau et les Téléchargements eux-mêmes. Créez un dossier dedans (« Nouveau dossier », avec le nom que vous voulez) et choisissez celui-là.</p></div>
+    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome, Edge et Opera copient le fichier dans votre dossier de justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
+    <div class="encart"><h3>Le navigateur refuse un dossier ?</h3><p>« Ce dossier contient des fichiers système » : Chrome, Edge et Opera refusent Documents, le Bureau et les Téléchargements eux-mêmes. Créez un dossier dedans (« Nouveau dossier », avec le nom que vous voulez) et choisissez celui-là.</p></div>
     <div class="encart"><h3>Un document pour l’année</h3><p>Échéancier, avis de taxe, attestation d’assurance : si la récurrence est réglée sur « justificatif pour la période », joignez-le une fois. Il est rattaché à toutes ses échéances, même celles générées plus tard.</p></div>
     <div class="encart"><h3>À sauvegarder aussi</h3><p class="note">Votre fichier .lmnp ne contient pas les justificatifs eux-mêmes. Sauvegardez aussi leur dossier.</p></div>`;
   },
