@@ -11,6 +11,7 @@ import {
   lignesSansJustificatif, aUnFichier, apiDossierDisponible, memoriserDossier, lireDossierMemorise,
   permission, copierDansDossier, lireDansDossier, typeOuvrableSur, telechargerCopie, surTelephone } from '../justificatifs.js';
 import { lienExterne } from '../securite.js';
+import { MAX_PIECES, fichiersDe, retirerPiece } from '../pieces.js';
 import { montrerApercu } from '../apercu.js';
 import { ouvrirATraiter, preparerDossierTravail } from '../a-traiter-fenetre.js';
 import { CONSIGNE_CHOIX, messageChoixDossier, messageAccesRefuse } from '../a-traiter.js';
@@ -62,8 +63,8 @@ function idsCoches(d) {
 function etatJustif(l) {
   if (!l.justificatif) return l.enMain === true ? '<span class="j-etiquette neutre">Gardé chez vous</span>' : '<span class="j-etiquette manque">Sans justificatif</span>';
   if (l.justificatif === SANS_JUSTIF) return `<span class="j-etiquette neutre">${esc(SANS_JUSTIF)}</span>`;
-  const nom = String(l.justificatif).split('/').pop();
-  return `<span class="j-etiquette ok">Joint</span> <span class="j-chemin">${esc(nom)}</span>`;
+  const L = fichiersDe(l);
+  return `<span class="j-etiquette ok">${L.length > 1 ? `${L.length} joints` : 'Joint'}</span> <span class="j-chemin">${esc(L.map((c) => c.split('/').pop()).join(' + '))}</span>`;
 }
 
 function listeLignes(ctx) {
@@ -103,7 +104,7 @@ function resume(ctx) {
       : `<p>Une copie ira dans vos téléchargements, sous le nom :</p><p class="j-chemin-long">${esc(nom)}</p>`);
   }
   const deja = lignes.filter(aUnFichier).length;
-  if (deja) parts.push(`<p class="note">${deja > 1 ? `${deja} lignes cochées ont` : '1 ligne cochée a'} déjà un justificatif : il sera remplacé dans la ligne. L’ancien fichier reste dans votre dossier.</p>`);
+  if (deja) parts.push(`<p class="note">${deja > 1 ? `${deja} lignes cochées ont` : '1 ligne cochée a'} déjà un justificatif : celui-ci s’ajoutera à la suite.</p>`);
   const recs = recurrencesPeriode(d, ids);
   const option = recs.length ? `<div class="j-option"><input type="checkbox" id="j-periode" ${etat.periode ? 'checked' : ''}>
       <label for="j-periode"><strong>Justificatif pour la période.</strong> Le rattacher aussi à toutes les échéances sans justificatif de ${recs.map((r) => `« ${esc(r.libelle || r.id)} »`).join(', ')}, y compris celles générées plus tard dans l’année.</label></div>` : '';
@@ -177,14 +178,13 @@ function carteDernier() {
     ${!r.repli ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-chemin="${esc(r.chemin)}">Ouvrir</button>` : ''}</div>`;
 }
 
-function boutonOuvrir(l) {
-  if (!aUnFichier(l)) return '';
-  const lien = lienExterne(l.justificatif);
+function boutonOuvrir(l, chemin) {
+  const lien = lienExterne(chemin);
   if (lien) {
-    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="Lien vers le site ${esc(lien.hote)}" aria-label="Ouvrir le lien vers le site ${esc(lien.hote)}, justificatif de ${esc(l.libelle || 'cette ligne')}">Lien</button>`;
+    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" data-chemin="${esc(chemin)}" title="Lien vers le site ${esc(lien.hote)}" aria-label="Ouvrir le lien vers le site ${esc(lien.hote)}, justificatif de ${esc(l.libelle || 'cette ligne')}">Lien</button>`;
   }
   if (apiDossierDisponible()) {
-    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle || 'cette ligne')}">Ouvrir</button>`;
+    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" data-chemin="${esc(chemin)}" aria-label="Ouvrir le justificatif de ${esc(l.libelle || 'cette ligne')}">Ouvrir</button>`;
   }
   return '';
 }
@@ -209,7 +209,7 @@ function carteJoints(ctx) {
   if (!joints.length) return '';
   return `<section class="carte"><div class="carte-tete"><h2>Justificatifs déjà joints (${joints.length})</h2></div>
     <div class="defile"><table class="grille fige-libelle"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Fichier</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
-    ${joints.map((l) => `<tr><td>${esc(dateFr(l.date) || '—')}</td><td>${esc(l.libelle || '(sans libellé)')}</td><td class="j-chemin">${esc(l.justificatif)}</td><td>${boutonOuvrir(l)}</td></tr>`).join('')}
+    ${joints.flatMap((l) => fichiersDe(l).map((c) => `<tr><td>${esc(dateFr(l.date) || '—')}</td><td>${esc(l.libelle || '(sans libellé)')}</td><td class="j-chemin">${esc(c)}</td><td>${boutonOuvrir(l, c)}</td></tr>`)).join('')}
     </tbody></table></div></section>`;
 }
 
@@ -370,6 +370,7 @@ async function rattacher(ctx, demande, { telechargement = !apiDossierDisponible(
   // Un autre dossier .lmnp a pu être ouvert pendant la copie : ne rien écrire dedans.
   if (ctx.dossier !== d) return ctx.toast('Un autre dossier a été ouvert entre-temps : le justificatif n’a pas été joint.');
   const res = appliquerJustificatif(d, ids, chemin, { periode });
+  if (!res.lignes) { fermerOuRanger(); return ctx.toast(`Cette ligne a déjà ${MAX_PIECES} justificatifs, le maximum : retirez-en un d’abord.`, { duree: 6000 }); }
   if (outil) {
     etat.dernier = { chemin, repli: telechargement, ...res };
     etat.fichier = null; etat.coches.clear(); etat.recherche = ''; etat.periode = true;
@@ -499,10 +500,24 @@ export default {
     'j-joindre': (b, ctx) => { joindre(ctx); },
     // Journal (étape 5) et liste des lignes sans justificatif : data-action="j-preparer" data-ligne="<id>"
     'j-preparer': (b, ctx) => choisirPour(b.dataset.ligne, ctx),
+    // Fenêtre d'une ligne : enlever un fichier de la ligne (il reste sur l'ordinateur). « Annuler » le remet.
+    'j-retirer': (b, ctx) => {
+      const d = ctx.dossier, l = d.journal.find((x) => x.id === b.dataset.ligne);
+      if (!l) return;
+      const avant = { justificatif: l.justificatif, autresPieces: l.autresPieces };
+      if (!retirerPiece(l, b.dataset.chemin)) return;
+      ctx.changer();
+      ctx.toast('Justificatif retiré de la ligne. Le fichier reste sur votre ordinateur.', { action: { libelle: 'Annuler', fn: () => {
+        if (ctx.dossier !== d || !d.journal.includes(l)) return;
+        l.justificatif = avant.justificatif;
+        if (avant.autresPieces) l.autresPieces = avant.autresPieces; else delete l.autresPieces;
+        ctx.changer();
+      } } });
+    },
     // Ici et depuis le journal : data-action="j-ouvrir" data-ligne="<id>" (ou data-chemin)
     'j-ouvrir': (b, ctx) => {
       const l = b.dataset.ligne ? ctx.dossier.journal.find((x) => x.id === b.dataset.ligne) : null;
-      const chemin = l ? l.justificatif : b.dataset.chemin;
+      const chemin = b.dataset.chemin || l?.justificatif;
       if (!chemin || chemin === SANS_JUSTIF) return ctx.toast('Cette ligne n’a pas de justificatif.');
       ouvrirChemin(chemin, ctx);
     },

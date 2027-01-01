@@ -1002,3 +1002,9 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
 .pb-mini li.fait span { color: var(--gris); text-decoration: line-through; }
 .pb-etape-lien { margin: 0; padding: 6px 14px 12px; }
 .th-cases { display: flex; gap: 14px; margin: 0 0 6px; font-size: 14px; }
+/* Plusieurs justificatifs sur une ligne */
+.jl-pieces { list-style: none; margin: 0 0 8px; padding: 0; }
+.jl-pieces li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--brume); }
+.jl-piece-nom { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; }
+fieldset.choix-large label { flex: 1 1 220px; align-items: flex-start; }
+fieldset.choix-large small { display: block; color: var(--gris); }

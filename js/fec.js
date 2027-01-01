@@ -64,6 +64,7 @@ export const COMPTE_CATEGORIE = {
   honoraires: ['622600', "Honoraires d'agence et de gestion"],
   compta: ['622610', 'Frais de comptabilite'],
   frais_pret: ['627200', "Frais sur emprunts"],
+  assurance_pret: ['616100', 'Assurance emprunteur'],
   banque: ['627000', 'Services bancaires'],
   non_deductible: ['628800', 'Penalites et amendes (non deductibles)'],
   autres_charges: ['628000', 'Autres charges externes'],
@@ -173,7 +174,8 @@ export function genererFEC(original, { dateValidation = null } = {}) {
     if (!compte) throw new Error(`Catégorie sans compte : ${l.categorie}`);
     const date = dateFEC(l.d.a, l.d.m, l.d.j);
     const lib = propre(l.libelle) || cat.label;
-    const piece = l.justificatif ? `J${n} ${l.justificatif.split(/[\\/]/).pop()}` : `J${n}`;
+    const autres = l.autresPieces?.length || 0;
+    const piece = l.justificatif ? `J${n} ${l.justificatif.split(/[\\/]/).pop()}${autres ? ` (+${autres})` : ''}` : `J${n}`;
     if (cat.type === 'produit') ecrire('BQ', date, piece, lib, [D(COMPTES.dispo, montant), C(compte, montant)]);
     else ecrire('BQ', date, piece, lib, [D(compte, montant), C(COMPTES.dispo, montant)]);
   }

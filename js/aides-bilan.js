@@ -56,6 +56,7 @@ export const OU_CATEGORIE = Object.freeze({
   honoraires: 'Où : la facture de l\'agence, ou son relevé de gestion, ligne « honoraires ».',
   compta: 'Où : la facture du comptable ou du logiciel, montant TTC.',
   frais_pret: 'Où : votre offre de prêt, ligne « frais de dossier » ou « garantie », ou la facture du courtier.',
+  assurance_pret: 'Où : l\'échéancier de l\'assureur, ou votre relevé de compte. Notez ce qui a été prélevé dans l\'année, pour ce prêt seulement.',
   banque: 'Où : votre relevé de compte, ou le récapitulatif annuel des frais que la banque envoie en janvier.',
   non_deductible: 'Où : le courrier qui réclame l\'amende ou la majoration.',
   autres_charges: 'Où : la facture, montant TTC.',

@@ -93,7 +93,7 @@ export function dossierVide(annee = anneeParDefaut()) {
     saisieFinie: false,   // étape 5 validée par la personne (elle a dit avoir tout saisi)
     validees: [],         // autres étapes validées par la personne : 1, 2, 3, 4, 6 (js/etapes.js)
     relus: [],            // étape 6 : titres des points « à vérifier » qu'elle a relus
-    emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null, aucun: null },   // aucun : réponse à « Avez-vous un prêt ? » (true = pas de prêt)
+    emprunt: { mois: Array.from({ length: 12 }, () => ({ capital: null, interets: null, assurance: null })), crdBanque: null, nouveau: null, aucun: null, ouAssurance: '' },   // aucun : réponse à « Avez-vous un prêt ? » (true = pas de prêt)
     immos: [],
     liasseFaites: {},
     // Codes achetés pour CETTE année (js/licence.js), gardés avec le dossier
@@ -711,6 +711,10 @@ function controler(dossier, v, lignes, immos, RG) {
 
   const nEch = dossier.emprunt.mois.filter((m) => m.capital !== null && m.capital !== '').length;
   const aEmprunt = (Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0 || v.capRemb !== 0;
+  // Assurance du prêt : dans le tableau de la banque (étape 4), ou payée à part (étape 5), jamais aux deux endroits.
+  const assPart = v.totCat.assurance_pret, ou = dossier.emprunt.ouAssurance;
+  if (assPart && v.assurance) add('alerte', 4, 'Assurance du prêt comptée deux fois ?', `${fmt(v.assurance)} dans le tableau de l'étape 4 et ${fmt(assPart)} dans les dépenses de l'étape 5. Si c'est la même assurance, videz l'une des deux. Deux assurances différentes : mettez tout au même endroit, par exemple à l'étape 5.`);
+  else if (aEmprunt && ou === 'part') add(assPart ? 'ok' : 'verifier', 5, 'Assurance du prêt', assPart ? `Payée à part : ${fmt(assPart)}.` : "Vous avez répondu qu'elle est payée à part (étape 4), mais elle n'est pas encore dans vos dépenses : ajoutez-la à l'étape 5, catégorie « Assurance du prêt, payée à part ».");
   const sansDepart = aEmprunt && !((Number(dossier.reprise.emprunt) || 0) > 0 || v.nouveauPret > 0);
   if (sansDepart) add('alerte', 4, 'Emprunt sans capital de départ', `Des remboursements de capital (${fmt(v.capRemb)}) sont saisis, mais ni capital restant dû au 1er janvier (étape 2) ni emprunt débloqué cette année : indiquez-les, sinon l'emprunt devient négatif au bilan.`,
     vide(dossier.emprunt.mois[0].capital) ? 4 : 2);   // rien en janvier : prêt sans doute obtenu dans l'année (étape 4)

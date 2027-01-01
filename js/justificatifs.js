@@ -3,7 +3,7 @@
 // La partie « pure » (en haut) n'utilise aucune API du navigateur : elle se teste sous Node.
 // Rien n'est envoyé sur Internet : le fichier est copié d'un dossier de l'ordinateur à un autre.
 
-import { pieceManquante } from './pieces.js';
+import { pieceManquante, ajouterPiece, fichiersDe } from './pieces.js';
 import { CAT } from './categories.js';
 
 /** Mention écrite par une récurrence de type « aucun justificatif ». */
@@ -126,7 +126,7 @@ export function recurrencesPeriode(dossier, ids) {
 }
 
 /**
- * Inscrit le justificatif dans les lignes cochées.
+ * Inscrit le justificatif dans les lignes cochées, à la suite de ceux qu'elles ont déjà.
  * periode = true : pour chaque récurrence « pour la période » concernée, mémorise le lien (rec.lien)
  * et l'écrit dans toutes ses lignes sans justificatif (vides ou « Sans justificatif (récurrence) »).
  * Les échéances générées plus tard reprendront rec.lien.
@@ -137,11 +137,12 @@ export function appliquerJustificatif(dossier, ids, chemin, { periode = true } =
   const vus = new Set(ids);
   for (const id of ids) {
     const l = dossier.journal.find((x) => x.id === id);
-    if (l) { l.justificatif = chemin; lignes++; }
+    if (l && ajouterPiece(l, chemin)) lignes++;
   }
   const recs = periode ? recurrencesPeriode(dossier, ids) : [];
   for (const rec of recs) {
-    rec.lien = chemin;
+    // Une deuxième pièce ne remplace pas celle de la période, sauf si celle-ci n'est plus sur aucune ligne.
+    if (!rec.lien || !dossier.journal.some((l) => fichiersDe(l).includes(rec.lien))) rec.lien = chemin;
     for (const l of dossier.journal) {
       if (vus.has(l.id)) continue;
       const r = lireRef(l);

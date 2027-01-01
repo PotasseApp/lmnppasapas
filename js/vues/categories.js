@@ -45,7 +45,7 @@ export default {
         <thead><tr><th scope="col">Catégorie</th><th scope="col">Type</th><th scope="col" class="num">Ligne 2033-B</th><th scope="col">Dans le plafond 39 C</th><th scope="col">Réintégrée fiscalement</th><th scope="col">À utiliser pour…</th><th scope="col" class="num">Total de l’exercice</th></tr></thead>
         <tbody>${lignes}</tbody>
       </table></div>
-      <p class="c-note"><strong>Intérêts d’emprunt et assurance emprunteur :</strong> ils se saisissent à l’étape 4 « L’emprunt », pas dans le journal. <button type="button" class="bouton petit" data-etape="4">Aller à l’étape 4</button></p>
+      <p class="c-note"><strong>Intérêts d’emprunt et assurance emprunteur :</strong> ils se saisissent à l’étape 4 « L’emprunt », pas dans le journal. Seule exception : une assurance payée à part, qui n’est pas dans le tableau de la banque. <button type="button" class="bouton petit" data-etape="4">Aller à l’étape 4</button></p>
     </section>
     </div>`;
   },

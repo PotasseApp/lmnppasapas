@@ -10,7 +10,7 @@ import { genererFEC, controleFEC } from '../js/fec.js';
 
 const tirage = (graine) => { let g = graine; return (n) => { g = (g * 1103515245 + 12345) % 2147483648; return (g / 2147483648) * n; }; };
 const cent = (x) => Math.round(x * 100) / 100;
-const AFFERENTES = ['energie', 'internet', 'copro', 'travaux_copro', 'pno', 'entretien', 'petit_equipement', 'honoraires', 'frais_pret', 'autres_charges', 'taxe_fonciere', 'autres_impots'];
+const AFFERENTES = ['energie', 'internet', 'copro', 'travaux_copro', 'pno', 'assurance_pret', 'entretien', 'petit_equipement', 'honoraires', 'frais_pret', 'autres_charges', 'taxe_fonciere', 'autres_impots'];
 const HORS_LIMITE = ['compta', 'banque', 'cfe'], NON_DEDUITES = ['alur', 'non_deductible'];
 
 function remplir(d, h, niveau, propre) {

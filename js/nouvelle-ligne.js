@@ -183,7 +183,8 @@ function lireFormulaire() {
   if (f) etat.justif = f.name;
 }
 
-export function ouvrirNouvelleLigne(ctx) {
+/** categorie : la fenêtre s'ouvre directement sur les informations d'une dépense de cette catégorie. */
+export function ouvrirNouvelleLigne(ctx, { categorie = '' } = {}) {
   let dlg = document.getElementById('dlg-ligne');
   if (!dlg) {
     dlg = document.createElement('dialog');
@@ -274,6 +275,7 @@ export function ouvrirNouvelleLigne(ctx) {
   const Ls = ctx.dossier.logements || [];
   const periode = (Ls.length > 1 ? Ls.some((l) => moisACreer(ctx.dossier, 1, l.id) === 12) : moisACreer(ctx.dossier, 1) === 12) ? 'annee' : 'mois';
   etat = { perso: '', mois: '', moisChoisi: false, logement: '', pas: 1, sens: '', categorie: '', date: aujourdhui(ctx.dossier.annee), montant: '', libelle: '', justif: '', erreur: '', periode, hc: '', ch: '0', jour: '5', debut: '1' };
+  if (CAT[categorie]?.type === 'charge') { etat.sens = 'depense'; etat.categorie = categorie; etat.libelle = CAT[categorie].label; etat.pas = 3; }
   rendre(ctx);
   dlg.showModal();
   focusPas(dlg);

@@ -32,13 +32,13 @@ import { reference, afficherReference, verifierCode, lireCodes, adressePaiement,
 import { VENTE } from './licence-cles.js';
 import { prixDuJour, phraseLancement } from './prix.js';
 import { ouvrirReleve } from './releve-fenetre.js';
-import { listeJournal, fenetreLigne, caseJeLai, oublierMois, retenirMois, ouvrirTousLesMois, regrouperMois, infosMois, totauxMois } from './vues/journal.js';
+import { listeJournal, fenetreLigne, boutonPieces, oublierMois, retenirMois, ouvrirTousLesMois, regrouperMois, infosMois, totauxMois } from './vues/journal.js';
 import { etatPiece, logoPiece } from './pieces.js';
 import { confirmer } from './confirmer.js';
 import { lireChoix, choixLigne, valeurPerso, nomCategorieLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { apprendre, libelleBanque, montantBanque } from './habitudes.js';
-import { etapeDuHash, borneEtape, lienExterne } from './securite.js';
+import { etapeDuHash, borneEtape } from './securite.js';
 export { lireNombre };
 
 // Encadrement (clickjacking) : affichée dans le cadre d'une autre page, l'appli ne démarre pas.
@@ -327,9 +327,7 @@ function vueJournal() {
       <td><select aria-label="Catégorie" data-bind="${p}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p}.logement">${optsLogement(l.logement)}</select></td>` : ''}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
-      <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
-        ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
-        : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Remplacer le justificatif de' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? 'Remplacer' : 'Joindre'}</button></div></td>
+      <td class="justif"><div>${logoPiece(l)} ${boutonPieces(l)}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Ajouter un autre justificatif à' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? '+ Ajouter' : 'Joindre'}</button></div></td>
       <td class="revoir-td"><label class="revoir-case" title="À revoir plus tard"><input type="checkbox" data-bind="${p}.aRevoir" ${l.aRevoir === true ? 'checked' : ''} aria-label="À revoir plus tard : ${esc(l.libelle || 'cette ligne')}"><span aria-hidden="true">À revoir</span></label></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   };
@@ -378,26 +376,42 @@ function questionPret() {
     ${d.emprunt.aucun === false && !c156 ? `<p class="aide">Prêt déjà en cours au 1er janvier ${d.annee} : indiquez le capital restant dû à l'étape 2. Prêt obtenu en ${d.annee} : indiquez le montant débloqué ci-dessous.</p>` : ''}
     </div></section>`;
 }
+/** Assurance du prêt : dans le tableau de la banque, payée à part (elle va alors dans les dépenses), ou aucune. */
+function questionAssurance() {
+  const d = store.dossier, v = resultat.valeurs, ou = d.emprunt.ouAssurance, part = v.totCat.assurance_pret;
+  if (d.emprunt.aucun === true && !v.capRemb && !v.assurance) return '';
+  const choix = [['banque', 'Dans le tableau de ma banque', 'Le tableau a une colonne « Assurance ».'], ['part', 'Payée à part, à un assureur', "Elle n'est pas dans le tableau : elle va dans vos dépenses."], ['non', "Je n'ai pas d'assurance", 'Rien à remplir.']];
+  const suite = ou === 'part' ? `<p class="aide">${part ? `<strong>C'est bon : ${euros(part, 2)} dans vos dépenses de ${d.annee}.</strong> Un autre prélèvement ? Ajoutez-le ici.` : "Ajoutez-la maintenant : l'échéancier de l'assureur donne le montant et les dates."}</p>
+      <p class="j-boutons"><button type="button" class="bouton${part ? '' : ' plein'}" data-action="recAssurancePret">Même montant chaque mois</button> <button type="button" class="bouton" id="ligne-assurance">Un seul paiement</button></p>`
+    : ou === 'non' ? "<p class=\"aide\">C'est noté : aucune assurance à déduire.</p>" : '';
+  const double = v.assurance && ou && ou !== 'banque' ? `<p class="etat a_revoir"><span>Il reste ${euros(v.assurance, 2)} dans la colonne « Assurance » du tableau ci-dessous. ${ou === 'part' ? 'Pour ne pas la compter deux fois, videz cette colonne.' : 'Videz-la, ou changez votre réponse.'}</span></p>` : '';
+  return `<section class="carte"><div class="carte-corps"><fieldset class="choix choix-large"><legend>Où est l'assurance de votre prêt ?</legend>
+      ${choix.map(([x, t, a]) => `<label><input type="radio" name="ou-assurance" data-bind="emprunt.ouAssurance" value="${x}" ${ou === x ? 'checked' : ''}> <span>${t}<small>${a}</small></span></label>`).join('')}
+    </fieldset>${suite}${double}</div></section>`;
+}
 function vueEmprunt() {
   const d = store.dossier, v = resultat.valeurs;
   const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
   const K = v.caution, repris = v.emprunt_ouv;
   let crd = repris + (Number(d.emprunt.nouveau) || 0);
+  // Assurance payée à part, ou pas d'assurance : la colonne disparaît du tableau, sauf si elle contient encore des montants.
+  const avecAss = !['part', 'non'].includes(d.emprunt.ouAssurance) || !!v.assurance;
   const rows = d.emprunt.mois.map((m, i) => {
     crd -= Number(m.capital) || 0;
     const c = (k, lab) => `<td class="num"><input class="nombre" inputmode="decimal" aria-label="${lab} — ${MOIS[i]}" data-nombre data-bind="emprunt.mois.${i}.${k}" value="${esc(nombrePourSaisie(m[k]))}"></td>`;
-    return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${c('assurance', 'Assurance emprunteur')}<td class="num">${euros(crd, 2)}</td></tr>`;
+    return `<tr><th scope="row">${MOIS[i]}</th>${c('capital', 'Capital remboursé')}${c('interets', 'Intérêts')}${avecAss ? c('assurance', 'Assurance emprunteur') : ''}<td class="num">${euros(crd, 2)}</td></tr>`;
   }).join('');
   return entete("L'emprunt", "Le tableau d'amortissement de votre banque suffit : ajoutez le fichier, l'appli le lit. Seuls les intérêts et l'assurance sont des charges : le capital remboursé n'en est pas une.") + `
   ${questionPret()}
+  ${questionAssurance()}
   <section class="carte"><div class="carte-tete"><h2>Emprunt au 1er janvier ${d.annee}</h2></div><div class="carte-corps champs">
     <p class="aide">Capital restant dû repris de l'an dernier : <strong>${euros(repris, 2)}</strong> (étape 2${K.etat === 'deduite' ? `, case 156 moins ${euros(K.montant, 2)} de caution rendue` : ''}).</p>
     ${champ('emprunt.nouveau', `Emprunt débloqué en ${d.annee} (€)`, d.emprunt.nouveau, { nombre: true, aide: 'Le montant versé par la banque pour l\'achat du logement ou des travaux.', ou: `Où : votre offre de prêt, ou le relevé de compte du jour du versement. Pas de nouveau prêt en ${d.annee} : laissez vide.` })}
   </div></section>
   <section class="carte"><div class="carte-tete"><h2>Tableau d'amortissement ${d.annee}</h2><button type="button" class="bouton plein" id="coller-emprunt" aria-haspopup="dialog">Ajouter le tableau de la banque</button></div>
-  <p class="aide carte-corps emp-astuce"><strong>Où : sur le site ou l'appli de votre banque</strong>, rubrique « Prêts » ou « Crédits », document « Tableau d'amortissement » ou « Échéancier ». Introuvable ? Demandez-le à votre conseiller. Choisissez ensuite le fichier (PDF, Excel ou CSV) : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0. Colonne assurance vide ? Votre assurance est peut-être ailleurs que dans votre banque : prenez l'échéancier de l'assureur. Pas d'assurance : laissez vide.</p>
-  <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance emprunteur</th><th scope="col" class="num">Capital restant dû</th></tr></thead>
-  <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td><td class="num">${euros(v.assurance, 2)}</td><td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
+  <p class="aide carte-corps emp-astuce"><strong>Où : sur le site ou l'appli de votre banque</strong>, rubrique « Prêts » ou « Crédits », document « Tableau d'amortissement » ou « Échéancier ». Introuvable ? Demandez-le à votre conseiller. Choisissez ensuite le fichier (PDF, Excel ou CSV) : les 12 mois se remplissent, avec le capital restant dû et le capital à rembourser l'an prochain. Vous pouvez aussi tout saisir à la main ; un mois sans capital remboursé ? Écrivez 0. Pas de colonne « Assurance » dans votre tableau ? Répondez à la question au-dessus.</p>
+  <div class="defile"><table class="grille prets"><thead><tr><th scope="col">Mois</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th>${avecAss ? '<th scope="col" class="num">Assurance emprunteur</th>' : ''}<th scope="col" class="num">Capital restant dû</th></tr></thead>
+  <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${euros(v.capRemb, 2)}</td><td class="num">${euros(v.interets, 2)}</td>${avecAss ? `<td class="num">${euros(v.assurance, 2)}</td>` : ''}<td class="num">${euros(v.crdCalcule, 2)}</td></tr></tfoot></table></div></section>
   <section class="carte"><div class="carte-tete"><h2>Contrôle de fin d'année</h2></div><div class="carte-corps champs">
     ${champ('emprunt.crdBanque', 'Capital restant dû au 31/12 selon la banque (€)', d.emprunt.crdBanque, { nombre: true, aide: 'Pour vérifier que les 12 lignes sont justes.', ou: `Où : tableau de la banque, colonne « Capital restant dû », ligne de décembre ${d.annee}, une fois l'échéance payée. Prêt fini : écrivez 0.` })}
     ${champ('foyer.rembN1', "Capital à rembourser l'an prochain (€)", d.foyer.rembN1, { nombre: true, aide: 'Sert à la case 195 du bilan.', ou: `Où : tableau de la banque, colonne « Capital » ou « Capital amorti ». Additionnez les 12 lignes de ${d.annee + 1}. Pas de prêt, ou prêt fini : écrivez 0. Avec le fichier de la banque, c'est rempli tout seul.` })}
@@ -1189,6 +1203,7 @@ document.addEventListener('click', (e) => {
       (i) => (i.designation || i.valeur ? { titre: 'Supprimer ce bien ?', lignes: [['Bien', i.designation], ['Valeur', typeof i.valeur === 'number' ? euros(i.valeur, 2) : '']], note: 'Son amortissement et son cumul disparaissent du dossier.' } : null));
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
+  if (b.id === 'ligne-assurance') return ouvrirNouvelleLigne(ctx, { categorie: 'assurance_pret' });
   if (b.dataset.tri) { filtres = nettoyerFiltres({ ...filtres, tri: b.dataset.tri }); menuColonne = null; rendre(); return; }
   // Catégories : « Effacer » décoche toutes les cases (on coche ensuite celles qu'on veut), « Tout sélectionner » les recoche. Le menu reste ouvert.
   if (b.dataset.thCases) { filtres = nettoyerFiltres({ ...filtres, postes: b.dataset.thCases === 'tout' ? [] : ['\u0000'] }); menuColonne = 'poste'; rendre(); document.querySelector(`[data-th-cases="${b.dataset.thCases}"]`)?.focus(); return; }

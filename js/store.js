@@ -11,6 +11,7 @@ import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
 import { dossierVide, POSTES_BILAN, lireDate } from './engine.js';
 import { regles } from './millesimes/index.js';
+import { MAX_PIECES, SANS_JUSTIF } from './pieces.js';
 import { nettoyerDeficits } from './deficits.js';
 import { CATEGORIES } from './categories.js';
 import { lireNombre } from './ui.js';
@@ -111,6 +112,13 @@ const INVISIBLES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u
 const BLANCS_DE_LIGNE = /[\t\n\r]+/g;
 
 const txt = (x, max = 300) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(INVISIBLES, '').replace(BLANCS_DE_LIGNE, ' ').slice(0, max) : '');
+/** Fichiers suivants d'une ligne (js/pieces.js) : du texte, sans doublon, seulement si la ligne a déjà un premier fichier. */
+function autresPieces(l) {
+  const premier = txt(l.justificatif, 500);
+  if (!premier || premier === SANS_JUSTIF || !Array.isArray(l.autresPieces)) return {};
+  const L = [...new Set(l.autresPieces.slice(0, 200).map((x) => (typeof x === 'string' ? txt(x, 500) : '')).filter((x) => x && x !== premier && x !== SANS_JUSTIF))].slice(0, MAX_PIECES - 1);
+  return L.length ? { autresPieces: L } : {};
+}
 // Montant lu dans un fichier : même lecture que la saisie (« 1.550 » = 1 550, « 4.298,10 » = 4 298,10) ; illisible = null.
 const nb = (x) => {
   if (x === null || x === undefined || x === '') return null;
@@ -189,6 +197,7 @@ export function normaliser(brut, avis = []) {
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => { const m = o(mois[i]); return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) }; });
   d.emprunt.crdBanque = nb(E.crdBanque);
   d.emprunt.nouveau = nb(E.nouveau);
+  d.emprunt.ouAssurance = choixDe(E.ouAssurance, ['banque', 'part', 'non']);
   d.emprunt.aucun = typeof E.aucun === 'boolean' ? E.aucun : null;
 
   for (const k of Object.keys(d.gestion)) {
@@ -212,6 +221,7 @@ export function normaliser(brut, avis = []) {
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({
     id: idSur(l.id, vusJ), date: date(l.date), libelle: txt(l.libelle, 200), categorie: choixDe(l.categorie, CATEGORIES.map((c) => c.id)),
     montant: nb(l.montant), justificatif: txt(l.justificatif, 500), remarque: txt(l.remarque, 500), logement: logement(l.logement),
+    ...autresPieces(l),
     ...(l.enMain === true ? { enMain: true } : {}), ...(l.aRevoir === true ? { aRevoir: true } : {}), ...perso(l.perso, l.categorie),
     // Mois concerné d'un loyer : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
     ...(typeof l.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.mois) && [annee, annee - 1].includes(Number(l.mois.slice(0, 4))) ? { mois: l.mois } : {}),
@@ -390,7 +400,7 @@ const CHEMINS_MODIFIABLES = [
   /^annee$/, /^optionSuperSimplifiee$/, /^saisieFinie$/,
   /^bien\.[A-Za-z]+$/, /^reprise\.[A-Za-z]+$/, /^gestion\.[A-Za-z]+$/,
   /^foyer\.(autresRevenus|rembN1)$/,
-  /^emprunt\.(crdBanque|nouveau|aucun)$/, /^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/,
+  /^emprunt\.(crdBanque|nouveau|aucun|ouAssurance)$/, /^emprunt\.mois\.([0-9]|1[01])\.(capital|interets|assurance)$/,
   // v0.11 : autres postes du bilan d'ouverture et de clôture (clés de POSTES_BILAN), logements, sorties de biens.
   /^reprise\.bilan\.[A-Za-z0-9]+$/, /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),

@@ -3,7 +3,7 @@
 import { esc, euros, nombrePourSaisie } from '../ui.js';
 import { CAT } from '../categories.js';
 import { lienExterne } from '../securite.js';
-import { etatPiece, pieceManquante, logoPiece, legendePieces } from '../pieces.js';
+import { etatPiece, fichiersDe, pieceManquante, logoPiece, legendePieces } from '../pieces.js';
 import { apiDossierDisponible } from '../justificatifs.js';
 import { nomCategorieLigne } from '../categories-perso.js';
 import { libelleBanque } from '../habitudes.js';
@@ -59,6 +59,25 @@ export function listeJournal(lignes, d, { libelle, tout = false, aPlat = false }
 /** « Je l'ai » : la pièce existe, sans être jointe dans l'appli. */
 export const caseJeLai = (l) => `<label class="je-lai"><input type="checkbox" data-bind="journal#${esc(l.id)}.enMain" ${l.enMain === true ? 'checked' : ''} aria-label="J'ai le justificatif de ${esc(l.libelle || 'cette ligne')}"> Je l'ai</label>`;
 
+/** Tableau de l'étape 5 : un fichier, il s'ouvre ; plusieurs, leur liste est dans la fenêtre de la ligne. Aucun : « Je l'ai ». */
+export function boutonPieces(l) {
+  const L = fichiersDe(l), qui = esc(l.libelle || 'cette ligne');
+  if (!L.length) return `${caseJeLai(l)} `;
+  if (L.length === 1) {
+    const lien = lienExterne(L[0]);
+    return `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(L[0])}" aria-label="${lien ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${qui}">${lien ? 'Lien' : 'Ouvrir'}</button> `;
+  }
+  return `<button type="button" class="bouton petit" data-jl="${esc(l.id)}" aria-haspopup="dialog" title="${esc(L.map((x) => x.split('/').pop()).join(' + '))}" aria-label="Voir les ${L.length} justificatifs de ${qui}">${L.length} fichiers</button> `;
+}
+
+/** Liste des fichiers d'une ligne : ouvrir, retirer. */
+function listePieces(l) {
+  return `<ul class="jl-pieces" aria-label="Justificatifs de cette ligne">${fichiersDe(l).map((c) => {
+    const lien = lienExterne(c), nom = lien ? `Lien vers le site ${lien.hote}` : c.split('/').pop();
+    return `<li><span class="jl-piece-nom">${esc(nom)}</span>${apiDossierDisponible() || lien ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" data-chemin="${esc(c)}" aria-label="Ouvrir ${esc(nom)}">Ouvrir</button>` : ''}<button type="button" class="bouton petit" data-action="j-retirer" data-ligne="${esc(l.id)}" data-chemin="${esc(c)}" aria-label="Retirer ${esc(nom)} de cette ligne">Retirer</button></li>`;
+  }).join('')}</ul>`;
+}
+
 export function fenetreLigne(l, { categories, logements }) {
   const p = `journal#${esc(l.id)}`, banque = libelleBanque(l), piece = etatPiece(l) === 'joint';
   const champ = (id, label, corps) => `<div class="champ"><label for="jl-${id}">${label}</label>${corps}</div>`;
@@ -73,8 +92,9 @@ export function fenetreLigne(l, { categories, logements }) {
     <label class="revoir-fenetre"><input type="checkbox" data-bind="${p}.aRevoir" ${l.aRevoir === true ? 'checked' : ''}> À revoir plus tard <small>La ligne reste surlignée en jaune jusqu'à ce que vous décochiez.</small></label>
     <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
     ${banque ? `<p class="note jl-banque">Sur le relevé : ${esc(banque)}</p>` : ''}
-    <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? 'lien vers un site' : l.justificatif.split('/').pop())}` : 'Justificatif'}</span>
-      ${!piece ? caseJeLai(l) : apiDossierDisponible() || lienExterne(l.justificatif) ? `<button type="button" class="bouton" data-action="j-ouvrir" data-ligne="${esc(l.id)}">Ouvrir</button>` : ''}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? 'Remplacer' : 'Joindre'}</button></div>
-    ${piece ? (lienExterne(l.justificatif) || l.justificatif.includes('/') ? '' : '<p class="note">Sa copie est dans les téléchargements de votre appareil, sous ce nom. Gardez-la 6 ans.</p>') : '<p class="note">« Je l\'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>'}
+    <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${!piece ? 'Justificatif' : fichiersDe(l).length > 1 ? `${fichiersDe(l).length} justificatifs joints` : '1 justificatif joint'}</span>
+      ${!piece ? caseJeLai(l) : ''}<button type="button" class="bouton" data-action="j-preparer" data-ligne="${esc(l.id)}">${piece ? '+ Ajouter un fichier' : 'Joindre'}</button></div>
+    ${piece ? listePieces(l) : ''}
+    ${piece ? (fichiersDe(l).every((c) => lienExterne(c) || c.includes('/')) ? '' : '<p class="note">Sa copie est dans les téléchargements de votre appareil, sous ce nom. Gardez-la 6 ans.</p>') : '<p class="note">« Je l\'ai » : la pièce est chez vous, sur papier ou dans vos mails. Gardez-la 6 ans.</p>'}
     <div class="dlg-actions"><button type="button" class="bouton danger" data-suppr-journal="${esc(l.id)}">Supprimer</button><button type="button" class="bouton plein" data-fermer="dlg-jl">Terminé</button></div>`;
 }

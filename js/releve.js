@@ -143,6 +143,7 @@ const REGLES = [
 ];
 // Libellés d'échéance de prêt (mots entiers) : « ECHEANCE » seul ne suffit pas (taxe foncière, assurance à échéance).
 const RE_EMPRUNT = /\b(PRET|EMPRUNT|ECH\.? PRET|ECHEANCE (DE |DU )?(PRET|EMPRUNT|CREDIT)|REMB(OURSEMENT)? PRET|CREDIT IMMO(BILIER)?)\b/;
+const RE_ASSURANCE_PRET = /\bASS(UR(ANCE)?)?\.? (DE |DU )?(PRET|EMPRUNT|EMPRUNTEUR|CREDIT)\b/;
 const RE_ACHAT = /\b(IKEA|CONFORAMA|BUT|DARTY|BOULANGER|LEROY MERLIN|CASTORAMA|BRICOMAN|BRICORAMA|BRICO DEPOT|MR BRICOLAGE|MAISONS DU MONDE|FNAC|AMAZON|CDISCOUNT)\b/;
 
 // ------------------------------------------------------------------ analyse
@@ -171,6 +172,7 @@ export function analyserReleve(lecture, dossier) {
   const vus = new Map();
   // Lignes du journal sans montant (récurrences à compléter) : l'import pourrait les doubler.
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === 'string' && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === '' || l.montant === undefined));
+  const assurancePart = dossier.emprunt?.ouAssurance === 'part';
   const proposition = (o) => {
     // Libellé « dépôt de garantie » d'abord : un dépôt égal au loyer n'est pas un loyer.
     const L = norm(o.base ?? o.libelle);
@@ -185,6 +187,7 @@ export function analyserReleve(lecture, dossier) {
       const parts = repartitionRetenue(dossier, o.base ?? o.libelle, o.montant);
       if (parts) return { categorie: 'repartir', note: tombeJuste(parts, o.montant) ? 'Réparti comme la dernière fois.' : 'Réparti la dernière fois, mais le montant a changé : à répartir de nouveau.', habitude: true, parts };
     } else if (h && h !== 'loyers+charges') return { categorie: h, note: '', habitude: true };
+    if (assurancePart && o.montant < 0 && RE_ASSURANCE_PRET.test(L)) return { categorie: 'assurance_pret', note: 'Assurance du prêt, payée à part (votre réponse à l\'étape 4).' };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (regle) return { categorie: regle.cat, note: regle.note || '' };
     return null;
@@ -251,10 +254,10 @@ export function analyserReleve(lecture, dossier) {
     // chacune une seule fois ; ou libellé de prêt.
     const mo = Number(o.date.slice(5, 7)) - 1;
     // Un libellé qui désigne autre chose (syndic, EDF…) n'est pas pris pour une échéance sur son seul montant.
-    const autreChose = o.prop?.categorie && o.prop.categorie !== 'ignorer' && !RE_EMPRUNT.test(norm(o.libelle));
+    const autreChose = o.prop?.categorie && o.prop.categorie !== 'ignorer' && (o.prop.categorie === 'assurance_pret' || !RE_EMPRUNT.test(norm(o.libelle)));
     const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
     const L = norm(o.libelle);
-    if (ech || (o.montant < 0 && RE_EMPRUNT.test(L))) {
+    if (ech || (o.montant < 0 && o.prop?.categorie !== 'assurance_pret' && RE_EMPRUNT.test(L))) {
       if (ech) echPrises.add(ech.i);
       o.statut = 'emprunt';
       o.note = ech ? `Égale à l'échéance de ${MOIS[ech.i]} saisie à l'étape 4. Si ce n'en est pas une, choisissez sa catégorie.` : (echeances.length ? 'Libellé d\'emprunt, mais montant différent des échéances de l\'étape 4 : vérifiez l\'étape 4.' : 'Libellé d\'emprunt, mais aucune échéance n\'est saisie à l\'étape 4 : remplissez-la.') + ' Si ce n\'est pas une échéance, choisissez sa catégorie.';

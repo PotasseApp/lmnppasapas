@@ -121,12 +121,12 @@ function dessiner(ctx, focus = '#ra-libelle') {
 }
 const quitter = () => !change() || confirm('Fermer sans enregistrer vos changements ?');
 
-function ouvrir(ctx, r) {
+function ouvrir(ctx, r, depart = {}) {
   const d = ctx.dossier;
   fen = {
     id: r ? r.id : '', erreur: '',
     b: r ? { ...r, montant: r.variable ? '' : nombrePourSaisie(r.montant), active: estActive(r), justif: r.justif || 'echeance', frequence: r.frequence || 'mensuelle' }
-      : { frequence: 'mensuelle', debut: `${d.annee}-01-01`, justif: 'echeance' },
+      : { frequence: 'mensuelle', debut: `${d.annee}-01-01`, justif: 'echeance', ...depart },
   };
   dessiner(ctx, r ? '#t-rec' : '#ra-libelle');
 }
@@ -203,6 +203,8 @@ export default {
 
   actions: {
     recAjouter(b, ctx) { ouvrir(ctx, null); },
+    // Étape 4 : assurance du prêt payée à part. Un échéancier par an : un seul justificatif pour la période.
+    recAssurancePret(b, ctx) { ouvrir(ctx, null, { libelle: 'Assurance du prêt', categorie: 'assurance_pret', justif: 'periode' }); },
     recOuvrir(b, ctx) {
       const r = ctx.dossier.recurrences.find((x) => x.id === b.dataset.id);
       if (r) ouvrir(ctx, r);
