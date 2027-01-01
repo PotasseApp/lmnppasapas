@@ -275,6 +275,12 @@ const optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMienne
   const lab = { produit: 'Recettes', charge: 'Dépenses', fiscal: 'Fonds ALUR', immobilisation: 'Achat amortissable', hors_resultat: 'Hors résultat' }[t];
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
 }).join('');
+/** Étape 5 : les points du pense-bête pas encore cochés, en une ligne (rien s'il n'y en a pas). */
+function rappelPenseBete(d) {
+  const L = (d.penseBete || []).filter((x) => !x.fait && x.texte);
+  if (!L.length) return '';
+  return `<p class="pb-rappel"><span class="pb-rappel-titre">Pense-bête</span> ${L.length} point${L.length > 1 ? 's' : ''} pas encore coché${L.length > 1 ? 's' : ''} : ${esc(L.slice(0, 3).map((x) => x.texte).join(' · '))}${L.length > 3 ? '…' : ''} <button type="button" class="lien-bouton" data-vue="pense-bete">Voir le pense-bête</button></p>`;
+}
 let filtresOuverts = false;   // sur téléphone, les filtres sont repliés
 let menuColonne = null;       // sur ordinateur, le menu de colonne ouvert (il reste ouvert quand l'écran se redessine)
 const MOIS_NOMS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -327,6 +333,7 @@ function vueJournal() {
   const infoRevoir = nbRevoir ? `<p class="jl-revoir-info"><span class="revoir-marque" aria-hidden="true">À revoir</span> ${nbRevoir} ligne${nbRevoir > 1 ? 's' : ''} à revoir plus tard. <button type="button" class="lien-bouton" id="jl-voir-revoir">${F.revoir ? 'Voir toutes les lignes' : 'Voir seulement elles'}</button></p>` : '';
   const toutLarge = !aPlat && G.length > 1 && !actifs ? `<p class="jl-tout jt-tout"><button type="button" class="lien-bouton" id="jl-tout-large" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : '';
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est positif : c'est la catégorie qui dit si c'est une recette ou une dépense. Un moins devant : un remboursement, ou une caution rendue.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
+  ${rappelPenseBete(d)}
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
     <div class="tuile"><p>Charges (hors emprunt)</p><strong>${euros(v.c242 - v.assurance + v.c244)}</strong></div>
@@ -667,6 +674,7 @@ const OUTILS_BOITE = [
   ['justificatifs', 'Justificatifs', 'Factures et quittances'],
   ['annee', 'Année suivante', 'Reprise des soldes'],
   ['categories', 'Catégories', 'Aide-mémoire du journal'],
+  ['pense-bete', 'Pense-bête', 'Ce qu\'il ne faut pas oublier'],
 ];
 // Téléphone : une petite maison à la place de « Tableau de bord ».
 const RETOUR = '<button type="button" class="fil-retour" data-vue="accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Tableau de bord</span></button>';

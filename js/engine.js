@@ -587,6 +587,9 @@ function controler(dossier, v, lignes, immos, RG) {
   // Lignes marquées « À revoir plus tard » (étape 5 ou relevé) : un rappel, pas un blocage.
   const aRevoir = (dossier.journal || []).filter((l) => l.aRevoir === true).length;
   if (aRevoir) add('verifier', 5, 'Lignes à revoir', `${aRevoir} ligne${aRevoir > 1 ? 's sont marquées' : ' est marquée'} « À revoir plus tard » dans vos recettes et dépenses. Revenez-y, puis décochez la case.`);
+  // Pense-bête : un rappel des points pas encore cochés, pas un blocage.
+  const pb = (dossier.penseBete || []).filter((x) => !x.fait && x.texte);
+  if (pb.length) add('verifier', 6, 'Pense-bête', `${pb.length} point${pb.length > 1 ? 's' : ''} de votre pense-bête ${pb.length > 1 ? 'ne sont pas cochés' : 'n\'est pas coché'} : ${pb.slice(0, 3).map((x) => `« ${x.texte} »`).join(', ')}${pb.length > 3 ? '…' : ''}. Vérifiez-les dans Ma boîte à outils, Pense-bête.`, 'pense-bete');
   const F = dossier.foyer;
   const avecMontant = lignes.filter((l) => l.montant !== '' && l.montant !== null && l.montant !== undefined);
 

@@ -5,6 +5,7 @@
 import { PERSO_MAX, normaliserPerso } from './categories-perso.js';
 import { HABITUDES_MAX, RE_EMPREINTE, categorieHabitude } from './habitudes.js';
 import { repartitionPropre } from './repartition.js';
+import { normaliserPenseBete } from './pense-bete.js';
 import { pl, nomLoueur, nomSeul } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
@@ -205,6 +206,7 @@ export function normaliser(brut, avis = []) {
   const idsL = new Set(d.logements.map((l) => l.id));
   const logement = (x) => (typeof x === 'string' && idsL.has(x) ? x : '');
   d.categoriesPerso = normaliserPerso(liste(brut.categoriesPerso, PERSO_MAX), txt);
+  d.penseBete = normaliserPenseBete(brut.penseBete, d);
   const perso = (x, categorie) => (d.categoriesPerso.some((p) => p.id === x && p.base === categorie) ? { perso: x } : {});
   const vusJ = new Set();
   d.journal = liste(brut.journal, MAX.journal).map((l) => ({

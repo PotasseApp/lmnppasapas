@@ -644,7 +644,7 @@ html.cadre-inconnu body { display: none !important; }
   .rel-cat + .bouton { flex: 0 0 auto; }
 }
 @media (max-width: 360px) { .rel-actions .bouton { min-width: 0; } .rel-actions .bouton.rel-court { min-width: 52px; padding-left: 8px; padding-right: 8px; } .rel-actions { gap: 6px; } }
-@media (max-width: 640px) { .toast { left: 12px; transform: none; max-width: calc(100vw - 82px); } }   /* à côté de la bulle « Un souci ? » */
+@media (max-width: 640px) { .toast, .toast[popover] { left: 12px; transform: none; max-width: calc(100vw - 82px); } }   /* à côté de la bulle « Un souci ? » */
 /* Journal sur téléphone */
 .jl-liste, .jl-filtrer { display: none; }
 .jl-liste { list-style: none; margin: 0; padding: 0; }
@@ -929,3 +929,18 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
 .rep-reste { margin: 8px 0; padding: 10px 12px; background: var(--verif-fond); color: var(--verif); font-weight: 700; }
 .rep-reste.juste { background: var(--ok-fond); color: var(--ok); }
 @media (max-width: 520px) { .rep-ligne { grid-template-columns: minmax(0, 1fr) 44px; } .rep-ligne .champ:first-child { grid-column: 1 / -1; } }
+
+/* ---- pense-bête */
+.pb-compte { margin: 0 0 8px; }
+.pb-liste { list-style: none; margin: 0; padding: 0; }
+.pb-point { display: grid; grid-template-columns: 28px minmax(0, 1fr) 44px; gap: 10px 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--brume); }
+.pb-point > input[type="checkbox"] { width: 24px; height: 24px; margin: 10px 0 0; }
+.pb-texte { display: block; width: 100%; min-height: 44px; border: 1px solid #9CC3C1; border-radius: 8px; padding: 8px 12px; background: #fff; font: inherit; line-height: 1.4; resize: vertical; field-sizing: content; }
+.pb-point.fait .pb-texte { color: var(--gris); text-decoration: line-through; background: var(--fond); }
+.pb-poste { display: grid; grid-template-columns: auto minmax(0, 400px) minmax(0, 1fr); align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 14px; }
+@media (max-width: 640px) { .pb-poste { grid-template-columns: minmax(0, 1fr); } }
+.pb-poste select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid #9CC3C1; border-radius: 8px; padding: 4px 8px; background: #fff; }
+.pb-point > .bouton { margin-top: 6px; }
+.pb-rappel { margin: 0 0 16px; padding: 10px 14px; background: var(--verif-fond); color: var(--verif); }
+.pb-rappel-titre { display: inline-block; margin-right: 6px; padding: 1px 8px; background: var(--citron); color: var(--encre); font-size: 13px; font-weight: 700; }
+.pb-corps { min-width: 0; overflow-x: clip; overflow-clip-margin: 4px; }

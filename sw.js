@@ -72,6 +72,7 @@ const FICHIERS = [
   './js/emprunt-fenetre.js',
   './js/pdf-tableau.js',
   './js/pdf-releve.js',
+  './js/pense-bete.js',
   './js/fichier-banque.js',
   './js/confirmer.js',
   './js/tableur.js',
@@ -114,6 +115,7 @@ const FICHIERS = [
   './js/vues/formulaires.js',
   './js/vues/index.js',
   './js/vues/justificatifs.js',
+  './js/vues/pense-bete.js',
   './js/vues/recurrences.js',
   './js/vues/reglages.js',
 ];
