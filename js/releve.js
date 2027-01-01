@@ -78,7 +78,14 @@ function lireOFX(texte) {
   });
   // Chaque compte du fichier a sa devise : un seul qui n'est pas en euros suffit à refuser.
   const devise = [...texte.matchAll(/<CURDEF>\s*([A-Z]{3})/gi)].map((x) => x[1].toUpperCase()).find((d) => d !== 'EUR');
-  return { format: 'OFX', ops, colonnes: null, comptes: [...comptes].filter(Boolean), ...(devise && devise !== 'EUR' ? { constats: [{ niveau: 'erreur', texte: `Ce compte est en ${devise}, pas en euros : ses montants ne peuvent pas aller tels quels dans le journal.` }] } : {}), ...(comptes.size > 1 ? { plusieursComptes: comptes.size } : {}) };
+  const constats = devise ? [{ niveau: 'erreur', texte: `Ce compte est en ${devise}, pas en euros : ses montants ne peuvent pas aller tels quels dans le journal.` }] : [];
+  // Fichier coupé (téléchargement interrompu) : ni fin de liste ni fin de fichier, et la dernière opération n'est pas refermée.
+  // Son montant est peut-être tronqué (« -500.00 » devenu « -5 ») : il n'est pas lu.
+  if (ops.length && !/<\/(BANKTRANLIST|CCSTMTRS|STMTRS|OFX)>/i.test(texte) && !/<\/STMTTRN>/i.test(blocs.at(-1))) {
+    ops.at(-1).montant = null;
+    constats.push({ niveau: 'avertissement', texte: 'Le fichier s\'arrête au milieu d\'une opération : téléchargement interrompu ? La dernière n\'est pas lue. Téléchargez le relevé de nouveau.' });
+  }
+  return { format: 'OFX', ops, colonnes: null, comptes: [...comptes].filter(Boolean), ...(constats.length ? { constats } : {}), ...(comptes.size > 1 ? { plusieursComptes: comptes.size } : {}) };
 }
 
 /**

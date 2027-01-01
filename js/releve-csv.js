@@ -179,7 +179,7 @@ function colonnes(titres, donnees, nbCol, choisis) {
   const type = valeurs.map((vs) => { const v = vs.filter((x) => !TIRET.test(x)); return !vs.length ? 'vide' : !v.length ? 'texte' : v.filter(dateCase).length >= v.length * 0.6 ? 'date' : v.filter(estNombre).length >= v.length * 0.6 ? 'nombre' : 'texte'; });
   const roles = titres ? rolesTitres(titres) : [], brut = tous.map((k) => roles[k] ?? null);
   const est = (role) => tous.filter((k) => r[k] === role);
-  let r = brut.slice(), devine = false, hesite = null;
+  let r = brut.slice(), devine = false, hesite = null, sensMis = -1;
   if (choisis) r = choisis.map((x) => (ROLES_CHOISIS.includes(x) ? x : null));
   else {
     // Un titre ne suffit pas : une colonne « Type » (virement, prélèvement…) n'est pas un sens D / C, une colonne de texte
@@ -220,7 +220,7 @@ function colonnes(titres, donnees, nbCol, choisis) {
     const kS = est('sens')[0], negatif = (l) => chiffres(l.c[m])?.signe < 0;
     // … sauf si la colonne dit bien D et C et que la plupart des D sont écrits sans signe : elle seule donne alors le sens.
     const D = kS === undefined ? [] : donnees.filter((l) => SENS(l.c[kS]) < 0), utile = D.length && D.length < donnees.length && D.filter(negatif).length < D.length / 2;
-    if (m === undefined || (donnees.some(negatif) && !utile)) r = r.map((x) => (x === 'sens' ? null : x));
+    if (m === undefined || (donnees.some(negatif) && !utile)) { if (m !== undefined && kS !== undefined) sensMis = kS; r = r.map((x) => (x === 'sens' ? null : x)); }
     else if (!est('sens').length) {   // sans titre, une colonne de sens doit contenir des D et des C
       const k = tous.find((i) => type[i] === 'texte' && !r[i] && valeurs[i].every(SENS_LETTRE) && valeurs[i].some((y) => SENS(y) > 0) && valeurs[i].some((y) => SENS(y) < 0));
       if (k !== undefined) r[k] = 'sens';
@@ -233,7 +233,7 @@ function colonnes(titres, donnees, nbCol, choisis) {
   const dates = tous.filter((k) => k !== date && type[k] === 'date').sort((a, b) => noteDate(titre(b)) - noteDate(titre(a)));
   // « 02/13/2026 » : mois d'abord, si la colonne ne laisse pas d'autre lecture. Tout ambigu : jour d'abord, comme en France.
   const { moisDabord, doute } = date === undefined ? {} : ordreDates(valeurs[date], titres ? titres.c.some((t) => /\b(amount|balance|currency|booking|withdraw|deposit|paid)\b/.test(titreNet(t))) : false);
-  return { r, type, titre, doute, hesite, devine: !titres && !choisis ? 'titres' : devine, dates, moisDabord, langue: tous.map((k) => ecriture(valeurs[k], ecriture(tous.filter((i) => ['montant', 'debit', 'credit'].includes(r[i]) || brut[i] === 'solde').flatMap((i) => valeurs[i])))),
+  return { r, type, titre, doute, hesite, sensMis, devine: !titres && !choisis ? 'titres' : devine, dates, moisDabord, langue: tous.map((k) => ecriture(valeurs[k], ecriture(tous.filter((i) => ['montant', 'debit', 'credit'].includes(r[i]) || brut[i] === 'solde').flatMap((i) => valeurs[i])))),
     frais: est('montant').some((k) => /^net$/.test(titreNet(titre(k)))) ? [] : tous.filter((k) => brut[k] === 'frais' && type[k] === 'nombre'),
     devise: est('montant').some((k) => /\beur|€/.test(titreNet(titre(k)))) ? -1 : tous.find((k) => brut[k] === 'devise' && type[k] === 'texte') ?? -1, etat: tous.find((k) => brut[k] === 'etat' && type[k] === 'texte') ?? -1, solde: tous.find((k) => brut[k] === 'solde' && type[k] === 'nombre') ?? -1 };
 }
@@ -262,14 +262,17 @@ export function reunir(parties) {
 function preuve(ops, montant) {
   const P = ops.filter((o) => o.solde !== null && montant(o) !== null);
   if (P.length < 3 || P.length < ops.length * 0.9 || new Set(P.map((o) => cts(o.solde))).size < 3) return null;
-  const compter = (L) => L.slice(1).filter((o, i) => cts(o.solde) - cts(L[i].solde) === cts(montant(o))).length;
-  const total = P.length - 1, justes = Math.max(compter(P), compter(P.slice().reverse()));
+  const ecarts = (L) => L.slice(1).map((o, i) => ({ o, d: cts(o.solde) - cts(L[i].solde) })).filter((x) => x.d !== cts(montant(x.o)));
+  const [a, b] = [ecarts(P), ecarts(P.slice().reverse())], E = a.length <= b.length ? a : b;
+  const total = P.length - 1, justes = total - E.length;
+  // Les lignes où le solde ne suit pas, et celles où il dit le sens contraire (un débit lu comme un crédit, ou l'inverse).
+  const lignes = E.map((x) => x.o.n), inverses = E.filter((x) => x.d && x.d === -cts(montant(x.o))).map((x) => x.o.n);
   // Les soldes disent le contraire des montants : le sens a été mal compris.
   const suit = (f) => [P, P.slice().reverse()].some((L) => L.slice(1).every((o, i) => f(cts(o.solde) - cts(L[i].solde), cts(montant(o)))));
-  return { justes, total, contraire: justes < total && suit((d, m) => Math.abs(d) === Math.abs(m)), progressif: new Set(P.map((o) => cts(o.solde))).size >= P.length * 0.9 };
+  return { justes, total, lignes, inverses, contraire: justes < total && suit((d, m) => Math.abs(d) === Math.abs(m)), progressif: new Set(P.map((o) => cts(o.solde))).size >= P.length * 0.9 };
 }
 
-function lireTableau({ titres, lignes, avant, dernier }, choisis) {
+function lireTableau({ titres, lignes, avant, dernier, coupe }, choisis) {
   const donnees = lignes.filter((l) => !resume(l) && estOperation(l));
   const nbCol = Math.max(...[titres, ...lignes].filter(Boolean).map((l) => l.c.length));
   const X = colonnes(titres, donnees, nbCol, choisis?.length === nbCol ? choisis : null);
@@ -318,6 +321,21 @@ function lireTableau({ titres, lignes, avant, dernier }, choisis) {
     if (!l.c[kD] && date) autreDate++;
     ops.push({ n: l.n, date, libelle: lib, montant, brut: l.brut, solde: lire(l, X.solde), frais: fraisDe(l), ...(RE_RESUME.test(norm(lib)) ? { resume: true } : {}) });
   }
+  // Fichier qui s'arrête au milieu de sa dernière ligne (téléchargement interrompu ; coupe : numéro de cette ligne) : son
+  // montant est peut-être tronqué (« 500,00 » devenu « 50 »). Signe : la ligne a moins de cases que les titres (les autres en ont
+  // assez), ou ses centimes manquent alors que tous les autres montants en ont deux.
+  const l0 = lignes.at(-1), o0 = ops.at(-1);
+  if (coupe && o0 && l0 && o0.n === coupe && l0.n === coupe && o0.montant !== null) {
+    const autres = donnees.filter((x) => x !== l0), large = titres ? titres.c.filter(Boolean).length : 0;
+    const court = large > 0 && l0.c.length < large && autres.filter((x) => x.c.length >= large).length >= autres.length * 0.9;
+    const cases = [kM, kDe, kCr].filter((i) => i >= 0), dec = (x) => /[.,](\d*)\D*$/.exec(x)?.[1].length ?? 0;
+    const vus = autres.flatMap((x) => cases.map((i) => x.c[i]).filter((y) => y && estNombre(y)));
+    const centimes = vus.length >= 3 && vus.every((y) => dec(y) === 2);
+    if (court || (centimes && cases.some((i) => l0.c[i] && estNombre(l0.c[i]) && dec(l0.c[i]) !== 2))) {
+      o0.montant = null;
+      constats.push({ niveau: 'avertissement', texte: `Le fichier s'arrête au milieu de sa dernière ligne (ligne ${l0.n}) : téléchargement interrompu ? Son montant n'est pas lu. Téléchargez le relevé de nouveau.` });
+    }
+  }
   // Frais à part (Revolut) : le compte a bougé du montant ET des frais, sauf si les soldes disent le contraire.
   const net = (o) => (o.montant === null ? null : (cts(o.montant) - cts(o.frais || 0)) / 100), sansFrais = preuve(ops, (o) => o.montant);
   let P = sansFrais;
@@ -330,12 +348,18 @@ function lireTableau({ titres, lignes, avant, dernier }, choisis) {
     // Deux opérations identiques que les soldes confirment sont deux vraies opérations, pas un doublon.
     const rangs = new Map();
     for (const o of ops) { const c = `${o.date}|${o.libelle}|${o.montant}`, n = rangs.get(c) || 0; rangs.set(c, n + 1); if (n) o.rang = n; }
-  } else if (P && P.justes >= P.total * 0.7) constats.push({ niveau: 'avertissement', texte: `Les soldes écrits par la banque ne suivent pas les montants à ${P.total - P.justes} endroit${s(P.total - P.justes)} : il manque peut-être une opération dans ce fichier. Comparez avec votre relevé.` });
+  } else if (P && P.justes >= P.total * 0.7) constats.push({ niveau: 'avertissement', texte: `Les soldes écrits par la banque ne suivent pas les montants à ${P.total - P.justes} endroit${s(P.total - P.justes)} (ligne${s(P.lignes.length)} ${P.lignes.slice(0, 4).join(', ')} du fichier) : ${P.inverses.length === P.lignes.length ? `le solde y montre le sens contraire (un débit lu comme un crédit, ou l'inverse). Vérifiez ${P.lignes.length > 1 ? 'ces opérations' : 'cette opération'} sur votre relevé.` : 'il manque peut-être une opération dans ce fichier. Comparez avec votre relevé.'}` });
   else if (P?.contraire) constats.push({ niveau: 'erreur', texte: 'Les soldes écrits par la banque montrent que des dépenses et des recettes ont été inversées. Indiquez les colonnes au-dessus du tableau, ou choisissez le relevé en PDF ou en OFX.' });
   else if (P?.progressif) constats.push({ niveau: 'avertissement', texte: 'Les montants lus ne donnent pas les soldes écrits par la banque. Comparez quelques opérations avec votre relevé.' });
   if (pasFaites.length) constats.push({ niveau: 'avertissement', texte: `${pasFaites.length} opération${s(pasFaites.length)} annulée${s(pasFaites.length)}, refusée${s(pasFaites.length)} ou en attente (colonne « ${titre(X.etat)} ») : non lue${s(pasFaites.length)}.` });
   if (sansDate.length) constats.push({ niveau: 'avertissement', texte: `Ligne${s(sansDate.length)} ${sansDate.slice(0, 4).join(', ')} : sans date, et commence par « Solde », « Total » ou « Report ». Non lue${s(sansDate.length)}. Vérifiez que ce n'est pas une opération.` });
   if (autreDate) constats.push({ niveau: 'avertissement', texte: `${autreDate} opération${s(autreDate)} sans date dans la colonne « ${titre(kD)} » : l'autre date de la ligne a été prise (« ${titre(X.dates[0])} »).` });
+  // Montants signés ET colonne de sens D / C (ignorée) : une ligne où les deux se contredisent est montrée, pas tranchée en silence.
+  if (X.sensMis >= 0) {
+    const parN = new Map(lignes.map((l) => [l.n, l])), sg = (o) => SENS(parN.get(o.n)?.c[X.sensMis]);
+    const avis = ops.filter((o) => o.montant && sg(o)), contre = avis.filter((o) => Math.sign(o.montant) !== sg(o));
+    if (contre.length && avis.some((o) => sg(o) > 0) && avis.some((o) => sg(o) < 0) && contre.length * 2 < avis.length) constats.push({ niveau: 'avertissement', texte: `Ligne${s(contre.length)} ${contre.slice(0, 4).map((o) => o.n).join(', ')} : le signe du montant contredit la colonne « ${titre(X.sensMis)} » (D / C). Le signe a été gardé : vérifiez ${contre.length > 1 ? 'ces opérations' : 'cette opération'}.` });
+  }
   if (X.hesite) constats.push({ niveau: 'avertissement', texte: `Deux colonnes de montant : « ${X.hesite[0]} » a été lue, pas « ${X.hesite[1]} ». Vérifiez une opération que vous connaissez.` });
   if (etranges.size) constats.push({ niveau: 'avertissement', texte: `Colonne « ${titre(X.etat)} » : l'appli ne connaît pas « ${[...etranges].slice(0, 3).join(' », « ')} ». Vérifiez que ces opérations ont bien eu lieu.` });
   if (enDevise.size) constats.push({ niveau: 'avertissement', texte: `Opérations qui ne sont pas en euros, non lues : ${[...enDevise].map(([d, n]) => `${n} en ${d}`).join(', ')}. Si l'une d'elles concerne le logement, ajoutez-la à la main, en euros.` });
@@ -398,7 +422,7 @@ export function lireTableauBanque(t, choisis = null) {
   const nb = (x) => x.lignes.filter(operation).length;
   if (tableaux.some((x) => x.titres?.c.some((t) => /^(qte|quantite|quantity|ticker)\b/.test(titreNet(t))))) return { erreur: 'Ce fichier est l\'historique d\'un compte de bourse. Il faut celui du compte où arrive le loyer.', ops: [] };
   const principal = tableaux.reduce((a, b) => (nb(b) > nb(a) ? b : a));
-  const lus = tableaux.map((x, i) => lireTableau({ ...x, dernier: i === tableaux.length - 1 }, x === principal ? choisis : null)), P = lus[tableaux.indexOf(principal)];
+  const lus = tableaux.map((x, i) => lireTableau({ ...x, dernier: i === tableaux.length - 1, coupe: t.slice(t.trimEnd().length).includes('\n') ? 0 : L.at(-1).n }, x === principal ? choisis : null)), P = lus[tableaux.indexOf(principal)];
   if (P.erreur) return { format: 'CSV', ops: [], colonnes: P.colonnes, erreur: P.erreur };
   const constats = lus.flatMap((x) => x.constats);
   lus.forEach((x, i) => { if (x.erreur) constats.push({ niveau: 'erreur', texte: `Un second tableau (ligne ${tableaux[i].titres.n} du fichier) n'a pas pu être lu. Exportez chaque compte séparément.` }); });
@@ -424,14 +448,21 @@ export function lireQIF(t) {
     if (l[0] === '^') { if (f.D || f.T) fiches.push({ ...f, n: debut, compte }); f = {}; debut = n + 1; continue; }
     if (/^[DTUPM]/.test(l)) f[l[0]] = propre(l.slice(1));
   }
-  if (f.D || f.T) fiches.push({ ...f, n: debut, compte });
+  // Dernière fiche sans « ^ » alors que les autres en ont un : fichier coupé, son montant est peut-être tronqué.
+  const coupee = (f.D || f.T) && fiches.length > 0;
+  if (f.D || f.T) fiches.push({ ...f, n: debut, compte, ...(coupee ? { coupee } : {}) });
   if (fiches.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
   if (!fiches.length) return { erreur: AUCUNE, ops: [] };
   const brutes = fiches.map((x) => (x.D || '').replace(/'\s?/, '/').replace(/\s/g, '')), D = brutes.map(dateCase), langue = ecriture(fiches.map((x) => x.T ?? x.U));
   const { moisDabord, doute } = /^\s*!Option:\s*MDY/im.test(t) ? { moisDabord: true, doute: true } : ordreDates(brutes, true);
   const ops = fiches.map((x, i) => ({ n: x.n, date: D[i] ? dansLOrdre(D[i], moisDabord) : null, libelle: reunir([x.P, x.M]), montant: montantCase(x.T ?? x.U, langue), brut: propre(`${x.D || ''} ${x.T || ''} ${x.P || ''}`).slice(0, 300) }));
   const comptes = [...new Set(fiches.map((x) => x.compte).filter(Boolean))];
-  return { format: 'QIF', ops, colonnes: null, ...(comptes.length ? { comptes } : {}), ...(comptes.length > 1 ? { plusieursComptes: comptes.length } : {}), ...(doute ? { constats: [{ niveau: 'avertissement', texte: `Dates lues ${moisDabord ? 'mois/jour/année' : 'jour/mois/année'} : « ${brutes[0]} » par exemple. Vérifiez une date que vous connaissez.` }] } : {}) };
+  const constats = doute ? [{ niveau: 'avertissement', texte: `Dates lues ${moisDabord ? 'mois/jour/année' : 'jour/mois/année'} : « ${brutes[0]} » par exemple. Vérifiez une date que vous connaissez.` }] : [];
+  if (fiches.at(-1).coupee) {
+    ops.at(-1).montant = null;
+    constats.push({ niveau: 'avertissement', texte: 'La dernière opération du fichier n\'est pas terminée (pas de « ^ ») : téléchargement interrompu ? Elle n\'est pas lue. Téléchargez le relevé de nouveau.' });
+  }
+  return { format: 'QIF', ops, colonnes: null, ...(comptes.length ? { comptes } : {}), ...(comptes.length > 1 ? { plusieursComptes: comptes.length } : {}), ...(constats.length ? { constats } : {}) };
 }
 
 // ------------------------------------------------------------------ plusieurs fichiers

@@ -215,3 +215,42 @@ test('plusieurs fichiers : même mois en deux formats, comptes différents, text
   assert.match(f(ofx('1', 'A'), ofx('2', 'B')), /2 comptes/);
   assert.match(f(lireReleve('05/03/2026 LOYER 650,00'), lireReleve('12/03/2026 EDF 45,20')), /sans signe/);
 });
+
+// ---- Essais du 01/01/2027 (95 relevés inventés) : fichier coupé par un téléchargement interrompu, solde qui ne suit pas, sens contredit.
+test('fichier coupé au milieu de la dernière ligne : son montant n\'est pas lu, et c\'est dit', () => {
+  const coupes = [
+    L('Date;Libellé;Débit;Crédit', '05/03/2026;LOYER;;650,00', '12/03/2026;EDF;45,20;', '28/03/2026;VIR LIVRET;50'),   // « 500,00; » devenu « 50 »
+    L(T, '05/03/2026;LOYER;650,00', '12/03/2026;EDF;-45,20', '20/03/2026;SYNDIC;-1234,56', '28/03/2026;VIR LIVRET;-500,'),
+    L(T, '05/03/2026;LOYER;650,00', '12/03/2026;EDF;-45,20', '20/03/2026;SYNDIC;-1 234,56', '28/03/2026;VIR LIVRET;-5'),
+    L('<OFX><BANKTRANLIST><STMTTRN><DTPOSTED>20260305<TRNAMT>650.00<NAME>LOYER</STMTTRN>', '<STMTTRN><DTPOSTED>20260328<TRNAMT>-5'),
+    L('!Type:Bank', 'D05/03/2026', 'T650,00', 'PLOYER', '^', 'D28/03/2026', 'T-5'),
+  ];
+  for (const t of coupes) {
+    const v = vu(t);
+    assert.equal(v.ops.at(-1)[1], null, t);
+    assert.match(v.alerte, /interrompu/, t);
+    assert.ok(v.ops.slice(0, -1).every((o) => o[1] !== null), t);
+  }
+  // Fichier complet sans fin de ligne, lignes inégales (LCL), montants sans centimes : rien n'est retiré.
+  for (const t of [L(T, '05/03/2026;LOYER;650,00', '12/03/2026;EDF;-45,20', '20/03/2026;SYNDIC;-1234,56'), L('Date;Libellé;Débit;Crédit;', '05/03/2026;LOYER;;650,00;', '12/03/2026;EDF;45,20;;'),
+    L('01/03/2026;1000,00;;;00000 000000X', '05/03/2026;650,00;Virement;;;VIR LOYER;;LOYER', '07/03/2026;-100,00;Prélèvement;;EDF'), L('Date;Date valeur;libellé;Débit;Crédit;', '12/03/2026;12/03/2026;EDF;-45,2;;', '05/03/2026;05/03/2026;LOYER;;650;'),
+    L('!Type:Bank', 'D05/03/2026', 'T650,00', 'PLOYER', '^'), '<OFX><STMTTRN><DTPOSTED>20260305<TRNAMT>650.00<NAME>X</STMTTRN></OFX>']) {
+    const v = vu(t);
+    assert.ok(v.ops.every((o) => o[1] !== null), t);
+    assert.doesNotMatch(v.alerte, /interrompu/, t);
+  }
+});
+test('solde qui ne suit pas : la ligne est nommée ; un signe que le solde contredit est dit tel quel', () => {
+  const S = 'Date;Libellé;Montant;Solde';
+  const v = vu(L(S, '05/03/2026;LOYER;650,00;1650,00', '12/03/2026;EDF;45,20;1604,80', '20/03/2026;SYNDIC;-100,00;1504,80', '21/03/2026;EAU;-10,00;1494,80', '22/03/2026;EAU;-10,00;1484,80'));
+  assert.match(v.alerte, /ligne 3 du fichier\) : le solde y montre le sens contraire/);
+  const w = vu(L(S, '05/03/2026;LOYER;650,00;1650,00', '12/03/2026;EDF;-45,20;1604,80', '20/03/2026;SYNDIC;-100,00;1404,80', '21/03/2026;EAU;-10,00;1394,80', '22/03/2026;EAU;-10,00;1384,80'));
+  assert.match(w.alerte, /ligne 4 du fichier\) : il manque peut-être une opération/);
+});
+test('montants signés et colonne D / C qui se contredisent sur une ligne : dit, pas tranché en silence', () => {
+  const v = vu(L('Date;Libellé;Montant;Sens', '05/03/2026;LOYER;650,00;C', '12/03/2026;EDF;-45,20;D', '13/03/2026;EAU;-10,00;D', '14/03/2026;FRAIS;2,50;D'));
+  assert.deepEqual(v.ops.map((o) => o[1]), [650, -45.2, -10, 2.5]);
+  assert.match(v.alerte, /Ligne 5 : le signe du montant contredit la colonne « Sens »/);
+  // Colonne « Statut » toute à C (comptabilisé) : ce n'est pas un sens, rien n'est dit.
+  assert.doesNotMatch(vu(L('Date;Libellé;Montant;Statut', '05/03/2026;LOYER;650,00;C', '12/03/2026;EDF;-45,20;C')).alerte, /contredit/);
+});
