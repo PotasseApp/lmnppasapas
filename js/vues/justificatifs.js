@@ -294,7 +294,22 @@ async function lmnpIci(ctx) {
   ctx.rendre();
 }
 
-async function ouvrirChemin(chemin, ctx) {
+/** Enlève un fichier d'une ligne (il reste sur l'ordinateur). « Annuler » le remet. */
+function retirer(ctx, l, chemin) {
+  const d = ctx.dossier, avant = { justificatif: l.justificatif, autresPieces: l.autresPieces };
+  if (!d.journal.includes(l) || !retirerPiece(l, chemin)) return;
+  ctx.changer();
+  ctx.toast('Justificatif retiré de la ligne. Le fichier reste sur votre ordinateur.', { duree: 6000, action: { libelle: 'Annuler', fn: () => {
+    if (ctx.dossier !== d || !d.journal.includes(l)) return;
+    l.justificatif = avant.justificatif;
+    if (avant.autresPieces) l.autresPieces = avant.autresPieces; else delete l.autresPieces;
+    ctx.changer();
+  } } });
+}
+
+/** l : la ligne d'où l'on vient (ou rien) ; elle permet de retirer le fichier, même s'il ne s'ouvre plus. */
+async function ouvrirChemin(chemin, ctx, l = null) {
+  const voirLigne = l ? { action: { libelle: 'Voir la ligne', fn: () => ctx.ouvrirLigne(l.id) } } : {};
   // Lien Internet : jamais ouvert sans montrer le site réellement visé et demander l'accord.
   // Un dossier reçu d'un tiers peut présenter une page d'hameçonnage comme un « justificatif ».
   const lien = lienExterne(chemin);
@@ -303,7 +318,7 @@ async function ouvrirChemin(chemin, ctx) {
     ouvrirOnglet(lien.href);
     return;
   }
-  if (!apiDossierDisponible()) return ctx.toast(`À ouvrir depuis les téléchargements de votre appareil : ${chemin}`, { duree: 7000 });
+  if (!apiDossierDisponible()) return ctx.toast(`À ouvrir depuis les téléchargements de votre appareil : ${chemin}`, { duree: 7000, ...voirLigne });
   if (!etat.racine) return ctx.toast('Choisissez d’abord le dossier des justificatifs.');
   etat.perm = await permission(etat.racine, true);
   if (etat.perm !== 'granted') { ctx.rendre(); return ctx.toast('L’accès au dossier a été refusé.'); }
@@ -314,12 +329,12 @@ async function ouvrirChemin(chemin, ctx) {
     const type = await typeOuvrableSur(f);
     if (type) {
       const b = new Blob([f], { type });
-      await montrerApercu(f.name, b, () => { const url = URL.createObjectURL(b); ouvrirOnglet(url); setTimeout(() => URL.revokeObjectURL(url), 60000); });
+      await montrerApercu(f.name, b, () => { const url = URL.createObjectURL(b); ouvrirOnglet(url); setTimeout(() => URL.revokeObjectURL(url), 60000); }, l && (() => retirer(ctx, l, chemin)));
     } else {
       telechargerCopie(f, f.name);
       ctx.toast('Ce fichier ne peut pas être montré ici (ni PDF, ni image courante) : il est téléchargé.', { duree: 6000 });
     }
-  } catch (e) { ctx.toast(e.message); }
+  } catch (e) { ctx.toast(e.message, { duree: 8000, ...voirLigne }); }
 }
 
 /** Depuis l'outil : le fichier choisi, pour toutes les lignes cochées. */
@@ -494,25 +509,13 @@ export default {
     // Journal (étape 5) et liste des lignes sans justificatif : data-action="j-preparer" data-ligne="<id>"
     'j-preparer': (b, ctx) => choisirPour(b.dataset.ligne, ctx),
     // Fenêtre d'une ligne : enlever un fichier de la ligne (il reste sur l'ordinateur). « Annuler » le remet.
-    'j-retirer': (b, ctx) => {
-      const d = ctx.dossier, l = d.journal.find((x) => x.id === b.dataset.ligne);
-      if (!l) return;
-      const avant = { justificatif: l.justificatif, autresPieces: l.autresPieces };
-      if (!retirerPiece(l, b.dataset.chemin)) return;
-      ctx.changer();
-      ctx.toast('Justificatif retiré de la ligne. Le fichier reste sur votre ordinateur.', { action: { libelle: 'Annuler', fn: () => {
-        if (ctx.dossier !== d || !d.journal.includes(l)) return;
-        l.justificatif = avant.justificatif;
-        if (avant.autresPieces) l.autresPieces = avant.autresPieces; else delete l.autresPieces;
-        ctx.changer();
-      } } });
-    },
+    'j-retirer': (b, ctx) => { const l = ctx.dossier.journal.find((x) => x.id === b.dataset.ligne); if (l) retirer(ctx, l, b.dataset.chemin); },
     // Ici et depuis le journal : data-action="j-ouvrir" data-ligne="<id>" (ou data-chemin)
     'j-ouvrir': (b, ctx) => {
       const l = b.dataset.ligne ? ctx.dossier.journal.find((x) => x.id === b.dataset.ligne) : null;
       const chemin = b.dataset.chemin || l?.justificatif;
       if (!chemin || chemin === SANS_JUSTIF) return ctx.toast('Cette ligne n’a pas de justificatif.');
-      ouvrirChemin(chemin, ctx);
+      ouvrirChemin(chemin, ctx, l);
     },
   },
   onChange(el, ctx) {

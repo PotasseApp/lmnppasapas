@@ -1773,6 +1773,7 @@ const ctx = {
   blocDeblocage,
   aller: (cible) => allerA(cible),
   rendre: () => rendre(),
+  ouvrirLigne: (id) => ouvrirLigne(id),
   enregistrer,
   fenetre: (dlg, html) => { redessiner(dlg, dlg, () => html); bullesAide(dlg); },
 };

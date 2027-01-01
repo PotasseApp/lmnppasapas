@@ -77,18 +77,20 @@ export function visionneuse(zone, dire, autrement = 'Vous pouvez l\'ouvrir dans 
 }
 
 // ---------------------------------------------------------------- la fenêtre « Aperçu »
-let onglet = null, vue = null;
+let onglet = null, retirer = null, vue = null;
 function preparer() {
   if (vue) return;
   const dlg = $('dlg-apercu');
   vue = visionneuse($('ap-pages'), (t) => { $('ap-info').textContent = t; });
-  dlg.addEventListener('close', () => { vue.vider(); onglet = null; });
+  dlg.addEventListener('close', () => { vue.vider(); onglet = retirer = null; });
   $('ap-onglet').addEventListener('click', () => { const f = onglet; dlg.close(); f?.(); });
+  $('ap-retirer').addEventListener('click', () => { const f = retirer; dlg.close(); f?.(); });
 }
-/** nom : titre de la fenêtre. blob : son type a déjà été reconnu à son contenu. dansOnglet() : l'autre façon de l'ouvrir. */
-export async function montrerApercu(nom, blob, dansOnglet) {
+/** nom : titre de la fenêtre. blob : son type a déjà été reconnu à son contenu. dansOnglet() : l'autre façon de l'ouvrir. enlever() : depuis une ligne, l'en retirer. */
+export async function montrerApercu(nom, blob, dansOnglet, enlever = null) {
   preparer();
-  onglet = dansOnglet;
+  onglet = dansOnglet; retirer = enlever;
+  $('ap-retirer').hidden = !enlever;
   $('t-apercu').textContent = nom;
   if (!$('dlg-apercu').open) $('dlg-apercu').showModal();
   $('ap-pages').focus();

@@ -59,18 +59,23 @@ try:
         # « Ouvrir » : aperçu dans une fenêtre, sans nouvel onglet. PDF, photo, PDF protégé.
         ap = pg.locator('#dlg-apercu'); encre = "[...document.querySelectorAll('#ap-pages canvas')].map(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>9&&d[i]+d[i+1]+d[i+2]<600)n++;return n})"
         def apercu(nom, octets, type_):
+            # Une ligne garde ses fichiers : on retire d'abord l'ancien, par la fenêtre de la ligne.
+            pg.evaluate("import('/js/store.js').then(m=>{const l=m.store.dossier.journal.find(x=>x.id==='l2');l.justificatif='';delete l.autresPieces})"); pg.wait_for_timeout(100)
             with pg.expect_file_chooser() as fc: joindre('l2').click()
             fc.value.set_files({'name': nom, 'mimeType': type_, 'buffer': octets}); pg.wait_for_timeout(500)
             pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_timeout(2500); assert ap.is_visible()
         apercu('releve.pdf', (R / 'tests/pdf/releve-valeur.pdf').read_bytes(), 'application/pdf'); T = pg.evaluate(encre); assert T and all(n > 500 for n in T), T; photo(pg, 'ordi-4-apercu-pdf'); assert len(pg.context.pages) == 1
         pg.keyboard.press('Escape'); assert not ap.is_visible() and pg.locator('#ap-pages canvas').count() == 0
+        # Retirer depuis l'aperçu, puis annuler.
+        pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_timeout(800); pg.click('#ap-retirer'); pg.wait_for_timeout(300); assert not ligne(pg, 'l2')['justificatif'] and not ap.is_visible()
+        pg.get_by_text('Annuler', exact=True).last.click(); pg.wait_for_timeout(300); assert ligne(pg, 'l2')['justificatif'].endswith('.pdf')
         apercu('photo.png', (R / 'icons/icone-512.png').read_bytes(), 'image/png'); assert pg.locator('#ap-pages canvas').count() == 1; photo(pg, 'ordi-5-apercu-photo')
         with pg.context.expect_page() as autre: pg.click('#ap-onglet')
         autre.value.close(); assert not ap.is_visible()
         apercu('protege.pdf', (R / 'tests/pdf/motdepasse.pdf').read_bytes(), 'application/pdf'); assert 'mot de passe' in ap.inner_text() and pg.locator('#ap-pages canvas').count() == 0; pg.keyboard.press('Escape')
         # L'accord s'est perdu et le choix du fichier a été long : un bouton redonne l'accord.
         pg.evaluate("__poignee.retirer(); Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:false}})"); choisir('l1'); assert r.is_visible() and 'Autoriser « Mes pièces »' in r.inner_text().replace('\xa0', ' '), r.inner_text()
-        pg.evaluate("Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:true}})"); pg.click('#rg-dossier'); pg.wait_for_timeout(500); assert not r.is_visible() and ligne(pg, 'l1')['justificatif'].endswith('(2).pdf'), ligne(pg, 'l1')
+        pg.evaluate("Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:true}})"); pg.click('#rg-dossier'); pg.wait_for_timeout(500); assert not r.is_visible() and ligne(pg, 'l1')['autresPieces'][0].endswith('(2).pdf'), ligne(pg, 'l1')
         pg.context.close()
 
         # Ordinateur, accès refusé : jamais d'impasse, les téléchargements restent possibles. Fermer ne joint rien.
