@@ -33,11 +33,14 @@ try:
             # Un 3e poste : la dernière case non remplie prend le reste ; un montant trop grand est dit.
             pg.click('[data-rep=ajouter]'); pg.select_option('#rep-c-2', 'entretien'); pg.fill('#rep-m-1', ''); pg.locator('#rep-m-1').press_sequentially('20', delay=30)
             assert pg.input_value('#rep-m-2') == '9,99', pg.input_value('#rep-m-2')
-            pg.fill('#rep-m-2', ''); pg.locator('#rep-m-2').press_sequentially('15', delay=30); assert 'Trop réparti' in f.locator('#rep-reste').inner_text()
+            pg.fill('#rep-m-2', ''); pg.locator('#rep-m-2').press_sequentially('95', delay=30); assert 'Trop réparti' in f.locator('#rep-reste').inner_text()
             pg.click('[data-rep=valider]'); assert 'dépassent' in f.locator('#rep-erreur').inner_text() and f.is_visible()
             pg.click('[data-rep-suppr="2"]'); pg.fill('#rep-m-1', ''); pg.locator('#rep-m-1').press_sequentially('29,99', delay=30); assert 'Tout tombe juste' in f.locator('#rep-reste').inner_text().replace('\xa0', ' ')
             # Clic à côté : la fenêtre reste ouverte. Échap : fermée sans rien changer.
             pg.mouse.click(5, 5); assert f.is_visible()
+            # Corriger ensuite un montant déjà rempli : l'autre suit toujours.
+            pg.fill('#rep-m-0', ''); pg.locator('#rep-m-0').press_sequentially('50', delay=30); assert pg.input_value('#rep-m-1') == '39,99', pg.input_value('#rep-m-1')
+            pg.fill('#rep-m-1', ''); pg.locator('#rep-m-1').press_sequentially('29,99', delay=30); assert pg.input_value('#rep-m-0') == '60', pg.input_value('#rep-m-0')
             pg.click('[data-rep=valider]'); pg.wait_for_selector('.dlg-repartir', state='detached'); assert compte('ajouter') == 1
             pg.click('[data-rel-onglet=ajouter]'); assert 'Réparti' in op('FOURNISSEUR').inner_text() and 'Internet' in op('FOURNISSEUR').inner_text(); pg.click('[data-rel-onglet=aclasser]')
             # À revoir sur la 2e opération, classée à la main.

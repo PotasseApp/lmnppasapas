@@ -13,7 +13,7 @@ import {
 import { lienExterne } from '../securite.js';
 import { montrerApercu } from '../apercu.js';
 import { ouvrirATraiter, preparerDossierTravail } from '../a-traiter-fenetre.js';
-import { NOM_A_TRAITER, CONSIGNE_CHOIX, messageChoixDossier, messageAccesRefuse } from '../a-traiter.js';
+import { CONSIGNE_CHOIX, messageChoixDossier, messageAccesRefuse } from '../a-traiter.js';
 import { copieNavigateur, store, enregistrer, nomFichierSur, nomParDefaut, choixEmplacementPossible } from '../store.js';
 import { confirmer } from '../confirmer.js';
 
@@ -128,16 +128,16 @@ function carteDossier() {
   if (!apiDossierDisponible()) {
     return `<section class="carte"><div class="carte-tete"><h2>Où sont rangés vos justificatifs</h2></div><div class="carte-corps">
       <p>À chaque pièce jointe, une copie va dans les <strong>téléchargements</strong> de votre ${surTelephone() ? 'téléphone' : 'ordinateur'}, avec un nom clair : date, catégorie, libellé. Ce nom s’inscrit dans la ligne du journal.</p>
-      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? 'Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome, Edge et Opera le permettent sur un ordinateur.' : 'Avec Chrome, Edge ou Opera, l’appli les range elle-même dans un dossier de travail et sait les rouvrir.'}</p></div></section>`;
+      <p class="note">Gardez ces copies 6 ans : mettez-les de temps en temps dans un dossier à vous. ${surTelephone() ? 'Sur un téléphone, le navigateur ne laisse pas l’appli les ranger ni les rouvrir. Chrome, Edge et Opera le permettent sur un ordinateur.' : 'Avec Chrome, Edge ou Opera, l’appli les range elle-même dans un dossier de justificatifs et sait les rouvrir.'}</p></div></section>`;
   }
   const aide = etat.aide ? `<p class="nl-erreur j-aide" role="alert">${esc(etat.aide)}</p>` : '';
   let corps;
   if (!etat.racine) {
-    corps = `<p>Choisissez une fois pour toutes un dossier de travail sur votre ordinateur. L’appli y crée « ${esc(NOM_A_TRAITER)} », où vous déposerez vos factures, et y range chaque fichier joint, par année puis par catégorie.</p>
+    corps = `<p>Créez une fois pour toutes votre dossier de justificatifs, où vous voulez sur votre ordinateur et avec le nom que vous voulez. Vous y déposez vos factures ; l’appli les lit et les y range, par année puis par catégorie.</p>
       <p class="j-consigne">${esc(CONSIGNE_CHOIX)}</p>${aide}
-      <button type="button" class="bouton plein" data-action="j-choisir-dossier">Choisir le dossier de travail</button>`;
+      <button type="button" class="bouton plein" data-action="j-choisir-dossier">Créer mon dossier de justificatifs</button>`;
   } else if (etat.perm !== 'granted') {
-    corps = `<p>Dossier de travail : <strong>« ${esc(etat.racine.name)} »</strong>. Le navigateur demande votre accord à chaque nouvelle visite : cliquez, puis acceptez (« Modifier les fichiers »).</p>${aide}
+    corps = `<p>Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>. Le navigateur demande votre accord à chaque nouvelle visite : cliquez, puis acceptez (« Modifier les fichiers »).</p>${aide}
       <div class="j-boutons"><button type="button" class="bouton plein" data-action="j-autoriser">Autoriser l’accès à ce dossier</button>
       <button type="button" class="bouton" data-action="j-choisir-dossier">Choisir un autre dossier</button></div>`;
   } else {
@@ -145,19 +145,19 @@ function carteDossier() {
       : etat.lmnpIci ? `<p class="j-ok">Votre fichier ${esc(store.nomFichier || '')} est aussi dans ce dossier.</p>`
       : `<p class="note">Votre fichier .lmnp ${store.fichier ? `(${esc(store.nomFichier || '')}) est ailleurs` : 'n’est pas encore enregistré ici'}. Tout au même endroit, c’est plus simple à sauvegarder :</p>
         <button type="button" class="bouton" data-action="j-lmnp-ici">Enregistrer aussi mon fichier .lmnp dans ce dossier</button>`;
-    corps = `<p class="j-ok">Dossier de travail : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ''}, accessible.</p>
-      <ul class="j-contenu"><li><strong>« ${esc(NOM_A_TRAITER)} »</strong> : déposez-y vos factures, puis « Rattacher des justificatifs ».</li>
-      <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; un fichier de « Justificatifs à traiter » y est déplacé.</li></ul>
+    corps = `<p class="j-ok">Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ''}, accessible.</p>
+      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Rattacher des justificatifs ».</li>
+      <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; une facture déposée en haut du dossier y est déplacée.</li></ul>
       ${lmnp}${aide}
       <p class="note">Pensez à sauvegarder ce dossier (clé USB, cloud) avec votre fichier .lmnp.</p>
       <button type="button" class="bouton" data-action="j-choisir-dossier">Choisir un autre dossier</button>`;
   }
-  return `<section class="carte"><div class="carte-tete"><h2>Votre dossier de travail</h2></div><div class="carte-corps">${corps}</div></section>`;
+  return `<section class="carte"><div class="carte-tete"><h2>Votre dossier de justificatifs</h2></div><div class="carte-corps">${corps}</div></section>`;
 }
 
 function carteATraiter() {
   const ou = apiDossierDisponible()
-    ? (etat.racine ? `Mettez vos factures dans « ${esc(NOM_A_TRAITER)} » (dans « ${esc(etat.racine.name)} »), puis cliquez ici : l’appli lit le dossier.` : 'La fenêtre vous guide pour choisir le dossier de travail, ou pour choisir les fichiers directement.')
+    ? (etat.racine ? `Mettez vos factures dans « ${esc(etat.racine.name)} », puis cliquez ici : l’appli lit le dossier.` : 'La fenêtre vous guide pour créer votre dossier de justificatifs, ou pour choisir les fichiers directement.')
     : 'Choisissez toutes vos factures d’un coup (PDF ou photos).';
   return `<section class="carte"><div class="carte-tete"><h2>Plusieurs justificatifs d’un coup</h2></div><div class="carte-corps">
     <p>${ou} Pour chaque fichier, l’appli propose la ligne qui lui correspond (date, montant, mots du nom) ; vous vérifiez, puis vous confirmez.</p>
@@ -243,7 +243,7 @@ async function choisirDossier(ctx, { muet = false } = {}) {
   }
   let prep;
   try { prep = await preparerDossierTravail(h); } catch (e) {
-    etat.aide = `Le dossier « ${h.name} » a été choisi, mais l’appli n’a pas pu y créer « ${NOM_A_TRAITER} » (${e?.message || e?.name || 'erreur'}). Choisissez un dossier placé dans Documents, par exemple un nouveau dossier « LMNP pas à pas ».`;
+    etat.aide = `Le dossier « ${h.name} » n’a pas pu être utilisé (${e?.message || e?.name || 'erreur'}). Créez un nouveau dossier, par exemple dans Documents, et choisissez-le.`;
     if (!muet) ctx.rendre();
     return { erreur: etat.aide };
   }
@@ -252,7 +252,7 @@ async function choisirDossier(ctx, { muet = false } = {}) {
   // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
   h = prep.racine;
   if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
-  if (!muet) ctx.toast(`Dossier de travail prêt : « ${prep.racine.name} »${prep.parent ? ` (dans « ${prep.parent} »)` : ''}. Déposez vos factures dans « ${NOM_A_TRAITER} ».${copieNavigateur() ? '' : ' Ce navigateur ne le retiendra pas.'}`, { duree: 7000 });
+  if (!muet) ctx.toast(`Dossier de justificatifs prêt : « ${prep.racine.name} ». Déposez-y vos factures.${copieNavigateur() ? '' : ' Ce navigateur ne le retiendra pas.'}`, { duree: 7000 });
   ctx.rendre();
   return prep;
 }
@@ -272,7 +272,7 @@ async function lmnpIci(ctx) {
   try { await etat.racine.getFileHandle(nom); existe = true; } catch { /* absent : il sera créé */ }
   const oui = await confirmer({
     titre: `Enregistrer votre dossier dans « ${etat.racine.name} » ?`,
-    lignes: [['Fichier', nom], ['Dossier de travail', etat.racine.name], ['Fichier actuel', store.fichier ? store.nomFichier : (store.nomFichier ? `${store.nomFichier} (copie téléchargée)` : 'pas encore enregistré')]],
+    lignes: [['Fichier', nom], ['Dossier de justificatifs', etat.racine.name], ['Fichier actuel', store.fichier ? store.nomFichier : (store.nomFichier ? `${store.nomFichier} (copie téléchargée)` : 'pas encore enregistré')]],
     note: `${existe ? `Un fichier ${nom} existe déjà dans ce dossier : il sera remplacé par le dossier ouvert. ` : ''}Ensuite, c’est ce fichier qui se met à jour tout seul. ${store.nomFichier ? 'L’ancien ne change plus : c’est le nouveau qu’il faudra rouvrir.' : ''}`,
     oui: existe ? 'Remplacer et enregistrer ici' : 'Enregistrer ici',
   });
@@ -474,8 +474,8 @@ export default {
   },
   aside() {
     return `<div class="pourquoi"><h3>Pourquoi garder les pièces ?</h3><p>En cas de contrôle, chaque recette et chaque dépense doit pouvoir être prouvée. Les justificatifs se gardent 6 ans.</p></div>
-    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome, Edge et Opera copient le fichier dans votre dossier de travail : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
-    <div class="encart"><h3>Le navigateur refuse un dossier ?</h3><p>« Ce dossier contient des fichiers système » : Chrome, Edge et Opera refusent Documents, le Bureau et les Téléchargements eux-mêmes. Créez un dossier DANS Documents (« Nouveau dossier », par exemple « LMNP pas à pas ») et choisissez celui-là.</p></div>
+    <div class="encart"><h3>Comment c’est rangé</h3><p>Chrome, Edge et Opera copient le fichier dans votre dossier de justificatifs : année, puis catégorie de la première ligne cochée, puis « date libellé ». Ailleurs, la copie va dans vos téléchargements. Le nom s’inscrit dans la colonne Justificatif du journal.</p></div>
+    <div class="encart"><h3>Le navigateur refuse un dossier ?</h3><p>« Ce dossier contient des fichiers système » : Chrome, Edge et Opera refusent Documents, le Bureau et les Téléchargements eux-mêmes. Créez un dossier dedans (« Nouveau dossier », avec le nom que vous voulez) et choisissez celui-là.</p></div>
     <div class="encart"><h3>Un document pour l’année</h3><p>Échéancier, avis de taxe, attestation d’assurance : si la récurrence est réglée sur « justificatif pour la période », joignez-le une fois. Il est rattaché à toutes ses échéances, même celles générées plus tard.</p></div>
     <div class="encart"><h3>À sauvegarder aussi</h3><p class="note">Votre fichier .lmnp ne contient pas les justificatifs eux-mêmes. Sauvegardez aussi leur dossier.</p></div>`;
   },

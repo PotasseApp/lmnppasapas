@@ -30,16 +30,18 @@ export function verifierRepartition(parts, total, dossier) {
 }
 
 /**
- * Après une saisie à la main dans la ligne i : la dernière ligne pas encore touchée à la main (autre que i) prend ce qui reste.
+ * Après une saisie à la main dans la ligne i : une autre ligne prend ce qui reste (voir plus bas laquelle).
  * touches : indices des lignes dont le montant a été écrit à la main. Renvoie une nouvelle liste.
  */
 export function deduire(parts, total, i, touches = []) {
   const out = parts.map((p) => ({ ...p }));
-  const libres = out.map((_, k) => k).filter((k) => k !== i && !touches.includes(k));
-  const j = libres.length ? libres[libres.length - 1] : -1;
+  // La case qui prend le reste : la dernière pas encore remplie à la main ; si toutes l'ont été, la dernière autre que i
+  // (avec deux postes : toujours l'autre). Corriger un montant change donc toujours un autre montant.
+  const autres = out.map((_, k) => k).filter((k) => k !== i), libres = autres.filter((k) => !touches.includes(k));
+  const j = libres.length ? libres[libres.length - 1] : autres.length ? autres[autres.length - 1] : -1;
   if (j < 0) return out;
-  const autres = out.reduce((s, p, k) => s + (k === j || !Number.isFinite(p.m) ? 0 : cts(p.m)), 0);
-  out[j].m = Math.max(0, cts(Math.abs(total)) - autres) / 100;
+  const somme = out.reduce((s, p, k) => s + (k === j || !Number.isFinite(p.m) ? 0 : cts(p.m)), 0);
+  out[j].m = Math.max(0, cts(Math.abs(total)) - somme) / 100;
   return out;
 }
 

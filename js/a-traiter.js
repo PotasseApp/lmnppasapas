@@ -377,7 +377,7 @@ export const TEXTE_MODE_EMPLOI = [
 
 /** Ce que Chrome, Edge et Opera refusent de donner à un site, et ce qu'il faut faire à la place. */
 export const DOSSIERS_REFUSES = 'Chrome, Edge et Opera refusent de donner à un site le dossier Documents lui-même, le Bureau, les Téléchargements, votre dossier personnel, la racine d’un disque (C:) et les dossiers du système (Windows, Program Files, AppData). Un dossier placé DANS Documents, lui, est accepté.';
-export const CONSIGNE_CHOIX = 'Dans la fenêtre qui s’ouvre : allez dans Documents, cliquez sur « Nouveau dossier », appelez-le « LMNP pas à pas », ouvrez-le, puis cliquez sur « Sélectionner un dossier » (sur Mac : « Sélectionner »). Le navigateur demande ensuite s’il peut modifier les fichiers : acceptez (« Modifier les fichiers »).';
+export const CONSIGNE_CHOIX = 'Dans la fenêtre qui s’ouvre : allez où vous voulez (par exemple dans Documents), cliquez sur « Nouveau dossier », donnez-lui le nom que vous voulez (par exemple « Justificatifs LMNP »), ouvrez-le, puis cliquez sur « Sélectionner un dossier » (sur Mac : « Sélectionner »). Acceptez ensuite « Modifier les fichiers ».';
 
 /**
  * Message à montrer quand le choix du dossier n'a pas abouti. e : l'erreur levée par showDirectoryPicker.
@@ -387,7 +387,7 @@ export const CONSIGNE_CHOIX = 'Dans la fenêtre qui s’ouvre : allez dans Docum
 export function messageChoixDossier(e) {
   const nom = e && e.name;
   if (nom === 'AbortError') {
-    return `Aucun dossier n’a été choisi. Si le navigateur a affiché « Impossible d’ouvrir ce dossier, car il contient des fichiers système », c’est que le dossier choisi est protégé. ${DOSSIERS_REFUSES} Recommencez : ouvrez Documents, créez-y « LMNP pas à pas » avec « Nouveau dossier », entrez dedans, puis validez.`;
+    return 'Pas de dossier choisi. Le navigateur refuse Documents, le Bureau et les Téléchargements eux-mêmes : cliquez de nouveau sur « Créer mon dossier de justificatifs », puis sur « Nouveau dossier » dans la fenêtre, et sélectionnez ce nouveau dossier.';
   }
   if (nom === 'SecurityError' || nom === 'NotAllowedError') {
     return 'Le navigateur n’a pas ouvert la fenêtre de choix : elle ne s’ouvre que juste après un clic. Cliquez de nouveau sur le bouton.';

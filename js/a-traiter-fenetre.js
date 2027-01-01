@@ -1,12 +1,10 @@
 // Fenêtre « Rattacher des justificatifs » : plusieurs factures d'un coup, chacune proposée à sa ligne du journal.
-// Chrome, Edge et Opera sur ordinateur : l'appli lit le dossier « Justificatifs à traiter » du dossier de travail,
-// range chaque fichier rattaché (année, puis catégorie) et le retire de « Justificatifs à traiter ».
+// Chrome, Edge et Opera sur ordinateur : la personne crée une fois son dossier de justificatifs (où elle veut, le nom qu'elle
+// veut) ; elle y dépose ses factures, l'appli lit les fichiers posés dedans, range chaque fichier rattaché dans un sous-dossier
+// (année, puis catégorie) du même dossier et le retire du haut du dossier.
 // Firefox, Safari, téléphones (ou au choix) : même fenêtre, on choisit plusieurs fichiers d'un coup ; copies renommées
 // dans les téléchargements. Rien n'est envoyé sur Internet. Aucun texte n'est mis en HTML : textContent seulement.
-import {
-  NOM_TRAVAIL, NOM_A_TRAITER, NOM_MODE_EMPLOI, TEXTE_MODE_EMPLOI, MAX_FICHIERS, CONSIGNE_CHOIX,
-  proposer, verifierChoix, lignesExercice, sousDossierNecessaire, fichierSysteme, messageAccesRefuse,
-} from './a-traiter.js';
+import { MAX_FICHIERS, CONSIGNE_CHOIX, proposer, verifierChoix, lignesExercice, fichierSysteme, messageAccesRefuse } from './a-traiter.js';
 import {
   cheminJustificatif, appliquerJustificatif, copierDansDossier, telechargerCopie, aUnFichier, permission,
   typeOuvrableSur, apiDossierDisponible, surTelephone, TAILLE_MAX } from './justificatifs.js';
@@ -19,31 +17,14 @@ const TYPES = 'application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.heif,.webp';
 
 // ---------------------------------------------------------------- dossier de travail (navigateur)
 
-/**
- * Prépare le dossier choisi : s'il n'est pas déjà à l'appli et contient autre chose, « LMNP pas à pas » y est créé.
- * Crée ensuite « Justificatifs à traiter » et son mode d'emploi. Renvoie { racine, parent, cree }.
- */
+/** Le dossier choisi sert tel quel : aucun sous-dossier n'est créé. Renvoie { racine, parent, cree }. */
 export async function preparerDossierTravail(h) {
-  const entrees = [];
-  for await (const [nom, x] of h.entries()) { entrees.push({ nom, dossier: x.kind === 'directory' }); if (entrees.length >= 200) break; }
-  let racine = h, parent = null, cree = false;
-  if (sousDossierNecessaire(h.name, entrees)) {
-    cree = !entrees.some((e) => e.dossier && e.nom === NOM_TRAVAIL);
-    racine = await h.getDirectoryHandle(NOM_TRAVAIL, { create: true });
-    parent = h.name;
-  }
-  const boite = await racine.getDirectoryHandle(NOM_A_TRAITER, { create: true });
-  try {
-    await boite.getFileHandle(NOM_MODE_EMPLOI);
-  } catch {
-    try { const w = await (await boite.getFileHandle(NOM_MODE_EMPLOI, { create: true })).createWritable(); await w.write(TEXTE_MODE_EMPLOI); await w.close(); } catch { /* sans gravité */ }
-  }
-  return { racine, parent, cree };
+  return { racine: h, parent: null, cree: false };
 }
 
-/** Fichiers de « Justificatifs à traiter » (pas ses sous-dossiers). Renvoie { boite, fichiers, sousDossiers, tropDe }. */
+/** Fichiers posés dans le dossier (pas ceux des sous-dossiers d'année, déjà rangés). Renvoie { boite, fichiers, sousDossiers, tropDe }. */
 export async function lireBoite(racine) {
-  const boite = await racine.getDirectoryHandle(NOM_A_TRAITER, { create: true });
+  const boite = racine;
   const fichiers = [];
   let sousDossiers = 0, tropDe = 0;
   for await (const [nom, x] of boite.entries()) {
@@ -154,28 +135,28 @@ function vueDepart() {
         el('li', { texte: 'Cliquez sur « Choisir les fichiers ».' }),
         el('li', { texte: surTelephone() ? 'Touchez chaque facture (PDF ou photo) pour la sélectionner, puis « Ouvrir » ou « OK ».' : 'Sélectionnez toutes vos factures d’un coup : maintenez la touche Ctrl (Cmd sur Mac) enfoncée en cliquant sur chacune, puis « Ouvrir ».' }),
         el('li', { texte: 'L’appli propose pour chaque fichier la ligne qui lui correspond. Vous vérifiez, puis « Rattacher ».' })),
-      el('p', { classe: 'note', texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? '' : ' Avec Chrome, Edge ou Opera sur un ordinateur, l’appli peut aussi lire et ranger un dossier « Justificatifs à traiter ».'}` }),
+      el('p', { classe: 'note', texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? '' : ' Avec Chrome, Edge ou Opera sur un ordinateur, l’appli peut aussi lire et ranger un dossier de justificatifs.'}` }),
       el('div', { classe: 'dlg-actions' }, bouton('Annuler', () => dlg.close()), bouton('Choisir les fichiers', choisirFichiers, 'bouton plein', { id: 'at-choisir' })));
     return;
   }
   const racine = acces.racine();
   if (!racine) {
     montrer(intro, info,
-      el('h3', { classe: 'at-titre', texte: 'D’abord, le dossier de travail (une seule fois)' }),
-      el('p', { texte: `L’appli y crée un sous-dossier « ${NOM_A_TRAITER} » où vous déposerez vos factures. Elle y range ensuite chaque fichier rattaché, par année puis par catégorie.` }),
+      el('h3', { classe: 'at-titre', texte: 'D’abord, votre dossier de justificatifs (une seule fois)' }),
+      el('p', { texte: 'Vous le créez où vous voulez, avec le nom que vous voulez. Vous y déposerez vos factures ; l’appli les lit et les y range, par année puis par catégorie.' }),
       el('p', { classe: 'at-consigne', texte: CONSIGNE_CHOIX }),
-      el('div', { classe: 'dlg-actions' }, bouton('Choisir des fichiers à la place', choisirFichiers, 'bouton', { id: 'at-choisir' }), bouton('Choisir le dossier de travail', choisirTravail, 'bouton plein', { id: 'at-travail' })));
+      el('div', { classe: 'dlg-actions' }, bouton('Choisir des fichiers à la place', choisirFichiers, 'bouton', { id: 'at-choisir' }), bouton('Créer mon dossier de justificatifs', choisirTravail, 'bouton plein', { id: 'at-travail' })));
     return;
   }
   const accord = acces.perm() === 'granted';
   montrer(intro, info,
     el('ol', { classe: 'at-etapes' },
-      el('li', {}, 'Mettez vos factures (PDF ou photos) dans le dossier ', el('strong', { texte: `« ${NOM_A_TRAITER} »` }), `, qui est dans « ${racine.name} » sur votre ordinateur.`),
+      el('li', {}, 'Mettez vos factures (PDF ou photos) dans votre dossier ', el('strong', { texte: `« ${racine.name} »` }), ' sur votre ordinateur.'),
       el('li', { texte: 'Cliquez sur « Lire le dossier ».' }),
-      el('li', { texte: 'L’appli propose pour chaque fichier la ligne qui lui correspond. Vous vérifiez, puis « Rattacher ». Chaque fichier rattaché est rangé (année, puis catégorie) et retiré de « Justificatifs à traiter ».' })),
+      el('li', { texte: 'L’appli propose pour chaque fichier la ligne qui lui correspond. Vous vérifiez, puis « Rattacher ». Chaque fichier rattaché est rangé dans le même dossier, dans un sous-dossier de l’année puis de la catégorie.' })),
     accord ? null : el('p', { classe: 'note', texte: `Le navigateur va demander l’accès à « ${racine.name} » : acceptez (« Modifier les fichiers »).` }),
     el('div', { classe: 'dlg-actions' },
-      bouton('Changer de dossier de travail', choisirTravail, 'lien-bouton at-changer', { id: 'at-travail' }),
+      bouton('Changer de dossier', choisirTravail, 'lien-bouton at-changer', { id: 'at-travail' }),
       bouton('Choisir des fichiers à la place', choisirFichiers, 'bouton', { id: 'at-choisir' }),
       bouton('Lire le dossier', lireDossier, 'bouton plein', { id: 'at-lire' })));
 }
@@ -185,7 +166,7 @@ async function choisirTravail() {
   const r = await acces.choisir();
   if (!dlg.open) return;
   if (r.erreur) { dire(r.erreur); vueDepart(); return; }
-  s.info = `Dossier de travail prêt : « ${r.racine.name} »${r.parent ? `, ${r.cree ? 'créé' : 'trouvé'} dans « ${r.parent} »` : ''}. Le sous-dossier « ${NOM_A_TRAITER} » vous attend : mettez-y vos factures, puis cliquez sur « Lire le dossier ».`;
+  s.info = `C’est prêt : votre dossier de justificatifs est « ${r.racine.name} ». Mettez-y vos factures, puis cliquez sur « Lire le dossier ».`;
   vueDepart();
 }
 
@@ -196,14 +177,14 @@ async function lireDossier() {
   if ((await acces.autoriser()) !== 'granted') { dire(messageAccesRefuse(racine.name)); vueDepart(); return; }
   let lu;
   try { lu = await lireBoite(racine); } catch (e) {
-    dire(`Le dossier « ${NOM_A_TRAITER} » n’a pas pu être lu (${e?.message || e?.name || 'erreur'}). A-t-il été déplacé ou renommé ? Choisissez de nouveau le dossier de travail, ou choisissez les fichiers à la place.`);
+    dire(`Le dossier « ${racine.name} » n’a pas pu être lu (${e?.message || e?.name || 'erreur'}). A-t-il été déplacé ou renommé ? Cliquez sur « Changer de dossier », ou choisissez les fichiers à la place.`);
     return;
   }
   const notes = [];
-  if (lu.sousDossiers) notes.push(`${lu.sousDossiers > 1 ? `Les ${lu.sousDossiers} sous-dossiers` : 'Le sous-dossier'} de « ${NOM_A_TRAITER} » ne ${lu.sousDossiers > 1 ? 'sont' : 'est'} pas lu${lu.sousDossiers > 1 ? 's' : ''} : mettez les fichiers directement dans « ${NOM_A_TRAITER} ».`);
+  // Les sous-dossiers sont ceux des années, déjà rangés : ils ne sont pas relus.
   if (lu.tropDe) notes.push(`${lu.tropDe} fichiers de plus n’ont pas été lus (${MAX_FICHIERS} au plus à la fois) : ils le seront la prochaine fois.`);
   if (!lu.fichiers.length) {
-    dire(`Le dossier « ${NOM_A_TRAITER} » est vide. Sur votre ordinateur, ouvrez « ${racine.name} », puis « ${NOM_A_TRAITER} », et mettez-y vos factures. Cliquez ensuite de nouveau sur « Lire le dossier ». ${notes.join(' ')}`.trim());
+    dire(`Aucune facture à rattacher dans « ${racine.name} ». Sur votre ordinateur, mettez vos factures directement dans ce dossier (pas dans un sous-dossier), puis cliquez de nouveau sur « Lire le dossier ». ${notes.join(' ')}`.trim());
     return;
   }
   analyser(lu.fichiers, 'boite', lu.boite, notes.join(' '));
@@ -247,7 +228,7 @@ function vuePropositions() {
       recap.classList.remove('alerte');
       const reste = s.props.length - aFaire.length;
       recap.textContent = aFaire.length
-        ? `${aFaire.length > 1 ? `${aFaire.length} fichiers seront rattachés` : '1 fichier sera rattaché'}.${reste ? ` ${reste > 1 ? `Les ${reste} autres restent` : 'L’autre reste'} ${s.source === 'boite' ? `dans « ${NOM_A_TRAITER} »` : 'de côté'}, rien ne change pour ${reste > 1 ? 'eux' : 'lui'}.` : ''}`
+        ? `${aFaire.length > 1 ? `${aFaire.length} fichiers seront rattachés` : '1 fichier sera rattaché'}.${reste ? ` ${reste > 1 ? `Les ${reste} autres restent` : 'L’autre reste'} ${s.source === 'boite' ? `dans « ${acces.racine().name} »` : 'de côté'}, rien ne change pour ${reste > 1 ? 'eux' : 'lui'}.` : ''}`
         : 'Aucun fichier coché : choisissez une ligne pour un fichier, ou cochez « Rattacher ».';
       if (aFaire.length) bRattacher.removeAttribute('aria-disabled'); else bRattacher.setAttribute('aria-disabled', 'true');
     }
@@ -310,7 +291,7 @@ function vuePropositions() {
     el('ul', { classe: 'at-liste', 'aria-label': 'Fichiers lus' }, items),
     el('div', { classe: 'at-pied' },
       el('p', { classe: 'note at-ou', texte: ou === 'dossier'
-        ? `Chaque fichier coché sera rangé dans « ${acces.racine().name} » (année, puis catégorie)${s.source === 'boite' ? `, puis retiré de « ${NOM_A_TRAITER} »` : ' ; l’original reste où il est'}.`
+        ? `Chaque fichier coché sera rangé dans « ${acces.racine().name} », dans un sous-dossier de l’année puis de la catégorie${s.source === 'boite' ? '' : ' ; l’original reste où il est'}.`
         : 'Une copie renommée de chaque fichier coché ira dans vos téléchargements. Si le navigateur demande s’il peut télécharger plusieurs fichiers, acceptez.' }),
       recap,
       el('div', { classe: 'dlg-actions' }, bouton('Retour', () => { s = { vue: 'depart', info: '' }; dire(''); vueDepart(); }), bRattacher)));
@@ -386,9 +367,9 @@ function vueFin(faits, echecs, ou, propagees) {
       : 'Aucun justificatif n’a été rattaché.' }),
     faits.length ? el('ul', { classe: 'at-liste at-faits' }, faits.map(({ f, l, chemin, retire }) => el('li', {},
       el('strong', { texte: f.name }), ` → ${libelleLigne(l)}`, el('br'), el('span', { classe: 'j-chemin', texte: chemin }),
-      retire === false ? el('span', { classe: 'at-alerte', texte: ` Il n’a pas pu être retiré de « ${NOM_A_TRAITER} » : supprimez-le vous-même.` }) : null))) : null,
+      retire === false ? el('span', { classe: 'at-alerte', texte: ` L’original est resté en haut de « ${acces.racine().name} » : supprimez-le vous-même.` }) : null))) : null,
     echecs.length ? el('div', {}, el('p', { classe: 'at-alerte', texte: 'Pas rattachés :' }), el('ul', { classe: 'at-liste' }, echecs.map(([nom, pourquoi]) => el('li', {}, el('strong', { texte: nom }), ` : ${pourquoi}.`)))) : null,
-    restent > 0 ? el('p', { classe: 'note', texte: s.source === 'boite' ? `${restent > 1 ? `${restent} fichiers restent` : '1 fichier reste'} dans « ${NOM_A_TRAITER} » : vous les retrouverez la prochaine fois que vous lirez le dossier.` : `${restent > 1 ? `${restent} fichiers n’ont pas été rattachés` : '1 fichier n’a pas été rattaché'} : choisissez-les de nouveau quand vous voudrez.` }) : null,
+    restent > 0 ? el('p', { classe: 'note', texte: s.source === 'boite' ? `${restent > 1 ? `${restent} fichiers restent` : '1 fichier reste'} dans « ${acces.racine().name} » : vous les retrouverez la prochaine fois que vous lirez le dossier.` : `${restent > 1 ? `${restent} fichiers n’ont pas été rattachés` : '1 fichier n’a pas été rattaché'} : choisissez-les de nouveau quand vous voudrez.` }) : null,
     faits.length ? el('p', { classe: 'note', texte: 'Le nom de chaque fichier est inscrit dans la colonne Justificatif de sa ligne. Pensez à enregistrer votre dossier (la disquette, en haut à droite).' }) : null,
     el('div', { classe: 'dlg-actions' }, bouton('Rattacher d’autres justificatifs', () => { s = { vue: 'depart', info: '' }; dire(''); vueDepart(); }), bouton('Fermer', () => dlg.close(), 'bouton plein', { id: 'at-fermer' })));
   dlg.querySelector('h2').focus();

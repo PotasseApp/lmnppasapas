@@ -17,7 +17,11 @@ test('reste à répartir et déduction dans la dernière case pas encore remplie
   assert.deepEqual(deduire([{ c: 'a', m: 89.99 }, { c: 'b', m: 10 }], 89.99, 1, [1]).map((p) => p.m), [79.99, 10]);
   // 3 lignes : la dernière non touchée prend le reste ; toutes touchées : rien ne bouge.
   assert.deepEqual(deduire([{ m: 50 }, { m: 20 }, { m: 0 }], 100, 1, [0, 1]).map((p) => p.m), [50, 20, 30]);
-  assert.deepEqual(deduire([{ m: 50 }, { m: 20 }, { m: 10 }], 100, 2, [0, 1, 2]).map((p) => p.m), [50, 20, 10]);
+  // Toutes déjà remplies : corriger l'une change encore une autre (la dernière, ou l'avant-dernière si c'est elle qu'on corrige).
+  assert.deepEqual(deduire([{ m: 50 }, { m: 20 }, { m: 10 }], 100, 2, [0, 1, 2]).map((p) => p.m), [50, 40, 10]);
+  assert.deepEqual(deduire([{ m: 70 }, { m: 30 }], 100, 0, [0, 1]).map((p) => p.m), [70, 30]);
+  assert.deepEqual(deduire([{ m: 80 }, { m: 30 }], 100, 0, [0, 1]).map((p) => p.m), [80, 20]);
+  assert.deepEqual(deduire([{ m: 80 }, { m: 35 }], 100, 1, [0, 1]).map((p) => p.m), [65, 35]);
   // Jamais de montant négatif proposé.
   assert.deepEqual(deduire([{ m: 150 }, { m: 0 }], 100, 0, [0]).map((p) => p.m), [150, 0]);
 });

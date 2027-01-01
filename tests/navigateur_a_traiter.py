@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""« Rattacher des justificatifs » (dossier « Justificatifs à traiter »), dans un vrai navigateur. Dossier et fichiers inventés.
+"""« Rattacher des justificatifs » (le dossier de justificatifs choisi par la personne), dans un vrai navigateur. Dossier et fichiers inventés.
 Chromium : faux sélecteurs de dossier et de fichier (stockage privé du navigateur), dont un refus « dossier système »
 et un refus de permission. Firefox et WebKit : même bouton, même fenêtre, plusieurs fichiers choisis d'un coup.
 Lancer : python3 tests/navigateur_a_traiter.py [chromium|firefox|webkit] [dossier pour les captures]
@@ -78,40 +78,46 @@ with sync_playwright() as p:
 
     if MOTEUR == 'chromium':
         # ---- Ordinateur, Opera/Chrome/Edge : dossier de travail, refus « système », refus d'accès, lecture, rangement
-        pg = page(1366, 850); pg.evaluate(ECRIRE, ['Papiers/impots.pdf', list(PDF)])
+        pg = page(1366, 850); pg.evaluate("__parent='Factures appart'"); pg.evaluate(ECRIRE, ['Factures appart/impots.pdf', list(PDF)])
         assert pg.locator('#principal .carte-tete [data-action=at-ouvrir]').inner_text() == 'Rattacher des justificatifs'
-        ouvrir(pg); t = texte(pg); assert 'le dossier de travail' in t and 'Nouveau dossier' in t and 'Documents' in t, t; photo(pg, 'ordi-1-depart'); largeur(pg, 1366)
+        ouvrir(pg); t = texte(pg); assert 'votre dossier de justificatifs' in t and 'Nouveau dossier' in t and 'le nom que vous voulez' in t, t
+        assert pg.inner_text('#at-travail') == 'Créer mon dossier de justificatifs'; photo(pg, 'ordi-1-depart'); largeur(pg, 1366)
+        # Refus « système » (ou fenêtre fermée) : message court, même bouton pour réessayer.
         pg.evaluate("__mode='systeme'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg)
-        assert 'fichiers système' in t and 'Téléchargements' in t and 'Bureau' in t and 'DANS Documents' in t, t; photo(pg, 'ordi-2-refus-systeme')
-        pg.evaluate("__mode='refus'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg); assert "refuse l'accès à « Papiers »" in t and 'cadenas' in t, t
+        assert 'Pas de dossier choisi' in t and 'Nouveau dossier' in t and len(texte(pg, '#dlg-a-traiter .nl-erreur')) < 260, t; photo(pg, 'ordi-2-refus-systeme')
+        pg.evaluate("__mode='refus'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg); assert "refuse l'accès à « Factures appart »" in t and 'cadenas' in t, t
+        # Le dossier choisi sert tel quel, avec son nom : rien n'y est créé.
         pg.evaluate("__mode='ok'"); pg.click('#at-travail'); pg.wait_for_timeout(500); t = texte(pg)
-        assert 'Dossier de travail prêt : « LMNP pas à pas », créé dans « Papiers »' in t and 'Lire le dossier' in t, t; photo(pg, 'ordi-3-pret')
-        L = pg.evaluate(LISTER); assert 'Papiers/LMNP pas à pas/Justificatifs à traiter/Mode d’emploi.txt' in L and 'Papiers/impots.pdf' in L, L
-        pg.click('#at-lire'); pg.wait_for_timeout(300); assert 'est vide' in texte(pg), texte(pg)
-        for f in FICHIERS: pg.evaluate(ECRIRE, ['Papiers/LMNP pas à pas/Justificatifs à traiter/' + f['name'], list(f['buffer'])])
-        pg.evaluate(ECRIRE, ['Papiers/LMNP pas à pas/Justificatifs à traiter/vieux/ancien.pdf', list(PDF)])
-        pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert 'sous-dossier' in texte(pg); photo(pg, 'ordi-4-propositions'); largeur(pg, 1366)
+        assert 'votre dossier de justificatifs est « Factures appart »' in t and 'Lire le dossier' in t, t; photo(pg, 'ordi-3-pret')
+        L = pg.evaluate(LISTER); assert L == ['Factures appart/', 'Factures appart/impots.pdf'], L
+        pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert '1 fichier lu' in texte(pg), texte(pg)
+        pg.locator('#dlg-a-traiter .dlg-actions button', has_text='Retour').click(); pg.wait_for_timeout(200)
+        pg.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Factures appart'); await d.removeEntry('impots.pdf'); }")
+        pg.click('#at-lire'); pg.wait_for_timeout(300); assert 'Aucune facture à rattacher dans « Factures appart »' in texte(pg), texte(pg)
+        for f in FICHIERS: pg.evaluate(ECRIRE, ['Factures appart/' + f['name'], list(f['buffer'])])
+        pg.evaluate(ECRIRE, ['Factures appart/vieux/ancien.pdf', list(PDF)])
+        pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert 'pas lu' not in texte(pg); photo(pg, 'ordi-4-propositions'); largeur(pg, 1366)
         verifier_propositions(pg)
         # « Voir » : l'aperçu s'ouvre par-dessus, Échap le ferme, la fenêtre reste.
         pg.locator('#dlg-a-traiter li[data-fichier="1"] button', has_text='Voir').click(); pg.wait_for_timeout(1200); assert pg.locator('#dlg-apercu').is_visible()
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert not pg.locator('#dlg-apercu').is_visible() and pg.locator('#dlg-a-traiter[open]').count() == 1
         pg.click('#at-rattacher'); pg.wait_for_selector('#at-fermer', timeout=15000); t = texte(pg)
-        assert '2 justificatifs rattachés et rangés dans « LMNP pas à pas »' in t and '2 fichiers restent dans « Justificatifs à traiter »' in t, t; photo(pg, 'ordi-5-fin')
+        assert '2 justificatifs rattachés et rangés dans « Factures appart »' in t and '2 fichiers restent dans « Factures appart »' in t, t; photo(pg, 'ordi-5-fin')
         j1, j2 = ligne(pg, 'l1')['justificatif'], ligne(pg, 'l2')['justificatif']
         assert j1 == '2025/Entretien et réparations/2025-03-04 Entretien et réparations - Plombier.pdf', j1
         assert j2.startswith('2025/') and j2.endswith('Assurance.png') and not ligne(pg, 'l3').get('justificatif'), j2
-        L = pg.evaluate(LISTER); boite = [x for x in L if x.startswith('Papiers/LMNP pas à pas/Justificatifs à traiter/')]
-        assert 'Papiers/LMNP pas à pas/' + j1 in L and 'Papiers/LMNP pas à pas/' + j2 in L, L
-        assert sorted(x.split('/')[-1] for x in boite if not x.endswith('/')) == sorted(['Mode d’emploi.txt', 'note.txt', 'scan 12.pdf', 'ancien.pdf']), boite
+        L = pg.evaluate(LISTER); haut = [x.split('/', 1)[1] for x in L if x.count('/') == 1 and not x.endswith('/')]
+        assert 'Factures appart/' + j1 in L and 'Factures appart/' + j2 in L, L
+        assert sorted(haut) == sorted(['note.txt', 'scan 12.pdf']) and 'Factures appart/vieux/ancien.pdf' in L, L
         pg.click('#at-fermer'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
         # Journal : la ligne affiche maintenant « Ouvrir ».
         assert pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l1]').count() == 1
-        # Outil Justificatifs : le dossier de travail, et le fichier .lmnp rangé au même endroit.
+        # Outil Justificatifs : le dossier, et le fichier .lmnp rangé au même endroit.
         pg.evaluate("location.hash='vue-justificatifs'"); pg.wait_for_timeout(400); t = propre(pg.inner_text('#principal'))
-        assert 'Dossier de travail : « LMNP pas à pas », dans « Papiers »' in t and 'Justificatifs à traiter' in t, t; photo(pg, 'ordi-6-outil')
-        pg.click('[data-action=j-lmnp-ici]'); pg.wait_for_timeout(300); c = pg.locator('dialog.dlg-confirmer[open]'); assert c.count() == 1 and 'LMNP pas à pas' in c.inner_text(); photo(pg, 'ordi-7-lmnp')
+        assert 'Dossier de justificatifs : « Factures appart »' in t, t; photo(pg, 'ordi-6-outil')
+        pg.click('[data-action=j-lmnp-ici]'); pg.wait_for_timeout(300); c = pg.locator('dialog.dlg-confirmer[open]'); assert c.count() == 1 and 'Factures appart' in c.inner_text(); photo(pg, 'ordi-7-lmnp')
         c.locator('.bouton.citron').click(); pg.wait_for_timeout(800)
-        L = pg.evaluate(LISTER); assert any(x.startswith('Papiers/LMNP pas à pas/') and x.endswith('.lmnp') for x in L), L
+        L = pg.evaluate(LISTER); assert any(x.startswith('Factures appart/') and x.endswith('.lmnp') for x in L), L
         assert 'est aussi dans ce dossier' in propre(pg.inner_text('#principal')); largeur(pg, 1366)
         # Fermer par Échap, au départ, ne change rien.
         ouvrir(pg); pg.keyboard.press('Escape'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
@@ -119,14 +125,14 @@ with sync_playwright() as p:
         pg.add_init_script("for (const P of [FileSystemDirectoryHandle.prototype]) { P.queryPermission = async () => 'prompt'; P.requestPermission = async () => 'denied'; }")
         pg.reload(); pg.wait_for_timeout(700); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())"); pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(300)
         ouvrir(pg); assert 'Modifier les fichiers' in texte(pg); pg.click('#at-lire'); pg.wait_for_timeout(300); t = texte(pg)
-        assert "refuse l'accès à « LMNP pas à pas »" in t and 'Choisir des fichiers à la place' in t, t; photo(pg, 'ordi-8-acces-refuse')
+        assert "refuse l'accès à « Factures appart »" in t and 'Choisir des fichiers à la place' in t, t; photo(pg, 'ordi-8-acces-refuse')
         pg.context.close()
-        # Fenêtre « Où ranger » (bouton « Joindre » d'une ligne) : la consigne est dite avant, le refus « système » expliqué après.
+        # Fenêtre « Où ranger » (bouton « Joindre » d'une ligne) : la consigne est dite avant, le refus expliqué après.
         pg = page(1366, 850); pg.evaluate("__mode='systeme'")
         with pg.expect_file_chooser() as fc: pg.locator('table.journal [data-action=j-preparer][data-ligne=l1]').click()
         fc.value.set_files({'name': 'a.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}); pg.wait_for_timeout(300)
         assert 'Nouveau dossier' in propre(pg.inner_text('#dlg-ranger')); pg.click('#rg-dossier'); pg.wait_for_timeout(300)
-        assert 'fichiers système' in propre(pg.inner_text('#rg-erreur')); photo(pg, 'ordi-9-ranger-refus'); pg.context.close()
+        assert 'Nouveau dossier' in propre(pg.inner_text('#rg-erreur')); photo(pg, 'ordi-9-ranger-refus'); pg.context.close()
 
     # ---- Même bouton, même fenêtre, plusieurs fichiers d'un coup : téléphone (tous moteurs), Firefox et Safari sur ordinateur
     tailles = [(375, 740, True)] + ([] if MOTEUR == 'chromium' else [(1366, 850, False)])
@@ -153,4 +159,4 @@ with sync_playwright() as p:
     b.close()
 S.shutdown()
 assert not errs, errs[:5]
-print(f'Justificatifs à traiter : dossier de travail, refus, propositions, rangement, fichiers choisis, tout est bon ({MOTEUR}).')
+print(f'Justificatifs : dossier de justificatifs, refus, propositions, rangement, fichiers choisis, tout est bon ({MOTEUR}).')

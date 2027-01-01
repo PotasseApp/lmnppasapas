@@ -185,7 +185,7 @@ test('Dossier de travail : tel quel ou avec un sous-dossier « LMNP pas à pas �
 
 test('Messages : refus d’un dossier système et accès refusé disent quoi faire', () => {
   const m = messageChoixDossier({ name: 'AbortError' });
-  assert.match(m, /fichiers système/); assert.match(m, /Documents/); assert.match(m, /Nouveau dossier/); assert.match(m, /Téléchargements/);
+  assert.match(m, /Documents/); assert.match(m, /Nouveau dossier/); assert.match(m, /Téléchargements/);
   assert.match(messageChoixDossier({ name: 'SecurityError' }), /clic/);
   assert.match(messageChoixDossier(new TypeError('boum')), /boum/);
   const a = messageAccesRefuse('LMNP pas à pas');
