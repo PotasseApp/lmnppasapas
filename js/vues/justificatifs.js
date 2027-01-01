@@ -113,7 +113,12 @@ function resume(ctx) {
 
 /** Étape 5, en tête du journal : le même bouton dans tous les navigateurs. La fenêtre dit ensuite quoi faire. */
 export function boutonDossier() {
-  return '<button type="button" class="bouton" data-action="at-ouvrir">Rattacher des justificatifs</button>';
+  return `<button type="button" class="bouton" data-action="at-ouvrir">${libelleATraiter()}</button>`;
+}
+
+/** Une fois le dossier de justificatifs créé, le bouton dit ce qu'il fait : lire ce dossier. */
+function libelleATraiter() {
+  return apiDossierDisponible() && etat.racine ? `Lire le dossier « ${esc(etat.racine.name)} »` : 'Rattacher des justificatifs';
 }
 
 /** Accès au dossier de travail, pour la fenêtre « Rattacher des justificatifs » (js/a-traiter-fenetre.js). */
@@ -146,7 +151,7 @@ function carteDossier() {
       : `<p class="note">Votre fichier .lmnp ${store.fichier ? `(${esc(store.nomFichier || '')}) est ailleurs` : 'n’est pas encore enregistré ici'}. Tout au même endroit, c’est plus simple à sauvegarder :</p>
         <button type="button" class="bouton" data-action="j-lmnp-ici">Enregistrer aussi mon fichier .lmnp dans ce dossier</button>`;
     corps = `<p class="j-ok">Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ''}, accessible.</p>
-      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Rattacher des justificatifs ».</li>
+      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Lire le dossier ».</li>
       <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; une facture déposée en haut du dossier y est déplacée.</li></ul>
       ${lmnp}${aide}
       <p class="note">Pensez à sauvegarder ce dossier (clé USB, cloud) avec votre fichier .lmnp.</p>
@@ -161,7 +166,7 @@ function carteATraiter() {
     : 'Choisissez toutes vos factures d’un coup (PDF ou photos).';
   return `<section class="carte"><div class="carte-tete"><h2>Plusieurs justificatifs d’un coup</h2></div><div class="carte-corps">
     <p>${ou} Pour chaque fichier, l’appli propose la ligne qui lui correspond (date, montant, mots du nom) ; vous vérifiez, puis vous confirmez.</p>
-    <button type="button" class="bouton plein" data-action="at-ouvrir">Rattacher des justificatifs</button></div></section>`;
+    <button type="button" class="bouton plein" data-action="at-ouvrir">${libelleATraiter()}</button></div></section>`;
 }
 
 function carteDernier() {
@@ -481,7 +486,7 @@ export default {
   },
   actions: {
     'j-choisir-dossier': (b, ctx) => { choisirDossier(ctx); },
-    'at-ouvrir': (b, ctx) => { ouvrirATraiter(ctx, accesTravail(ctx)); },
+    'at-ouvrir': (b, ctx) => { ouvrirATraiter(ctx, accesTravail(ctx), { lire: apiDossierDisponible() && !!etat.racine }); },
     'j-lmnp-ici': (b, ctx) => { lmnpIci(ctx); },
     'j-autoriser': async (b, ctx) => {
       etat.perm = await permission(etat.racine, true);

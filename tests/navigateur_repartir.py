@@ -40,6 +40,8 @@ try:
             pg.mouse.click(5, 5); assert f.is_visible()
             # Corriger ensuite un montant déjà rempli : l'autre suit toujours.
             pg.fill('#rep-m-0', ''); pg.locator('#rep-m-0').press_sequentially('50', delay=30); assert pg.input_value('#rep-m-1') == '39,99', pg.input_value('#rep-m-1')
+            pg.fill('#rep-m-0', ''); pg.locator('#rep-m-0').press_sequentially('72', delay=30); assert pg.input_value('#rep-m-1') == '17,99', pg.input_value('#rep-m-1')   # 50 corrigé en 72 : l'autre suit
+            pg.locator('#rep-m-0').select_text(); pg.keyboard.type('50', delay=30); assert pg.input_value('#rep-m-1') == '39,99', pg.input_value('#rep-m-1')   # tout sélectionné puis retapé
             pg.fill('#rep-m-1', ''); pg.locator('#rep-m-1').press_sequentially('29,99', delay=30); assert pg.input_value('#rep-m-0') == '60', pg.input_value('#rep-m-0')
             pg.click('[data-rep=valider]'); pg.wait_for_selector('.dlg-repartir', state='detached'); assert compte('ajouter') == 1
             pg.click('[data-rel-onglet=ajouter]'); assert 'Réparti' in op('FOURNISSEUR').inner_text() and 'Internet' in op('FOURNISSEUR').inner_text(); pg.click('[data-rel-onglet=aclasser]')

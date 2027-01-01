@@ -110,6 +110,10 @@ with sync_playwright() as p:
         assert 'Factures appart/' + j1 in L and 'Factures appart/' + j2 in L, L
         assert sorted(haut) == sorted(['note.txt', 'scan 12.pdf']) and 'Factures appart/vieux/ancien.pdf' in L, L
         pg.click('#at-fermer'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
+        # Le dossier existe : le bouton devient « Lire le dossier « … » », et il lit le dossier tout de suite.
+        bl = pg.locator('#principal .carte-tete [data-action=at-ouvrir]'); assert propre(bl.inner_text()) == 'Lire le dossier « Factures appart »', bl.inner_text()
+        bl.click(); pg.wait_for_selector('#at-rattacher', timeout=15000); assert 'scan 12.pdf' in texte(pg), texte(pg); photo(pg, 'ordi-5b-lire-direct')
+        pg.keyboard.press('Escape'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
         # Journal : la ligne affiche maintenant « Ouvrir ».
         assert pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l1]').count() == 1
         # Outil Justificatifs : le dossier, et le fichier .lmnp rangé au même endroit.

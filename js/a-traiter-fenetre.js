@@ -99,7 +99,12 @@ function fenetre() {
   // Les cases de cette fenêtre ne sont pas des cases du dossier : l'écoute générale de js/app.js n'a rien à en faire.
   for (const t of ['change', 'input']) dlg.addEventListener(t, (e) => e.stopPropagation());
   dlg.addEventListener('cancel', (e) => { if (s?.occupe) e.preventDefault(); });   // pas d'Échap au milieu d'une copie
-  dlg.addEventListener('close', () => { champ.value = ''; s = null; });
+  dlg.addEventListener('close', () => {
+    const neuf = s?.dossierChoisi;
+    champ.value = ''; s = null;
+    // Dossier créé ou changé : le bouton de la page prend son nom (« Lire le dossier « … » »).
+    if (neuf) { ctxF?.rendre?.(); document.querySelector('[data-action=at-ouvrir]')?.focus(); }
+  });
   document.body.append(dlg);
   return dlg;
 }
@@ -114,7 +119,7 @@ const modeDossier = () => apiDossierDisponible();
  * Ouvre la fenêtre. a = accès au dossier de travail, fourni par js/vues/justificatifs.js :
  * { racine(), perm(), autoriser() → 'granted'|…, choisir() → { racine, parent, cree } | { erreur } }
  */
-export function ouvrirATraiter(ctx, a) {
+export function ouvrirATraiter(ctx, a, { lire = false } = {}) {
   ctxF = ctx; acces = a;
   fenetre();
   s = { vue: 'depart', info: '' };
@@ -122,6 +127,8 @@ export function ouvrirATraiter(ctx, a) {
   vueDepart();
   if (!dlg.open) dlg.showModal();
   dlg.querySelector('h2').focus();
+  // Bouton « Lire le dossier « … » » : le dossier existe déjà, on le lit tout de suite (le clic vaut geste pour l'accord du navigateur).
+  if (lire && modeDossier() && acces.racine()) lireDossier();
 }
 
 function choisirFichiers() { dire(''); champ.value = ''; champ.click(); }
@@ -166,6 +173,7 @@ async function choisirTravail() {
   const r = await acces.choisir();
   if (!dlg.open) return;
   if (r.erreur) { dire(r.erreur); vueDepart(); return; }
+  s.dossierChoisi = true;
   s.info = `C’est prêt : votre dossier de justificatifs est « ${r.racine.name} ». Mettez-y vos factures, puis cliquez sur « Lire le dossier ».`;
   vueDepart();
 }
