@@ -22,7 +22,7 @@ try:
         pg.add_init_script(f"if(!localStorage.getItem('lmnp-pas-a-pas:brouillon'))localStorage.setItem('lmnp-pas-a-pas:brouillon',{json.dumps(json.dumps(D))})")
         pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-5'); pg.wait_for_timeout(500); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")
         t = pg.locator('table.journal'); assert t.locator('.th-f').count() == 5, t.locator('.th-f').count()
-        assert '1 ligne à revoir' in txt(pg, '.jl-revoir-info') and t.locator('tr.a-revoir').count() == 0  # mois fermés sauf le dernier
+        assert 'À revoir (1)' in txt(pg, '.jl-revoir-info') and t.locator('tr.a-revoir').count() == 0  # mois fermés sauf le dernier
         pg.click('#jl-tout-large'); pg.wait_for_timeout(150); assert t.locator('tr.a-revoir').count() == 1
         # Tri par libellé, de A à Z : liste à plat, sans accents qui gênent.
         pg.click('.th-f[data-col=libelle] summary'); photo('1-menu'); assert pg.locator('.th-f[data-col=libelle] .th-menu').is_visible()
@@ -47,17 +47,27 @@ try:
         pg.click('.th-f[data-col=poste] summary'); pg.check('[name=fc-type][value=recettes]'); pg.wait_for_timeout(150); assert libs(pg) == ['Loyer janvier', 'Loyer juin'], libs(pg); photo('2b-type')
         box = pg.locator('.th-f[data-col=poste] .th-menu').bounding_box(); assert box['y'] + box['height'] <= 900 and pg.locator('[data-th-effacer=poste]').is_visible()
         pg.click('[data-th-effacer=poste]'); pg.wait_for_timeout(150); assert pg.locator('.jl-etat-filtre').count() == 0
+        # Le menu passe devant les bandeaux des mois, et la liste ne remonte pas toute seule (essais d'Anne-Laure, 02/01/2027).
+        pg.keyboard.press('Escape'); pg.click('#jl-tout-effacer') if pg.locator('#jl-tout-effacer').count() else None; pg.set_viewport_size({'width': 1366, 'height': 520}); pg.wait_for_timeout(150)
+        for col in ('date', 'libelle', 'poste', 'montant', 'justif'):
+            pg.locator(f'.th-f[data-col={col}] summary').evaluate("x=>x.scrollIntoView({block:'center'})"); pg.click(f'.th-f[data-col={col}] summary'); pg.wait_for_timeout(120)
+            r = pg.evaluate("c=>{const m=document.querySelector(`.th-f[data-col=${c}] .th-menu`),q=m.getBoundingClientRect();return [q.top>=0&&q.bottom<=innerHeight&&q.left>=0&&q.right<=innerWidth, [[q.left+4,q.top+4],[q.right-20,q.top+4],[q.left+4,q.bottom-4],[(q.left+q.right)/2,(q.top+q.bottom)/2]].every(([x,y])=>m.contains(document.elementFromPoint(x,y)))]}", col); assert r == [True, True], (col, r)
+            if col == 'poste':
+                m = pg.locator('.th-f[data-col=poste] .th-menu'); m.evaluate('m=>{m.scrollTop=90}'); pg.wait_for_timeout(200); assert m.evaluate('m=>m.scrollTop') >= 80, m.evaluate('m=>m.scrollTop'); photo('2d-defile')
+                pg.locator('[name=fc-poste]').last.uncheck(); pg.wait_for_timeout(200); assert m.evaluate('m=>m.scrollTop') >= 80, 'remonté après une case'; pg.locator('[name=fc-poste]').last.check()
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(80); assert not pg.locator(f'.th-f[data-col={col}] .th-menu').is_visible()
+        pg.set_viewport_size({'width': 1366, 'height': 900})
         # Montant entre 100 et 200 : l'écran et l'assurance.
         pg.click('.th-f[data-col=montant] summary'); pg.fill('#fc-min', '100'); pg.locator('#fc-min').dispatch_event('change'); pg.fill('#fc-max', '200'); pg.locator('#fc-max').dispatch_event('change'); pg.wait_for_timeout(200)
         assert sorted(libs(pg)) == ['Assurance', 'Écran plat'], libs(pg)
         pg.mouse.click(1300, 880); pg.wait_for_timeout(100); assert pg.locator('.th-f[open]').count() == 0
         pg.click('#jl-tout-effacer'); pg.wait_for_timeout(150)
         # À revoir : voir seulement elles, puis décocher.
-        pg.click('#jl-voir-revoir'); pg.wait_for_timeout(150); assert libs(pg) == ['Écran plat'] and t.locator('tr.a-revoir').count() == 1; photo('3-revoir')
+        pg.check('#jl-case-revoir'); pg.wait_for_timeout(150); assert libs(pg) == ['Écran plat'] and t.locator('tr.a-revoir').count() == 1; photo('3-revoir')
         t.locator('tr.a-revoir [data-bind$=".aRevoir"]').click(); pg.wait_for_timeout(300)
-        assert pg.evaluate("import('/js/store.js').then(m=>m.store.dossier.journal.find(l=>l.id==='c').aRevoir)") is False and pg.locator('.jl-revoir-info').count() == 0
+        assert pg.evaluate("import('/js/store.js').then(m=>m.store.dossier.journal.find(l=>l.id==='c').aRevoir)") is False and 'À revoir (0)' in txt(pg, '.jl-revoir-info')
         pg.click('#jl-tout-effacer'); pg.wait_for_timeout(150); t.locator('[data-bind="journal#e.aRevoir"]').check(); pg.wait_for_timeout(200)
-        assert t.locator('tr.a-revoir').count() == 1 and '1 ligne à revoir' in txt(pg, '.jl-revoir-info')
+        assert t.locator('tr.a-revoir').count() == 1 and 'À revoir (1)' in txt(pg, '.jl-revoir-info')
         # Rappel à l'étape 6, sans blocage.
         pg.evaluate("location.hash='etape-6'"); pg.wait_for_timeout(300); assert 'marquée « À revoir plus tard »' in txt(pg, '#principal'); photo('4-etape6')
         assert pg.evaluate('document.documentElement.scrollWidth') <= 1366
