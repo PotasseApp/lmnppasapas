@@ -604,12 +604,12 @@ html.cadre-inconnu body { display: none !important; }
 .rel-onglet[aria-pressed="true"] { background: #fff; border-color: var(--canard); font-weight: 700; }
 .rel-onglet:disabled { color: var(--gris); cursor: default; opacity: .6; }
 .rel-liste { list-style: none; margin: 0; padding: 0; }
-.rel-op { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(330px, auto); gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--brume); }
+.rel-op { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(330px, 1.5fr); gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--brume); }
 .rel-qui strong { display: block; overflow-wrap: anywhere; }
 .rel-montant { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rel-montant.credit, .jl-montant.credit { color: var(--ok); }
 .rel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
-.rel-cat { font-weight: 700; color: var(--canard); }
+.rel-cat { min-width: 0; overflow-wrap: anywhere; font-weight: 700; color: var(--canard); }
 .rel-cat small { display: block; font-weight: 400; color: var(--gris); }
 .rel-cat.ecartee { color: var(--gris); font-weight: 400; }
 .rel-reste { display: flex; flex-wrap: wrap; gap: 8px; }
