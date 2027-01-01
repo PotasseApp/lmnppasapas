@@ -4473,6 +4473,12 @@ table.journal tr.a-revoir td:first-child {
   margin: 0;
   padding: 6px 14px 12px;
 }
+.th-cases {
+  display: flex;
+  gap: 14px;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
 
 /* site/css/m-accueil.css */
 .m-accueil {
