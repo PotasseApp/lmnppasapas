@@ -6139,8 +6139,13 @@ function fenetre() {
     if (s?.occupe) e.preventDefault();
   });
   dlg.addEventListener("close", () => {
+    const neuf = s?.dossierChoisi;
     champ2.value = "";
     s = null;
+    if (neuf) {
+      ctxF?.rendre?.();
+      document.querySelector("[data-action=at-ouvrir]")?.focus();
+    }
   });
   document.body.append(dlg);
   return dlg;
@@ -6152,7 +6157,7 @@ function montrer(...enfants) {
   corps.replaceChildren(...enfants.flat().filter((e) => e !== null && e !== void 0 && e !== false));
 }
 var modeDossier = () => apiDossierDisponible();
-function ouvrirATraiter(ctx2, a) {
+function ouvrirATraiter(ctx2, a, { lire: lire7 = false } = {}) {
   ctxF = ctx2;
   acces = a;
   fenetre();
@@ -6161,6 +6166,7 @@ function ouvrirATraiter(ctx2, a) {
   vueDepart();
   if (!dlg.open) dlg.showModal();
   dlg.querySelector("h2").focus();
+  if (lire7 && modeDossier() && acces.racine()) lireDossier();
 }
 function choisirFichiers() {
   dire("");
@@ -6228,6 +6234,7 @@ async function choisirTravail() {
     vueDepart();
     return;
   }
+  s.dossierChoisi = true;
   s.info = `C’est prêt : votre dossier de justificatifs est « ${r.racine.name} ». Mettez-y vos factures, puis cliquez sur « Lire le dossier ».`;
   vueDepart();
 }
@@ -6647,7 +6654,10 @@ function resume(ctx2) {
     <button type="button" class="bouton plein" data-action="j-joindre" ${etat.enCours ? 'aria-disabled="true"' : ""}>${etat.enCours ? "Copie en cours…" : "Joindre le justificatif"}</button>`;
 }
 function boutonDossier() {
-  return '<button type="button" class="bouton" data-action="at-ouvrir">Rattacher des justificatifs</button>';
+  return `<button type="button" class="bouton" data-action="at-ouvrir">${libelleATraiter()}</button>`;
+}
+function libelleATraiter() {
+  return apiDossierDisponible() && etat.racine ? `Lire le dossier « ${esc(etat.racine.name)} »` : "Rattacher des justificatifs";
 }
 var accesTravail = (ctx2) => ({
   racine: () => etat.racine,
@@ -6678,7 +6688,7 @@ function carteDossier() {
     const lmnp = !choixEmplacementPossible() ? "" : etat.lmnpIci ? `<p class="j-ok">Votre fichier ${esc(store.nomFichier || "")} est aussi dans ce dossier.</p>` : `<p class="note">Votre fichier .lmnp ${store.fichier ? `(${esc(store.nomFichier || "")}) est ailleurs` : "n’est pas encore enregistré ici"}. Tout au même endroit, c’est plus simple à sauvegarder :</p>
         <button type="button" class="bouton" data-action="j-lmnp-ici">Enregistrer aussi mon fichier .lmnp dans ce dossier</button>`;
     corps2 = `<p class="j-ok">Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ""}, accessible.</p>
-      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Rattacher des justificatifs ».</li>
+      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Lire le dossier ».</li>
       <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; une facture déposée en haut du dossier y est déplacée.</li></ul>
       ${lmnp}${aide}
       <p class="note">Pensez à sauvegarder ce dossier (clé USB, cloud) avec votre fichier .lmnp.</p>
@@ -6690,7 +6700,7 @@ function carteATraiter() {
   const ou = apiDossierDisponible() ? etat.racine ? `Mettez vos factures dans « ${esc(etat.racine.name)} », puis cliquez ici : l’appli lit le dossier.` : "La fenêtre vous guide pour créer votre dossier de justificatifs, ou pour choisir les fichiers directement." : "Choisissez toutes vos factures d’un coup (PDF ou photos).";
   return `<section class="carte"><div class="carte-tete"><h2>Plusieurs justificatifs d’un coup</h2></div><div class="carte-corps">
     <p>${ou} Pour chaque fichier, l’appli propose la ligne qui lui correspond (date, montant, mots du nom) ; vous vérifiez, puis vous confirmez.</p>
-    <button type="button" class="bouton plein" data-action="at-ouvrir">Rattacher des justificatifs</button></div></section>`;
+    <button type="button" class="bouton plein" data-action="at-ouvrir">${libelleATraiter()}</button></div></section>`;
 }
 function carteDernier() {
   const r = etat.dernier;
@@ -7035,7 +7045,7 @@ var justificatifs_default = {
       choisirDossier(ctx2);
     },
     "at-ouvrir": (b, ctx2) => {
-      ouvrirATraiter(ctx2, accesTravail(ctx2));
+      ouvrirATraiter(ctx2, accesTravail(ctx2), { lire: apiDossierDisponible() && !!etat.racine });
     },
     "j-lmnp-ici": (b, ctx2) => {
       lmnpIci(ctx2);
