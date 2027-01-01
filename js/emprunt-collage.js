@@ -572,7 +572,16 @@ export function analyserCollage(texte, { annee, crdAttendu = null, crdRepris = n
     const fausses = lisibles.filter((l) => !egal(v(l, 'echeance'), v(l, 'capital') + v(l, 'interets') + v(l, 'assurance') + autres(l)));
     if (!fausses.length) { echeanceOk = true; dire('ok', `Sur chaque ligne, capital + intérêts${kc('assurance') >= 0 ? ' + assurance' : ''}${kc('autre') >= 0 ? ' + frais' : ''} = échéance.`); }
     else if (fausses.length > lisibles.length / 2) dire('erreur', `Sur la plupart des lignes, capital + intérêts${kc('assurance') >= 0 ? ' + assurance' : ''} ne donne pas l’échéance : les colonnes sont sans doute mal reconnues. Vérifiez-les.`);
-    else dire('avertissement', `Capital + intérêts${kc('assurance') >= 0 ? ' + assurance' : ''} ne donne pas l’échéance ${lignes(fausses.map((l) => l.n))}. Frais ou ligne mal copiée ? Vérifiez sur le tableau de la banque.`);
+    else {
+      // Chaque échéance en cause : sa date, les montants, l'écart ; et si elle compte pour l'année du dossier.
+      const somme = `capital + intérêts${kc('assurance') >= 0 ? ' + assurance' : ''}${kc('autre') >= 0 ? ' + frais' : ''}`;
+      const detail = (l) => { const s = c2(v(l, 'capital') + v(l, 'interets') + v(l, 'assurance') + autres(l)), e = c2(v(l, 'echeance') - s);
+        return `échéance du ${String(l.date.j).padStart(2, '0')}/${String(l.date.m).padStart(2, '0')}/${l.date.a} : le total de la banque est ${eurosTxt(v(l, 'echeance'))}, mais ${somme} = ${eurosTxt(s)} (écart de ${eurosTxt(Math.abs(e))})`; };
+      const enumerer = (L) => L.slice(0, 3).map(detail).join(' ; ') + (L.length > 3 ? ` ; et ${L.length - 3} autre${L.length > 4 ? 's' : ''}` : '');
+      const dansAnnee = fausses.filter((l) => l.date.a === annee), horsAnnee = fausses.filter((l) => l.date.a !== annee);
+      if (dansAnnee.length) dire('avertissement', `${enumerer(dansAnnee).replace(/^é/, 'É')}. Sans doute des frais, ou une ligne mal copiée : vérifiez sur le tableau de la banque.`);
+      if (horsAnnee.length) dire('info', `${enumerer(horsAnnee).replace(/^é/, 'É')}. Sans doute des frais (souvent sur la première échéance). ${horsAnnee.length > 1 ? 'Ces échéances ne sont' : 'Cette échéance n’est'} pas en ${annee} : aucun effet sur votre déclaration.`);
+    }
   }
 
   // ---- Contrôle 2 : le capital restant dû baisse du capital remboursé (après l'échéance, ou avant selon les banques).
