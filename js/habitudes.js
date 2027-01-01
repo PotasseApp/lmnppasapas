@@ -64,7 +64,7 @@ export const RE_EMPREINTE = /^[0-9a-z]{1,11}$/;
 // Un gros achat ou un dépôt de garantie n'arrive qu'une fois : on ne le propose pas la fois d'après.
 const NON_RETENUES = ['achat_amortissable', 'depot_garantie', 'alur_utilise'];
 /** c : une catégorie, « ignorer », « loyers+charges », ou une catégorie ajoutée du dossier (« perso:P1 »). */
-export const categorieHabitude = (c, dossier) => { const b = baseDe(dossier, c); return b === 'ignorer' || b === 'loyers+charges' || (!!CAT[b] && !NON_RETENUES.includes(b)); };
+export const categorieHabitude = (c, dossier) => { const b = baseDe(dossier, c); return b === 'ignorer' || b === 'loyers+charges' || b === 'repartir' || (!!CAT[b] && !NON_RETENUES.includes(b)); };
 // Au-delà de 500 €, un « petit équipement » ou une réparation d'hier peut être un bien à amortir aujourd'hui.
 const tropGros = (categorie, montant) => ['petit_equipement', 'entretien'].includes(categorie) && Math.abs(montant) > 500;
 
@@ -76,7 +76,22 @@ export function apprendre(dossier, libelle, montant, categorie) {
   dossier.habitudes = [...(dossier.habitudes || []).filter((x) => x.h !== h), { h, c: categorie }].slice(-HABITUDES_MAX);
   return true;
 }
-/** Catégorie retenue pour ce nom ('ignorer' : pas pour le logement), ou ''. */
+/** Retient une répartition entre plusieurs postes, en montants fixes : la fois suivante, l'appli la propose telle quelle. */
+export function apprendreRepartition(dossier, libelle, montant, parts) {
+  const cle = cleOperation(libelle, montant);
+  if (!cle || !Array.isArray(parts) || parts.length < 2) return false;
+  const h = empreinte(cle);
+  dossier.habitudes = [...(dossier.habitudes || []).filter((x) => x.h !== h), { h, c: 'repartir', r: parts.map((p) => ({ c: p.c, m: p.m })) }].slice(-HABITUDES_MAX);
+  return true;
+}
+/** Répartition retenue pour ce nom (liste { c, m }), ou null. */
+export function repartitionRetenue(dossier, libelle, montant) {
+  const cle = (dossier.habitudes || []).length ? cleOperation(libelle, montant) : '';
+  if (!cle) return null;
+  const x = dossier.habitudes.find((y) => y.h === empreinte(cle));
+  return x && x.c === 'repartir' && Array.isArray(x.r) ? x.r.map((p) => ({ ...p })) : null;
+}
+/** Catégorie retenue pour ce nom ('ignorer' : pas pour le logement ; 'repartir' : voir repartitionRetenue), ou ''. */
 export function habitude(dossier, libelle, montant) {
   const cle = (dossier.habitudes || []).length ? cleOperation(libelle, montant) : '';
   if (!cle) return '';
@@ -84,6 +99,6 @@ export function habitude(dossier, libelle, montant) {
   return c && categorieHabitude(c, dossier) && !tropGros(baseDe(dossier, c), montant) ? c : '';
 }
 /** Même nom, même sens : une catégorie choisie pour l'une vaut pour l'autre. */
-export const memeOperation = (a, b, categorie, dossier) => { const k = cleOperation(a.libelle, a.montant); return !!k && categorieHabitude(categorie, dossier) && k === cleOperation(b.libelle, b.montant) && !tropGros(baseDe(dossier, categorie), b.montant); };
+export const memeOperation = (a, b, categorie, dossier) => { const k = cleOperation(a.libelle, a.montant); return !!k && categorie !== 'repartir' && categorieHabitude(categorie, dossier) && k === cleOperation(b.libelle, b.montant) && !tropGros(baseDe(dossier, categorie), b.montant); };
 /** Montant vu de la banque (+ crédit, − débit) d'une ligne du journal. */
 export const montantBanque = (l) => (['produit', 'hors_resultat'].includes(CAT[l.categorie]?.type) ? 1 : -1) * (Number(l.montant) || 0);

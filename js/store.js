@@ -4,6 +4,7 @@
 
 import { PERSO_MAX, normaliserPerso } from './categories-perso.js';
 import { HABITUDES_MAX, RE_EMPREINTE, categorieHabitude } from './habitudes.js';
+import { repartitionPropre } from './repartition.js';
 import { pl, nomLoueur, nomSeul } from './mots.js';
 import { LONGUEUR_MAX_CODE, MAX_CODES } from './licence.js';
 import { chiffrer, creerCoffre, dechiffrer, estProtegeFichier, MotDePasseRefuse } from './chiffre.js';
@@ -230,7 +231,7 @@ export function normaliser(brut, avis = []) {
     lien: txt(r.lien, 500), remarque: txt(r.remarque, 500), jusqua: date(r.jusqua), ...(logement(r.logement) ? { logement: r.logement } : {}),
   }));
   const vusH = new Set();
-  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === 'string' && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c, d) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => ({ h: x.h, c: x.c }));
+  d.habitudes = liste(brut.habitudes, HABITUDES_MAX).filter((x) => typeof x.h === 'string' && RE_EMPREINTE.test(x.h) && categorieHabitude(x.c, d) && (x.c !== 'repartir' || repartitionPropre(x.r, d)) && !vusH.has(x.h) && vusH.add(x.h)).map((x) => (x.c === 'repartir' ? { h: x.h, c: x.c, r: repartitionPropre(x.r, d) } : { h: x.h, c: x.c }));
   const vusQ = new Set(), moisVus = new Set(), idsJournal = new Set(d.journal.map((l) => l.id));
   d.quittances = liste(brut.quittances, MAX.quittances).map((q) => ({
     id: idSur(q.id, vusQ), mois: typeof q.mois === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.mois) ? q.mois : '',
