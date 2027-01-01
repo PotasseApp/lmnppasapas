@@ -9,12 +9,14 @@ import { lireReleve, analyserReleve, lignesAEcrire, decoderFichier, CATEGORIES_R
 import { CAT } from './categories.js';
 import { nomChoix, valeurPerso, choixLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
-import { nomOperation, motifOperation, memeOperation, apprendre } from './habitudes.js';
+import { nomOperation, motifOperation, memeOperation, apprendre, apprendreRepartition } from './habitudes.js';
+import { tombeJuste } from './repartition.js';
+import { ouvrirRepartition } from './repartir-fenetre.js';
 import { assemblerFichiers } from './releve-csv.js';
 import { demanderFeuille, ouvrirFichierBanque } from './fichier-banque.js';
 import { lireRelevePdf, assemblerReleves, RELEVES_MAX } from './pdf-releve.js';
 
-const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, onglet: 'aclasser', page: 1, lu: false, avant: null, enCours: 0 };
+const etat = { texte: '', source: '', roles: null, lecture: null, analyse: null, choix: {}, repartitions: {}, revoir: {}, onglet: 'aclasser', page: 1, lu: false, avant: null, enCours: 0 };
 const dlg = () => $('#dlg-releve');
 
 export function ouvrirReleve() {
@@ -34,7 +36,7 @@ function montrer(vue) {
 }
 
 function lire(texte, source) {
-  if (texte !== etat.texte) { etat.roles = null; etat.choix = {}; }
+  if (texte !== etat.texte) { etat.roles = null; etat.choix = {}; etat.repartitions = {}; etat.revoir = {}; }
   etat.texte = texte; etat.source = source;
   etat.lecture = lireReleve(texte, { roles: etat.roles });
   retenir();
@@ -58,6 +60,9 @@ const LIBELLE_STATUT = { deja: 'Déjà dans le journal', emprunt: 'Échéance d\
 const AU_CHOIX = ['doublon', 'resume', 'emprunt'];
 const auChoix = (o) => AU_CHOIX.includes(o.statut) || !!o.douteux;
 const nomCategorie = (c) => nomChoix(store.dossier, c);
+/** Répartition à utiliser pour cette opération : celle choisie ici, sinon celle retenue la dernière fois si elle tombe juste. */
+const partsDe = (o) => etat.repartitions[o.n] || (o.categorie === 'repartir' && tombeJuste(o.parts, o.montant) ? o.parts : null);
+const texteRepartition = (parts) => `Réparti : ${parts.map((p) => `${euros(p.m, 2)} ${nomCategorie(p.c)}`).join(' · ')}`;
 
 // ---- le tri : une opération est à classer, à ajouter, écartée, ou à part (déjà notée, échéance de prêt, doublon…)
 const PAR_PAGE = 100;
@@ -67,6 +72,7 @@ function ouVa(o) {
   const c = etat.choix[o.n];
   if (o.statut !== 'nouvelle') return auChoix(o) && c && c !== 'ignorer' ? 'ajouter' : 'apart';
   const retenu = c ?? (o.habitude ? o.categorie : '');   // une catégorie devinée par l'appli attend un oui ; une réponse déjà donnée, non
+  if (retenu === 'repartir' && !partsDe(o)) return 'aclasser';   // le montant a changé : à répartir de nouveau
   return !retenu ? 'aclasser' : retenu === 'ignorer' ? 'ecartees' : 'ajouter';
 }
 const dans = (onglet) => etat.analyse.lignes.filter((o) => ouVa(o) === onglet).sort((x, y) => String(x.date).localeCompare(String(y.date)) || x.n - y.n);
@@ -78,9 +84,14 @@ function carteOperation(o, onglet) {
   const b = (action, texte, cls = '', dit = texte) => `<button type="button" class="bouton ${cls}" data-rel="${action}" data-n="${o.n}" aria-label="${esc(`${dit} : ${nom}, ${montantTexte(o)}`)}">${esc(texte)}</button>`;
   const detail = [dateFr(o.date), motif, onglet === 'apart' ? LIBELLE_STATUT[o.statut] : ''].filter(Boolean).join(' · ');
   const comme = o.habitude && etat.choix[o.n] === undefined ? ' <small>comme la dernière fois</small>' : '';
+  const rep = b('repartir', c === 'repartir' ? 'Modifier la répartition' : 'Répartir', 'rel-court', 'Répartir entre plusieurs postes');
+  const oui = o.categorie === 'repartir'
+    ? (tombeJuste(o.parts, o.montant) ? b('oui', 'Oui : réparti comme la dernière fois', 'plein') : b('repartir', 'Répartir de nouveau', 'plein', 'Répartir de nouveau entre plusieurs postes'))
+    : o.categorie ? b('oui', `Oui : ${nomCategorie(o.categorie)}`, 'plein') : '';
+  const revoir = `<label class="rel-revoir"><input type="checkbox" data-rel-revoir="${o.n}" ${etat.revoir[o.n] ? 'checked' : ''}> À revoir plus tard</label>`;
   const actions = {
-    aclasser: () => b('non', 'Non', 'rel-court', 'Non, pas pour le logement') + (o.categorie ? b('oui', `Oui : ${nomCategorie(o.categorie)}`, 'plein') + b('choisir', 'Autre', 'rel-court', 'Oui, autre catégorie') : b('choisir', 'Oui, choisir la catégorie', 'plein')),
-    ajouter: () => `<span class="rel-cat">${esc(nomCategorie(c))}${comme}</span>${b('choisir', 'Changer')}`,
+    aclasser: () => b('non', 'Non', 'rel-court', 'Non, pas pour le logement') + (oui ? oui + b('choisir', 'Autre', 'rel-court', 'Oui, autre catégorie') : b('choisir', 'Oui, choisir la catégorie', 'plein')) + (o.categorie === 'repartir' && !tombeJuste(o.parts, o.montant) ? '' : rep) + revoir,
+    ajouter: () => `<span class="rel-cat">${esc(c === 'repartir' && partsDe(o) ? texteRepartition(partsDe(o)) : nomCategorie(c))}${comme}</span>${b('choisir', 'Changer')}${rep}${revoir}`,
     ecartees: () => `<span class="rel-cat ecartee">Pas pour le logement${comme}</span>${b('choisir', 'Reprendre')}`,
     apart: () => (auChoix(o) ? b('choisir', 'L\'ajouter quand même') : ''),
   }[onglet]();
@@ -104,7 +115,7 @@ function dessiner() {
   const choixLogement = logements.length > 1 ? `<div class="emp-debut"><label for="rel-logement">Logement concerné</label><select id="rel-logement"><option value="">Choisir…</option>${logements.map((l, i) => `<option value="${esc(l.id)}" ${etat.logement === l.id ? 'selected' : ''}>${esc(l.adresse || `Logement ${i + 1}`)}</option>`).join('')}</select></div>` : '';
   const listes = Object.fromEntries(ONGLETS.map(([k]) => [k, dans(k)]));
   if (!listes[etat.onglet]?.length) etat.onglet = ONGLETS.find(([k]) => listes[k].length)?.[0] || 'aclasser';
-  const L = listes[etat.onglet], proposees = listes.aclasser.filter((o) => o.categorie);
+  const L = listes[etat.onglet], proposees = listes.aclasser.filter((o) => o.categorie && (o.categorie !== 'repartir' || tombeJuste(o.parts, o.montant)));
   const aide = {
     aclasser: '<strong>Est-ce pour votre logement ?</strong> Une réponse vaut pour toutes les opérations du même nom, et pour vos prochains relevés.',
     ajouter: 'Ces opérations iront dans le journal. Vérifiez leur catégorie.',
@@ -144,6 +155,20 @@ function classer(o, categorie) {
   dire(`${nom} : ${categorie === 'ignorer' ? 'écartée' : nomCategorie(categorie).toLowerCase()}${autres ? `, et ${autres} autre${autres > 1 ? 's' : ''} du même nom` : ''}.`, avant);
   const suivante = [...$('#rel-contenu').querySelectorAll('.rel-op')][Math.max(0, onglet === etat.onglet ? Math.min(rang, dans(onglet).length - 1) : 0)];
   suivante?.querySelector('button')?.focus({ preventScroll: true });
+}
+/** Répartir une opération entre plusieurs postes (même sens que l'opération : dépenses pour un débit, recettes pour un crédit). */
+async function repartir(o) {
+  const recette = o.montant > 0, types = recette ? ['produit'] : ['charge', 'fiscal', 'immobilisation'];
+  const officielles = CATEGORIES_RELEVE.filter((x) => types.includes(x.type) && x.id !== 'depot_garantie').map((x) => [x.id, x.label]);
+  const miennes = (store.dossier.categoriesPerso || []).filter((p) => types.includes(CAT[p.base]?.type)).map((p) => [valeurPerso(p.id), p.nom]);
+  const dejaChoisi = etat.choix[o.n] ?? o.categorie, proposee = dejaChoisi && !['repartir', 'ignorer', 'loyers+charges'].includes(dejaChoisi) ? dejaChoisi : '';
+  const parts = await ouvrirRepartition({ nom: nomOperation(o.libelle) || 'Sans libellé', date: dateFr(o.date), montant: o.montant, parts: partsDe(o) || (o.categorie === 'repartir' ? o.parts : null), choix: [...miennes, ...officielles], dossier: store.dossier, proposee });
+  if (!parts || !etat.analyse || !etat.analyse.lignes.includes(o)) return;
+  const avant = { ...etat.choix };
+  etat.repartitions[o.n] = parts;
+  etat.choix[o.n] = 'repartir';
+  dessiner();
+  dire(`${nomOperation(o.libelle) || 'Opération'} : répartie entre ${parts.length} postes.`, avant);
 }
 /** Message en bas de la fenêtre, avec de quoi revenir en arrière : un doigt qui glisse ne coûte rien. */
 function dire(texte, avant = null) {
@@ -190,19 +215,21 @@ function valider() {
   const a = etat.analyse;
   if (!a || a.constats.some((c) => c.niveau === 'erreur') || dans('aclasser').length || (aRelire() && !etat.lu)) return;
   const d = store.dossier, logement = (d.logements || []).length > 1 ? (etat.logement || '') : (d.logements?.[0]?.id || '');
-  const w = lignesAEcrire(a, etat.choix, d, logement);
+  const repartitions = Object.fromEntries(a.lignes.filter((o) => (etat.choix[o.n] ?? o.categorie) === 'repartir' && partsDe(o)).map((o) => [o.n, partsDe(o)]));
+  const w = lignesAEcrire(a, etat.choix, d, logement, { repartitions, revoir: etat.revoir });
   if (!w.ok) { $('#rel-erreur-valider').textContent = w.erreurs.slice(0, 3).join(' ') + (w.erreurs.length > 3 ? ` (et ${w.erreurs.length - 3} autres)` : ''); return; }
   // Ce qui vient d'être décidé servira au prochain relevé ; une opération reconnue dans le journal apprend aussi sa catégorie.
   const avant = d.habitudes || [];
   for (const o of a.lignes) {
     const ou = ouVa(o), l = o.statut === 'deja' && !o.douteux && o.rapprochee?.length === 1 ? d.journal.find((x) => x.id === o.rapprochee[0]) : null;
     if (l) apprendre(d, o.libelle, o.montant, choixLigne(d, l));
+    else if (ou === 'ajouter' && repartitions[o.n]) apprendreRepartition(d, o.libelle, o.montant, repartitions[o.n]);
     else if (ou === 'ajouter' || ou === 'ecartees') apprendre(d, o.libelle, o.montant, etat.choix[o.n] ?? o.categorie);
   }
   if (!w.lignes.length) { changer(); dlg().close(); toast('Rien à ajouter : tout est déjà dans le journal ou écarté.'); return; }
   const ids = ajouterLignesJournal(w.lignes);
   if (!ids) { d.habitudes = avant; $('#rel-erreur-valider').textContent = 'L\'ajout a été refusé : rien n\'a été changé. Ajoutez ces opérations à la main et signalez-nous le problème.'; return; }
-  etat.choix = {}; etat.texte = ''; $('#rel-texte').value = ''; // une nouvelle lecture du même relevé repart de zéro
+  etat.choix = {}; etat.repartitions = {}; etat.revoir = {}; etat.texte = ''; $('#rel-texte').value = ''; // une nouvelle lecture du même relevé repart de zéro
   dlg().close();
   const avoirs = w.lignes.filter((x) => x.sensContraire).length;
   toast(`${ids.length} ligne${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''} au journal${avoirs ? ` (dont ${avoirs} en montant négatif : avoir ou remboursement)` : ''}.`, {
@@ -223,23 +250,25 @@ dlg().addEventListener('click', (e) => {
   if (b.dataset.relOnglet) { etat.onglet = b.dataset.relOnglet; etat.page = 1; dessiner(); $('#rel-contenu').querySelector(`[data-rel-onglet="${etat.onglet}"]`)?.focus({ preventScroll: true }); }
   if (b.id === 'rel-ignorer' || b.id === 'rel-accepter') {
     const avant = { ...etat.choix }, tout = dans('aclasser'), accepte = b.id === 'rel-accepter';
-    const vises = accepte ? tout.filter((o) => o.categorie) : tout.some((o) => !o.categorie) ? tout.filter((o) => !o.categorie) : tout;
-    for (const o of vises) etat.choix[o.n] = accepte ? o.categorie : 'ignorer';
+    const vises = accepte ? tout.filter((o) => o.categorie && (o.categorie !== 'repartir' || tombeJuste(o.parts, o.montant))) : tout.some((o) => !o.categorie) ? tout.filter((o) => !o.categorie) : tout;
+    for (const o of vises) { etat.choix[o.n] = accepte ? o.categorie : 'ignorer'; if (accepte && o.categorie === 'repartir') etat.repartitions[o.n] = o.parts.map((p) => ({ ...p })); }
     dessiner();
     dire(`${vises.length} opération${vises.length > 1 ? 's' : ''} ${accepte ? 'à ajouter' : vises.length > 1 ? 'écartées' : 'écartée'}.`, avant);
   }
   const o = b.dataset.rel && parN(b.dataset.n);
   if (o && b.dataset.rel === 'non') classer(o, 'ignorer');
-  if (o && b.dataset.rel === 'oui') classer(o, o.categorie);
+  if (o && b.dataset.rel === 'oui') { if (o.categorie === 'repartir') etat.repartitions[o.n] = o.parts.map((p) => ({ ...p })); classer(o, o.categorie); }
+  if (o && b.dataset.rel === 'repartir') repartir(o);
   if (o && b.dataset.rel === 'choisir') ouvrirCategories(o);
 });
 dlg().addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'rel-lu') { etat.lu = t.checked; return majValider(); }
+  if (t.dataset.relRevoir !== undefined) { if (t.checked) etat.revoir[t.dataset.relRevoir] = true; else delete etat.revoir[t.dataset.relRevoir]; return; }
   if (t.id === 'rel-logement') { etat.logement = t.value; return; }
   if (t.dataset.relRole !== undefined) {
     etat.roles = [...dlg().querySelectorAll('[data-rel-role]')].map((s) => s.value || null);
-    etat.choix = {}; // les sens ont pu changer : les catégories se choisissent de nouveau
+    etat.choix = {}; etat.repartitions = {}; // les sens ont pu changer : les catégories se choisissent de nouveau
     etat.lecture = lireReleve(etat.texte, { roles: etat.roles });
     etat.analyse = analyserReleve(etat.lecture, store.dossier);
     if (etat.lecture.erreur) etat.analyse.constats.unshift({ niveau: 'erreur', texte: etat.lecture.erreur });

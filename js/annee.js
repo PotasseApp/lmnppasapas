@@ -2,6 +2,7 @@
 // Reprend le classeur de référence : section 8 de l'onglet Calculs (« Soldes à reporter ») et les fonctions
 // « Créer le fichier de l'année suivante » et « Mettre à jour les soldes d'ouverture ».
 
+import { penseBeteAnneeSuivante } from './pense-bete.js';
 import { nomLoueur } from './mots.js';
 import { calculer, etatDossier, separerCaution, POSTES_BILAN } from './engine.js';
 
@@ -70,6 +71,7 @@ export function construireAnneeSuivante(dossier, { date = aujourdhui(), resultat
   d.foyer = { ...d.foyer, rembN1: null, autresRevenus: null };
   d.recurrences = (d.recurrences || []).map((r) => ({ ...r, jusqua: '', lien: '' }));
   d.liasseFaites = {};
+  d.penseBete = penseBeteAnneeSuivante(d.penseBete);   // la même liste, à cocher de nouveau
   d.licences = [];   // un code vaut pour une année
   d.source = { annee: Number(dossier.annee), date };
   return d;

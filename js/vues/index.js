@@ -10,5 +10,6 @@ import formulaires from './formulaires.js';
 import annee from './annee.js';
 import categories from './categories.js';
 import quittances from './quittances.js';
+import penseBete from './pense-bete.js';
 
-export const MODULES = [accueil, quittances, recurrences, reglages, justificatifs, formulaires, annee, categories];
+export const MODULES = [accueil, quittances, recurrences, reglages, justificatifs, formulaires, annee, categories, penseBete];

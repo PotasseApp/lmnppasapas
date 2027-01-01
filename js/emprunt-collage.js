@@ -90,6 +90,20 @@ const MOTS_ENTETE = new RegExp([
   '[ée]ch[ée]ances?(?:\\s+totale)?', 'mensualit[ée]s?', 'montant', 'total', 'annuit[ée]s?', 'versements?',
   'taux', 'n°', 'num[ée]ro', 'rang', 'dur[ée]e',
 ].join('|'), 'giu');
+/**
+ * Titre de colonne à montrer : à partir du premier mot de titre connu (« Capital », « Intérêts »…). Ce qui précède vient souvent
+ * d'une autre ligne du document (nom de l'emprunteur, « Madame ») et n'est pas montré. Aucun mot connu : rien.
+ */
+export function titreLisible(libelle) {
+  const t = String(libelle || '').replace(/\s+/g, ' ').trim();
+  MOTS_ENTETE.lastIndex = 0;
+  const m = MOTS_ENTETE.exec(t.toLowerCase());
+  MOTS_ENTETE.lastIndex = 0;
+  if (!m) return '';
+  const s = t.slice(m.index).trim();
+  const court = s.length > 40 ? `${s.slice(0, 39).trimEnd()}…` : s;
+  return court.charAt(0).toUpperCase() + court.slice(1);
+}
 const MOTS_ENTETE_COURTS = new RegExp(MOTS_ENTETE.source.replace("date(?:\\s+(?:d['’]\\s*)?[ée]ch[ée]ance)?", "date(?:\\s+d['’]\\s*[ée]ch[ée]ance)?"), 'giu');
 const lire = (re, texte) => [...String(texte).matchAll(re)].map((x) => roleEntete(x[0])).filter(Boolean);
 /** Les deux lectures possibles d'une ligne de titres séparée par des espaces (« Date échéance » : une ou deux colonnes). */

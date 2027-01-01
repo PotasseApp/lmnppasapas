@@ -16,3 +16,14 @@ test('Échéance fausse : date, montants et écart ; hors de l\'année = simple 
   assert.equal(hors.niveau, 'info');
   assert.match(hors.texte, /écart de 5,60\s€.*pas en 2026 : aucun effet sur votre déclaration/);
 });
+
+test('titre de colonne montré : sans le nom ni la civilité venus d\'une autre ligne', async () => {
+  const { titreLisible } = await import('../js/emprunt-collage.js');
+  assert.equal(titreLisible('Madame Montant'), 'Montant');
+  assert.equal(titreLisible('DUPONT CLAIRE Capital'), 'Capital');
+  assert.equal(titreLisible('Intérêts'), 'Intérêts');
+  assert.equal(titreLisible('capital restant dû'), 'Capital restant dû');
+  assert.equal(titreLisible('Monsieur Martin'), '');
+  assert.equal(titreLisible(''), '');
+  assert.equal(titreLisible('Madame Montant de l’échéance hors assurance et frais de dossier compris'), 'Montant de l’échéance hors assurance et…');
+});

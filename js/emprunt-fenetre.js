@@ -6,7 +6,7 @@
 import { store, modifierMontants } from './store.js';
 import { separerCaution } from './engine.js';
 import { $, esc, euros, toast } from './ui.js';
-import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS } from './emprunt-collage.js';
+import { analyserCollage, propositions, dejaSaisi, LIBELLE_ROLE, MOIS_NOMS, titreLisible } from './emprunt-collage.js';
 import { decoderFichier } from './releve.js';
 import { lirePdf } from './pdf-tableau.js';
 import { demanderFeuille, ouvrirFichierBanque } from './fichier-banque.js';
@@ -113,7 +113,7 @@ function dessinerRecap() {
   const exemples = a.lignes.filter((l) => !l.total && l.date && l.date.a === an).slice(0, 3);
   const apercu = (exemples.length ? exemples : a.lignes.slice(0, 3)).map((l) => `<tr><th scope="row">${l.date ? esc(`${l.date.j ? String(l.date.j).padStart(2, '0') + '/' : ''}${String(l.date.m).padStart(2, '0')}/${l.date.a}`) : `ligne ${l.n}`}</th>${
     l.decalee !== undefined ? `<td colspan="${a.colonnes.length}" class="emp-illisible">Ligne ${l.n} : montants impossibles à aligner sur les colonnes</td>` : l.montants.map((v) => `<td class="num">${montant(v)}</td>`).join('')}</tr>`).join('');
-  const titres = a.colonnes.map((c, k) => `<th scope="col"><label class="sr-only" for="emp-role-${k}">Colonne ${k + 1}${c.libelle ? ` (${esc(c.libelle)})` : ''}</label>${c.libelle ? `<span class="emp-titre-col">${esc(c.libelle)}</span>` : ''}<select id="emp-role-${k}" data-emp-role="${k}">${options(a.roles[k])}</select></th>`).join('');
+  const titres = a.colonnes.map((c, k) => { const lib = titreLisible(c.libelle); return `<th scope="col"><label class="sr-only" for="emp-role-${k}">Colonne ${k + 1}${lib ? ` (${esc(lib)})` : ''}</label>${lib ? `<span class="emp-titre-col">${esc(lib)}</span>` : ''}<select id="emp-role-${k}" data-emp-role="${k}">${options(a.roles[k])}</select></th>`; }).join('');
 
   const debut = a.besoinDebut ? `<div class="emp-debut"><label for="emp-debut-m">Mois de la première ligne collée</label>
     <select id="emp-debut-m"><option value="">—</option>${MOIS_NOMS.map((m, i) => `<option value="${i + 1}" ${etat.debut && etat.debut.m === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select>

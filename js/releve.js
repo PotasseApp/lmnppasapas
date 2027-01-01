@@ -13,7 +13,8 @@ import { trouverDate } from './emprunt-collage.js';
 import { AUCUNE, LIMITE_OPERATIONS, RE_RESUME, finDeMois, iso, lireQIF, lireTableauBanque, norm, reunir } from './releve-csv.js';
 import { CAT, CATEGORIES } from './categories.js';
 import { baseDe, lireChoix, nomChoix } from './categories-perso.js';
-import { habitude, libelleJournal, remarqueImport, libelleBanque } from './habitudes.js';
+import { habitude, repartitionRetenue, libelleJournal, remarqueImport, libelleBanque } from './habitudes.js';
+import { verifierRepartition, tombeJuste } from './repartition.js';
 
 export { LIMITE_OPERATIONS };
 export const LIMITE_CARACTERES = 2000000;   // un relevé d'un an : quelques dizaines de Ko ; 2 Mo au plus
@@ -180,7 +181,10 @@ export function analyserReleve(lecture, dossier) {
     if (o.montant > 0 && hc && cts(o.montant) === cts(hc)) return { categorie: 'loyers', note: 'Montant du loyer de votre bail.' };
     // Déjà classé par l'utilisateur dans un relevé précédent : sa réponse passe avant les règles de l'appli.
     const h = habitude(dossier, o.base ?? o.libelle, o.montant);
-    if (h && h !== 'loyers+charges') return { categorie: h, note: '', habitude: true };
+    if (h === 'repartir') {
+      const parts = repartitionRetenue(dossier, o.base ?? o.libelle, o.montant);
+      if (parts) return { categorie: 'repartir', note: tombeJuste(parts, o.montant) ? 'Réparti comme la dernière fois.' : 'Réparti la dernière fois, mais le montant a changé : à répartir de nouveau.', habitude: true, parts };
+    } else if (h && h !== 'loyers+charges') return { categorie: h, note: '', habitude: true };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (regle) return { categorie: regle.cat, note: regle.note || '' };
     return null;
@@ -260,7 +264,7 @@ export function analyserReleve(lecture, dossier) {
     o.statut = 'nouvelle';
     const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts(-o.montant) && Math.abs(e.i - mo) <= 1);
     if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
-    if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; if (o.prop.habitude) o.habitude = true; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
+    if (o.prop) { o.categorie = o.prop.categorie; o.propose = !!o.prop.categorie; if (o.prop.habitude) o.habitude = true; if (o.prop.parts) o.parts = o.prop.parts; o.note = [o.note, o.prop.note].filter(Boolean).join(' '); }
     else if (o.montant < 0 && RE_ACHAT.test(L)) o.note = -o.montant > 500 ? 'Achat de plus de 500 € : sans doute un bien amortissable (à ajouter aussi à l\'étape 3).' : 'Achat : petit équipement ou entretien ?';
     const vide = sansMontant.find((l) => Math.abs(jours(l.date, o.date)) <= ECART_JOURS && (!o.categorie || l.categorie === baseDe(dossier, o.categorie) || (o.categorie === 'loyers+charges' && l.categorie === 'loyers')));
     if (vide) { o.note = `${o.note ? o.note + ' ' : ''}Le journal a une ligne sans montant proche (« ${vide.libelle} » du ${vide.date.split('-').reverse().join('/')}) : complétez-la plutôt que d'importer, ou supprimez-la après.`; o.ligneVide = true; }
@@ -306,7 +310,8 @@ export const CATEGORIES_RELEVE = CATEGORIES.filter((c) => c.id !== 'alur_utilise
  * « nouvelle » ; une opération « doublon » n'est importée que si elle a un choix). logement : id du logement.
  * Renvoie { ok, erreurs, lignes:[{date, libelle, categorie, montant, remarque, logement}] }.
  */
-export function lignesAEcrire(analyse, choix, dossier, logement) {
+/** repartitions : { n: [{ c, m }] } pour les opérations réparties ; revoir : { n: true } pour les lignes « À revoir plus tard ». */
+export function lignesAEcrire(analyse, choix, dossier, logement, { repartitions = {}, revoir = {} } = {}) {
   const erreurs = [], out = [];
   const G = dossier.gestion || {};
   const logements = (dossier.logements || []).map((l) => l.id);
@@ -318,7 +323,19 @@ export function lignesAEcrire(analyse, choix, dossier, logement) {
     const brut = choix[o.n] ?? o.categorie, c = baseDe(dossier, brut), { perso } = lireChoix(dossier, brut);
     if (!c) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} (${o.libelle || 'sans libellé'}, ${eurosTxt(o.montant)}) : choisissez une catégorie, ou « Ne pas importer ».`); continue; }
     if (c === 'ignorer') continue;
-    const base = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg, ...(perso ? { perso } : {}) };
+    const base = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg, ...(perso ? { perso } : {}), ...(revoir[o.n] ? { aRevoir: true } : {}) };
+    if (c === 'repartir') {
+      const parts = repartitions[o.n], v = verifierRepartition(parts, o.montant, dossier), quand = o.date.split('-').reverse().join('/');
+      if (!v.ok) { erreurs.push(`Opération du ${quand} (${o.libelle || 'sans libellé'}) : ${v.erreurs[0]}`); continue; }
+      for (const p of parts) {
+        const { categorie: pc, perso: pp } = lireChoix(dossier, p.c), cat = CAT[pc], signe = Math.sign(o.montant);
+        const m = (cat.type === 'produit' || cat.type === 'hors_resultat' ? signe : -signe) * p.m;
+        if (m < 0 && ['alur', 'non_deductible', 'achat_amortissable'].includes(pc)) { erreurs.push(`Opération du ${quand} : « ${cat.label} » ne peut pas recevoir une part de ce ${o.montant > 0 ? 'crédit' : 'débit'}.`); continue; }
+        const { perso: _p, ...sans } = base;
+        out.push({ ...sans, ...(pp ? { perso: pp } : {}), categorie: pc, montant: c2(m), ...(m < 0 && cat.type !== 'hors_resultat' ? { sensContraire: true } : {}) });
+      }
+      continue;
+    }
     if (c === 'loyers+charges') {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
       if (cts(hc + chg) !== cts(o.montant)) { erreurs.push(`Opération du ${o.date.split('-').reverse().join('/')} : loyer + charges ne font plus ${eurosTxt(o.montant)} (bail modifié ?).`); continue; }
