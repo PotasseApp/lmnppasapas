@@ -968,7 +968,7 @@ function borner(dossier, jusqua) {
 function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule = "", depuisDebut = false } = {}) {
   const annee = dossier.annee;
   const mini = cleDe(annee, 0, 1), maxi = cleDe(annee, 11, 31);
-  const borne = cleValide(jusqua) && jusqua < maxi ? jusqua : maxi;
+  const borne2 = cleValide(jusqua) && jusqua < maxi ? jusqua : maxi;
   const recsOrig = dossier.recurrences || [];
   const recs = ecrire ? recsOrig : recsOrig.map((r) => ({ ...r }));
   numeroter(ecrire ? dossier : { ...dossier, recurrences: recs });
@@ -987,7 +987,7 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
     if (estVide(r) || seule && r.id !== seule) return;
     const pb = probleme(r);
     const deja0 = depuisDebut ? "" : r.jusqua || "";
-    const avance = !pb && (!deja0 || deja0 < borne) && r.debut <= borne;
+    const avance = !pb && (!deja0 || deja0 < borne2) && r.debut <= borne2;
     if (!estActive(r)) {
       if (avance) avancees.push(index);
       return;
@@ -998,9 +998,9 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
     }
     const debutR = deja0 && deja0 >= mini ? lendemain(deja0) : mini;
     if (avance) avancees.push(index);
-    const e = echeancesDetail(r, debutR, borne);
+    const e = echeancesDetail(r, debutR, borne2);
     e.erreurs.forEach((m) => ignorees.push(`${r.libelle} : ${m}`));
-    if (r.debut > borne) ignorees.push(`${r.libelle} : première échéance le ${affiche(r.debut)}, après la date choisie`);
+    if (r.debut > borne2) ignorees.push(`${r.libelle} : première échéance le ${affiche(r.debut)}, après la date choisie`);
     let n = 0, n0 = 0;
     const dates = [];
     const faites = r.id ? periodesFaites(r) : /* @__PURE__ */ new Set();
@@ -1022,12 +1022,12 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
     resume3.push({ id: r.id, libelle: r.libelle, nouvelles: n, deja: n0, dates });
   });
   if (ecrire) {
-    for (const i of avancees) recs[i].jusqua = borne;
+    for (const i of avancees) recs[i].jusqua = borne2;
     dossier.journal = journal;
     journal.push(...nouvelles);
     controler(dossier);
   }
-  return { jusqua: borne, total: nouvelles.length, resume: resume3, ignorees, nouvelles };
+  return { jusqua: borne2, total: nouvelles.length, resume: resume3, ignorees, nouvelles };
 }
 var textesGeneration = {
   apercu: (g) => `${pl(g.total, "ligne", "lignes")} à créer jusqu'au ${affiche(g.jusqua)}.`,
@@ -1986,6 +1986,8 @@ function controler2(dossier, v, lignes3, immos, RG) {
   const S = RG.seuils, ST = RG.seuilsTexte, A = RG.cases["2033-A"];
   const vide7 = (x) => x === null || x === void 0 || x === "";
   if (RG.approximatif) add("verifier", 6, "Règles fiscales de l'année", `Règles de ${RG.millesime} utilisées pour ${Number.isInteger(RG.anneeDemandee) ? RG.anneeDemandee : "cette année"} : à vérifier. Les formulaires et les seuils de cette année ne sont pas encore intégrés à l'appli : contrôlez chaque case avec les formulaires officiels de l'année (ou mettez l'appli à jour) avant de déclarer.`);
+  const aRevoir = (dossier.journal || []).filter((l) => l.aRevoir === true).length;
+  if (aRevoir) add("verifier", 5, "Lignes à revoir", `${aRevoir} ligne${aRevoir > 1 ? "s sont marquées" : " est marquée"} « À revoir plus tard » dans vos recettes et dépenses. Revenez-y, puis décochez la case.`);
   const F2 = dossier.foyer;
   const avecMontant = lignes3.filter((l) => l.montant !== "" && l.montant !== null && l.montant !== void 0);
   const autres = F2.autresRevenus;
@@ -2841,6 +2843,7 @@ function normaliser(brut, avis = []) {
     remarque: txt(l.remarque, 500),
     logement: logement(l.logement),
     ...l.enMain === true ? { enMain: true } : {},
+    ...l.aRevoir === true ? { aRevoir: true } : {},
     ...perso(l.perso, l.categorie),
     // Mois concerné d'un loyer : celui de l'année du dossier ou de la précédente (décembre payé en janvier).
     ...typeof l.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.mois) && [annee, annee - 1].includes(Number(l.mois.slice(0, 4))) ? { mois: l.mois } : {},
@@ -3061,7 +3064,7 @@ function lireEtat() {
   }
 }
 var ID = "[A-Za-z0-9_-]{1,40}";
-var CHAMPS_OPTIONNELS = /* @__PURE__ */ new Set(["premierReel", "sortie", "prixSortie", "dejaPossede", "nouveau", "aucun", "saisieFinie", "enMain"]);
+var CHAMPS_OPTIONNELS = /* @__PURE__ */ new Set(["premierReel", "sortie", "prixSortie", "dejaPossede", "nouveau", "aucun", "saisieFinie", "enMain", "aRevoir"]);
 var CHEMINS_MODIFIABLES = [
   /^annee$/,
   /^optionSuperSimplifiee$/,
@@ -3076,7 +3079,7 @@ var CHEMINS_MODIFIABLES = [
   /^reprise\.bilan\.[A-Za-z0-9]+$/,
   /^cloture\.[A-Za-z0-9]+$/,
   new RegExp(`^logements#${ID}\\.adresse$`),
-  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement|enMain)$`),
+  new RegExp(`^journal#${ID}\\.(date|libelle|categorie|montant|justificatif|remarque|logement|enMain|aRevoir)$`),
   new RegExp(`^immos#${ID}\\.(designation|poste|miseEnService|valeur|duree|cumulDebut|logement|sortie|prixSortie|dejaPossede)$`)
 ];
 var cheminModifiable = (chemin) => typeof chemin === "string" && CHEMINS_MODIFIABLES.some((r) => r.test(chemin));
@@ -3131,7 +3134,7 @@ function ajouterLignesJournal(lignes3) {
     if (!l || typeof l.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || Number(l.date.slice(0, 4)) !== d.annee) return null;
     if (!CATEGORIES.some((c) => c.id === l.categorie) || !m || Math.abs(m) >= 1e9) return null;
     if (l.logement && !idsL.has(l.logement)) return null;
-    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: "", remarque: txt(l.remarque, 500), logement: l.logement || "", ...(d.categoriesPerso || []).some((p2) => p2.id === l.perso && p2.base === l.categorie) ? { perso: l.perso } : {} });
+    propres.push({ id: uid(), date: l.date, libelle: txt(l.libelle, 200), categorie: l.categorie, montant: m, justificatif: "", remarque: txt(l.remarque, 500), logement: l.logement || "", ...l.aRevoir === true ? { aRevoir: true } : {}, ...(d.categoriesPerso || []).some((p2) => p2.id === l.perso && p2.base === l.categorie) ? { perso: l.perso } : {} });
   }
   d.journal.push(...propres);
   changer();
@@ -3606,7 +3609,8 @@ async function typeOuvrableSur(fichier) {
 }
 
 // site/js/filtres.js
-var FILTRES_VIDES = Object.freeze({ texte: "", type: "", mois: "", justif: "" });
+var FILTRES_VIDES = Object.freeze({ texte: "", type: "", mois: "", justif: "", postes: Object.freeze([]), min: "", max: "", revoir: "", tri: "" });
+var TRIS = ["date", "-date", "libelle", "-libelle", "poste", "-poste", "montant", "-montant"];
 var TYPES = {
   recettes: ["produit"],
   depenses: ["charge", "fiscal"],
@@ -3615,12 +3619,21 @@ var TYPES = {
 };
 var sansAccents2 = (s2) => String(s2 || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var aJustificatif = (l) => etatPiece(l) === "joint" || l.enMain === true;
+var borne = (x) => {
+  const n = typeof x === "number" ? x : Number(String(x ?? "").replace(/\s/g, "").replace(",", "."));
+  return String(x ?? "").trim() !== "" && Number.isFinite(n) && Math.abs(n) < 1e9 ? n : "";
+};
 function nettoyerFiltres(f = {}) {
   return {
     texte: String(f.texte || "").slice(0, 100),
     type: Object.hasOwn(TYPES, f.type) ? f.type : "",
     mois: /^(0[1-9]|1[0-2])$/.test(f.mois || "") ? f.mois : "",
-    justif: f.justif === "avec" || f.justif === "sans" ? f.justif : ""
+    justif: f.justif === "avec" || f.justif === "sans" ? f.justif : "",
+    postes: Array.isArray(f.postes) ? [...new Set(f.postes.filter((x) => typeof x === "string" && x.length <= 80))].slice(0, 80) : [],
+    min: borne(f.min),
+    max: borne(f.max),
+    revoir: f.revoir === "oui" ? "oui" : "",
+    tri: TRIS.includes(f.tri) && f.tri !== "date" ? f.tri : ""
   };
 }
 function filtrerJournal(lignes3, filtres2, nomCategorie2 = (l) => CAT[l.categorie]?.label || "") {
@@ -3634,6 +3647,10 @@ function filtrerJournal(lignes3, filtres2, nomCategorie2 = (l) => CAT[l.categori
     if (f.mois && (typeof l.date !== "string" || l.date.slice(5, 7) !== f.mois)) return false;
     if (f.justif === "avec" && !aJustificatif(l)) return false;
     if (f.justif === "sans" && aJustificatif(l)) return false;
+    if (f.postes.length && !f.postes.includes(nomCategorie2(l))) return false;
+    if (f.min !== "" && !(typeof l.montant === "number" && l.montant >= f.min)) return false;
+    if (f.max !== "" && !(typeof l.montant === "number" && l.montant <= f.max)) return false;
+    if (f.revoir === "oui" && l.aRevoir !== true) return false;
     if (q) {
       const champ2 = sansAccents2(`${l.libelle} ${nomCategorie2(l)} ${CAT[l.categorie]?.label || ""} ${l.remarque || ""}`);
       if (!champ2.includes(q)) return false;
@@ -3641,7 +3658,18 @@ function filtrerJournal(lignes3, filtres2, nomCategorie2 = (l) => CAT[l.categori
     return true;
   });
 }
-var filtresActifs = (f) => Object.values(nettoyerFiltres(f)).some((v) => v !== "");
+var filtresActifs = (f) => Object.entries(nettoyerFiltres(f)).some(([k2, v]) => k2 !== "tri" && (Array.isArray(v) ? v.length : v !== ""));
+function trierJournal(lignes3, tri, nomCategorie2 = (l) => CAT[l.categorie]?.label || "") {
+  const t = TRIS.includes(tri) ? tri : "date", sens = t.startsWith("-") ? -1 : 1, col = t.replace("-", "");
+  const cle3 = (l) => col === "date" ? l.date || "" : col === "libelle" ? sansAccents2(l.libelle) : col === "poste" ? sansAccents2(nomCategorie2(l)) : typeof l.montant === "number" ? l.montant : "";
+  const date2 = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
+  return [...lignes3].sort((a, b) => {
+    const x = cle3(a), y = cle3(b);
+    if (x === "" || y === "") return (x === "") - (y === "") || date2(a, b);
+    const c = typeof x === "number" ? x - y : x.localeCompare(y, "fr");
+    return c * sens || date2(a, b);
+  });
+}
 
 // site/js/salutation.js
 function paques(a) {
@@ -4065,9 +4093,6 @@ function dessiner(ctx2, focus = "#ra-libelle") {
     dlg4.addEventListener("cancel", (e) => {
       if (!quitter()) e.preventDefault();
     });
-    dlg4.addEventListener("click", (e) => {
-      if (e.target === dlg4 && quitter()) dlg4.close();
-    });
     dlg4.addEventListener("close", () => {
       const id = fen?.id;
       fen = null;
@@ -4430,7 +4455,7 @@ var total = (L, sens) => L.reduce((s2, l) => {
   const v = CAT[l.categorie]?.type === "produit" ? Number(l.montant) || 0 : ["charge", "immobilisation"].includes(CAT[l.categorie]?.type) ? -(Number(l.montant) || 0) : 0;
   return Math.sign(v) === sens ? s2 + v : s2;
 }, 0);
-function listeJournal(lignes3, d, { libelle, tout = false }) {
+function regrouperMois(lignes3, { tout = false } = {}) {
   const groupes = /* @__PURE__ */ new Map();
   for (const l of lignes3) {
     const k2 = cleMois(l);
@@ -4439,20 +4464,26 @@ function listeJournal(lignes3, d, { libelle, tout = false }) {
   }
   const cles = [...groupes.keys()], dernier = cles.filter(Boolean).at(-1);
   const ouvert = (k2) => tout || (ouverts.get(k2) ?? (cles.length <= 3 || k2 === dernier || !k2));
+  return cles.map((k2) => {
+    const L = groupes.get(k2);
+    return { cle: k2, nom: mois(L[0]), lignes: L, plus: total(L, 1), moins: total(L, -1), manquants: L.filter(pieceManquante).length, ouvert: ouvert(k2) };
+  });
+}
+var totauxMois = (g) => `<span class="jl-mois-total">${g.plus ? `<span>+${esc(euros(g.plus, 2))}</span>` : ""}${g.moins ? `<span>${esc(euros(g.moins, 2))}</span>` : ""}</span>`;
+var infosMois = (g) => [`${g.lignes.length} ligne${g.lignes.length > 1 ? "s" : ""}`, g.manquants ? `${g.manquants} sans justificatif` : "justificatifs complets"].join(" · ");
+function listeJournal(lignes3, d, { libelle, tout = false, aPlat = false }) {
+  const G = regrouperMois(lignes3, { tout }), ferme = G.some((g) => !g.ouvert);
   const plusieurs = d.logements.length > 1;
   const ligne2 = (l) => {
     const cat = nomCategorieLigne(d, l), mt = montantSigne(l);
     const manque2 = [!l.date && "date", !cat && "catégorie", !mt && "montant"].filter(Boolean);
     const quoi = [l.date ? `${l.date.slice(8, 10)}/${l.date.slice(5, 7)}` : "", cat, plusieurs ? libelle(l.logement) || "Logement à choisir" : ""].filter(Boolean).join(" · ");
     const alerte = l.date && !l.date.startsWith(String(d.annee)) ? `Hors de ${d.annee}` : manque2.length ? `À compléter : ${manque2.join(", ")}` : "";
-    return `<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || "Sans libellé")}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ""}</span><span class="jl-montant${CAT[l.categorie]?.type === "produit" ? " credit" : ""}">${esc(mt || "—")}</span></button></li>`;
+    return `<li${l.aRevoir === true ? ' class="a-revoir"' : ""}><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || "Sans libellé")}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ""}${l.aRevoir === true ? '<span class="revoir-marque">À revoir</span>' : ""}</span><span class="jl-montant${CAT[l.categorie]?.type === "produit" ? " credit" : ""}">${esc(mt || "—")}</span></button></li>`;
   };
-  return `<div class="jl-liste">${cles.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${cles.some((k2) => !ouvert(k2))}">${cles.some((k2) => !ouvert(k2)) ? "Tout déplier" : "Tout replier"}</button></p>` : ""}
-    ${cles.map((k2) => {
-    const L = groupes.get(k2), plus = total(L, 1), moins = total(L, -1), m = L.filter(pieceManquante).length;
-    const infos = [`${L.length} ligne${L.length > 1 ? "s" : ""}`, m ? `${m} sans justificatif` : "justificatifs complets"].join(" · ");
-    return `<details class="jl-bloc" data-mois="${esc(k2)}" ${ouvert(k2) ? "open" : ""}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(mois(L[0]))}</strong><small>${infos}</small></span><span class="jl-mois-total">${plus ? `<span>+${esc(euros(plus, 2))}</span>` : ""}${moins ? `<span>${esc(euros(moins, 2))}</span>` : ""}</span></summary><ul>${L.map(ligne2).join("")}</ul></details>`;
-  }).join("")}${legendePieces()}</div>`;
+  if (aPlat) return `<div class="jl-liste"><ul class="jl-plat">${lignes3.map(ligne2).join("")}</ul>${legendePieces()}</div>`;
+  return `<div class="jl-liste">${G.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${ferme}">${ferme ? "Tout déplier" : "Tout replier"}</button></p>` : ""}
+    ${G.map((g) => `<details class="jl-bloc" data-mois="${esc(g.cle)}" ${g.ouvert ? "open" : ""}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</summary><ul>${g.lignes.map(ligne2).join("")}</ul></details>`).join("")}${legendePieces()}</div>`;
 }
 var caseJeLai = (l) => `<label class="je-lai"><input type="checkbox" data-bind="journal#${esc(l.id)}.enMain" ${l.enMain === true ? "checked" : ""} aria-label="J'ai le justificatif de ${esc(l.libelle || "cette ligne")}"> Je l'ai</label>`;
 function fenetreLigne(l, { categories, logements }) {
@@ -4466,6 +4497,7 @@ function fenetreLigne(l, { categories, logements }) {
       ${champ2("montant", "Montant (€)", `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
       ${logements ? champ2("logement", "Logement", `<select id="jl-logement" data-bind="${p2}.logement">${logements}</select>`) : ""}
     </div>
+    <label class="revoir-fenetre"><input type="checkbox" data-bind="${p2}.aRevoir" ${l.aRevoir === true ? "checked" : ""}> À revoir plus tard <small>La ligne reste surlignée en jaune jusqu'à ce que vous décochiez.</small></label>
     <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
     ${banque2 ? `<p class="note jl-banque">Sur le relevé : ${esc(banque2)}</p>` : ""}
     <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? "lien vers un site" : l.justificatif.split("/").pop())}` : "Justificatif"}</span>
@@ -5098,7 +5130,17 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
       echeanceOk = true;
       dire2("ok", `Sur chaque ligne, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""}${kc("autre") >= 0 ? " + frais" : ""} = échéance.`);
     } else if (fausses.length > lisibles.length / 2) dire2("erreur", `Sur la plupart des lignes, capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance : les colonnes sont sans doute mal reconnues. Vérifiez-les.`);
-    else dire2("avertissement", `Capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""} ne donne pas l’échéance ${lignes2(fausses.map((l) => l.n))}. Frais ou ligne mal copiée ? Vérifiez sur le tableau de la banque.`);
+    else {
+      const somme = `capital + intérêts${kc("assurance") >= 0 ? " + assurance" : ""}${kc("autre") >= 0 ? " + frais" : ""}`;
+      const detail2 = (l) => {
+        const s2 = c2(v(l, "capital") + v(l, "interets") + v(l, "assurance") + autres(l)), e = c2(v(l, "echeance") - s2);
+        return `échéance du ${String(l.date.j).padStart(2, "0")}/${String(l.date.m).padStart(2, "0")}/${l.date.a} : le total de la banque est ${eurosTxt(v(l, "echeance"))}, mais ${somme} = ${eurosTxt(s2)} (écart de ${eurosTxt(Math.abs(e))})`;
+      };
+      const enumerer = (L2) => L2.slice(0, 3).map(detail2).join(" ; ") + (L2.length > 3 ? ` ; et ${L2.length - 3} autre${L2.length > 4 ? "s" : ""}` : "");
+      const dansAnnee = fausses.filter((l) => l.date.a === annee), horsAnnee = fausses.filter((l) => l.date.a !== annee);
+      if (dansAnnee.length) dire2("avertissement", `${enumerer(dansAnnee).replace(/^é/, "É")}. Sans doute des frais, ou une ligne mal copiée : vérifiez sur le tableau de la banque.`);
+      if (horsAnnee.length) dire2("info", `${enumerer(horsAnnee).replace(/^é/, "É")}. Sans doute des frais (souvent sur la première échéance). ${horsAnnee.length > 1 ? "Ces échéances ne sont" : "Cette échéance n’est"} pas en ${annee} : aucun effet sur votre déclaration.`);
+    }
   }
   let crdAvant = false;
   if (kc("crd") >= 0) {
@@ -5503,9 +5545,6 @@ function preparer() {
   pret = true;
   const dlg4 = $2("dlg-apercu");
   dlg4.addEventListener("close", vider);
-  dlg4.addEventListener("click", (e) => {
-    if (e.target === dlg4) dlg4.close();
-  });
   $2("ap-onglet").addEventListener("click", () => {
     const f = onglet;
     dlg4.close();
@@ -5882,9 +5921,6 @@ function demanderOuRanger(ctx2, demande2, erreur = "", autoriser = false) {
     });
     dlg4.addEventListener("close", () => {
       demandeEnCours = null;
-    });
-    dlg4.addEventListener("click", (e) => {
-      if (e.target === dlg4) dlg4.close();
     });
   }
   demandeEnCours = demande2;
@@ -6907,9 +6943,6 @@ function preparer2() {
   $("#form-cat-perso").addEventListener("input", () => {
     $("#cp-erreur").textContent = "";
   });
-  dlg().addEventListener("click", (e) => {
-    if (e.target === dlg()) dlg().close();
-  });
 }
 
 // site/js/vues/categories.js
@@ -7800,7 +7833,56 @@ function moisACreer(d, debut = 1, logement = "") {
   return n;
 }
 
+// site/js/confirmer.js
+function confirmer({ titre, intro = "", lignes: lignes3 = [], note: note2 = "", oui, non = "Annuler", danger = false }) {
+  const el2 = (tag, classe, texte3) => {
+    const x2 = document.createElement(tag);
+    if (classe) x2.className = classe;
+    if (texte3 !== void 0) x2.textContent = texte3;
+    return x2;
+  };
+  const dlg4 = el2("dialog", "dlg-enreg dlg-confirmer");
+  const id = `t-confirmer-${Date.now().toString(36)}`;
+  dlg4.setAttribute("aria-labelledby", id);
+  const tete3 = el2("div", "dlg-tete"), h = el2("h2", "", titre), x = el2("button", "dlg-fermer", "✕");
+  h.id = id;
+  h.tabIndex = -1;
+  x.type = "button";
+  x.setAttribute("aria-label", "Fermer sans rien changer");
+  tete3.append(h, x);
+  dlg4.append(tete3);
+  if (intro) dlg4.append(el2("p", "dlg-intro", intro));
+  if (lignes3.length) {
+    const dl = el2("dl", "confirmer-lignes");
+    for (const [k2, v] of lignes3) dl.append(el2("dt", "", k2), el2("dd", "", v || "—"));
+    dlg4.append(dl);
+  }
+  if (note2) dlg4.append(el2("p", "note", note2));
+  const actions = el2("div", "dlg-actions"), bNon = el2("button", "bouton", non), bOui = el2("button", danger ? "bouton rouge" : "bouton citron", oui);
+  bNon.type = bOui.type = "button";
+  actions.append(bNon, bOui);
+  dlg4.append(actions);
+  document.body.append(dlg4);
+  return new Promise((fin) => {
+    let reponse = false;
+    x.addEventListener("click", () => dlg4.close());
+    bNon.addEventListener("click", () => dlg4.close());
+    bOui.addEventListener("click", () => {
+      reponse = true;
+      dlg4.close();
+    });
+    dlg4.addEventListener("close", () => {
+      dlg4.remove();
+      fin(reponse);
+    });
+    dlg4.showModal();
+    (danger ? bNon : bOui).focus();
+  });
+}
+
 // site/js/nouvelle-ligne.js
+var eur3 = (n) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+var jourFr = (iso3) => `${iso3.slice(8, 10)}/${iso3.slice(5, 7)}/${iso3.slice(0, 4)}`;
 var MOIS4 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 var TUILES = {
   depense: [
@@ -7971,7 +8053,6 @@ function ouvrirNouvelleLigne(ctx2) {
     document.body.append(dlg4);
     dlg4.addEventListener("click", (e) => {
       const t = e.target.closest("button");
-      if (e.target === dlg4) return dlg4.close();
       if (!t) return;
       if (t.dataset.nl === "fermer") return dlg4.close();
       if (t.dataset.nl === "retour") {
@@ -8030,8 +8111,10 @@ function ouvrirNouvelleLigne(ctx2) {
         if (sel && [...sel.options].some((o) => o.value === m)) sel.value = m;
       }
     });
-    dlg4.addEventListener("submit", (e) => {
+    let enCours2 = false;
+    dlg4.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (enCours2) return;
       lireFormulaire();
       if (etat3.categorie === "loyers" && etat3.periode === "annee") {
         const hc = lireNombre(etat3.hc), ch = lireNombre(etat3.ch);
@@ -8051,6 +8134,20 @@ function ouvrirNouvelleLigne(ctx2) {
           rendre(ctx2);
           return;
         }
+        const debut = Number(etat3.debut) || 1, nb2 = moisACreer(ctx2.dossier, debut, (ctx2.dossier.logements || []).length > 1 ? lg : "");
+        const chiffre = typeof ch === "number" ? ch : 0;
+        enCours2 = true;
+        const ok2 = await confirmer({
+          titre: "Récapitulatif",
+          intro: `Voici ${nb2 > 1 ? `les ${nb2} lignes de loyer qui vont être ajoutées` : "la ligne de loyer qui va être ajoutée"} :`,
+          oui: "Ajouter",
+          non: "Modifier",
+          lignes: [["Quoi", "Loyer de chaque mois"], ["De", `${MOIS4[debut - 1]} à décembre ${ctx2.dossier.annee}`], ["Le", `${Number(etat3.jour) || 5} de chaque mois`], ["Loyer hors charges", eur3(hc)], ["Charges", eur3(chiffre)], ...lg ? [["Logement", libelleLogement(ctx2.dossier, lg)]] : []],
+          note: "Les mois déjà saisis ne sont pas recréés."
+        }).finally(() => {
+          enCours2 = false;
+        });
+        if (!ok2) return dlg4.querySelector("#nl-hc")?.focus();
         const n = creerLoyersAnnee(ctx2.dossier, { hc, ch: typeof ch === "number" ? ch : 0, jour: etat3.jour, debut: etat3.debut, uid: ctx2.uid, logement: lg });
         dlg4.close();
         ctx2.toast(n ? `${n} mois ajoutés au journal.` : "Tous les mois sont déjà saisis.");
@@ -8064,22 +8161,43 @@ function ouvrirNouvelleLigne(ctx2) {
       else if (m < 0 && ["alur", "alur_utilise", "non_deductible", "achat_amortissable"].includes(etat3.categorie)) etat3.erreur = "Pas de montant négatif pour cette catégorie : un avoir se saisit dans la catégorie de la dépense qu'il rembourse.";
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat3.date) || !etat3.date.startsWith(String(ctx2.dossier.annee))) etat3.erreur = `La date doit être en ${ctx2.dossier.annee}.`;
       else if (logementChoisi(ctx2) === null) etat3.erreur = "Choisissez le logement.";
-      else if (m < 0 && etat3.categorie !== "depot_garantie" && !confirm(`Montant négatif (${String(etat3.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat3.erreur = "Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.";
       else etat3.erreur = "";
       if (etat3.erreur) {
         if (!etat3.categorie) etat3.pas = 2;
         rendre(ctx2);
         return;
       }
+      const lgId = logementChoisi(ctx2), libelle = etat3.libelle.trim() || nomCaution(etat3.categorie) || CAT[etat3.categorie].label;
+      const nomPoste = (ctx2.dossier.categoriesPerso || []).find((x) => x.id === etat3.perso)?.nom || CAT[etat3.categorie].label;
+      enCours2 = true;
+      const ok = await confirmer({
+        titre: "Récapitulatif",
+        intro: "Voici la ligne qui va être ajoutée :",
+        oui: "Ajouter",
+        non: "Modifier",
+        lignes: [
+          ["Type", etat3.sens === "recette" ? "Recette" : "Dépense"],
+          ["Date", jourFr(etat3.date)],
+          ["Libellé", libelle],
+          ["Poste", nomPoste],
+          ["Montant", eur3(m)],
+          ...lgId ? [["Logement", libelleLogement(ctx2.dossier, lgId)]] : [],
+          ["Justificatif", etat3.justif || "Aucun pour l'instant"]
+        ],
+        note: m < 0 && etat3.categorie !== "depot_garantie" ? "Montant négatif : c'est un avoir ou un remboursement, il viendra en déduction." : ""
+      }).finally(() => {
+        enCours2 = false;
+      });
+      if (!ok) return dlg4.querySelector("#nl-montant")?.focus();
       ctx2.dossier.journal.push({
         id: ctx2.uid(),
         date: etat3.date,
-        libelle: etat3.libelle.trim() || nomCaution(etat3.categorie) || CAT[etat3.categorie].label,
+        libelle,
         categorie: etat3.categorie,
         montant: m,
         justificatif: etat3.justif || "",
         remarque: "",
-        logement: logementChoisi(ctx2),
+        logement: lgId,
         ...etat3.perso ? { perso: etat3.perso } : {},
         // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...["loyers", "charges_refact"].includes(etat3.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat3.mois || "") && etat3.mois !== String(etat3.date).slice(0, 7) ? { mois: etat3.mois } : {}
@@ -10768,7 +10886,6 @@ function ouvrirCategories(o) {
   dlgCat().scrollTop = 0;
 }
 dlgCat().addEventListener("click", (e) => {
-  if (e.target === dlgCat()) return dlgCat().close();
   if (e.target.closest("#rel-cat-ajouter")) {
     const x = parN(etat5.enCours);
     return ouvrirAjoutCategorie({ sens: x.montant > 0 ? "recette" : "depense", apres: (id) => {
@@ -11169,25 +11286,57 @@ var optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMiennes(
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>";
 }).join("");
 var filtresOuverts = false;
+var menuColonne = null;
+var MOIS_NOMS3 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+var LIB_TRI = { date: ["Du plus ancien au plus récent", "Du plus récent au plus ancien"], libelle: ["De A à Z", "De Z à A"], poste: ["De A à Z", "De Z à A"], montant: ["Du plus petit au plus grand", "Du plus grand au plus petit"] };
+var NOM_COL = { date: "Date", libelle: "Libellé", poste: "Catégorie", montant: "Montant", justif: "Justificatif" };
+function titreColonne(col, f, postes) {
+  const actif2 = { date: f.mois, libelle: f.texte, poste: f.postes.length || f.type, montant: f.min !== "" || f.max !== "", justif: f.justif || f.revoir }[col] || f.tri.replace("-", "") === col;
+  const tri = LIB_TRI[col] ? `<p class="th-menu-titre">Trier</p>${LIB_TRI[col].map((t, i) => {
+    const v = i ? `-${col}` : col;
+    return `<button type="button" class="th-tri" data-tri="${v}" aria-pressed="${(f.tri || "date") === v}">${t}</button>`;
+  }).join("")}` : "";
+  const corps = {
+    date: `<label class="th-menu-titre" for="fc-mois">Mois</label><select id="fc-mois"><option value="">Toute l'année</option>${MOIS_NOMS3.map((m, i) => {
+      const v = String(i + 1).padStart(2, "0");
+      return `<option value="${v}" ${f.mois === v ? "selected" : ""}>${m}</option>`;
+    }).join("")}</select>`,
+    libelle: `<label class="th-menu-titre" for="fc-texte">Chercher</label><input id="fc-texte" type="search" maxlength="100" value="${esc(f.texte)}" placeholder="Un mot du libellé">`,
+    poste: `<p class="th-menu-titre">Type</p>${[["", "Toutes"], ["recettes", "Recettes"], ["depenses", "Dépenses"], ["amortissable", "Achats amortissables"], ["hors", "Hors résultat"]].map(([v, t]) => `<label><input type="radio" name="fc-type" value="${v}" ${f.type === v ? "checked" : ""}> ${t}</label>`).join("")}<p class="th-menu-titre">Catégories</p><div class="th-postes">${postes.map((p2, i) => `<label><input type="checkbox" name="fc-poste" id="fc-poste-${i}" value="${esc(p2)}" ${!f.postes.length || f.postes.includes(p2) ? "checked" : ""}> ${esc(p2)}</label>`).join("")}</div>`,
+    montant: `<p class="th-menu-titre">Entre</p><div class="th-deux"><input id="fc-min" class="nombre" inputmode="decimal" aria-label="Montant minimum" placeholder="min." value="${esc(f.min === "" ? "" : nombrePourSaisie(f.min))}"><span>et</span><input id="fc-max" class="nombre" inputmode="decimal" aria-label="Montant maximum" placeholder="max." value="${esc(f.max === "" ? "" : nombrePourSaisie(f.max))}"></div>`,
+    justif: `<p class="th-menu-titre">Afficher</p>${[["", "Toutes les lignes"], ["avec", "Avec justificatif"], ["sans", "Sans justificatif"]].map(([v, t]) => `<label><input type="radio" name="fc-justif" value="${v}" ${f.justif === v ? "checked" : ""}> ${t}</label>`).join("")}<label class="th-revoir"><input type="checkbox" id="fc-revoir" ${f.revoir ? "checked" : ""}> Seulement les lignes à revoir</label>`
+  }[col];
+  return `<span class="th-nom">${NOM_COL[col]}</span><details class="th-f" data-col="${col}"${menuColonne === col ? " open" : ""}><summary class="th-f-bouton${actif2 ? " actif" : ""}" aria-label="Trier et filtrer la colonne ${NOM_COL[col]}${actif2 ? " (filtre actif)" : ""}"><span aria-hidden="true"></span></summary><div class="th-menu" role="group" aria-label="${NOM_COL[col]}">${tri}${corps}<button type="button" class="lien-bouton th-effacer" data-th-effacer="${col}">Effacer</button></div></details>`;
+}
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
   const SEUILS2 = regles(d.annee).seuils;
-  const lignes3 = [...d.journal].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  const nomL = (l) => nomCategorieLigne(d, l), F2 = nettoyerFiltres(filtres);
+  const lignes3 = trierJournal(d.journal, F2.tri, nomL);
   const toutes = lignes3.length;
-  const visibles = filtrerJournal(lignes3, filtres, (l) => nomCategorieLigne(d, l));
+  const visibles = filtrerJournal(lignes3, F2, nomL), aPlat = !!F2.tri, actifs = filtresActifs(F2);
+  const postes = [...new Set(d.journal.map(nomL).filter(Boolean))].sort((x, y) => x.localeCompare(y, "fr"));
+  const nbRevoir = d.journal.filter((l) => l.aRevoir === true).length;
   const plusieurs = d.logements.length > 1;
-  const rows = visibles.map((l) => {
+  const ligneTableau = (l) => {
     const p2 = `journal#${esc(l.id)}`;
     const hors = l.date && !l.date.startsWith(String(d.annee));
-    return `<tr class="${hors ? "hors" : ""}">
+    return `<tr class="${[hors && "hors", l.aRevoir === true && "a-revoir"].filter(Boolean).join(" ")}">
       <td><input type="date" max="2099-12-31" aria-label="Date" data-bind="${p2}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p2}.libelle" value="${esc(l.libelle)}"></td>
       <td><select aria-label="Catégorie" data-bind="${p2}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
       <td><select aria-label="Logement" data-bind="${p2}.logement">${optsLogement(l.logement)}</select></td>` : ""}
       <td class="num"><input aria-label="Montant en euros" class="nombre" inputmode="decimal" data-nombre data-bind="${p2}.montant" value="${esc(nombrePourSaisie(l.montant))}"></td>
       <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== "Sans justificatif (récurrence)" ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? "Ouvrir le lien vers un site Internet, justificatif" : "Ouvrir le justificatif"} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? "Lien" : "Ouvrir"}</button> ` : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === "joint" ? "Remplacer le justificatif de" : "Joindre un justificatif à"} ${esc(l.libelle)}">${etatPiece(l) === "joint" ? "Remplacer" : "Joindre"}</button></div></td>
+      <td class="revoir-td"><label class="revoir-case" title="À revoir plus tard"><input type="checkbox" data-bind="${p2}.aRevoir" ${l.aRevoir === true ? "checked" : ""} aria-label="À revoir plus tard : ${esc(l.libelle || "cette ligne")}"><span aria-hidden="true">À revoir</span></label></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
-  }).join("");
+  };
+  const G = regrouperMois(visibles, { tout: actifs }), colonnes2 = plusieurs ? 8 : 7, ferme = G.some((g) => !g.ouvert);
+  const rows = aPlat ? `<tbody>${visibles.map(ligneTableau).join("")}</tbody>` : G.map((g) => `<tbody class="jt-mois${g.ouvert ? " ouvert" : ""}" data-mois="${esc(g.cle)}"><tr class="jt-mois-tr"><th colspan="${colonnes2}" scope="rowgroup"><button type="button" class="jt-mois-bouton" data-bascule-mois="${esc(g.cle)}" aria-expanded="${g.ouvert}"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</button></th></tr>${g.ouvert ? g.lignes.map(ligneTableau).join("") : ""}</tbody>`).join("");
+  const sens = F2.tri.startsWith("-") ? 1 : 0, colTri = F2.tri.replace("-", "");
+  const etatFiltre = actifs || aPlat ? `<p class="jl-etat-filtre" role="status">${actifs ? `Filtre actif : ${visibles.length} ligne${visibles.length > 1 ? "s" : ""} sur ${toutes}.` : ""}${aPlat ? ` Trié par ${NOM_COL[colTri].toLowerCase()} : ${LIB_TRI[colTri][sens].toLowerCase()}.` : ""} <button type="button" class="lien-bouton" id="jl-tout-effacer">${aPlat && !actifs ? "Revenir à l'ordre des dates" : "Tout effacer"}</button></p>` : "";
+  const infoRevoir = nbRevoir ? `<p class="jl-revoir-info"><span class="revoir-marque" aria-hidden="true">À revoir</span> ${nbRevoir} ligne${nbRevoir > 1 ? "s" : ""} à revoir plus tard. <button type="button" class="lien-bouton" id="jl-voir-revoir">${F2.revoir ? "Voir toutes les lignes" : "Voir seulement elles"}</button></p>` : "";
+  const toutLarge = !aPlat && G.length > 1 && !actifs ? `<p class="jl-tout jt-tout"><button type="button" class="lien-bouton" id="jl-tout-large" data-ouvrir="${ferme}">${ferme ? "Tout déplier" : "Tout replier"}</button></p>` : "";
   return entete2("Recettes et dépenses", "Notez chaque loyer et chaque dépense liée au logement. Le montant est positif : c'est la catégorie qui dit si c'est une recette ou une dépense. Un moins devant : un remboursement, ou une caution rendue.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
@@ -11195,7 +11344,7 @@ function vueJournal() {
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
     <div class="tuile"><p>Seuil LMP (${euros(SEUILS2.lmp)})</p><strong>${Math.round(v.recettes / SEUILS2.lmp * 100)} %</strong></div>
   </div>
-  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? "s" : ""} sur ${toutes}</span>` : ""}${boutonDossier()}</div>
+  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${boutonDossier()}</div>
     ${toutes ? `<div class="carte-corps jl-filtres"><button type="button" class="bouton jl-filtrer" id="jl-filtrer" aria-expanded="${filtresOuverts}" aria-controls="filtres-journal">${filtresOuverts ? "Fermer la recherche" : "Rechercher ou filtrer"}</button><form class="champs filtres-journal${filtresOuverts || filtresActifs(filtres) ? " ouverts" : ""}" id="filtres-journal" role="search" aria-label="Filtrer le journal">
       <div class="champ"><label for="f-rech">Rechercher</label><input id="f-rech" type="search" maxlength="100" placeholder="Libellé, fournisseur…" value="${esc(filtres.texte)}"></div>
       <div class="champ"><label for="f-type">Type</label><select id="f-type">${[["", "Tout"], ["recettes", "Recettes"], ["depenses", "Dépenses"], ["amortissable", "Achats amortissables"], ["hors", "Hors résultat"]].map(([v2, t]) => `<option value="${v2}" ${filtres.type === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -11203,10 +11352,13 @@ function vueJournal() {
     const v2 = String(i + 1).padStart(2, "0");
     return `<option value="${v2}" ${filtres.mois === v2 ? "selected" : ""}>${m}</option>`;
   }).join("")}</select></div>
+      <div class="champ"><label for="f-tri">Trier</label><select id="f-tri">${[["", "Par date, du plus ancien"], ["-date", "Par date, du plus récent"], ["libelle", "Libellé, de A à Z"], ["poste", "Catégorie, de A à Z"], ["montant", "Montant, du plus petit"], ["-montant", "Montant, du plus grand"]].map(([v2, t]) => `<option value="${v2}" ${F2.tri === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="champ"><label for="f-revoir">À revoir</label><select id="f-revoir"><option value="">Toutes les lignes</option><option value="oui" ${F2.revoir ? "selected" : ""}>Seulement à revoir</option></select></div>
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[["", "Tous"], ["avec", "Avec justificatif"], ["sans", "Sans justificatif"]].map(([v2, t]) => `<option value="${v2}" ${filtres.justif === v2 ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     </form></div>` : ""}
+    ${toutes ? `<div class="jl-etats">${infoRevoir}${etatFiltre}</div>` : ""}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ""}
-    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
+    ${visibles.length ? `${listeJournal(visibles, d, { tout: actifs, aPlat, libelle: (id) => id && libelleLogement(d, id) })}<div class="journal-large">${toutLarge}<div class="defile"><table class="grille journal${plusieurs ? " avec-logement" : ""}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ""}<col class="c-mt"><col><col class="c-rev"><col class="c-sup"></colgroup><thead><tr><th scope="col">${titreColonne("date", F2, postes)}</th><th scope="col">${titreColonne("libelle", F2, postes)}</th><th scope="col">${titreColonne("poste", F2, postes)}</th>${plusieurs ? '<th scope="col">Logement</th>' : ""}<th scope="col" class="num">${titreColonne("montant", F2, postes)}</th><th scope="col">${titreColonne("justif", F2, postes)}</th><th scope="col"><span class="sr-only">À revoir plus tard</span></th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>${rows}</table></div></div>` : toutes ? "" : `<p class="vide">Aucune ligne pour l'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d'un coup.</p>`}
   </section>` + navigation();
 }
 function questionPret() {
@@ -11739,6 +11891,7 @@ function rendre2() {
     adresseEnCours.clear();
     messageAccueil = null;
     filtres = { ...FILTRES_VIDES };
+    menuColonne = null;
     ongletLiasse = "2033-B";
     oublierMois();
     for (const m of MODULES) if (typeof m.reinitialiser === "function") m.reinitialiser();
@@ -11782,6 +11935,7 @@ function rendre2() {
     }
   }
   if (surbrillance.length) marquerCases();
+  placerMenuColonne();
 }
 var hashEcran = () => vue ? "#vue-" + vue : "#etape-" + etape;
 if (!location.hash) history.replaceState({ ecran: true }, "", hashEcran());
@@ -11808,7 +11962,7 @@ function allerA(n) {
   }
   proposerReprise();
 }
-var CHAMPS_FILTRE = { "f-rech": "texte", "f-type": "type", "f-mois": "mois", "f-justif": "justif" };
+var CHAMPS_FILTRE = { "f-rech": "texte", "f-type": "type", "f-mois": "mois", "f-justif": "justif", "f-tri": "tri", "f-revoir": "revoir" };
 function majFiltre(e) {
   const cle3 = CHAMPS_FILTRE[e.target.id];
   if (!cle3 || !e.target.closest("#filtres-journal")) return false;
@@ -11818,7 +11972,78 @@ function majFiltre(e) {
 }
 document.addEventListener("input", (e) => {
   if (e.target.id === "f-rech") majFiltre(e);
+  else if (e.target.id === "fc-texte") majColonne(e.target);
 });
+function placerMenuColonne() {
+  const f = menuColonne && document.querySelector(`.th-f[data-col="${menuColonne}"][open]`);
+  if (!f) return;
+  const m = f.querySelector(".th-menu"), b = f.querySelector("summary").getBoundingClientRect();
+  if (!b.width) return;
+  const l = Math.max(8, Math.min(b.left, window.innerWidth - m.offsetWidth - 8));
+  m.style.left = `${Math.round(l)}px`;
+  m.style.top = `${Math.round(b.bottom + 4)}px`;
+  m.style.maxHeight = `${Math.max(160, window.innerHeight - b.bottom - 16)}px`;
+}
+window.addEventListener("resize", placerMenuColonne);
+document.addEventListener("scroll", placerMenuColonne, { capture: true, passive: true });
+function majColonne(el2) {
+  const f = el2.closest(".th-f"), col = f?.dataset.col;
+  if (!col) return false;
+  const v = {};
+  if (el2.id === "fc-mois") v.mois = el2.value;
+  else if (el2.id === "fc-texte") v.texte = el2.value;
+  else if (el2.name === "fc-poste") {
+    const cases2 = [...f.querySelectorAll('[name="fc-poste"]')], cochees = cases2.filter((c) => c.checked).map((c) => c.value);
+    v.postes = cochees.length === cases2.length ? [] : cochees.length ? cochees : ["\0"];
+  } else if (el2.id === "fc-min" || el2.id === "fc-max") v[el2.id.slice(3)] = lireNombre(el2.value) ?? "";
+  else if (el2.name === "fc-justif") v.justif = el2.value;
+  else if (el2.name === "fc-type") v.type = el2.value;
+  else if (el2.id === "fc-revoir") v.revoir = el2.checked ? "oui" : "";
+  else return false;
+  filtres = nettoyerFiltres({ ...filtres, ...v });
+  menuColonne = col;
+  const id = el2.id, pos = el2.selectionStart;
+  rendre2();
+  const x = document.getElementById(id);
+  if (x) {
+    x.focus({ preventScroll: true });
+    if (pos !== null && x.setSelectionRange && x.type !== "number") try {
+      x.setSelectionRange(pos, pos);
+    } catch {
+    }
+  }
+  return true;
+}
+document.addEventListener("click", (e) => {
+  const s2 = e.target.closest(".th-f-bouton");
+  if (s2) {
+    const f = s2.parentElement;
+    menuColonne = f.open ? null : f.dataset.col;
+    document.querySelectorAll(".th-f[open]").forEach((x) => {
+      if (x !== f) x.open = false;
+    });
+    requestAnimationFrame(placerMenuColonne);
+    return;
+  }
+  if (menuColonne && !e.target.closest(".th-f")) {
+    menuColonne = null;
+    document.querySelectorAll(".th-f[open]").forEach((x) => {
+      x.open = false;
+    });
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menuColonne) {
+    e.preventDefault();
+    e.stopPropagation();
+    const f = document.querySelector(`.th-f[data-col="${menuColonne}"]`);
+    menuColonne = null;
+    if (f) {
+      f.open = false;
+      f.querySelector("summary").focus();
+    }
+  }
+}, true);
 document.addEventListener("click", (e) => {
   const m = e.target.closest(".jl-mois")?.parentElement;
   if (m && !filtresActifs(filtres)) retenirMois(m.dataset.mois, !m.open);
@@ -11891,6 +12116,7 @@ function surChangement(e) {
   }
   surbrillance = surbrillance.filter((x) => !el2.matches(x));
   if (CHAMPS_FILTRE[el2.id] && el2.id !== "f-rech" && majFiltre(e)) return;
+  if (el2.closest?.(".th-f") && el2.id !== "fc-texte" && majColonne(el2)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el2, ctx, e)) return;
   if (el2.dataset.liasse !== void 0) {
     const cle3 = el2.dataset.liasse, F2 = store.dossier.liasseFaites;
@@ -11930,7 +12156,7 @@ function surChangement(e) {
     }
     el2.removeAttribute("aria-invalid");
     v = s2;
-  } else if (chemin.endsWith(".dejaPossede") || chemin.endsWith(".enMain")) v = el2.checked;
+  } else if (chemin.endsWith(".dejaPossede") || chemin.endsWith(".enMain") || chemin.endsWith(".aRevoir")) v = el2.checked;
   else if (chemin === "reprise.premierReel" || chemin === "emprunt.aucun") v = v === "true";
   if (chemin === "reprise.ard") store.dossier.reprise.ardImm = null;
   const ligne2 = /^journal#(.+)\.categorie$/.exec(chemin), l = ligne2 && store.dossier.journal.find((x) => x.id === ligne2[1]);
@@ -11943,13 +12169,15 @@ function surChangement(e) {
   }
   modifier(chemin, v);
 }
-function supprimerElement(liste3, id, message2, question) {
+async function supprimerElement(liste3, id, message2, question) {
   const dossier = store.dossier;
+  const trouve = dossier[liste3].find((x) => x.id === id);
+  if (!trouve) return;
+  const q = question(trouve);
+  if (q && !await confirmer({ ...q, oui: "Supprimer", danger: true })) return;
   const rang = dossier[liste3].findIndex((x) => x.id === id);
-  if (rang < 0) return;
+  if (store.dossier !== dossier || rang < 0) return;
   const element = dossier[liste3][rang];
-  const q = question(element);
-  if (q && !confirm(q)) return;
   dossier[liste3] = dossier[liste3].filter((x) => x.id !== id);
   toast(message2, { action: { libelle: "Annuler", fn: () => {
     if (store.dossier !== dossier || dossier[liste3].some((x) => x.id === id)) return;
@@ -11991,7 +12219,11 @@ document.addEventListener("click", (e) => {
       "journal",
       b.dataset.supprJournal,
       "Ligne supprimée.",
-      (l) => l.libelle || l.montant || l.date ? `Supprimer la ligne « ${l.libelle || "sans libellé"} »${l.date ? " du " + dateFr(l.date) : ""}${typeof l.montant === "number" ? " (" + euros(l.montant, 2) + ")" : ""} ?` : ""
+      (l) => l.libelle || l.montant || l.date ? {
+        titre: "Supprimer cette ligne ?",
+        lignes: [["Date", l.date ? dateFr(l.date) : ""], ["Libellé", l.libelle], ["Poste", nomCategorieLigne(store.dossier, l)], ["Montant", typeof l.montant === "number" ? euros(l.montant, 2) : ""]],
+        note: "Elle disparaît de vos recettes et dépenses. Le justificatif joint, s'il y en a un, reste sur votre ordinateur."
+      } : null
     );
   }
   if (b.dataset.supprImmo) {
@@ -11999,10 +12231,35 @@ document.addEventListener("click", (e) => {
       "immos",
       b.dataset.supprImmo,
       "Bien supprimé.",
-      (i) => i.designation || i.valeur ? `Supprimer le bien « ${i.designation || "sans nom"} »${typeof i.valeur === "number" ? " (" + euros(i.valeur, 2) + ")" : ""} ? Son amortissement et son cumul disparaissent du dossier.` : ""
+      (i) => i.designation || i.valeur ? { titre: "Supprimer ce bien ?", lignes: [["Bien", i.designation], ["Valeur", typeof i.valeur === "number" ? euros(i.valeur, 2) : ""]], note: "Son amortissement et son cumul disparaissent du dossier." } : null
     );
   }
   if (b.id === "ajout-journal") return ouvrirNouvelleLigne(ctx);
+  if (b.dataset.tri) {
+    filtres = nettoyerFiltres({ ...filtres, tri: b.dataset.tri });
+    menuColonne = null;
+    rendre2();
+    return;
+  }
+  if (b.dataset.thEffacer) {
+    const c = b.dataset.thEffacer;
+    filtres = nettoyerFiltres({ ...filtres, ...{ date: { mois: "" }, libelle: { texte: "" }, poste: { postes: [], type: "" }, montant: { min: "", max: "" }, justif: { justif: "", revoir: "" } }[c], ...filtres.tri.replace("-", "") === c ? { tri: "" } : {} });
+    menuColonne = null;
+    rendre2();
+    return;
+  }
+  if (b.id === "jl-tout-effacer") {
+    filtres = { ...FILTRES_VIDES };
+    menuColonne = null;
+    rendre2();
+    return;
+  }
+  if (b.id === "jl-voir-revoir") {
+    filtres = nettoyerFiltres({ ...filtres, revoir: filtres.revoir ? "" : "oui" });
+    rendre2();
+    $("#jl-voir-revoir")?.focus();
+    return;
+  }
   if (b.id === "jl-filtrer") {
     filtresOuverts = !filtresOuverts;
     if (!filtresOuverts) filtres = { ...FILTRES_VIDES };
@@ -12010,10 +12267,17 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
-  if (b.id === "jl-tout") {
+  if (b.id === "jl-tout" || b.id === "jl-tout-large") {
     ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === "true");
     rendre2();
-    $("#jl-tout")?.focus();
+    $(`#${b.id}`)?.focus();
+    return;
+  }
+  if (b.dataset.basculeMois !== void 0) {
+    const k2 = b.dataset.basculeMois;
+    retenirMois(k2, b.getAttribute("aria-expanded") !== "true");
+    rendre2();
+    $(`[data-bascule-mois="${CSS.escape(k2)}"]`)?.focus();
     return;
   }
   if (b.dataset.catPerso !== void 0) {
@@ -12311,11 +12575,6 @@ $("#btn-boite").addEventListener("click", () => $("#dlg-boite").showModal());
 $("#dlg-boite").addEventListener("click", (e) => {
   if (e.target.closest("[data-vue]")) $("#dlg-boite").close();
 });
-for (const dlg4 of document.querySelectorAll("dialog.dlg-boite, dialog.dlg-enreg:not(#dlg-rec)")) {
-  dlg4.addEventListener("click", (e) => {
-    if (e.target === dlg4) dlg4.close();
-  });
-}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-fermer]");
   if (b) document.getElementById(b.dataset.fermer)?.close();
@@ -12422,9 +12681,6 @@ function rendreBien(sortie = false) {
   rouvrirBulle();
   marquerCases();
 }
-$("#dlg-bien").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
 $("#dlg-bien").addEventListener("close", () => {
   const id = bienOuvert;
   bienOuvert = null;
@@ -12458,9 +12714,6 @@ function rendreLigne2() {
   redessiner(dlg4, dlg4, () => fenetreLigne(l, { categories: optsCategorie(choixLigne(d, l)), logements: d.logements.length > 1 ? optsLogement(l.logement) : "" }));
   marquerCases();
 }
-$("#dlg-jl").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
 $("#dlg-jl").addEventListener("close", () => {
   const id = ligneOuverte;
   ligneOuverte = null;
@@ -12609,7 +12862,6 @@ function ouvrirDepart() {
 }
 $("#dlg-depart").addEventListener("click", (e) => {
   const dlg4 = $("#dlg-depart");
-  if (e.target === dlg4) return dlg4.close();
   const b = e.target.closest("[data-depart]");
   if (!b) return;
   const choix2 = b.dataset.depart;

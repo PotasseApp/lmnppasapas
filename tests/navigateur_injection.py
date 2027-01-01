@@ -70,7 +70,7 @@ with sync_playwright() as p:
 
     pg.goto(BASE + '/app.html#etape-5')
     pg.wait_for_timeout(350)
-    lignes = pg.locator('table.journal tbody tr').count()
+    lignes = pg.locator('table.journal tbody tr:not(.jt-mois-tr)').count()
     if lignes != 3:
         problemes.append(f'le dossier piégé doit être chargé (3 lignes attendues, {lignes} affichées)')
     if '"><img' not in pg.inner_text('#dossier-nom'):
