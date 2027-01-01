@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerLoyersAnnee, moisACreer } from '../js/loyers.js';
-import { filtrerJournal, nettoyerFiltres, filtresActifs } from '../js/filtres.js';
+import { filtrerJournal, nettoyerFiltres, filtresActifs, trierJournal } from '../js/filtres.js';
 
 let k = 0; const uid = () => 'id' + (++k);
 const dossier = (journal = []) => ({ annee: 2026, journal });
@@ -40,9 +40,27 @@ test('filtres : type, mois, justificatif, recherche sans accents', () => {
 });
 
 test('filtres : valeurs inattendues ignorées', () => {
-  assert.deepEqual(nettoyerFiltres({ type: '__proto__', mois: '13', justif: '<x>', texte: 'a'.repeat(500) }), { texte: 'a'.repeat(100), type: '', mois: '', justif: '' });
+  assert.deepEqual(nettoyerFiltres({ type: '__proto__', mois: '13', justif: '<x>', texte: 'a'.repeat(500) }), { texte: 'a'.repeat(100), type: '', mois: '', justif: '', postes: [], min: '', max: '', revoir: '', tri: '' });
   assert.equal(filtresActifs({}), false);
   assert.equal(filtresActifs({ mois: '02' }), true);
+});
+
+test('filtres : postes, montant, à revoir ; tri par colonne, vides à la fin', () => {
+  const j = [
+    { id: 1, date: '2026-03-05', categorie: 'loyers', libelle: 'Loyer mars', montant: 800 },
+    { id: 2, date: '2026-01-12', categorie: 'energie', libelle: 'EDF', montant: 45.9, aRevoir: true },
+    { id: 3, date: '2026-02-01', categorie: 'copro', libelle: 'appel syndic', montant: 310 },
+    { id: 4, date: '', categorie: 'copro', libelle: 'Écran', montant: null },
+  ];
+  assert.deepEqual(filtrerJournal(j, { postes: ['Copropriété'] }, (l) => ({ copro: 'Copropriété' })[l.categorie] || 'Autre').map((l) => l.id), [3, 4]);
+  assert.deepEqual(filtrerJournal(j, { min: '100', max: '500,5' }).map((l) => l.id), [3]);
+  assert.deepEqual(filtrerJournal(j, { revoir: 'oui' }).map((l) => l.id), [2]);
+  assert.deepEqual(trierJournal(j, 'libelle').map((l) => l.id), [3, 4, 2, 1]);   // sans accents : appel, Écran, EDF, Loyer
+  assert.deepEqual(trierJournal(j, '-montant').map((l) => l.id), [1, 3, 2, 4]);
+  assert.deepEqual(trierJournal(j, 'date').map((l) => l.id), [2, 3, 1, 4]);
+  assert.equal(filtresActifs({ tri: '-montant' }), false);
+  assert.equal(filtresActifs({ postes: ['x'] }), true);
+  assert.deepEqual(nettoyerFiltres({ min: 'abc', tri: 'constructor', postes: 'x' }), { texte: '', type: '', mois: '', justif: '', postes: [], min: '', max: '', revoir: '', tri: '' });
 });
 
 test('salutation : bonjour le jour, bonsoir le soir, et un mot de saison quelques jours par an', async () => {

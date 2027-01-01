@@ -13,7 +13,7 @@ import { chiffrementPossible, critiquer } from './chiffre.js';
 import { oublierTout } from './justificatifs.js';
 
 import { $, esc, euros, nombrePourSaisie, dateFr, lireNombre, pointDeMilliers, toast, champ, titreAvecAide, bulleAide } from './ui.js';
-import { filtrerJournal, nettoyerFiltres, filtresActifs, FILTRES_VIDES } from './filtres.js';
+import { filtrerJournal, nettoyerFiltres, filtresActifs, trierJournal, FILTRES_VIDES } from './filtres.js';
 import { MODULES } from './vues/index.js';
 import { caseChangee, caseFaite, cleLiasse, estValidee, etapeFaite as regleEtape, manques, pointsManquants, rappels, valider } from './etapes.js';
 import { cibleControle } from './cibles.js';
@@ -276,17 +276,37 @@ const optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMienne
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.label)}</option>`).join('') + '</optgroup>';
 }).join('');
 let filtresOuverts = false;   // sur téléphone, les filtres sont repliés
+let menuColonne = null;       // sur ordinateur, le menu de colonne ouvert (il reste ouvert quand l'écran se redessine)
+const MOIS_NOMS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const LIB_TRI = { date: ['Du plus ancien au plus récent', 'Du plus récent au plus ancien'], libelle: ['De A à Z', 'De Z à A'], poste: ['De A à Z', 'De Z à A'], montant: ['Du plus petit au plus grand', 'Du plus grand au plus petit'] };
+const NOM_COL = { date: 'Date', libelle: 'Libellé', poste: 'Catégorie', montant: 'Montant', justif: 'Justificatif' };
+/** Titre de colonne avec son menu « trier et filtrer », comme dans un tableur. */
+function titreColonne(col, f, postes) {
+  const actif = { date: f.mois, libelle: f.texte, poste: f.postes.length || f.type, montant: f.min !== '' || f.max !== '', justif: f.justif || f.revoir }[col] || f.tri.replace('-', '') === col;
+  const tri = LIB_TRI[col] ? `<p class="th-menu-titre">Trier</p>${LIB_TRI[col].map((t, i) => { const v = i ? `-${col}` : col; return `<button type="button" class="th-tri" data-tri="${v}" aria-pressed="${(f.tri || 'date') === v}">${t}</button>`; }).join('')}` : '';
+  const corps = {
+    date: `<label class="th-menu-titre" for="fc-mois">Mois</label><select id="fc-mois"><option value="">Toute l'année</option>${MOIS_NOMS.map((m, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}" ${f.mois === v ? 'selected' : ''}>${m}</option>`; }).join('')}</select>`,
+    libelle: `<label class="th-menu-titre" for="fc-texte">Chercher</label><input id="fc-texte" type="search" maxlength="100" value="${esc(f.texte)}" placeholder="Un mot du libellé">`,
+    poste: `<p class="th-menu-titre">Type</p>${[['', 'Toutes'], ['recettes', 'Recettes'], ['depenses', 'Dépenses'], ['amortissable', 'Achats amortissables'], ['hors', 'Hors résultat']].map(([v, t]) => `<label><input type="radio" name="fc-type" value="${v}" ${f.type === v ? 'checked' : ''}> ${t}</label>`).join('')}<p class="th-menu-titre">Catégories</p><div class="th-postes">${postes.map((p, i) => `<label><input type="checkbox" name="fc-poste" id="fc-poste-${i}" value="${esc(p)}" ${!f.postes.length || f.postes.includes(p) ? 'checked' : ''}> ${esc(p)}</label>`).join('')}</div>`,
+    montant: `<p class="th-menu-titre">Entre</p><div class="th-deux"><input id="fc-min" class="nombre" inputmode="decimal" aria-label="Montant minimum" placeholder="min." value="${esc(f.min === '' ? '' : nombrePourSaisie(f.min))}"><span>et</span><input id="fc-max" class="nombre" inputmode="decimal" aria-label="Montant maximum" placeholder="max." value="${esc(f.max === '' ? '' : nombrePourSaisie(f.max))}"></div>`,
+    justif: `<p class="th-menu-titre">Afficher</p>${[['', 'Toutes les lignes'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<label><input type="radio" name="fc-justif" value="${v}" ${f.justif === v ? 'checked' : ''}> ${t}</label>`).join('')}<label class="th-revoir"><input type="checkbox" id="fc-revoir" ${f.revoir ? 'checked' : ''}> Seulement les lignes à revoir</label>`,
+  }[col];
+  return `<span class="th-nom">${NOM_COL[col]}</span><details class="th-f" data-col="${col}"${menuColonne === col ? ' open' : ''}><summary class="th-f-bouton${actif ? ' actif' : ''}" aria-label="Trier et filtrer la colonne ${NOM_COL[col]}${actif ? ' (filtre actif)' : ''}"><span aria-hidden="true"></span></summary><div class="th-menu" role="group" aria-label="${NOM_COL[col]}">${tri}${corps}<button type="button" class="lien-bouton th-effacer" data-th-effacer="${col}">Effacer</button></div></details>`;
+}
 function vueJournal() {
   const d = store.dossier, v = resultat.valeurs;
   const SEUILS = regles(d.annee).seuils;   // seuils du millésime de l'année du dossier (js/millesimes)
-  const lignes = [...d.journal].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const nomL = (l) => nomCategorieLigne(d, l), F = nettoyerFiltres(filtres);
+  const lignes = trierJournal(d.journal, F.tri, nomL);
   const toutes = lignes.length;
-  const visibles = filtrerJournal(lignes, filtres, (l) => nomCategorieLigne(d, l));
+  const visibles = filtrerJournal(lignes, F, nomL), aPlat = !!F.tri, actifs = filtresActifs(F);
+  const postes = [...new Set(d.journal.map(nomL).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
+  const nbRevoir = d.journal.filter((l) => l.aRevoir === true).length;
   const plusieurs = d.logements.length > 1;
   const ligneTableau = (l) => {
     const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier
     const hors = l.date && !l.date.startsWith(String(d.annee));
-    return `<tr class="${hors ? 'hors' : ''}">
+    return `<tr class="${[hors && 'hors', l.aRevoir === true && 'a-revoir'].filter(Boolean).join(' ')}">
       <td><input type="date" max="2099-12-31" aria-label="Date" data-bind="${p}.date" value="${esc(l.date)}"></td>
       <td><input aria-label="Libellé" data-bind="${p}.libelle" value="${esc(l.libelle)}"></td>
       <td><select aria-label="Catégorie" data-bind="${p}.categorie">${optsCategorie(choixLigne(d, l))}</select></td>${plusieurs ? `
@@ -295,12 +315,17 @@ function vueJournal() {
       <td class="justif"><div>${logoPiece(l)} ${l.justificatif && l.justificatif !== 'Sans justificatif (récurrence)'
         ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
         : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Remplacer le justificatif de' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? 'Remplacer' : 'Joindre'}</button></div></td>
+      <td class="revoir-td"><label class="revoir-case" title="À revoir plus tard"><input type="checkbox" data-bind="${p}.aRevoir" ${l.aRevoir === true ? 'checked' : ''} aria-label="À revoir plus tard : ${esc(l.libelle || 'cette ligne')}"><span aria-hidden="true">À revoir</span></label></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
   };
   // Sur ordinateur aussi, un bloc par mois : un bouton qui ouvre ou ferme, le nombre de lignes et les totaux.
-  const G = regrouperMois(visibles, { tout: filtresActifs(filtres) }), colonnes = plusieurs ? 7 : 6, ferme = G.some((g) => !g.ouvert);
-  const rows = G.map((g) => `<tbody class="jt-mois${g.ouvert ? ' ouvert' : ''}" data-mois="${esc(g.cle)}"><tr class="jt-mois-tr"><th colspan="${colonnes}" scope="rowgroup"><button type="button" class="jt-mois-bouton" data-bascule-mois="${esc(g.cle)}" aria-expanded="${g.ouvert}"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</button></th></tr>${g.ouvert ? g.lignes.map(ligneTableau).join('') : ''}</tbody>`).join('');
-  const toutLarge = G.length > 1 && !filtresActifs(filtres) ? `<p class="jl-tout jt-tout"><button type="button" class="lien-bouton" id="jl-tout-large" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : '';
+  const G = regrouperMois(visibles, { tout: actifs }), colonnes = plusieurs ? 8 : 7, ferme = G.some((g) => !g.ouvert);
+  // Trié sur une autre colonne que la date : une seule liste, sans les mois.
+  const rows = aPlat ? `<tbody>${visibles.map(ligneTableau).join('')}</tbody>` : G.map((g) => `<tbody class="jt-mois${g.ouvert ? ' ouvert' : ''}" data-mois="${esc(g.cle)}"><tr class="jt-mois-tr"><th colspan="${colonnes}" scope="rowgroup"><button type="button" class="jt-mois-bouton" data-bascule-mois="${esc(g.cle)}" aria-expanded="${g.ouvert}"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</button></th></tr>${g.ouvert ? g.lignes.map(ligneTableau).join('') : ''}</tbody>`).join('');
+  const sens = F.tri.startsWith('-') ? 1 : 0, colTri = F.tri.replace('-', '');
+  const etatFiltre = actifs || aPlat ? `<p class="jl-etat-filtre" role="status">${actifs ? `Filtre actif : ${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}.` : ''}${aPlat ? ` Trié par ${NOM_COL[colTri].toLowerCase()} : ${LIB_TRI[colTri][sens].toLowerCase()}.` : ''} <button type="button" class="lien-bouton" id="jl-tout-effacer">${aPlat && !actifs ? 'Revenir à l\'ordre des dates' : 'Tout effacer'}</button></p>` : '';
+  const infoRevoir = nbRevoir ? `<p class="jl-revoir-info"><span class="revoir-marque" aria-hidden="true">À revoir</span> ${nbRevoir} ligne${nbRevoir > 1 ? 's' : ''} à revoir plus tard. <button type="button" class="lien-bouton" id="jl-voir-revoir">${F.revoir ? 'Voir toutes les lignes' : 'Voir seulement elles'}</button></p>` : '';
+  const toutLarge = !aPlat && G.length > 1 && !actifs ? `<p class="jl-tout jt-tout"><button type="button" class="lien-bouton" id="jl-tout-large" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : '';
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est positif : c'est la catégorie qui dit si c'est une recette ou une dépense. Un moins devant : un remboursement, ou une caution rendue.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
@@ -308,15 +333,18 @@ function vueJournal() {
     <div class="tuile"><p>Mois de loyer</p><strong>${v.moisLoyer} / 12</strong></div>
     <div class="tuile"><p>Seuil LMP (${euros(SEUILS.lmp)})</p><strong>${Math.round((v.recettes / SEUILS.lmp) * 100)} %</strong></div>
   </div>
-  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${filtresActifs(filtres) ? `<span class="note">${visibles.length} ligne${visibles.length > 1 ? 's' : ''} sur ${toutes}</span>` : ''}${boutonDossier()}</div>
+  <section class="carte"><div class="carte-tete"><h2>Journal ${d.annee}</h2>${boutonDossier()}</div>
     ${toutes ? `<div class="carte-corps jl-filtres"><button type="button" class="bouton jl-filtrer" id="jl-filtrer" aria-expanded="${filtresOuverts}" aria-controls="filtres-journal">${filtresOuverts ? 'Fermer la recherche' : 'Rechercher ou filtrer'}</button><form class="champs filtres-journal${filtresOuverts || filtresActifs(filtres) ? ' ouverts' : ''}" id="filtres-journal" role="search" aria-label="Filtrer le journal">
       <div class="champ"><label for="f-rech">Rechercher</label><input id="f-rech" type="search" maxlength="100" placeholder="Libellé, fournisseur…" value="${esc(filtres.texte)}"></div>
       <div class="champ"><label for="f-type">Type</label><select id="f-type">${[['', 'Tout'], ['recettes', 'Recettes'], ['depenses', 'Dépenses'], ['amortissable', 'Achats amortissables'], ['hors', 'Hors résultat']].map(([v, t]) => `<option value="${v}" ${filtres.type === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="champ"><label for="f-mois">Mois</label><select id="f-mois"><option value="">Toute l'année</option>${['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'].map((m, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}" ${filtres.mois === v ? 'selected' : ''}>${m}</option>`; }).join('')}</select></div>
+      <div class="champ"><label for="f-tri">Trier</label><select id="f-tri">${[['', 'Par date, du plus ancien'], ['-date', 'Par date, du plus récent'], ['libelle', 'Libellé, de A à Z'], ['poste', 'Catégorie, de A à Z'], ['montant', 'Montant, du plus petit'], ['-montant', 'Montant, du plus grand']].map(([v, t]) => `<option value="${v}" ${F.tri === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="champ"><label for="f-revoir">À revoir</label><select id="f-revoir"><option value="">Toutes les lignes</option><option value="oui" ${F.revoir ? 'selected' : ''}>Seulement à revoir</option></select></div>
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </form></div>` : ''}
+    ${toutes ? `<div class="jl-etats">${infoRevoir}${etatFiltre}</div>` : ''}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
-    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="journal-large">${toutLarge}<div class="defile"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>${rows}</table></div></div>`
+    ${visibles.length ? `${listeJournal(visibles, d, { tout: actifs, aPlat, libelle: (id) => id && libelleLogement(d, id) })}<div class="journal-large">${toutLarge}<div class="defile"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-rev"><col class="c-sup"></colgroup><thead><tr><th scope="col">${titreColonne('date', F, postes)}</th><th scope="col">${titreColonne('libelle', F, postes)}</th><th scope="col">${titreColonne('poste', F, postes)}</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">${titreColonne('montant', F, postes)}</th><th scope="col">${titreColonne('justif', F, postes)}</th><th scope="col"><span class="sr-only">À revoir plus tard</span></th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>${rows}</table></div></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
@@ -844,7 +872,7 @@ function rendre() {
     generationVue = store.generation;
     adresseEnCours.clear();
     messageAccueil = null;
-    filtres = { ...FILTRES_VIDES };
+    filtres = { ...FILTRES_VIDES }; menuColonne = null;
     ongletLiasse = '2033-B';
     oublierMois();
     for (const m of MODULES) if (typeof m.reinitialiser === 'function') m.reinitialiser();
@@ -891,6 +919,7 @@ function rendre() {
     }
   }
   if (surbrillance.length) marquerCases();
+  placerMenuColonne();
 }
 
 const hashEcran = () => (vue ? '#vue-' + vue : '#etape-' + etape);
@@ -913,7 +942,7 @@ function allerA(n) {
 
 // ---------------------------------------------------------------- événements
 // Filtres du journal (étape 5) : ils ne touchent pas au dossier, seulement à l'affichage.
-const CHAMPS_FILTRE = { 'f-rech': 'texte', 'f-type': 'type', 'f-mois': 'mois', 'f-justif': 'justif' };
+const CHAMPS_FILTRE = { 'f-rech': 'texte', 'f-type': 'type', 'f-mois': 'mois', 'f-justif': 'justif', 'f-tri': 'tri', 'f-revoir': 'revoir' };
 function majFiltre(e) {
   const cle = CHAMPS_FILTRE[e.target.id];
   if (!cle || !e.target.closest('#filtres-journal')) return false;
@@ -921,7 +950,48 @@ function majFiltre(e) {
   rendre();
   return true;
 }
-document.addEventListener('input', (e) => { if (e.target.id === 'f-rech') majFiltre(e); });
+document.addEventListener('input', (e) => { if (e.target.id === 'f-rech') majFiltre(e); else if (e.target.id === 'fc-texte') majColonne(e.target); });
+/** Place le menu de colonne ouvert sous son bouton, par-dessus la page (le tableau qui défile ne le coupe pas). */
+function placerMenuColonne() {
+  const f = menuColonne && document.querySelector(`.th-f[data-col="${menuColonne}"][open]`);
+  if (!f) return;
+  const m = f.querySelector('.th-menu'), b = f.querySelector('summary').getBoundingClientRect();
+  if (!b.width) return;
+  const l = Math.max(8, Math.min(b.left, window.innerWidth - m.offsetWidth - 8));
+  m.style.left = `${Math.round(l)}px`;
+  m.style.top = `${Math.round(b.bottom + 4)}px`;
+  m.style.maxHeight = `${Math.max(160, window.innerHeight - b.bottom - 16)}px`;
+}
+window.addEventListener('resize', placerMenuColonne);
+document.addEventListener('scroll', placerMenuColonne, { capture: true, passive: true });
+/** Menus de colonne (ordinateur) : le menu reste ouvert, la case garde le curseur. */
+function majColonne(el) {
+  const f = el.closest('.th-f'), col = f?.dataset.col;
+  if (!col) return false;
+  const v = {};
+  if (el.id === 'fc-mois') v.mois = el.value;
+  else if (el.id === 'fc-texte') v.texte = el.value;
+  else if (el.name === 'fc-poste') { const cases = [...f.querySelectorAll('[name="fc-poste"]')], cochees = cases.filter((c) => c.checked).map((c) => c.value); v.postes = cochees.length === cases.length ? [] : cochees.length ? cochees : ['\u0000']; }
+  else if (el.id === 'fc-min' || el.id === 'fc-max') v[el.id.slice(3)] = lireNombre(el.value) ?? '';
+  else if (el.name === 'fc-justif') v.justif = el.value;
+  else if (el.name === 'fc-type') v.type = el.value;
+  else if (el.id === 'fc-revoir') v.revoir = el.checked ? 'oui' : '';
+  else return false;
+  filtres = nettoyerFiltres({ ...filtres, ...v });
+  menuColonne = col;
+  const id = el.id, pos = el.selectionStart;
+  rendre();
+  const x = document.getElementById(id);
+  if (x) { x.focus({ preventScroll: true }); if (pos !== null && x.setSelectionRange && x.type !== 'number') try { x.setSelectionRange(pos, pos); } catch { /* case sans curseur */ } }
+  return true;
+}
+document.addEventListener('click', (e) => {
+  const s = e.target.closest('.th-f-bouton');
+  if (s) { const f = s.parentElement; menuColonne = f.open ? null : f.dataset.col; document.querySelectorAll('.th-f[open]').forEach((x) => { if (x !== f) x.open = false; }); requestAnimationFrame(placerMenuColonne); return; }
+  if (menuColonne && !e.target.closest('.th-f')) { menuColonne = null; document.querySelectorAll('.th-f[open]').forEach((x) => { x.open = false; }); }
+});
+// Échap ferme le menu de colonne (avant que la case de recherche ne se vide, comme le font certains navigateurs).
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuColonne) { e.preventDefault(); e.stopPropagation(); const f = document.querySelector(`.th-f[data-col="${menuColonne}"]`); menuColonne = null; if (f) { f.open = false; f.querySelector('summary').focus(); } } }, true);
 // Un clic (ou Entrée) sur un mois : son état est retenu. « toggle » ne convient pas : il part aussi quand l'écran se redessine.
 document.addEventListener('click', (e) => { const m = e.target.closest('.jl-mois')?.parentElement; if (m && !filtresActifs(filtres)) retenirMois(m.dataset.mois, !m.open); });
 document.addEventListener('submit', (e) => { if (e.target.id === 'filtres-journal') e.preventDefault(); }, true);
@@ -971,6 +1041,7 @@ function surChangement(e) {
   if (el === dateTapee) { if (dateIncomplete(el) || el.id === 'rec-limite') return; dateGardee = el.value; }
   surbrillance = surbrillance.filter((x) => !el.matches(x));   // case remplie : elle n'est plus à chercher
   if (CHAMPS_FILTRE[el.id] && el.id !== 'f-rech' && majFiltre(e)) return;
+  if (el.closest?.('.th-f') && el.id !== 'fc-texte' && majColonne(el)) return;
   for (const m of MODULES) if (m.onChange && m.onChange(el, ctx, e)) return;
   if (el.dataset.liasse !== undefined) {
     const cle = el.dataset.liasse, F = store.dossier.liasseFaites;
@@ -1006,7 +1077,7 @@ function surChangement(e) {
     if (s && !/^\d{14}$/.test(s)) { el.setAttribute('aria-invalid', 'true'); toast('Le SIRET doit avoir 14 chiffres.'); return; }
     el.removeAttribute('aria-invalid'); v = s;
   }
-  else if (chemin.endsWith('.dejaPossede') || chemin.endsWith('.enMain')) v = el.checked;
+  else if (chemin.endsWith('.dejaPossede') || chemin.endsWith('.enMain') || chemin.endsWith('.aRevoir')) v = el.checked;
   else if (chemin === 'reprise.premierReel' || chemin === 'emprunt.aucun') v = v === 'true';
   if (chemin === 'reprise.ard') store.dossier.reprise.ardImm = null;   // montant corrigé à la main : la part de l'immeuble n'est plus connue
   // Catégorie corrigée sur une ligne importée du relevé : c'est elle qui sera proposée la prochaine fois.
@@ -1071,6 +1142,10 @@ document.addEventListener('click', (e) => {
       (i) => (i.designation || i.valeur ? { titre: 'Supprimer ce bien ?', lignes: [['Bien', i.designation], ['Valeur', typeof i.valeur === 'number' ? euros(i.valeur, 2) : '']], note: 'Son amortissement et son cumul disparaissent du dossier.' } : null));
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
+  if (b.dataset.tri) { filtres = nettoyerFiltres({ ...filtres, tri: b.dataset.tri }); menuColonne = null; rendre(); return; }
+  if (b.dataset.thEffacer) { const c = b.dataset.thEffacer; filtres = nettoyerFiltres({ ...filtres, ...({ date: { mois: '' }, libelle: { texte: '' }, poste: { postes: [], type: '' }, montant: { min: '', max: '' }, justif: { justif: '', revoir: '' } }[c]), ...(filtres.tri.replace('-', '') === c ? { tri: '' } : {}) }); menuColonne = null; rendre(); return; }
+  if (b.id === 'jl-tout-effacer') { filtres = { ...FILTRES_VIDES }; menuColonne = null; rendre(); return; }
+  if (b.id === 'jl-voir-revoir') { filtres = nettoyerFiltres({ ...filtres, revoir: filtres.revoir ? '' : 'oui' }); rendre(); $('#jl-voir-revoir')?.focus(); return; }
   if (b.id === 'jl-filtrer') { filtresOuverts = !filtresOuverts; if (!filtresOuverts) filtres = { ...FILTRES_VIDES }; rendre(); return; }
   if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
   if (b.id === 'jl-tout' || b.id === 'jl-tout-large') { ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === 'true'); rendre(); $(`#${b.id}`)?.focus(); return; }

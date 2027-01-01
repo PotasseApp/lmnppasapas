@@ -95,7 +95,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 table.journal { min-width: 860px; }
 table.journal col.c-date { width: 160px; } table.journal col.c-lib { width: 30%; } table.journal col.c-cat { width: 26%; }
-table.journal col.c-mt { width: 120px; } table.journal col.c-sup { width: 52px; }
+table.journal col.c-mt { width: 120px; } table.journal col.c-sup { width: 52px; } table.journal col.c-rev { width: 104px; }
 
 .sur-titre { margin: 0; color: var(--canard); font-weight: 700; font-size: 15px; }
 .principal h1 { margin: 4px 0 6px; font-size: clamp(30px, 4vw, 40px); color: var(--canard); line-height: 1.1; }
@@ -873,3 +873,41 @@ dialog input[type="file"], dialog select, dialog textarea { max-width: 100%; box
 .ap-pages canvas:last-child { margin-bottom: 0; }
 .ap-pied { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .ap-pied .note { margin: 0; }
+
+/* ---- journal : menus de colonne (trier, filtrer) et lignes à revoir */
+table.journal thead th { position: relative; }
+.th-nom { vertical-align: middle; }
+.th-f { display: inline-block; vertical-align: middle; margin-left: 6px; }
+.th-f-bouton { list-style: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 2px solid var(--canard-clair); background: #fff; cursor: pointer; }
+.th-f-bouton::-webkit-details-marker { display: none; }
+.th-f-bouton span { width: 0; height: 0; border: 6px solid transparent; border-top: 7px solid var(--canard); margin-top: 6px; }
+.th-f-bouton.actif { background: var(--citron); border-color: var(--canard); }
+.th-f[open] .th-f-bouton { background: var(--brume); }
+.th-menu { position: fixed; z-index: 60; top: 0; left: 0; overflow: auto; min-width: 240px; max-width: 320px; padding: 12px 14px; background: #fff; border: 2px solid var(--canard); box-shadow: var(--ombre-fenetre); font-weight: 400; text-align: left; color: var(--encre); }
+.th-menu-titre { display: block; margin: 8px 0 4px; font-weight: 700; font-size: 14px; }
+.th-menu-titre:first-child { margin-top: 0; }
+.th-tri { display: block; width: 100%; padding: 6px 8px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.th-tri:hover { background: var(--brume); }
+.th-tri[aria-pressed="true"] { background: var(--brume); font-weight: 700; }
+.th-tri[aria-pressed="true"]::before { content: '✓ '; }
+.th-menu select, .th-menu input[type="search"] { width: 100%; }
+.th-postes { max-height: 220px; overflow: auto; }
+.th-menu label { display: block; padding: 3px 0; }
+.th-deux { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+.th-deux input { width: 100%; }
+.th-revoir { margin-top: 8px; padding-top: 8px !important; border-top: 1px solid var(--brume); }
+.th-effacer { margin-top: 10px; }
+.jl-etats:empty { display: none; }
+.jl-etats p { margin: 8px 0; padding: 8px 12px; }
+.jl-etat-filtre { background: var(--brume); }
+.jl-revoir-info { background: var(--verif-fond); color: var(--verif); }
+.revoir-marque { display: inline-block; padding: 1px 8px; background: var(--citron); color: var(--encre); font-size: 13px; font-weight: 700; }
+table.journal tr.a-revoir td { background: var(--verif-fond); }
+table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citron); }
+.revoir-case { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; cursor: pointer; }
+/* Sur ordinateur, les filtres sont dans les titres de colonne : le formulaire ne sert qu'au téléphone. */
+@media (min-width: 901px) { .jl-filtres { display: none; } }
+.jl-liste li.a-revoir > button { background: var(--verif-fond); box-shadow: inset 5px 0 0 var(--citron); }
+.jl-liste .revoir-marque { margin-left: 6px; }
+.revoir-fenetre { display: block; margin: 12px 0; padding: 10px 12px; background: var(--verif-fond); }
+.revoir-fenetre small { display: block; color: var(--gris); }

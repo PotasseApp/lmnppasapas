@@ -40,7 +40,7 @@ export function regrouperMois(lignes, { tout = false } = {}) {
 export const totauxMois = (g) => `<span class="jl-mois-total">${g.plus ? `<span>+${esc(euros(g.plus, 2))}</span>` : ''}${g.moins ? `<span>${esc(euros(g.moins, 2))}</span>` : ''}</span>`;
 export const infosMois = (g) => [`${g.lignes.length} ligne${g.lignes.length > 1 ? 's' : ''}`, g.manquants ? `${g.manquants} sans justificatif` : 'justificatifs complets'].join(' · ');
 
-export function listeJournal(lignes, d, { libelle, tout = false }) {
+export function listeJournal(lignes, d, { libelle, tout = false, aPlat = false }) {
   const G = regrouperMois(lignes, { tout }), ferme = G.some((g) => !g.ouvert);
   const plusieurs = d.logements.length > 1;
   const ligne = (l) => {
@@ -48,8 +48,10 @@ export function listeJournal(lignes, d, { libelle, tout = false }) {
     const manque = [!l.date && 'date', !cat && 'catégorie', !mt && 'montant'].filter(Boolean);
     const quoi = [l.date ? `${l.date.slice(8, 10)}/${l.date.slice(5, 7)}` : '', cat, plusieurs ? libelle(l.logement) || 'Logement à choisir' : ''].filter(Boolean).join(' · ');
     const alerte = l.date && !l.date.startsWith(String(d.annee)) ? `Hors de ${d.annee}` : manque.length ? `À compléter : ${manque.join(', ')}` : '';
-    return `<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || 'Sans libellé')}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ''}</span><span class="jl-montant${CAT[l.categorie]?.type === 'produit' ? ' credit' : ''}">${esc(mt || '—')}</span></button></li>`;
+    return `<li${l.aRevoir === true ? ' class="a-revoir"' : ''}><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || 'Sans libellé')}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ''}${l.aRevoir === true ? '<span class="revoir-marque">À revoir</span>' : ''}</span><span class="jl-montant${CAT[l.categorie]?.type === 'produit' ? ' credit' : ''}">${esc(mt || '—')}</span></button></li>`;
   };
+  // Trié sur une autre colonne que la date : une seule liste, dans l'ordre choisi.
+  if (aPlat) return `<div class="jl-liste"><ul class="jl-plat">${lignes.map(ligne).join('')}</ul>${legendePieces()}</div>`;
   return `<div class="jl-liste">${G.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : ''}
     ${G.map((g) => `<details class="jl-bloc" data-mois="${esc(g.cle)}" ${g.ouvert ? 'open' : ''}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</summary><ul>${g.lignes.map(ligne).join('')}</ul></details>`).join('')}${legendePieces()}</div>`;
 }
@@ -68,6 +70,7 @@ export function fenetreLigne(l, { categories, logements }) {
       ${champ('montant', 'Montant (€)', `<input id="jl-montant" class="nombre" inputmode="decimal" data-nombre data-bind="${p}.montant" value="${esc(nombrePourSaisie(l.montant))}">`)}</div>
       ${logements ? champ('logement', 'Logement', `<select id="jl-logement" data-bind="${p}.logement">${logements}</select>`) : ''}
     </div>
+    <label class="revoir-fenetre"><input type="checkbox" data-bind="${p}.aRevoir" ${l.aRevoir === true ? 'checked' : ''}> À revoir plus tard <small>La ligne reste surlignée en jaune jusqu'à ce que vous décochiez.</small></label>
     <p class="note">Le montant est positif, pour une recette comme pour une dépense. Un montant négatif est un avoir ou un remboursement.</p>
     ${banque ? `<p class="note jl-banque">Sur le relevé : ${esc(banque)}</p>` : ''}
     <div class="jl-justif">${logoPiece(l)}<span class="jl-justif-quoi">${piece ? `Justificatif joint : ${esc(lienExterne(l.justificatif) ? 'lien vers un site' : l.justificatif.split('/').pop())}` : 'Justificatif'}</span>

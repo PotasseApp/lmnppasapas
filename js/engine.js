@@ -584,6 +584,9 @@ function controler(dossier, v, lignes, immos, RG) {
   const vide = (x) => x === null || x === undefined || x === '';
   // Année sans table de règles (js/millesimes) : les règles de la dernière année connue sont appliquées, à vérifier.
   if (RG.approximatif) add('verifier', 6, "Règles fiscales de l'année", `Règles de ${RG.millesime} utilisées pour ${Number.isInteger(RG.anneeDemandee) ? RG.anneeDemandee : 'cette année'} : à vérifier. Les formulaires et les seuils de cette année ne sont pas encore intégrés à l'appli : contrôlez chaque case avec les formulaires officiels de l'année (ou mettez l'appli à jour) avant de déclarer.`);
+  // Lignes marquées « À revoir plus tard » (étape 5 ou relevé) : un rappel, pas un blocage.
+  const aRevoir = (dossier.journal || []).filter((l) => l.aRevoir === true).length;
+  if (aRevoir) add('verifier', 5, 'Lignes à revoir', `${aRevoir} ligne${aRevoir > 1 ? 's sont marquées' : ' est marquée'} « À revoir plus tard » dans vos recettes et dépenses. Revenez-y, puis décochez la case.`);
   const F = dossier.foyer;
   const avecMontant = lignes.filter((l) => l.montant !== '' && l.montant !== null && l.montant !== undefined);
 
