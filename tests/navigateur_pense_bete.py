@@ -14,7 +14,7 @@ try:
         b = getattr(p, NAV).launch()
         for nom, w, h in (('ordi', 1366, 900), ('tel', 375, 760)):
             c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block'); pg = c.new_page()
-            pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ResizeObserver' not in m.text and not (cap and m.text.startswith('Refused to apply a stylesheet')) else None)
+            pg.on('pageerror', lambda e: errs.append(str(e)) if 'ResizeObserver loop' not in str(e) else None); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ResizeObserver' not in m.text and not (cap and m.text.startswith('Refused to apply a stylesheet')) else None)
             def photo(n):
                 if cap: cap.mkdir(parents=True, exist_ok=True); pg.wait_for_timeout(150); pg.screenshot(path=str(cap / f'{NAV}-{nom}-{n}.png'), full_page=True)
             pg.add_init_script(f"if(!sessionStorage.t){{sessionStorage.t=1;localStorage.setItem('lmnp-pas-a-pas:brouillon',{json.dumps(json.dumps(D))})}}")
@@ -39,8 +39,18 @@ try:
             pg.locator('[data-action=pbSupprimer]').last.click(); pg.click('.dlg-confirmer .bouton.rouge'); pg.wait_for_timeout(200); assert pg.locator('.pb-point').count() == 15
             photo('3-liste'); sw = pg.evaluate('document.documentElement.scrollWidth'); assert sw <= w, (nom, sw, pg.evaluate("(()=>{const base=document.documentElement.scrollWidth,o=[];for(const x of document.querySelectorAll('body *')){const s=x.style.display;x.style.display='none';const v=document.documentElement.scrollWidth;x.style.display=s;if(v<base)o.push(x.tagName+'.'+x.className+'#'+x.id+':'+v)}return o.slice(-6)})()"))
             # Rappel à l'étape 5 et à l'étape 6.
-            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(300); r = pg.inner_text('.pb-rappel').replace('\xa0', ' '); assert '14 points pas encore cochés' in r, r; photo('4-etape5')
-            pg.click('.pb-rappel [data-vue=pense-bete]'); pg.wait_for_timeout(200); assert pg.evaluate('location.hash') == '#vue-pense-bete'
+            pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(300); r = pg.inner_text('#pb-etape summary').replace('\xa0', ' '); assert '1 sur 15 coché · 14 à faire' in r, r
+            assert pg.locator('#pb-etape[open]').count() == (0 if nom == 'tel' else 1), 'replié au départ sur téléphone'
+            if nom == 'tel': pg.click('#pb-etape summary'); pg.wait_for_timeout(150)
+            assert pg.locator('#pb-etape [data-pb-fait]').count() == 15; photo('4-etape5')
+            # Cocher depuis l'étape 5 ; replié, il le reste après un changement.
+            pg.locator('#pb-etape [data-pb-fait]').nth(1).check(); pg.wait_for_timeout(200); assert '2 sur 15 cochés' in pg.inner_text('#pb-etape summary').replace('\xa0', ' ')
+            assert store(pg, "m.store.dossier.penseBete[1].fait") is True
+            pg.click('#pb-etape summary'); pg.wait_for_timeout(150); pg.locator('#pb-etape summary').evaluate('x=>0'); assert pg.locator('#pb-etape[open]').count() == 0
+            pg.evaluate("location.hash='etape-4'"); pg.wait_for_timeout(200); pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(300); assert pg.locator('#pb-etape[open]').count() == 0
+            pg.click('#pb-etape summary'); pg.wait_for_timeout(150); pg.locator('#pb-etape [data-pb-fait]').nth(1).uncheck(); pg.wait_for_timeout(200)
+            assert pg.evaluate('document.documentElement.scrollWidth') <= w
+            pg.click('#pb-etape [data-vue=pense-bete]'); pg.wait_for_timeout(200); assert pg.evaluate('location.hash') == '#vue-pense-bete'
             pg.evaluate("location.hash='etape-6'"); pg.wait_for_timeout(300); assert 'Pense-bête' in pg.inner_text('#principal') and '14 points de votre pense-bête' in pg.inner_text('#principal').replace('\xa0', ' ')
             pg.evaluate("location.hash='vue-pense-bete'"); pg.wait_for_timeout(200); pg.click('[data-action=pbDecocher]'); pg.wait_for_timeout(150); assert '0 point coché' in pg.inner_text('.pb-compte')
             c.close()

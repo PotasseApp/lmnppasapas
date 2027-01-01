@@ -937,7 +937,8 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
 .pb-point > input[type="checkbox"] { width: 24px; height: 24px; margin: 10px 0 0; }
 .pb-texte { display: block; width: 100%; min-height: 44px; border: 1px solid #9CC3C1; border-radius: 8px; padding: 8px 12px; background: #fff; font: inherit; line-height: 1.4; resize: vertical; field-sizing: content; }
 .pb-point.fait .pb-texte { color: var(--gris); text-decoration: line-through; background: var(--fond); }
-.pb-poste { display: grid; grid-template-columns: auto minmax(0, 400px) minmax(0, 1fr); align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 14px; }
+.pb-poste { display: grid; grid-template-columns: auto minmax(0, 400px); align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 14px; }
+.pb-poste .note { grid-column: 1 / -1; }
 @media (max-width: 640px) { .pb-poste { grid-template-columns: minmax(0, 1fr); } }
 .pb-poste select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid #9CC3C1; border-radius: 8px; padding: 4px 8px; background: #fff; }
 .pb-point > .bouton { margin-top: 6px; }
@@ -988,3 +989,14 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
   .dlg-a-traiter .dlg-actions { flex-direction: column-reverse; align-items: stretch; }
   .dlg-a-traiter .at-changer { margin: 4px 0 0; }
 }
+.pb-etape { margin: 0 0 16px; background: var(--verif-fond); color: var(--encre); }
+.pb-etape > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; cursor: pointer; color: var(--verif); font-weight: 700; }
+.pb-etape > summary::after { content: ''; width: 8px; height: 8px; margin-left: auto; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.pb-etape[open] > summary::after { transform: rotate(225deg); }
+.pb-mini { list-style: none; margin: 0; padding: 0 14px; columns: 2 320px; column-gap: 28px; }
+.pb-mini li { display: block; padding: 6px 0; break-inside: avoid; }
+.pb-mini label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.pb-mini input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
+.pb-mini .note { display: block; margin-left: 28px; }
+.pb-mini li.fait span { color: var(--gris); text-decoration: line-through; }
+.pb-etape-lien { margin: 0; padding: 6px 14px 12px; }

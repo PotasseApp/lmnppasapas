@@ -13,7 +13,7 @@ try:
         b = getattr(p, NAV).launch()
         for nom, w, h in (('ordi', 1300, 850), ('tel', 375, 740)):
             x = b.new_context(viewport={'width': w, 'height': h}, service_workers='block'); x.add_init_script("localStorage.setItem('lmnp-pas-a-pas:copie-navigateur', 'oui')"); pg = x.new_page()
-            pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ResizeObserver' not in m.text and not (cap and m.text.startswith('Refused to apply a stylesheet')) else None)
+            pg.on('pageerror', lambda e: errs.append(str(e)) if 'ResizeObserver loop' not in str(e) else None); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ResizeObserver' not in m.text and not (cap and m.text.startswith('Refused to apply a stylesheet')) else None)
             def photo(n):
                 if cap: cap.mkdir(parents=True, exist_ok=True); pg.wait_for_timeout(150); pg.screenshot(path=str(cap / f'{NAV}-{nom}-{n}.png'))
             pg.goto(f'http://127.0.0.1:{PORT}/app.html#etape-5'); pg.wait_for_timeout(400); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())")

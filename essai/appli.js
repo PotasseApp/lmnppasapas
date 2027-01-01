@@ -12577,11 +12577,22 @@ var optsCategorie = (sel) => `<option value="">Choisir…</option>${optsMiennes(
   const lab = { produit: "Recettes", charge: "Dépenses", fiscal: "Fonds ALUR", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" }[t];
   return `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>";
 }).join("");
+var penseBeteOuvert = null;
 function rappelPenseBete(d) {
-  const L = (d.penseBete || []).filter((x) => !x.fait && x.texte);
-  if (!L.length) return "";
-  return `<p class="pb-rappel"><span class="pb-rappel-titre">Pense-bête</span> ${L.length} point${L.length > 1 ? "s" : ""} pas encore coché${L.length > 1 ? "s" : ""} : ${esc(L.slice(0, 3).map((x) => x.texte).join(" · "))}${L.length > 3 ? "…" : ""} <button type="button" class="lien-bouton" data-vue="pense-bete">Voir le pense-bête</button></p>`;
+  const L = (d.penseBete || []).filter((x) => x.texte), reste = L.filter((x) => !x.fait).length, faits = L.length - reste;
+  if (!L.length) return `<p class="pb-rappel pb-vide"><span class="pb-rappel-titre">Pense-bête</span> Notez ce qu'il ne faut pas oublier pour votre déclaration (taxe foncière, assurance, CFE…). <button type="button" class="lien-bouton" data-vue="pense-bete">Créer mon pense-bête</button></p>`;
+  const ouvert = penseBeteOuvert ?? (reste > 0 && !window.matchMedia("(max-width: 760px)").matches);
+  const info = (x) => {
+    const n = lignesDuPoste(d, x.poste);
+    return n ? `<span class="note">${n.n ? `${n.n} ligne${n.n > 1 ? "s" : ""} · ${euros(n.total, 2)}` : "aucune ligne"}</span>` : "";
+  };
+  return `<details class="pb-etape" id="pb-etape" ${ouvert ? "open" : ""}><summary><span class="pb-rappel-titre">Pense-bête</span> <span class="pb-etape-compte">${faits} sur ${L.length} coché${faits > 1 ? "s" : ""}${reste ? ` · ${reste} à faire` : " · tout est fait"}</span></summary>
+    <ul class="pb-mini">${L.map((x) => `<li class="${x.fait ? "fait" : ""}"><label><input type="checkbox" data-pb-fait="${esc(x.id)}" ${x.fait ? "checked" : ""}> <span>${esc(x.texte)}</span></label>${info(x)}</li>`).join("")}</ul>
+    <p class="pb-etape-lien"><button type="button" class="lien-bouton" data-vue="pense-bete">Modifier le pense-bête</button></p></details>`;
 }
+document.addEventListener("toggle", (e) => {
+  if (e.target.id === "pb-etape") penseBeteOuvert = e.target.open;
+}, true);
 var filtresOuverts = false;
 var menuColonne = null;
 var MOIS_NOMS3 = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -13280,8 +13291,17 @@ function placerMenuColonne() {
   if (!b.width) return;
   const l = Math.max(8, Math.min(b.left, window.innerWidth - m.offsetWidth - 8));
   m.style.left = `${Math.round(l)}px`;
-  m.style.top = `${Math.round(b.bottom + 4)}px`;
-  m.style.maxHeight = `${Math.max(160, window.innerHeight - b.bottom - 16)}px`;
+  const dessous = window.innerHeight - b.bottom - 16, dessus = b.top - 16;
+  m.style.maxHeight = "";
+  const haut = m.scrollHeight;
+  if (dessous >= Math.min(haut, 280) || dessous >= dessus) {
+    m.style.top = `${Math.round(b.bottom + 4)}px`;
+    m.style.maxHeight = `${Math.max(120, dessous)}px`;
+  } else {
+    const hauteur = Math.min(haut, dessus);
+    m.style.top = `${Math.round(b.top - 4 - hauteur)}px`;
+    m.style.maxHeight = `${Math.max(120, dessus)}px`;
+  }
 }
 window.addEventListener("resize", placerMenuColonne);
 document.addEventListener("scroll", placerMenuColonne, { capture: true, passive: true });
