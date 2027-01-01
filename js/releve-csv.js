@@ -98,18 +98,22 @@ function chiffres(x) {
   return /^[\d.,]{1,20}$/.test(t) && /\d/.test(t) ? { signe, t } : null;
 }
 export const estNombre = (x) => chiffres(x) !== null;
-/** Écriture des montants d'une colonne : « 1.234,56 » (fr) ou « 1,234.56 » (en). C'est la colonne qui le dit, pas une case seule. */
-export function ecriture(valeurs, sinon = 'fr') {
-  let point = false, virgule = false;
-  for (const x of valeurs) { const c = chiffres(x); if (!c) continue; if (/\.\d{1,2}$/.test(c.t)) point = true; if (/,\d{1,2}$/.test(c.t)) virgule = true; }
-  return point && !virgule ? 'en' : virgule ? 'fr' : sinon;
+/**
+ * Écriture des montants d'une colonne : « 1.234,56 » (fr) ou « 1,234.56 » (en). C'est la colonne qui le dit, pas une case seule.
+ * Rien ne tranche et des montants s'écrivent « 650.000 » : 650 € à trois décimales, ou 650 000 € ? 'doute' : ils sont refusés.
+ */
+export function ecriture(valeurs, sinon = null) {
+  let point = false, virgule = false, trois = false;
+  for (const x of valeurs) { const c = chiffres(x); if (!c) continue; if (/\.\d{1,2}$/.test(c.t)) point = true; if (/,\d{1,2}$/.test(c.t)) virgule = true; if (/^\d{1,3}(\.\d{3})+$/.test(c.t)) trois = true; }
+  return point && !virgule ? 'en' : virgule ? 'fr' : sinon ?? (trois ? 'doute' : 'fr');
 }
-/** Montant en euros, ou null. « 1,234 » dans une colonne à virgule a deux lectures possibles : refusé. */
+/** Montant en euros, ou null. « 1,234 » dans une colonne à virgule, « 1.234 » ailleurs qu'en colonne à virgule : deux lectures possibles, refusé. */
 export function montantCase(x, langue = 'fr') {
   const c = chiffres(x);
   if (!c) return null;
   const { t } = c;
   if (langue !== 'en' && /^\d{1,3}(,\d{3})+$/.test(t)) return null;
+  if (langue !== 'fr' && /^\d{1,3}(\.\d{3})+$/.test(t)) return null;
   let u = null;
   const fr = () => (/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(t) || /^\d*(,\d*)?$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : null);
   const en = () => (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t) || /^\d*(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : null);
@@ -410,21 +414,24 @@ export function lireTableauBanque(t, choisis = null) {
 /** QIF : une ligne par champ (D date, T montant, P tiers, M mémo), « ^ » à la fin de chaque opération. */
 export function lireQIF(t) {
   const fiches = [];
-  let f = {}, n = 0, debut = 1, lit = false;
+  let f = {}, n = 0, debut = 1, lit = false, fiche = false, compte = '';
   for (const l of t.split('\n')) {
     n++;
-    if (/^\s*!/.test(l)) { if (!/^\s*!Option/i.test(l)) lit = /^\s*!Type:\s*(Bank|CCard|Cash|Oth)/i.test(l); f = {}; debut = n + 1; continue; }
-    if (!lit) continue;   // fiche du compte, catégories, titres : pas des opérations
-    if (l[0] === '^') { if (f.D || f.T) fiches.push({ ...f, n: debut }); f = {}; debut = n + 1; continue; }
+    if (/^\s*!/.test(l)) { fiche = /^\s*!Account/i.test(l); if (!/^\s*!Option/i.test(l)) lit = /^\s*!Type:\s*(Bank|CCard|Cash|Oth)/i.test(l); f = {}; debut = n + 1; continue; }
+    // Fiche « !Account » : le nom du compte dont les opérations suivent (Money, Quicken : plusieurs comptes dans un fichier).
+    if (fiche) { if (l[0] === 'N') compte = propre(l.slice(1)).slice(0, 60); continue; }
+    if (!lit) continue;   // catégories, titres : pas des opérations
+    if (l[0] === '^') { if (f.D || f.T) fiches.push({ ...f, n: debut, compte }); f = {}; debut = n + 1; continue; }
     if (/^[DTUPM]/.test(l)) f[l[0]] = propre(l.slice(1));
   }
-  if (f.D || f.T) fiches.push({ ...f, n: debut });
+  if (f.D || f.T) fiches.push({ ...f, n: debut, compte });
   if (fiches.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
   if (!fiches.length) return { erreur: AUCUNE, ops: [] };
   const brutes = fiches.map((x) => (x.D || '').replace(/'\s?/, '/').replace(/\s/g, '')), D = brutes.map(dateCase), langue = ecriture(fiches.map((x) => x.T ?? x.U));
   const { moisDabord, doute } = /^\s*!Option:\s*MDY/im.test(t) ? { moisDabord: true, doute: true } : ordreDates(brutes, true);
   const ops = fiches.map((x, i) => ({ n: x.n, date: D[i] ? dansLOrdre(D[i], moisDabord) : null, libelle: reunir([x.P, x.M]), montant: montantCase(x.T ?? x.U, langue), brut: propre(`${x.D || ''} ${x.T || ''} ${x.P || ''}`).slice(0, 300) }));
-  return { format: 'QIF', ops, colonnes: null, ...(doute ? { constats: [{ niveau: 'avertissement', texte: `Dates lues ${moisDabord ? 'mois/jour/année' : 'jour/mois/année'} : « ${brutes[0]} » par exemple. Vérifiez une date que vous connaissez.` }] } : {}) };
+  const comptes = [...new Set(fiches.map((x) => x.compte).filter(Boolean))];
+  return { format: 'QIF', ops, colonnes: null, ...(comptes.length ? { comptes } : {}), ...(comptes.length > 1 ? { plusieursComptes: comptes.length } : {}), ...(doute ? { constats: [{ niveau: 'avertissement', texte: `Dates lues ${moisDabord ? 'mois/jour/année' : 'jour/mois/année'} : « ${brutes[0]} » par exemple. Vérifiez une date que vous connaissez.` }] } : {}) };
 }
 
 // ------------------------------------------------------------------ plusieurs fichiers

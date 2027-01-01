@@ -51,13 +51,16 @@ const entites = (s) => s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (t
   const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return c > 31 && c < 0x110000 && !(c >= 0x7f && c <= 0x9f) ? String.fromCodePoint(c) : ' ';
 });
-/** Montant OFX : point décimal (norme), signe éventuel, virgules de milliers tolérées. */
+/**
+ * Montant OFX : point décimal (norme), virgule tolérée, signe éventuel, séparateurs de milliers tolérés. Au centime près, sinon
+ * illisible. « 1,250 » et « 1.250 » ont deux lectures (mille deux cent cinquante, ou un et quart) : illisibles.
+ */
 function montantOFX(s) {
-  let t = String(s || '').replace(/\s/g, '').replace(/^\+/, '');
-  if (/^-?\d{1,3}(,\d{3})+$/.test(t)) return null;   // « 1,250 » : mille deux cent cinquante, ou un et quart ?
-  if (/\.\d{1,2}$/.test(t)) t = t.replace(/,/g, '').replace('.', ',');
-  const n = lireNombre(t);
-  return typeof n === 'number' ? n : null;
+  const t = String(s || '').replace(/\s/g, '').replace(/^\+/, '').replace(/^[−–]/, '-');
+  if (/^-?\d{1,3}([.,]\d{3})+$/.test(t)) return null;
+  const en = /^-?(\d{1,3}(,\d{3})+|\d+)\.\d+$/.test(t), fr = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t);
+  const n = en ? Number(t.replace(/,/g, '')) : fr ? Number(t.replace(/\./g, '').replace(',', '.')) : NaN;
+  return Number.isFinite(n) && n < 1e10 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n : null;
 }
 
 function lireOFX(texte) {
@@ -73,7 +76,8 @@ function lireOFX(texte) {
     const libelle = reunir([champ('NAME'), champ('MEMO')].map((x) => x.replace(/\s+/g, ' ').trim()));
     ops.push({ n: i + 1, date: m ? `${m[1]}-${m[2]}-${m[3]}` : null, libelle, montant: typeof montant === 'number' ? c2(montant) : null, brut: `${dt} ${champ('TRNAMT')} ${libelle}` });
   });
-  const devise = /<CURDEF>\s*([A-Z]{3})/i.exec(texte)?.[1].toUpperCase();
+  // Chaque compte du fichier a sa devise : un seul qui n'est pas en euros suffit à refuser.
+  const devise = [...texte.matchAll(/<CURDEF>\s*([A-Z]{3})/gi)].map((x) => x[1].toUpperCase()).find((d) => d !== 'EUR');
   return { format: 'OFX', ops, colonnes: null, comptes: [...comptes].filter(Boolean), ...(devise && devise !== 'EUR' ? { constats: [{ niveau: 'erreur', texte: `Ce compte est en ${devise}, pas en euros : ses montants ne peuvent pas aller tels quels dans le journal.` }] } : {}), ...(comptes.size > 1 ? { plusieursComptes: comptes.size } : {}) };
 }
 
