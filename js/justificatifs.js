@@ -169,8 +169,15 @@ export function decouperChemin(chemin) {
 
 /** Téléphone ou tablette : certains navigateurs y laissent choisir un dossier, puis refusent d'y écrire. L'appli ne le propose donc pas. */
 export const surTelephone = () => typeof navigator !== 'undefined' && (navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''));
+/**
+ * Opera (et Opera GX) : le choix d'un dossier y échoue juste après la sélection, sans autre fenêtre (essai d'Anne-Laure,
+ * 01/01/2027, plusieurs dossiers ; défaut signalé sur forums.opera.com, « DNA-97561 »). L'appli y fait donc comme Firefox :
+ * on choisit les fichiers, les copies vont dans les téléchargements.
+ */
+export const estOpera = () => typeof navigator !== 'undefined'
+  && ((navigator.userAgentData?.brands || []).some((b) => /Opera/i.test(b.brand)) || /\bOPR\//.test(navigator.userAgent || ''));
 /** L'appli peut-elle ranger elle-même les fichiers ? (Chrome et Edge sur ordinateur) */
-export const apiDossierDisponible = () => typeof window !== 'undefined' && !surTelephone() && 'showDirectoryPicker' in window && typeof indexedDB !== 'undefined';
+export const apiDossierDisponible = () => typeof window !== 'undefined' && !surTelephone() && !estOpera() && 'showDirectoryPicker' in window && typeof indexedDB !== 'undefined';
 
 const BASE = 'lmnp-pas-a-pas', MAGASIN = 'poignees', CLE = 'justificatifs';
 

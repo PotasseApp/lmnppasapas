@@ -191,3 +191,18 @@ test('Messages : refus d’un dossier système et accès refusé disent quoi fai
   const a = messageAccesRefuse('LMNP pas à pas');
   assert.match(a, /« LMNP pas à pas »/); assert.match(a, /cadenas/);
 });
+
+test('Opera : pas de dossier de justificatifs (le choix y échoue), on choisit les fichiers comme dans Firefox', async () => {
+  const { estOpera, apiDossierDisponible } = await import('../js/justificatifs.js');
+  const avant = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), w = globalThis.window;
+  const essai = (ua, brands) => { Object.defineProperty(globalThis, 'navigator', { value: { userAgent: ua, userAgentData: brands && { brands, mobile: false } }, configurable: true }); return estOpera(); };
+  try {
+    assert.equal(essai('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/116.0.0.0'), true);
+    assert.equal(essai('x', [{ brand: 'Opera GX', version: '116' }, { brand: 'Chromium', version: '131' }]), true);
+    assert.equal(essai('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'), false);
+    assert.equal(essai('Mozilla/5.0 … Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', [{ brand: 'Microsoft Edge', version: '131' }]), false);
+    globalThis.window = { showDirectoryPicker() {} }; globalThis.indexedDB ??= {};
+    essai('… Chrome/131 Safari/537.36 OPR/116.0.0.0'); assert.equal(apiDossierDisponible(), false);
+    essai('… Chrome/131 Safari/537.36'); assert.equal(apiDossierDisponible(), true);
+  } finally { if (avant) Object.defineProperty(globalThis, 'navigator', avant); else delete globalThis.navigator; globalThis.window = w; }
+});
