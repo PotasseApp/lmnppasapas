@@ -546,8 +546,8 @@ if (false) {
 
 // site/js/mots.js
 var pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
-var plat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-var motsDe = (s) => String(s || "").trim().split(/\s+/).filter(Boolean);
+var plat = (s2) => s2.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+var motsDe = (s2) => String(s2 || "").trim().split(/\s+/).filter(Boolean);
 function nomSeul(nom, prenom) {
   const n = motsDe(nom), p2 = motsDe(prenom), pareil = (l) => plat(l.join(" ")) === plat(p2.join(" "));
   if (!p2.length || n.length <= p2.length) return String(nom || "").trim();
@@ -558,7 +558,7 @@ function nomSeul(nom, prenom) {
 var nomLoueur = (bien) => [nomSeul(bien?.nom, bien?.prenom), String(bien?.prenom || "").trim()].filter(Boolean).join(" ");
 
 // site/js/aides-bilan.js
-var sansAccents = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+var sansAccents = (s2) => String(s2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 var AIDE_POSTE = Object.freeze({
   clients: "Un loyer de l'année que votre locataire n'avait pas encore payé au 31 décembre. Exemple : le loyer de décembre, payé en janvier. Où : votre relevé de compte de janvier.",
   creances: "De l'argent qu'on vous devait encore au 31 décembre, hors loyers. Exemple : un remboursement d'assurance accordé, mais pas encore versé. Où : le courrier qui annonce la somme.",
@@ -715,13 +715,13 @@ var POSTES = [
 ];
 
 // site/js/ui.js
-var $ = (s) => document.querySelector(s);
-var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var $ = (s2) => document.querySelector(s2);
+var esc = (s2) => String(s2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var euros = (n, dec = 0) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n) || 0) + " €";
 var nombrePourSaisie = (n) => n === null || n === void 0 || n === "" ? "" : String(typeof n === "number" && Number.isFinite(n) ? Math.round(n * 100) / 100 : n).replace(".", ",");
 var dateFr = (iso3) => iso3 && /^\d{4}-\d{2}-\d{2}$/.test(iso3) ? iso3.split("-").reverse().join("/") : "";
-function lireNombre(s) {
-  const brut = String(s ?? "");
+function lireNombre(s2) {
+  const brut = String(s2 ?? "");
   let t = brut.replace(/[\s  €]/g, "").replace(/^−/, "-");
   if (t === "") return null;
   if (!/^-?[\d.,]+$/.test(t) || !/\d/.test(t)) return brut.trim();
@@ -739,7 +739,7 @@ function lireNombre(s) {
   const n = Number(t);
   return Number.isFinite(n) && Math.abs(n) < 1e12 ? n : brut.trim();
 }
-var pointDeMilliers = (s) => /^-?\d{1,3}(\.\d{3})+$/.test(String(s ?? "").replace(/[\s  €]/g, ""));
+var pointDeMilliers = (s2) => /^-?\d{1,3}(\.\d{3})+$/.test(String(s2 ?? "").replace(/[\s  €]/g, ""));
 function toast(msg, { action = null, duree = 2600 } = {}) {
   const t = $("#toast");
   if (!t) return;
@@ -811,7 +811,7 @@ var parties = (cle3) => {
   const p2 = cle3.split("-");
   return [Number(p2[0]), Number(p2[1]) - 1, Number(p2[2])];
 };
-var cleValide = (s) => !!lireDate(s);
+var cleValide = (s2) => !!lireDate(s2);
 var affiche = (cle3) => cleValide(cle3) ? cle3.split("-").reverse().join("/") : String(cle3 ?? "");
 function lendemain(cle3) {
   const p2 = parties(cle3);
@@ -903,8 +903,8 @@ function controler(dossier) {
   for (const r of dossier.recurrences || []) delete r.probleme;
   return dossier;
 }
-var numero = (s) => {
-  const m = /^R(\d+)$/.exec(String(s ?? "").trim());
+var numero = (s2) => {
+  const m = /^R(\d+)$/.exec(String(s2 ?? "").trim());
   return m ? +m[1] : 0;
 };
 function dernierNumero(dossier) {
@@ -982,7 +982,7 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
     if (l.date) (connues[`${l.date}|${l.categorie}|${l.libelle}`] ||= /* @__PURE__ */ new Set()).add(l.logement || "");
   }
   const periodesFaites = (r) => new Set(refs.filter((x) => x.startsWith(`${r.id}|`)).map((x) => periodeEcheance(r, x.slice(r.id.length + 1))));
-  const nouvelles = [], resume2 = [], ignorees = [], avancees = [];
+  const nouvelles = [], resume3 = [], ignorees = [], avancees = [];
   recs.forEach((r, index) => {
     if (estVide(r) || seule && r.id !== seule) return;
     const pb = probleme(r);
@@ -1019,7 +1019,7 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
       dates.push(cle3);
       n++;
     }
-    resume2.push({ id: r.id, libelle: r.libelle, nouvelles: n, deja: n0, dates });
+    resume3.push({ id: r.id, libelle: r.libelle, nouvelles: n, deja: n0, dates });
   });
   if (ecrire) {
     for (const i of avancees) recs[i].jusqua = borne;
@@ -1027,7 +1027,7 @@ function generer(dossier, jusqua, { ecrire = false, uid: uid2 = nouvelId, seule 
     journal.push(...nouvelles);
     controler(dossier);
   }
-  return { jusqua: borne, total: nouvelles.length, resume: resume2, ignorees, nouvelles };
+  return { jusqua: borne, total: nouvelles.length, resume: resume3, ignorees, nouvelles };
 }
 var textesGeneration = {
   apercu: (g) => `${pl(g.total, "ligne", "lignes")} à créer jusqu'au ${affiche(g.jusqua)}.`,
@@ -1058,26 +1058,26 @@ var TYPES_REGLAGES = {
   "gestion.irl": "texte"
 };
 function verifierReglage(type, v) {
-  const s = String(v === null || v === void 0 ? "" : v).trim();
-  if (s === "") return { ok: true, valeur: "" };
+  const s2 = String(v === null || v === void 0 ? "" : v).trim();
+  if (s2 === "") return { ok: true, valeur: "" };
   if (type === "montant") {
-    const n = lireNombre(s);
+    const n = lireNombre(s2);
     if (typeof n !== "number") return { ok: false, msg: "montant illisible (exemple : 650 ou 650,50)" };
     if (n < 0) return { ok: false, msg: "un montant ne peut pas être négatif ici" };
     return n <= 1e7 ? { ok: true, valeur: Math.round(n * 100) / 100 } : { ok: false, msg: "montant trop grand" };
   }
-  if (DEBUT_INTERDIT.test(s)) return { ok: false, msg: "ne doit pas commencer par =, +, - ou @" };
-  if (type === "mail") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? { ok: true, valeur: s } : { ok: false, msg: "adresse mail invalide" };
-  if (type === "siret") return /^\d{14}$/.test(s.replace(/\s/g, "")) ? { ok: true, valeur: s.replace(/\s/g, "") } : { ok: false, msg: "le SIRET doit avoir 14 chiffres" };
-  if (type === "date") return cleValide(s) ? { ok: true, valeur: s } : { ok: false, msg: "date invalide" };
+  if (DEBUT_INTERDIT.test(s2)) return { ok: false, msg: "ne doit pas commencer par =, +, - ou @" };
+  if (type === "mail") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s2) ? { ok: true, valeur: s2 } : { ok: false, msg: "adresse mail invalide" };
+  if (type === "siret") return /^\d{14}$/.test(s2.replace(/\s/g, "")) ? { ok: true, valeur: s2.replace(/\s/g, "") } : { ok: false, msg: "le SIRET doit avoir 14 chiffres" };
+  if (type === "date") return cleValide(s2) ? { ok: true, valeur: s2 } : { ok: false, msg: "date invalide" };
   if (type === "jour") {
-    const j = Number(s);
+    const j = Number(s2);
     return j >= 1 && j <= 31 && j === Math.floor(j) ? { ok: true, valeur: j } : { ok: false, msg: "jour entre 1 et 31" };
   }
   if (type.startsWith("choix:")) {
-    return type.slice(6).split("|").includes(s) ? { ok: true, valeur: s } : { ok: false, msg: "choix invalide" };
+    return type.slice(6).split("|").includes(s2) ? { ok: true, valeur: s2 } : { ok: false, msg: "choix invalide" };
   }
-  return { ok: true, valeur: s };
+  return { ok: true, valeur: s2 };
 }
 function recurrenceVide() {
   return { id: "", active: true, libelle: "", categorie: "", frequence: "mensuelle", debut: "", fin: "", variable: false, montant: null, justif: "echeance", dates: "", lien: "", remarque: "", jusqua: "" };
@@ -1208,7 +1208,7 @@ function imputerDeficits(liste3, annee, rf) {
     dispo -= impute2;
     return { annee: l.annee, avant: eur(avant), impute: eur(impute2), reste: eur(avant - impute2) };
   });
-  const impute = eur(lignes3.reduce((s, l) => s + cts(l.impute), 0));
+  const impute = eur(lignes3.reduce((s2, l) => s2 + cts(l.impute), 0));
   const fin = lignes3.filter((l) => cts(l.reste) > 0 && utilisable(l.annee, annee + 1)).map((l) => ({ annee: l.annee, montant: l.reste }));
   if (cts(rf) < 0) fin.push({ annee, montant: eur(-cts(rf)) });
   return {
@@ -1217,9 +1217,9 @@ function imputerDeficits(liste3, annee, rf) {
     lignes: lignes3,
     fin,
     impute,
-    totalUtilisable: eur(utilisables.reduce((s, l) => s + cts(l.montant), 0)),
-    totalFin: eur(fin.reduce((s, l) => s + cts(l.montant), 0)),
-    perdusFinAnnee: eur(lignes3.filter((l) => cts(l.reste) > 0 && !utilisable(l.annee, annee + 1)).reduce((s, l) => s + cts(l.reste), 0))
+    totalUtilisable: eur(utilisables.reduce((s2, l) => s2 + cts(l.montant), 0)),
+    totalFin: eur(fin.reduce((s2, l) => s2 + cts(l.montant), 0)),
+    perdusFinAnnee: eur(lignes3.filter((l) => cts(l.reste) > 0 && !utilisable(l.annee, annee + 1)).reduce((s2, l) => s2 + cts(l.reste), 0))
   };
 }
 
@@ -1519,9 +1519,9 @@ function arrondi(x) {
 }
 var cts2 = (x) => Math.round((Number(x) || 0) * 100);
 var eur2 = (c) => c / 100;
-function lireDate(s) {
-  if (typeof s !== "string") return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+function lireDate(s2) {
+  if (typeof s2 !== "string") return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s2);
   if (!m) return null;
   const a = +m[1], mo = +m[2], j = +m[3];
   const d = new Date(Date.UTC(a, mo - 1, j));
@@ -1626,11 +1626,11 @@ function calculerImmos(dossier) {
       }
       if (v < 0 || f < 0) problemes.push("Valeur ou cumul négatif");
     }
-    const s = lireDate(im.sortie);
-    if (im.sortie && !s) problemes.push("Date de sortie illisible");
-    else if (s && d && cle(s) < cle(d)) problemes.push("Date de sortie antérieure à la mise en service : corrigez une des deux dates");
-    else if (s && cle(s) < cle(deb)) problemes.push(v - f < 5e-3 ? "Sorti avant l'exercice : supprimez-le, et retirez sa valeur des soldes repris à l'étape 2" : "Sorti avant l'exercice sans être totalement amorti : cette sortie devait figurer sur la liasse de l'an dernier, faites-vous accompagner");
-    else if (s && cle(s) <= cle(fin) && !rebutOk) problemes.push(prix > 0 ? "Vendu cette année : l'appli ne gère pas encore ce cas, faites-vous accompagner pour cette déclaration" : "Sorti cette année avant d'être totalement amorti : l'appli ne gère pas encore ce cas, faites-vous accompagner");
+    const s2 = lireDate(im.sortie);
+    if (im.sortie && !s2) problemes.push("Date de sortie illisible");
+    else if (s2 && d && cle(s2) < cle(d)) problemes.push("Date de sortie antérieure à la mise en service : corrigez une des deux dates");
+    else if (s2 && cle(s2) < cle(deb)) problemes.push(v - f < 5e-3 ? "Sorti avant l'exercice : supprimez-le, et retirez sa valeur des soldes repris à l'étape 2" : "Sorti avant l'exercice sans être totalement amorti : cette sortie devait figurer sur la liasse de l'an dernier, faites-vous accompagner");
+    else if (s2 && cle(s2) <= cle(fin) && !rebutOk) problemes.push(prix > 0 ? "Vendu cette année : l'appli ne gère pas encore ce cas, faites-vous accompagner pour cette déclaration" : "Sorti cette année avant d'être totalement amorti : l'appli ne gère pas encore ce cas, faites-vous accompagner");
     return { ...im, statut, dotation, cumulFin, valeurNette: v - cumulFin, problemes };
   });
 }
@@ -1656,7 +1656,7 @@ var pretADemander = (d) => !aUnEmprunt(d) || d.reprise.premierReel !== true && s
 function separerCaution(dossier) {
   const R = dossier.reprise, E = dossier.emprunt;
   const total3 = eur2(cts2(R.emprunt)), ouv = eur2(cts2(R.bilan?.depot));
-  const capital = E.mois.reduce((s, m) => s + cts2(m.capital), 0);
+  const capital = E.mois.reduce((s2, m) => s2 + cts2(m.capital), 0);
   const exces = R.premierReel !== true && total3 > 0 && rempli(E.crdBanque) && Number.isFinite(Number(E.crdBanque)) && empruntFait(dossier) ? eur2(cts2(total3) + cts2(Math.max(0, Number(E.nouveau) || 0)) - capital - cts2(E.crdBanque)) : null;
   const rien = { dossier, etat: "", montant: 0, exces };
   if (rempli(dossier.cloture?.depot)) return { ...rien, etat: "manuelle" };
@@ -1673,7 +1673,7 @@ function separerCaution(dossier) {
     else if (recu) croise = true;
   }
   const manque2 = eur2(Math.max(0, -bas));
-  const rendu = eur2(-mvts.filter((m) => m.c < 0).reduce((s, m) => s + m.c, 0));
+  const rendu = eur2(-mvts.filter((m) => m.c < 0).reduce((s2, m) => s2 + m.c, 0));
   const ambigu = croise && !(eur2(depart) + Math.max(0, exces ?? 0) >= rendu - 1);
   const avec = (emprunt2, depot2, clo) => ({ ...dossier, reprise: { ...R, emprunt: emprunt2, bilan: { ...R.bilan, depot: depot2 } }, cloture: { ...dossier.cloture, depot: clo } });
   const emprunt = sansPret ? 0 : R.emprunt, depot = sansPret ? eur2(depart) : R.bilan?.depot ?? 0;
@@ -1703,9 +1703,9 @@ function calculer(original) {
     return { ...l, d, dansExercice, montantLisible };
   });
   const totCat = (id) => eur2(parCat[id] || 0);
-  const somme = (filtre) => eur2(CATEGORIES.filter(filtre).reduce((s, c) => s + parCat[c.id], 0));
+  const somme = (filtre) => eur2(CATEGORIES.filter(filtre).reduce((s2, c) => s2 + parCat[c.id], 0));
   const mois2 = dossier.emprunt.mois;
-  const sEmp = (k2) => eur2(mois2.reduce((s, m) => s + cts2(m[k2]), 0));
+  const sEmp = (k2) => eur2(mois2.reduce((s2, m) => s2 + cts2(m[k2]), 0));
   const capRemb = sEmp("capital"), interets = sEmp("interets"), assurance = sEmp("assurance");
   const nouveauPret = Math.max(0, Number(dossier.emprunt.nouveau) || 0);
   const crdCalcule = eur2(cts2(R.emprunt) + cts2(nouveauPret) - cts2(capRemb));
@@ -1783,7 +1783,7 @@ function calculer(original) {
   const avant_imp = r310 + r318 + r330 - alur_use;
   const ard = Math.max(0, arrondi(R.ard));
   const listeDef = nettoyerDeficits(R.deficits, annee);
-  const deficit = listeDef.filter((l) => utilisable(l.annee, annee)).reduce((s, l) => s + l.montant, 0);
+  const deficit = listeDef.filter((l) => utilisable(l.annee, annee)).reduce((s2, l) => s2 + l.montant, 0);
   const ard_use = Math.min(ard, Math.max(0, plaf - c254), Math.max(0, avant_imp - deficit));
   const ard_fin = ard + r318 - ard_use;
   const d350 = ard_use + alur_use;
@@ -1800,7 +1800,7 @@ function calculer(original) {
   const emp_fin = arrondi(crdReprise);
   const emp_ouv = arrondi(R.emprunt);
   const remb = emp_ouv - emp_fin;
-  const sommeP = (o, L) => L.reduce((s, p2) => s + o[p2.cle], 0);
+  const sommeP = (o, L) => L.reduce((s2, p2) => s2 + o[p2.cle], 0);
   const circ_ouv = sommeP(ouv, POSTES_ACTIF), circ_fin = sommeP(clo, POSTES_ACTIF);
   const dettes_ouv = sommeP(ouv, POSTES_PASSIF), dettes_fin = sommeP(clo, POSTES_PASSIF);
   const prelev = p232 - c242 - c244 - c294 - remb - acq - (circ_fin - circ_ouv) + (dettes_fin - dettes_ouv);
@@ -2352,7 +2352,7 @@ var PERSO_MAX = 40;
 var RE_PERSO = /^P\d{1,3}$/;
 var BASES = CATEGORIES.filter((c) => (c.type === "produit" || c.type === "charge") && c.id !== "alur");
 var basePermise = (id) => BASES.some((c) => c.id === id);
-var norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+var norm = (s2) => String(s2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 var trouver = (d, id) => (d?.categoriesPerso || []).find((p2) => p2.id === id) || null;
 var valeurPerso = (id) => `perso:${id}`;
 function lireChoix(d, valeur2) {
@@ -2395,14 +2395,14 @@ function normaliserPerso(liste3, texte3) {
 // site/js/habitudes.js
 var HABITUDES_MAX = 500;
 var PREFIXE = "Importé du relevé bancaire";
-var norm2 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
-var mot = (s) => norm2(s).replace(/[^A-Z0-9]/g, "");
+var norm2 = (s2) => String(s2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var mot = (s2) => norm2(s2).replace(/[^A-Z0-9]/g, "");
 var BANQUE = new Set("VIR VIREMENT VIREMENTS VIRT VRT PRLV PRELEVEMENT PRELEVT PREL SEPA INSTANT INST INSTANTANE RECU RECUE EMIS EMISE FAVEUR DE DU DES LE LA VERS POUR PAR CB CARTE PAIEMENT PAIEMT ACHAT ACHATS FACTURE FACTURES CPTE COMPTE A EN WEB".split(" "));
 var MOIS = new Set("JANVIER FEVRIER MARS AVRIL MAI JUIN JUILLET AOUT SEPTEMBRE OCTOBRE NOVEMBRE DECEMBRE JANV FEV FEVR AVR JUIL SEPT OCT NOV DEC".split(" "));
 var CIVILITES = /* @__PURE__ */ new Set(["M", "MR", "MME", "MLLE", "MONSIEUR", "MADAME", "ET", "OU"]);
 var VAGUES = new Set("CHEQUE CHQ REMISE RETRAIT DAB ESPECES PAYPAL PAIEMEN PAIEMENT REVOLUT LYDIA WERO SUMUP AMAZON MARKETPLACE VIREMENT PERMANENT INTERNE DIVERS FRA FR".split(" "));
-var partie = (s, balise) => {
-  const x = new RegExp(`(?:^|\\s)/${balise}\\s+([^/]+)`, "i").exec(s);
+var partie = (s2, balise) => {
+  const x = new RegExp(`(?:^|\\s)/${balise}\\s+([^/]+)`, "i").exec(s2);
   return x ? x[1].trim() : "";
 };
 function nomOperation(libelle) {
@@ -2431,10 +2431,10 @@ function cleOperation(libelle, montant5) {
   const mots = norm2(nomOperation(libelle)).split(/[^A-Z0-9]+/).filter((m) => m.length > 1 && !/\d/.test(m) && !MOIS.has(m) && !CIVILITES.has(m) && !BANQUE.has(m)).slice(0, 4);
   return !montant5 || !mots.length || mots.every((m) => VAGUES.has(m)) ? "" : `${montant5 > 0 ? "+" : "-"}${mots.join(" ")}`;
 }
-function empreinte(s) {
+function empreinte(s2) {
   let a = 3735928559, b = 1103547991;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
+  for (let i = 0; i < s2.length; i++) {
+    const c = s2.charCodeAt(i);
     a = Math.imul(a ^ c, 2654435761);
     b = Math.imul(b ^ c, 1597334677);
   }
@@ -2488,7 +2488,7 @@ var DONNEES = 14;
 var MODULE = 1021;
 var LONGUEUR_MAX_CODE = 600;
 var MAX_CODES = 20;
-var octets = (s) => new TextEncoder().encode(s);
+var octets = (s2) => new TextEncoder().encode(s2);
 function versBase32(tab, n) {
   let tampon = 0, bits = 0, out = "";
   for (const o of tab) {
@@ -2502,10 +2502,10 @@ function versBase32(tab, n) {
   }
   return out;
 }
-function deBase64url(s) {
-  if (!/^[A-Za-z0-9_-]*$/.test(s)) return null;
+function deBase64url(s2) {
+  if (!/^[A-Za-z0-9_-]*$/.test(s2)) return null;
   try {
-    const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4));
+    const b = atob(s2.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s2.length % 4) % 4));
     return Uint8Array.from(b, (c) => c.charCodeAt(0));
   } catch {
     return null;
@@ -2516,25 +2516,25 @@ function controle(donnees) {
   for (const c of donnees) r = (r * 32 + ALPHABET.indexOf(c)) % MODULE;
   return ALPHABET[r >> 5] + ALPHABET[r & 31];
 }
-var siretPropre = (s) => String(s ?? "").replace(/\s/g, "");
+var siretPropre = (s2) => String(s2 ?? "").replace(/\s/g, "");
 async function reference(siret, annee) {
-  const s = siretPropre(siret), a = Number(annee);
-  if (!/^\d{14}$/.test(s) || !(Number.isInteger(a) && a >= 2e3 && a <= 2100)) return "";
-  const h = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", octets(`lmnp-pas-a-pas|declaration|${s}|${a}`)));
+  const s2 = siretPropre(siret), a = Number(annee);
+  if (!/^\d{14}$/.test(s2) || !(Number.isInteger(a) && a >= 2e3 && a <= 2100)) return "";
+  const h = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", octets(`lmnp-pas-a-pas|declaration|${s2}|${a}`)));
   const donnees = versBase32(h, DONNEES);
   return donnees + controle(donnees);
 }
 function lireReference(texte3) {
-  const s = String(texte3 ?? "").toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
-  if (s.length !== DONNEES + 2 || [...s].some((c) => !ALPHABET.includes(c))) return "";
-  return controle(s.slice(0, DONNEES)) === s.slice(DONNEES) ? s : "";
+  const s2 = String(texte3 ?? "").toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  if (s2.length !== DONNEES + 2 || [...s2].some((c) => !ALPHABET.includes(c))) return "";
+  return controle(s2.slice(0, DONNEES)) === s2.slice(DONNEES) ? s2 : "";
 }
 var afficherReference = (r) => (r.match(/.{1,4}/g) || []).join("-");
 var nettoyerCode = (texte3) => lireCodes(texte3)[0];
 function lireCodes(texte3) {
-  const s = String(texte3 ?? "").slice(0, 3e4).replace(/[^A-Za-z0-9._-]/g, "");
-  const m = s.match(/LMNP1\.[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{86}/g);
-  return m ? [...new Set(m)].slice(0, MAX_CODES) : [s.slice(0, LONGUEUR_MAX_CODE)];
+  const s2 = String(texte3 ?? "").slice(0, 3e4).replace(/[^A-Za-z0-9._-]/g, "");
+  const m = s2.match(/LMNP1\.[A-Za-z0-9_-]{20,400}\.[A-Za-z0-9_-]{86}/g);
+  return m ? [...new Set(m)].slice(0, MAX_CODES) : [s2.slice(0, LONGUEUR_MAX_CODE)];
 }
 async function signatureValable(cle3, message2, signature) {
   const brut = deBase64url(cle3);
@@ -2608,9 +2608,9 @@ var MotDePasseRefuse = class extends Error {
 };
 var aleatoire = (n) => crypto.getRandomValues(new Uint8Array(n));
 function enBase64(octets2) {
-  let s = "";
-  for (let i = 0; i < octets2.length; i += 32768) s += String.fromCharCode(...octets2.subarray(i, i + 32768));
-  return btoa(s);
+  let s2 = "";
+  for (let i = 0; i < octets2.length; i += 32768) s2 += String.fromCharCode(...octets2.subarray(i, i + 32768));
+  return btoa(s2);
 }
 function deBase64(texte3, taille2 = null) {
   if (typeof texte3 !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(texte3)) throw new Error("fichier protégé abîmé");
@@ -2918,16 +2918,16 @@ function normaliser(brut, avis = []) {
   return d;
 }
 function chargerBrouillon() {
-  let s = null;
+  let s2 = null;
   try {
-    s = localStorage.getItem(CLE_BROUILLON);
+    s2 = localStorage.getItem(CLE_BROUILLON);
   } catch {
     return null;
   }
-  if (!s) return null;
+  if (!s2) return null;
   try {
     const avis = [];
-    const d = normaliser(JSON.parse(s), avis);
+    const d = normaliser(JSON.parse(s2), avis);
     store.avis = avis.slice(0, 20);
     return d;
   } catch (e) {
@@ -3388,10 +3388,10 @@ var SANS_JUSTIF3 = "Sans justificatif (récurrence)";
 var TAILLE_MAX = 10 * 1024 * 1024;
 var LONGUEUR_MAX_NOM = 100;
 function nettoyerNom(texte3, longueurMax = LONGUEUR_MAX_NOM) {
-  let s = String(texte3 ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim();
-  if (s.length > longueurMax) s = s.slice(0, longueurMax).trim();
-  s = s.replace(/^[.\s]+|[.\s]+$/g, "");
-  return s;
+  let s2 = String(texte3 ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim();
+  if (s2.length > longueurMax) s2 = s2.slice(0, longueurMax).trim();
+  s2 = s2.replace(/^[.\s]+|[.\s]+$/g, "");
+  return s2;
 }
 function extension(nomOrigine, type = "") {
   const m = String(nomOrigine || "").match(/\.([A-Za-z0-9]{1,5})$/);
@@ -3484,7 +3484,7 @@ function lignesSansJustificatif(dossier) {
   return dossier.journal.filter((l) => pieceManquante(l) && (!l.date || l.date.startsWith(an2))).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
 }
 function decouperChemin(chemin) {
-  return String(chemin || "").split("/").map((s) => s.trim()).filter((s) => s && s !== "." && s !== "..");
+  return String(chemin || "").split("/").map((s2) => s2.trim()).filter((s2) => s2 && s2 !== "." && s2 !== "..");
 }
 var surTelephone = () => typeof navigator !== "undefined" && (navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
 var apiDossierDisponible = () => typeof window !== "undefined" && !surTelephone() && "showDirectoryPicker" in window && typeof indexedDB !== "undefined";
@@ -3514,16 +3514,16 @@ async function transaction(mode2, fn) {
     };
   });
 }
-var memoriserDossier = (h) => transaction("readwrite", (s) => s.put(h, CLE2));
+var memoriserDossier = (h) => transaction("readwrite", (s2) => s2.put(h, CLE2));
 async function lireDossierMemorise() {
   try {
     if (typeof indexedDB.databases === "function" && !(await indexedDB.databases()).some((b) => b.name === BASE)) return null;
-    return await transaction("readonly", (s) => s.get(CLE2));
+    return await transaction("readonly", (s2) => s2.get(CLE2));
   } catch {
     return null;
   }
 }
-var oublierDossier = () => transaction("readwrite", (s) => s.delete(CLE2));
+var oublierDossier = () => transaction("readwrite", (s2) => s2.delete(CLE2));
 async function oublierTout() {
   if (typeof indexedDB === "undefined") return false;
   try {
@@ -3613,7 +3613,7 @@ var TYPES = {
   amortissable: ["immobilisation"],
   hors: ["hors_resultat"]
 };
-var sansAccents2 = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var sansAccents2 = (s2) => String(s2 || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var aJustificatif = (l) => etatPiece(l) === "joint" || l.enMain === true;
 function nettoyerFiltres(f = {}) {
   return {
@@ -3665,8 +3665,8 @@ function salutation(date2 = /* @__PURE__ */ new Date()) {
   const [m, j] = paques(date2.getFullYear()), dimanche = new Date(date2.getFullYear(), m - 1, j), lundi = new Date(date2.getFullYear(), m - 1, j + 1);
   const n = jour(date2);
   if (n === jour(dimanche) || n === jour(lundi)) return "Joyeuses Pâques";
-  const s = SAISONS.find(([du, au]) => n >= du && n <= au);
-  if (s) return s[2];
+  const s2 = SAISONS.find(([du, au]) => n >= du && n <= au);
+  if (s2) return s2[2];
   const h = date2.getHours();
   return h >= 5 && h < 18 ? "Bonjour" : "Bonsoir";
 }
@@ -3986,7 +3986,7 @@ var aujourdhui = () => {
 };
 var GROUPES = [["produit", "Recettes"], ["charge", "Dépenses"], ["fiscal", "Fonds ALUR"], ["immobilisation", "Achat amortissable"], ["hors_resultat", "Hors résultat"]];
 var optionsCategorie = (sel) => '<option value="">Choisir…</option>' + GROUPES.map(([t, lab]) => `<optgroup label="${lab}">` + CATEGORIES.filter((c) => c.type === t && (!CATEGORIES_EXCLUES.includes(c.id) || c.id === sel)).map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.label)}</option>`).join("") + "</optgroup>").join("");
-var majuscule = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+var majuscule = (s2) => s2 ? s2[0].toUpperCase() + s2.slice(1) : s2;
 var options = (liste3, sel) => liste3.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
 var FREQ = [["mensuelle", "Tous les mois"], ["trimestrielle", "Tous les trimestres"], ["semestrielle", "Tous les six mois"], ["annuelle", "Tous les ans"], ["dates", "À des dates précises"]];
 var PAR = { mensuelle: "par mois", trimestrielle: "par trimestre", semestrielle: "tous les six mois", annuelle: "par an", dates: "à chaque date" };
@@ -4118,7 +4118,7 @@ function blocGeneration(d) {
   const lim = borner(d, limite || aujourdhui());
   const g = generer(d, lim);
   const parRec = g.resume.map((x) => `<li><strong>${esc(x.id)}</strong> · ${esc(textesGeneration.ligne(x))}
-      ${x.dates.length ? `<span class="dates">${x.dates.map((s) => esc(dateFr(s))).join(", ")}</span>` : ""}</li>`).join("");
+      ${x.dates.length ? `<span class="dates">${x.dates.map((s2) => esc(dateFr(s2))).join(", ")}</span>` : ""}</li>`).join("");
   const ign = g.ignorees.map((x) => `<li>${esc(textesGeneration.ignoree(x))}</li>`).join("");
   return `<section class="carte"><div class="carte-tete"><h2>Créer les lignes</h2></div><div class="carte-corps">
     <div class="champs limite">
@@ -4398,8 +4398,8 @@ function borneEtape(n) {
   const e = Math.trunc(Number(n));
   return Number.isFinite(e) ? Math.min(NB_ETAPES, Math.max(1, e)) : 1;
 }
-function lienExterne(s) {
-  const t = String(s ?? "").trim();
+function lienExterne(s2) {
+  const t = String(s2 ?? "").trim();
   if (t.length > 500 || !/^https:\/\/[^\s<>"'\\/][^\s<>"'\\]*$/i.test(t)) return null;
   let u;
   try {
@@ -4426,9 +4426,9 @@ var ouvrirTousLesMois = (lignes3, ouvert = true) => {
   for (const l of lignes3) ouverts.set(cleMois(l), ouvert);
 };
 var cleMois = (l) => l.date ? l.date.slice(0, 7) : "";
-var total = (L, sens) => L.reduce((s, l) => {
+var total = (L, sens) => L.reduce((s2, l) => {
   const v = CAT[l.categorie]?.type === "produit" ? Number(l.montant) || 0 : ["charge", "immobilisation"].includes(CAT[l.categorie]?.type) ? -(Number(l.montant) || 0) : 0;
-  return Math.sign(v) === sens ? s + v : s;
+  return Math.sign(v) === sens ? s2 + v : s2;
 }, 0);
 function listeJournal(lignes3, d, { libelle, tout = false }) {
   const groupes = /* @__PURE__ */ new Map();
@@ -4497,14 +4497,14 @@ var egal = (a, b, tol = TOL) => Math.abs(a - b) <= tol;
 var liste2 = (ns, max = 6) => ns.slice(0, max).join(", ") + (ns.length > max ? ` et ${ns.length - max} autre${ns.length - max > 1 ? "s" : ""}` : "");
 var lignes2 = (ns) => `ligne${ns.length > 1 ? "s" : ""} ${liste2(ns)}`;
 var eurosTxt = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " €";
-var pluriel = (n, s, p2 = s + "s") => `${n} ${n > 1 ? p2 : s}`;
+var pluriel = (n, s2, p2 = s2 + "s") => `${n} ${n > 1 ? p2 : s2}`;
 var MOIS_RE = "(janv(?:ier)?|january|jan|f[ée]vr?(?:ier)?|february|feb|mars|march|mar|avr(?:il)?|april|apr|mai|may|juin|june|jun|juil(?:let)?|july|jul|ao[uû]t|august|aug|sept(?:embre|ember)?|sep|oct(?:obre|ober)?|nov(?:embre|ember)?|d[ée]c(?:embre|ember)?)";
 var MOIS_IDX = [[/^jan/, 1], [/^fe[vb]/, 2], [/^mar/, 3], [/^(avr|apr)/, 4], [/^(mai|may)/, 5], [/^jui?n/, 6], [/^jui?l/, 7], [/^(ao|aug)/, 8], [/^sep/, 9], [/^oct/, 10], [/^nov/, 11], [/^dec/, 12]];
-var moisDe = (s) => {
-  const t = s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+var moisDe = (s2) => {
+  const t = s2.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   return (MOIS_IDX.find(([re]) => re.test(t)) || [0, 0])[1];
 };
-var an = (s) => s.length === 2 ? 2e3 + Number(s) : Number(s);
+var an = (s2) => s2.length === 2 ? 2e3 + Number(s2) : Number(s2);
 var NOM_MOIS = new RegExp(`(?<![\\p{L}\\d])(?:(\\d{1,2})(?:er)?\\s+)?${MOIS_RE}\\.?[\\s/-]*(\\d{4}|\\d{2})(?![\\d.,])`, "iu");
 var DATES = [
   { re: /(?<![\d.,])(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?![\d.,])/, f: (x) => ({ a: +x[1], m: +x[2], j: +x[3] }) },
@@ -4613,9 +4613,9 @@ function cellulesEspaces(brut) {
   }
   t = t.replace(POURCENT, " ");
   for (const x of t.matchAll(MONTANT_ESP)) {
-    const s = x[0].replace(/\s/g, "");
-    if (/^[-–—]$/.test(s)) {
-      cellules.push({ vide: true, texte: s });
+    const s2 = x[0].replace(/\s/g, "");
+    if (/^[-–—]$/.test(s2)) {
+      cellules.push({ vide: true, texte: s2 });
       continue;
     }
     const c = lireCellule(x[0]);
@@ -4850,8 +4850,8 @@ function devinerRoles(table) {
       if (A[i - 1] > 0 && B[i] > 0 && egal(A[i - 1] - B[i], A[i])) ok++;
       if (A[i - 1] > 0 && B[i - 1] > 0 && egal(A[i - 1] - B[i - 1], A[i])) okAvant++;
     }
-    for (const [s, avant] of [[ok / (L.length - 1), false], [okAvant / (L.length - 1), true]]) {
-      if (s >= 0.6 && (!best || s > best.s)) best = { a, b, s, avant };
+    for (const [s2, avant] of [[ok / (L.length - 1), false], [okAvant / (L.length - 1), true]]) {
+      if (s2 >= 0.6 && (!best || s2 > best.s)) best = { a, b, s: s2, avant };
     }
   }
   if (best) {
@@ -4866,15 +4866,15 @@ function devinerRoles(table) {
     for (const S of combinaisons(autres, 2, 4)) {
       if (best && !S.includes(best.b)) continue;
       let ok = 0;
-      for (const l of L) if (egal(l.montants[e], S.reduce((s2, k2) => s2 + l.montants[k2], 0))) ok++;
-      const s = ok / L.length;
-      if (s >= 0.8 && (!ech || s > ech.s || s === ech.s && S.length > ech.S.length)) ech = { e, S, s };
+      for (const l of L) if (egal(l.montants[e], S.reduce((s3, k2) => s3 + l.montants[k2], 0))) ok++;
+      const s2 = ok / L.length;
+      if (s2 >= 0.8 && (!ech || s2 > ech.s || s2 === ech.s && S.length > ech.S.length)) ech = { e, S, s: s2 };
     }
   }
   const variation = (k2) => {
     const v = col(k2);
-    const m = v.reduce((s, x) => s + x, 0) / v.length;
-    return m ? Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m : 0;
+    const m = v.reduce((s2, x) => s2 + x, 0) / v.length;
+    return m ? Math.sqrt(v.reduce((s2, x) => s2 + (x - m) ** 2, 0) / v.length) / m : 0;
   };
   const tendance = (k2) => {
     const v = col(k2);
@@ -4882,11 +4882,11 @@ function devinerRoles(table) {
   };
   const partager2 = (comp) => {
     if (!comp.length) return;
-    const s = comp.slice().sort((a, b) => variation(b) - variation(a));
-    roles[s[0]] = "interets";
-    if (s[1] !== void 0) roles[s[1]] = "assurance";
-    if (s[2] !== void 0) roles[s[2]] = "autre";
-    if (s.length > 1) res.faibles.push(...s.slice(0, 3));
+    const s2 = comp.slice().sort((a, b) => variation(b) - variation(a));
+    roles[s2[0]] = "interets";
+    if (s2[1] !== void 0) roles[s2[1]] = "assurance";
+    if (s2[2] !== void 0) roles[s2[2]] = "autre";
+    if (s2.length > 1) res.faibles.push(...s2.slice(0, 3));
   };
   if (ech) {
     roles[ech.e] = "echeance";
@@ -5076,7 +5076,7 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
   if (dec.length) dire2("erreur", `${lignes2(dec.map((l) => l.n))} : nombre de montants différent des autres lignes (${dec[0].decalee} au lieu de ${K}). Une case vide ou deux colonnes collées ? Copiez le tableau depuis un tableur, ou complétez la ligne (0 ou « - » pour une case vide).`);
   else if (decalees.filter((l) => !horsTableau.includes(l)).length) dire2("avertissement", `${lignes2(decalees.filter((l) => !horsTableau.includes(l)).map((l) => l.n))} (hors ${annee} et ${annee + 1}) : nombre de montants différent, ligne${decalees.length > 1 ? "s" : ""} non lue${decalees.length > 1 ? "s" : ""}.`);
   const v = (l, r) => (kc(r) >= 0 ? num(l.montants[kc(r)]) : 0) ?? 0;
-  const autres = (l) => roles.reduce((s, x, k2) => s + (x === "autre" ? num(l.montants[k2]) ?? 0 : 0), 0);
+  const autres = (l) => roles.reduce((s2, x, k2) => s2 + (x === "autre" ? num(l.montants[k2]) ?? 0 : 0), 0);
   const lisibles = L.filter((l) => !illisibles.includes(l));
   const negatifs = lisibles.filter((l) => ["capital", "interets", "assurance"].some((r) => v(l, r) < 0));
   if (negatifs.filter(enjeu).length) {
@@ -5128,13 +5128,13 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
   for (const tl of totaux) {
     const tot = num(tl.montants[kc("capital")]);
     if (tot === null) continue;
-    const partiel = c2(lisibles.filter((l) => l.n > depuis && l.n < tl.n).reduce((s, l) => s + v(l, "capital"), 0));
+    const partiel = c2(lisibles.filter((l) => l.n > depuis && l.n < tl.n).reduce((s2, l) => s2 + v(l, "capital"), 0));
     depuis = tl.n;
     if (totaux.length > 1 && egal(tot, partiel, 0.05)) {
       dire2("ok", `Ligne ${tl.n} : le total de la banque correspond aux lignes qu’il couvre (capital ${eurosTxt(tot)}).`);
       continue;
     }
-    const somme = c2(lisibles.reduce((s, l) => s + v(l, "capital"), 0));
+    const somme = c2(lisibles.reduce((s2, l) => s2 + v(l, "capital"), 0));
     if (egal(tot, somme, 0.05)) dire2("ok", `La ligne de total de la banque correspond à la somme des lignes (capital ${eurosTxt(somme)}).`);
     else dire2("avertissement", `Ligne ${tl.n} (total) : capital ${eurosTxt(tot)}, mais la somme des lignes fait ${eurosTxt(somme)}. Une ligne manque peut-être, ou le total couvre d’autres années.`);
   }
@@ -5164,7 +5164,7 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
       const k2 = lisibles.indexOf(l);
       return k2 > 0 ? v(lisibles[k2 - 1], "crd") : c2(v(l, "crd") + v(l, "capital"));
     }
-    if (crdAttendu2 && mode2 === "remplacer") return c2(crdAttendu2 - N.slice(0, i).reduce((s, x) => s + v(x, "capital"), 0));
+    if (crdAttendu2 && mode2 === "remplacer") return c2(crdAttendu2 - N.slice(0, i).reduce((s2, x) => s2 + v(x, "capital"), 0));
     return null;
   };
   const invrais = [], assuranceHaute = [];
@@ -5212,7 +5212,7 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
     m.assurance = c2(m.assurance);
   });
   res.mois = mois2;
-  dire2("ok", `${pluriel(N.length, "échéance")} en ${annee} : capital ${eurosTxt(c2(mois2.reduce((s, m) => s + m.capital, 0)))}, intérêts ${eurosTxt(c2(mois2.reduce((s, m) => s + m.interets, 0)))}, assurance ${eurosTxt(c2(mois2.reduce((s, m) => s + m.assurance, 0)))}.`);
+  dire2("ok", `${pluriel(N.length, "échéance")} en ${annee} : capital ${eurosTxt(c2(mois2.reduce((s2, m) => s2 + m.capital, 0)))}, intérêts ${eurosTxt(c2(mois2.reduce((s2, m) => s2 + m.interets, 0)))}, assurance ${eurosTxt(c2(mois2.reduce((s2, m) => s2 + m.assurance, 0)))}.`);
   const triples = mois2.map((m, i) => m.nb >= 3 ? MOIS_NOMS[i] : null).filter(Boolean);
   const doubles = mois2.map((m, i) => m.nb === 2 ? MOIS_NOMS[i] : null).filter(Boolean);
   if (triples.length) dire2("erreur", `Trois échéances ou plus le même mois (${triples.join(", ")}) : les dates sont sans doute mal lues. Vérifiez la colonne des dates.`);
@@ -5260,7 +5260,7 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
   } else if (c1.trous.length) dire2("avertissement", `Échéance${c1.trous.length > 1 ? "s" : ""} manquante${c1.trous.length > 1 ? "s" : ""} en ${c1.trous.map(nomIdx).join(", ")} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Vérifiez le texte collé.`);
   else if (c1.apresFin.length && !finDuPret) dire2("avertissement", `Ce tableau ne couvre pas toute l’année ${annee + 1} : le capital à rembourser l’an prochain (case 195) n’est pas rempli. Copiez aussi les échéances jusqu’en décembre ${annee + 1}, ou saisissez-le à la main.`);
   else {
-    res.rembN1 = c2(N1.reduce((s, l) => s + v(l, "capital"), 0));
+    res.rembN1 = c2(N1.reduce((s2, l) => s2 + v(l, "capital"), 0));
     dire2("ok", `Capital à rembourser en ${annee + 1} : ${eurosTxt(res.rembN1)} (${pluriel(N1.length, "échéance")}${finDuPret ? ", fin du prêt" : ""}).`);
   }
   if (crdAttendu2 > 0 && mode2 === "remplacer") {
@@ -5272,7 +5272,7 @@ function analyserCollage(texte3, { annee, crdAttendu: crdAttendu2 = null, crdRep
   if (mode2 === "ajouter" && res.rembN1 === null) dire2("avertissement", `La case 195 (capital à rembourser en ${annee + 1}) gardera seulement le montant déjà saisi : ajoutez-y à la main la part de ce prêt, sinon elle sera trop basse.`);
   if (mode2 === "ajouter" && res.crdFin === null) dire2("avertissement", "Le capital restant dû au 31/12 gardera seulement le montant déjà saisi : ajoutez-y à la main celui de ce prêt.");
   if (kc("autre") >= 0) {
-    const frais = c2(N.reduce((s, l) => s + autres(l), 0));
+    const frais = c2(N.reduce((s2, l) => s2 + autres(l), 0));
     if (frais > 0) dire2("avertissement", `Frais compris dans les échéances de ${annee} : ${eurosTxt(frais)}. Ils ne sont pas repris ici : s’ils sont déductibles, saisissez-les à l’étape 5 (catégorie « Frais du prêt »).`);
   }
   const ign = table.ignorees.filter((x) => x.raison !== "en-tête" && x.texte);
@@ -5322,14 +5322,14 @@ var NOMBRE = /^[-–−(]?\s*\d[\d\s\u00a0\u202f.]*(?:,\d{1,2}|\.\d{1,2})?\s*\)?
 var TIRET = /^[-–—]$/;
 var CENTIMES = /[.,]\d{2}\s*(?:€|EUR)?$/i;
 var TOTAL = /total|cumul|report/i;
-var propre = (s) => String(s).replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+var propre = (s2) => String(s2).replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 var COURT = 80;
-var estDate = (s) => {
-  if (s.length > COURT) return false;
-  const d = trouverDate(s);
+var estDate = (s2) => {
+  if (s2.length > COURT) return false;
+  const d = trouverDate(s2);
   return !!d && !/[\p{L}\d]/u.test(d.reste);
 };
-var estNombre = (s) => s.length <= COURT && NOMBRE.test(s) && !estDate(s);
+var estNombre = (s2) => s2.length <= COURT && NOMBRE.test(s2) && !estDate(s2);
 function rangeesDe(morceaux) {
   const mots = [];
   for (const m of morceaux) {
@@ -6048,7 +6048,7 @@ var dateFr2 = (iso3) => /^\d{4}-\d{2}-\d{2}$/.test(iso3 || "") ? iso3.split("-")
 var lib = (txt3, opts = {}) => ({ t: "lib", txt: txt3, ...opts });
 var cs = (txt3) => ({ t: "case", txt: txt3 });
 var val = (v, cle3 = "", fmt2 = f0) => ({ t: "val", v, cle: cle3, fmt: fmt2 });
-var txt2 = (s, opts = {}) => ({ t: "txt", s, ...opts });
+var txt2 = (s2, opts = {}) => ({ t: "txt", s: s2, ...opts });
 var gris = (span = 1) => ({ t: "gris", span });
 var vide4 = (span = 1) => ({ t: "vide", span });
 var sec = (...cols) => ({ type: "sec", cols });
@@ -6293,7 +6293,7 @@ function formulaires(ctx2) {
       ] : [sub("III — PLUS-VALUES, MOINS-VALUES : néant (aucune cession dans l'exercice)")]
     ]
   };
-  const neant = (l, s) => row([lib(l), vide4(), txt2(s)]);
+  const neant = (l, s2) => row([lib(l), vide4(), txt2(s2)]);
   const f2033D = {
     id: "2033-D",
     onglet: "2033-D à G",
@@ -6569,12 +6569,12 @@ function avertissementsCreation(dossier, resultat2 = calculer(dossier), date2 = 
   return out;
 }
 function construireAnneeSuivante(dossier, { date: date2 = aujourdhui2(), resultat: resultat2 = calculer(dossier) } = {}) {
-  const s = soldesCloture(dossier, resultat2);
+  const s2 = soldesCloture(dossier, resultat2);
   const d = copie(dossier);
   d.annee = Number(dossier.annee) + 1;
-  d.reprise = { ...s.reprise, deficits: s.reprise.deficits.map((l) => ({ ...l })), bilan: { ...s.reprise.bilan } };
+  d.reprise = { ...s2.reprise, deficits: s2.reprise.deficits.map((l) => ({ ...l })), bilan: { ...s2.reprise.bilan } };
   d.cloture = Object.fromEntries(POSTES_BILAN.map((p2) => [p2.cle, null]));
-  const fins = new Map(s.immos.map((i) => [i.id, i.cumulFin]));
+  const fins = new Map(s2.immos.map((i) => [i.id, i.cumulFin]));
   const sortis = new Set(resultat2.immos.filter((i) => i.statut === "sorti").map((i) => i.id));
   d.immos = d.immos.filter((im) => !sortis.has(im.id)).map((im) => ({ ...im, cumulDebut: fins.has(im.id) ? fins.get(im.id) : Number(im.cumulDebut) || 0 }));
   d.journal = [];
@@ -6594,12 +6594,12 @@ function controleOuverture(dossierN1) {
   return calculer(dossierN1).valeurs.ecart_ouv;
 }
 function associerBiens(immos, sources, anneeSource) {
-  const parId2 = new Map(sources.map((s) => [s.id, s]));
+  const parId2 = new Map(sources.map((s2) => [s2.id, s2]));
   const nom = (x) => String(x.designation || "").trim().toLowerCase();
   const compte = (L) => L.reduce((m, x) => m.set(nom(x), (m.get(nom(x)) || 0) + 1), /* @__PURE__ */ new Map());
   const nI = compte(immos), nS = compte(sources);
   const prisesParId = new Set(immos.map((im) => parId2.get(im.id)?.id).filter(Boolean));
-  const parNom = new Map(sources.filter((s) => nom(s) && nS.get(nom(s)) === 1 && !prisesParId.has(s.id)).map((s) => [nom(s), s]));
+  const parNom = new Map(sources.filter((s2) => nom(s2) && nS.get(nom(s2)) === 1 && !prisesParId.has(s2.id)).map((s2) => [nom(s2), s2]));
   const achatAnnee = (im) => anneeSource && typeof im.miseEnService === "string" && im.miseEnService > `${anneeSource}-12-31`;
   return immos.map((im) => parId2.get(im.id) || (nom(im) && nI.get(nom(im)) === 1 && !achatAnnee(im) ? parNom.get(nom(im)) : null) || null);
 }
@@ -6623,10 +6623,10 @@ function changementsOuverture(dossier, soldes) {
   for (const b of biensManquants(dossier, soldes)) out.push({ label: `Bien ajouté : ${b.designation || "bien sans nom"}`, avant: 0, apres: Number(b.valeur) || 0 });
   const assoc = associerBiens(dossier.immos, soldes.immos, soldes.annee);
   dossier.immos.forEach((im, i) => {
-    const s = assoc[i];
-    if (!s) return;
+    const s2 = assoc[i];
+    if (!s2) return;
     const avant = Number(im.cumulDebut) || 0;
-    if (cents(avant) !== cents(s.cumulFin)) out.push({ label: `Cumul au 1er janvier : ${im.designation || "bien sans nom"}`, avant, apres: s.cumulFin });
+    if (cents(avant) !== cents(s2.cumulFin)) out.push({ label: `Cumul au 1er janvier : ${im.designation || "bien sans nom"}`, avant, apres: s2.cumulFin });
   });
   return out;
 }
@@ -6635,13 +6635,13 @@ function appliquerSoldes(dossier, soldes, date2 = aujourdhui2()) {
   d.reprise = { ...d.reprise, ...soldes.reprise, deficits: (soldes.reprise.deficits || []).map((l) => ({ ...l })), bilan: { ...soldes.reprise.bilan || d.reprise.bilan } };
   const assoc = associerBiens(d.immos, soldes.immos, soldes.annee);
   d.immos = d.immos.map((im, i) => assoc[i] ? { ...im, cumulDebut: assoc[i].cumulFin } : im).filter((im, i) => !(assoc[i] && assoc[i].bien && assoc[i].bien.sortie));
-  for (const s of biensManquants(dossier, soldes)) d.immos.push({ ...s.bien, cumulDebut: s.cumulFin });
+  for (const s2 of biensManquants(dossier, soldes)) d.immos.push({ ...s2.bien, cumulDebut: s2.cumulFin });
   d.source = { annee: soldes.annee, date: date2 };
   return d;
 }
 function biensManquants(dossier, soldes) {
-  const pris = new Set(associerBiens(dossier.immos, soldes.immos, soldes.annee).filter(Boolean).map((s) => s.id));
-  return soldes.immos.filter((s) => s.bien && !pris.has(s.id) && !s.bien.sortie);
+  const pris = new Set(associerBiens(dossier.immos, soldes.immos, soldes.annee).filter(Boolean).map((s2) => s2.id));
+  return soldes.immos.filter((s2) => s2.bien && !pris.has(s2.id) && !s2.bien.sortie);
 }
 function biensNonRattaches(dossier, soldes) {
   const assoc = associerBiens(dossier.immos, soldes.immos, soldes.annee);
@@ -6699,7 +6699,7 @@ var montant2 = (x) => euros(x, Number.isInteger(Math.round(x * 100) / 100) ? 0 :
 var LIB_ETAT = { pret: "PRÊT", a_revoir: "À REVOIR", bloquant: "BLOQUANT" };
 function carteCreation(ctx2) {
   const d = ctx2.dossier, r = ctx2.resultat;
-  const s = soldesCloture(d, r);
+  const s2 = soldesCloture(d, r);
   const av = avertissementsCreation(d, r);
   const etat6 = etatDossier(r.controles);
   return `<section class="carte" aria-labelledby="t-creer"><div class="carte-tete"><h2 id="t-creer">Créer le dossier ${d.annee + 1}</h2>
@@ -6709,7 +6709,7 @@ function carteCreation(ctx2) {
       <div class="deux">
         <div><h3>Ce qui est repris</h3>
           <table class="grille soldes"><caption class="sr-only">Soldes de clôture ${d.annee} repris au 1er janvier ${d.annee + 1}</caption>
-          <tbody>${REPRISE.map((x) => `<tr><th scope="row">${esc(x.label)}</th><td class="num">${euros(s.reprise[x.cle])}</td></tr>`).join("")}</tbody></table>
+          <tbody>${REPRISE.map((x) => `<tr><th scope="row">${esc(x.label)}</th><td class="num">${euros(s2.reprise[x.cle])}</td></tr>`).join("")}</tbody></table>
           <ul class="liste">
             <li>Vos biens amortis : le cumul au 31 décembre devient le cumul au 1er janvier.</li>
             <li>Votre bien, votre locataire et votre bail et vos revenus du foyer.</li>
@@ -6725,7 +6725,7 @@ function carteCreation(ctx2) {
           </ul></div>
       </div>
       ${av.length ? `<div class="etat a_revoir avert"><span>${av.map(esc).join("<br>")}</span></div>` : ""}
-      ${s.ecart !== 0 ? `<div class="etat bloquant avert"><span>Le bilan ${d.annee} n'est pas équilibré (écart de ${euros(s.ecart)}). Le bilan d'ouverture ${d.annee + 1} ne le sera pas non plus.</span></div>` : ""}
+      ${s2.ecart !== 0 ? `<div class="etat bloquant avert"><span>Le bilan ${d.annee} n'est pas équilibré (écart de ${euros(s2.ecart)}). Le bilan d'ouverture ${d.annee + 1} ne le sera pas non plus.</span></div>` : ""}
       ${ctx2.store.modifie ? `<p class="note">Votre dossier ${d.annee} a des modifications non enregistrées. Enregistrez-le d'abord.</p>` : ""}
       <div class="boutons">
         ${ctx2.store.modifie ? `<button type="button" class="bouton" data-action="annee-enregistrer">Enregistrer le dossier ${d.annee}</button>` : ""}
@@ -6915,7 +6915,7 @@ function preparer2() {
 // site/js/vues/categories.js
 var TYPES3 = { produit: "Recette", charge: "Dépense", fiscal: "Fiscal", immobilisation: "Achat amortissable", hors_resultat: "Hors résultat" };
 function miennes(d) {
-  const L = d.categoriesPerso || [], total3 = (id) => d.journal.filter((l) => l.perso === id && String(l.date).startsWith(String(d.annee))).reduce((s, l) => s + (Number(l.montant) || 0), 0);
+  const L = d.categoriesPerso || [], total3 = (id) => d.journal.filter((l) => l.perso === id && String(l.date).startsWith(String(d.annee))).reduce((s2, l) => s2 + (Number(l.montant) || 0), 0);
   return `<section class="carte"><div class="carte-tete"><h2>Vos catégories</h2><button type="button" class="bouton plein" data-action="catAjouter">+ Ajouter une catégorie</button></div>
     ${L.length ? `<ul class="c-miennes">${L.map((p2) => `<li><span><strong>${esc(p2.nom)}</strong><small>compte comme : ${esc(CAT[p2.base].label)}</small></span><span class="c-total">${euros(total3(p2.id), 2)}</span><button type="button" class="bouton petit danger" data-action="catSupprimer" data-id="${esc(p2.id)}" aria-label="Supprimer la catégorie ${esc(p2.nom)}">Supprimer</button></li>`).join("")}</ul>` : '<p class="vide">Un nom à vous, par exemple « Ménage entre deux locataires ». Il sert à vous y retrouver : la liasse utilise la catégorie à laquelle vous le rattachez.</p>'}</section>`;
 }
@@ -6989,13 +6989,13 @@ function winAnsi(texte3) {
   return out;
 }
 function chainePdf(texte3) {
-  let s = "(";
+  let s2 = "(";
   for (const b of winAnsi(texte3)) {
-    if (b === 40 || b === 41 || b === 92) s += "\\" + String.fromCharCode(b);
-    else if (b < 32 || b > 126) s += "\\" + b.toString(8).padStart(3, "0");
-    else s += String.fromCharCode(b);
+    if (b === 40 || b === 41 || b === 92) s2 += "\\" + String.fromCharCode(b);
+    else if (b < 32 || b > 126) s2 += "\\" + b.toString(8).padStart(3, "0");
+    else s2 += String.fromCharCode(b);
   }
-  return s + ")";
+  return s2 + ")";
 }
 var CHASSE = { " ": 278, " ": 278, ",": 278, ".": 278, ":": 278, ";": 278, "-": 333, "'": 191, "(": 333, ")": 333, "/": 278, "i": 222, "j": 222, "l": 222, "f": 278, "t": 278, "r": 333, "I": 278, "m": 833, "w": 722, "M": 833, "W": 944, "€": 556 };
 var largeur = (texte3, taille2) => [...String(texte3)].reduce((n, c) => n + (CHASSE[c] ?? 556), 0) * taille2 / 1e3;
@@ -7037,8 +7037,8 @@ function construirePdf(elements, { titre = "Document" } = {}) {
     `<< /Title ${chainePdf(titre)} /Producer (LMNP pas a pas) >>`
   ];
   const octets2 = [];
-  const ajouter = (s) => {
-    for (let i = 0; i < s.length; i++) octets2.push(s.charCodeAt(i) & 255);
+  const ajouter = (s2) => {
+    for (let i = 0; i < s2.length; i++) octets2.push(s2.charCodeAt(i) & 255);
   };
   const decalages = [];
   ajouter("%PDF-1.4\n%âãÏÓ\n");
@@ -7206,7 +7206,7 @@ function valider2(d, saisie, { aujourdhui: aujourdhui5 = (/* @__PURE__ */ new Da
     const lignes3 = d.journal.filter((l) => l.categorie === categorie && dansLeMois(l));
     const existante = lignes3[0];
     if (existante) {
-      const total3 = arrondi2(lignes3.reduce((s, l) => s + (Number(l.montant) || 0), 0));
+      const total3 = arrondi2(lignes3.reduce((s2, l) => s2 + (Number(l.montant) || 0), 0));
       q.lignes.push(...lignes3.map((l) => l.id));
       reprises.push(existante);
       if (apres) dejaDansLAnnee.push(existante);
@@ -7233,7 +7233,7 @@ function destinataire(d, q) {
   if (!p2) return { nom: G.locNom || "", mail: String(G.locMail || "").trim(), adresse: d.bien?.adresse || "" };
   return { nom: p2.nom, mail: uneLigne(G.locNom) === p2.nom ? String(G.locMail || "").trim() : p2.mail, adresse: p2.adresse };
 }
-var uneLigne = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+var uneLigne = (s2) => String(s2 ?? "").replace(/\s+/g, " ").trim();
 function phraseQuittance(d, q) {
   const B = d.bien || {}, qui = destinataire(d, q);
   const total3 = arrondi2((Number(q.loyer) || 0) + (Number(q.charges) || 0));
@@ -7414,23 +7414,23 @@ async function ranger(d, q) {
   appliquerJustificatif(d, q.lignes, chemin, { periode: false });
   return { range: true, chemin };
 }
-function apercuHtml(d, s) {
-  const total3 = (Number(s.loyer) || 0) + (Number(s.charges) || 0);
+function apercuHtml(d, s2) {
+  const total3 = (Number(s2.loyer) || 0) + (Number(s2.charges) || 0);
   return `<div class="q-apercu" aria-label="Aperçu de la quittance">
     <p class="q-titre">Quittance de loyer</p>
-    <p>Période ${esc(periode(s.mois))}</p>
+    <p>Période ${esc(periode(s2.mois))}</p>
     <div class="q-parties"><p><strong>Bailleur</strong><br>${esc(nomLoueur(d.bien))}<br>${esc(d.bien?.domicile)}</p><p><strong>Locataire</strong><br>${esc(d.gestion?.locNom)}</p></div>
     <p><strong>Logement</strong> : ${esc(d.bien?.adresse)}</p>
     <table class="q-detail"><tbody>
-      <tr><th scope="row">Loyer hors charges</th><td>${euros(s.loyer, 2)}</td></tr>
-      ${Number(s.charges) > 0 ? `<tr><th scope="row">Charges</th><td>${euros(s.charges, 2)}</td></tr>` : ""}
+      <tr><th scope="row">Loyer hors charges</th><td>${euros(s2.loyer, 2)}</td></tr>
+      ${Number(s2.charges) > 0 ? `<tr><th scope="row">Charges</th><td>${euros(s2.charges, 2)}</td></tr>` : ""}
       <tr class="q-total"><th scope="row">Total reçu</th><td>${euros(total3, 2)}</td></tr>
     </tbody></table>
-    <p>Paiement reçu le ${esc(dateFr(s.paiement))}.</p>
-    <p class="q-phrase"><strong>Le texte que vous signez</strong><br>${esc(phraseQuittance(d, s))}</p>
+    <p>Paiement reçu le ${esc(dateFr(s2.paiement))}.</p>
+    <p class="q-phrase"><strong>Le texte que vous signez</strong><br>${esc(phraseQuittance(d, s2))}</p>
   </div>
-  ${[...relecture(d, s).alertes, ...alertesTexte(d)].map((a) => `<div class="etat a_revoir q-alerte" role="alert"><span>${esc(a)}</span></div>`).join("")}
-  ${relecture(d, s).notes.map((n) => `<p class="aide q-note">${esc(n)}</p>`).join("")}`;
+  ${[...relecture(d, s2).alertes, ...alertesTexte(d)].map((a) => `<div class="etat a_revoir q-alerte" role="alert"><span>${esc(a)}</span></div>`).join("")}
+  ${relecture(d, s2).notes.map((n) => `<p class="aide q-note">${esc(n)}</p>`).join("")}`;
 }
 var accessible = (ctx2) => !ctx2.acces || ctx2.acces.quittances === true;
 var reserver = (actions) => Object.fromEntries(Object.entries(actions).map(([nom, f]) => [nom, (b, ctx2, e) => accessible(ctx2) ? f(b, ctx2, e) : ctx2.rendre()]));
@@ -7469,10 +7469,10 @@ var quittances_default = {
       return entete("Outils", "Quittances", "Préparez la quittance du mois, vérifiez-la, puis envoyez-la.") + `<div class="m-quittances">${ctx2.blocDeblocage("quittances")}${n ? `<div class="etat a_revoir" role="note"><span>${pl(n, "quittance déjà validée reste", "quittances déjà validées restent")} dans votre dossier. Vous y aurez de nouveau accès avec l'option.</span></div>` : ""}${carteBail(ctx2)}</div>`;
     }
     const manque2 = manquants(d);
-    const s = etat2.saisie || (etat2.saisie = saisieParDefaut(d));
+    const s2 = etat2.saisie || (etat2.saisie = saisieParDefaut(d));
     const qs = (d.quittances || []).filter((q) => q.mois.startsWith(String(d.annee)));
     const aEnvoyer = etat2.envoi && qs.find((q) => q.id === etat2.envoi);
-    const optionsMois = Array.from({ length: 12 }, (_, i) => `${d.annee}-${String(i + 1).padStart(2, "0")}`).map((m) => `<option value="${m}" ${m === s.mois ? "selected" : ""}>${esc(nomMois(m))}${qs.some((q) => q.mois === m) ? " (déjà émise)" : ""}</option>`).join("");
+    const optionsMois = Array.from({ length: 12 }, (_, i) => `${d.annee}-${String(i + 1).padStart(2, "0")}`).map((m) => `<option value="${m}" ${m === s2.mois ? "selected" : ""}>${esc(nomMois(m))}${qs.some((q) => q.mois === m) ? " (déjà émise)" : ""}</option>`).join("");
     return entete("Outils", "Quittances", "Préparez la quittance du mois, vérifiez-la, puis validez.") + `<div class="m-quittances">
       ${manque2.length ? `<div class="etat a_revoir" role="status"><span>Il manque ${esc(manque2.join(", "))} pour établir la quittance.</span> ${!d.bien.nom || !d.bien.domicile || !d.bien.adresse ? `<button type="button" class="bouton petit" data-etape="1">Compléter l'étape 1</button>` : ""} ${d.gestion?.locNom ? "" : '<button type="button" class="bouton petit" data-vue="reglages">Compléter le locataire</button>'}</div>` : ""}
       ${(d.logements || []).length > 1 ? `<div class="etat a_revoir" role="note"><span>Les quittances concernent le logement 1 (${esc(d.logements[0].adresse || "adresse à compléter")}) et le locataire indiqué dans Locataire et bail. Pour les autres logements, les quittances ne sont pas encore prises en charge.</span></div>` : ""}
@@ -7482,16 +7482,16 @@ var quittances_default = {
       ${etat2.apercu || aEnvoyer ? "" : carteLoyers(loyersSansQuittance(d, aujourdhui3()), manque2.length > 0, moisAvantLeBail(d))}
 
       ${aEnvoyer ? "" : `<section class="carte"><div class="carte-tete"><h2>${etat2.apercu ? "Vérifiez la quittance" : "Nouvelle quittance"}</h2></div><div class="carte-corps">
-      ${etat2.apercu ? `${apercuHtml(d, s)}
+      ${etat2.apercu ? `${apercuHtml(d, s2)}
         <div class="q-actions">
           <button type="button" class="bouton" data-action="q-modifier">Modifier</button>
           <button type="button" class="bouton plein" data-action="q-valider">Valider la quittance</button>
         </div>
-        <p class="aide">En validant, le loyer${Number(s.charges) > 0 ? " et les charges" : ""} du mois sont rangés dans votre journal (sans doublon), et le PDF est rangé avec vos justificatifs si vous avez choisi leur dossier.</p>` : `<form id="form-quittance" class="champs" novalidate>
+        <p class="aide">En validant, le loyer${Number(s2.charges) > 0 ? " et les charges" : ""} du mois sont rangés dans votre journal (sans doublon), et le PDF est rangé avec vos justificatifs si vous avez choisi leur dossier.</p>` : `<form id="form-quittance" class="champs" novalidate>
           <div class="champ"><label for="q-mois">Mois</label><select id="q-mois" name="mois">${optionsMois}</select></div>
-          <div class="champ"><label for="q-loyer">Loyer hors charges reçu (€)</label><input id="q-loyer" name="loyer" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s.loyer))}" autocomplete="off" maxlength="12"></div>
-          <div class="champ"><label for="q-charges">Charges reçues (€)</label><input id="q-charges" name="charges" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s.charges))}" autocomplete="off" maxlength="12"></div>
-          <div class="champ"><label for="q-paiement">Payé le</label><input id="q-paiement" name="paiement" type="date" value="${esc(s.paiement)}" min="${d.annee}-01-01" max="${d.annee + 1}-01-31"></div>
+          <div class="champ"><label for="q-loyer">Loyer hors charges reçu (€)</label><input id="q-loyer" name="loyer" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s2.loyer))}" autocomplete="off" maxlength="12"></div>
+          <div class="champ"><label for="q-charges">Charges reçues (€)</label><input id="q-charges" name="charges" inputmode="decimal" class="nombre" value="${esc(nombrePourSaisie(s2.charges))}" autocomplete="off" maxlength="12"></div>
+          <div class="champ"><label for="q-paiement">Payé le</label><input id="q-paiement" name="paiement" type="date" value="${esc(s2.paiement)}" min="${d.annee}-01-01" max="${d.annee + 1}-01-31"></div>
           <p class="note toute-largeur">Où : le virement du locataire, sur votre relevé de compte. Le partage entre loyer et charges est sur le bail.</p>
           ${etat2.erreurs.length ? `<p class="erreur" role="alert">${esc(etat2.erreurs.join(" "))}</p>` : ""}
           <div class="q-actions"><button type="submit" class="bouton plein" ${manque2.length ? "disabled" : ""}>Voir la quittance</button></div>
@@ -7521,17 +7521,17 @@ var quittances_default = {
       ctx2.rendre();
       return true;
     }
-    const s = {
+    const s2 = {
       mois: form.elements.mois.value,
       loyer: lireNombre(form.elements.loyer.value),
       charges: lireNombre(form.elements.charges.value),
       paiement: form.elements.paiement.value
     };
-    if (typeof s.loyer === "string") s.loyer = NaN;
-    if (typeof s.charges === "string") s.charges = NaN;
-    etat2.saisie = s;
+    if (typeof s2.loyer === "string") s2.loyer = NaN;
+    if (typeof s2.charges === "string") s2.charges = NaN;
+    etat2.saisie = s2;
     etat2.message = null;
-    etat2.erreurs = verifier(ctx2.dossier, s);
+    etat2.erreurs = verifier(ctx2.dossier, s2);
     etat2.apercu = etat2.erreurs.length === 0;
     ctx2.rendre();
     return true;
@@ -8099,17 +8099,578 @@ function ouvrirNouvelleLigne(ctx2) {
   focusPas(dlg4);
 }
 
-// site/js/releve.js
-var LIMITE_CARACTERES2 = 2e6;
+// site/js/releve-csv.js
 var LIMITE_OPERATIONS = 2500;
 var LIMITE_COLONNES = 40;
+var ESPACES2 = /[\u00a0\u202f\u2007\u2009]/g;
+var norm3 = (s2) => String(s2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var finDeMois = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
+var iso = (d) => `${d.a}-${String(d.m).padStart(2, "0")}-${String(d.j).padStart(2, "0")}`;
+var cts3 = (x) => Math.round(x * 100);
+var s = (n) => n > 1 ? "s" : "";
+var RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
+var AUCUNE = "Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.";
+var propre2 = (x) => x.replace(ESPACES2, " ").replace(/\s+/g, " ").trim();
+var DEBUT_LIGNE = /^\s*"?\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}"?\s*[\t;,|]/;
+function guillemets(t, i, sep) {
+  let v = "", lignes3 = 0;
+  for (let k2 = i; k2 < t.length && k2 < i + 3e3; k2++) {
+    if (t[k2] === "\n") {
+      const f = t.indexOf("\n", k2 + 1), suite2 = t.slice(k2 + 1, f < 0 ? k2 + 1500 : Math.min(f, k2 + 1500));
+      if (++lignes3 > 12 || DEBUT_LIGNE.test(suite2) || estOperation({ c: suite2.split(sep) })) return null;
+      v += " ";
+    } else if (t[k2] !== '"') v += t[k2];
+    else if (t[k2 + 1] === '"') {
+      v += '"';
+      k2++;
+    } else {
+      let f = k2 + 1;
+      while (t[f] === " " && f < k2 + 20) f++;
+      if (f >= t.length || t[f] === sep || t[f] === "\n") return { fin: f, valeur: v };
+      v += '"';
+    }
+  }
+  return null;
+}
+function decouper2(t, sep) {
+  const out = [];
+  let i = 0, n = 1, large = 0, faux = 0;
+  const ouvrir2 = (k2) => {
+    const g = faux < 200 ? guillemets(t, k2, sep) : null;
+    if (!g) faux++;
+    return g;
+  };
+  while (i < t.length) {
+    const debut = i, ligne2 = n, c = [];
+    for (; ; ) {
+      let j = i;
+      while (t[j] === " " || t[j] === " ") j++;
+      const g = t[j] === '"' ? ouvrir2(j + 1) : t[j] === "=" && t[j + 1] === '"' ? ouvrir2(j + 2) : null;
+      if (g) {
+        c.push(propre2(g.valeur));
+        i = g.fin;
+      } else {
+        while (i < t.length && t[i] !== sep && t[i] !== "\n") i++;
+        c.push(propre2(t.slice(j, Math.max(j, i))).replace(/^"(?=[^"]*$)/, ""));
+      }
+      if (t[i] !== sep) break;
+      i++;
+    }
+    const brut = t.slice(debut, i);
+    n += brut.split("\n").length;
+    i++;
+    large = Math.max(large, c.length);
+    if (c.some(Boolean)) out.push({ n: ligne2, brut: propre2(brut).slice(0, 300), c });
+  }
+  return { lignes: out, large };
+}
+var HEURE = /(?:T|\s|à|,) ?\d{1,2}[:h]\d{2}(?::\d{2}(?:[.,]\d{1,6})?)?(?: ?(?:Z|UTC|[+-]\d{2}:?\d{2}))?$/i;
+var JOUR = /^(lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?,? /i;
+var possible = (a, m, j) => m >= 1 && m <= 12 && j >= 1 && j <= finDeMois(a, m);
+function dateCase(x) {
+  const t = String(x || "").replace(ESPACES2, " ").trim();
+  if (t.length < 6 || t.length > 45 || !/\d/.test(t)) return null;
+  const c = /^(20\d{2})(\d{2})(\d{2})$/.exec(t);
+  if (c) return possible(+c[1], +c[2], +c[3]) ? { a: +c[1], m: +c[2], j: +c[3] } : null;
+  const d = trouverDate(t.replace(HEURE, "").replace(JOUR, ""));
+  if (!d || /[\p{L}\d]/u.test(d.reste) || !d.date.j) return null;
+  const { a, m, j, permutable } = d.date;
+  return possible(a, m, j) || permutable && possible(a, j, m) ? { a, m, j, ...permutable ? { permutable } : {} } : null;
+}
+var TIRET2 = /^[-–—]+$/;
+var dansLOrdre = (d, moisDabord) => {
+  const [m, j] = moisDabord && d.permutable ? [d.j, d.m] : [d.m, d.j];
+  return possible(d.a, m, j) ? iso({ a: d.a, m, j }) : null;
+};
+function chiffres(x) {
+  let t = String(x || "").replace(ESPACES2, " ").replace(/€|¤|\b(?:EUR|EUROS?)\b/gi, "").replace(/[\s'’]/g, ""), signe = 1;
+  const p2 = /^\((.+)\)$/.exec(t);
+  if (p2) {
+    t = p2[1];
+    signe = -1;
+  }
+  const lettre = /^([^A-Z]*\d)(D|DB|DR|C|CR)$/i.exec(t);
+  if (lettre) {
+    t = lettre[1];
+    if (/^D/i.test(lettre[2])) signe = -1;
+  }
+  if (/^[-−–]/.test(t)) {
+    t = t.slice(1);
+    signe = -signe;
+  } else if (t[0] === "+") t = t.slice(1);
+  else if (/[-−–]$/.test(t)) {
+    t = t.slice(0, -1);
+    signe = -signe;
+  }
+  return /^[\d.,]{1,20}$/.test(t) && /\d/.test(t) ? { signe, t } : null;
+}
+var estNombre2 = (x) => chiffres(x) !== null;
+function ecriture(valeurs, sinon = null) {
+  let point = false, virgule = false, trois = false;
+  for (const x of valeurs) {
+    const c = chiffres(x);
+    if (!c) continue;
+    if (/\.\d{1,2}$/.test(c.t)) point = true;
+    if (/,\d{1,2}$/.test(c.t)) virgule = true;
+    if (/^\d{1,3}(\.\d{3})+$/.test(c.t)) trois = true;
+  }
+  return point && !virgule ? "en" : virgule ? "fr" : sinon ?? (trois ? "doute" : "fr");
+}
+function montantCase(x, langue = "fr") {
+  const c = chiffres(x);
+  if (!c) return null;
+  const { t } = c;
+  if (langue !== "en" && /^\d{1,3}(,\d{3})+$/.test(t)) return null;
+  if (langue !== "fr" && /^\d{1,3}(\.\d{3})+$/.test(t)) return null;
+  let u = null;
+  const fr = () => /^\d{1,3}(\.\d{3})+(,\d*)?$/.test(t) || /^\d*(,\d*)?$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : null;
+  const en = () => /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t) || /^\d*(\.\d*)?$/.test(t) ? t.replace(/,/g, "") : null;
+  u = langue === "en" ? en() ?? fr() : fr() ?? en();
+  const n = u === null || u === "." ? NaN : Number(u);
+  return Number.isFinite(n) && n < 1e10 && Math.abs(cts3(n) - n * 100) < 1e-4 ? c.signe * cts3(n) / 100 || 0 : null;
+}
+var titreNet = (t) => norm3(String(t || "").slice(0, 80).replace(/([a-z])([A-Z])/g, "$1 $2")).toLowerCase().replace(/[_\s]+/g, " ").trim();
+var ROLES_TITRES = [
+  ["libelle", /^references? (de |du )?(paiement|virement)|^payment reference/],
+  [null, /^(n°|nº|no\b|numero|num\b|id\b|identifiant|ref\b|references?\b|codes?\b|rib|iban|bic|pointage|solde pointe|exchange|taux)|categor|\biban\b|\b(numero|nom|libelle|intitule|label|name|type|number|num) (de |du )?(compte|account)|^(compte|account|carte|card)\b(?!.*(debit|credit|balance|solde))|transaction id/],
+  ["solde", /solde|balance/],
+  ["etat", /^(etat|state|statut|status)( (de )?(l')?(operation|transaction|paiement|virement))?$/],
+  ["frais", /^(fees?|frais|tax)( \(?eur\)?)?$/],
+  ["devise", /^(devise|currency|monnaie)$/],
+  ["valeur", /valeur|value date|date val\b/],
+  ["date", /\bdate|date\b|^jour$|^le$|^datum$|\bdate ?time\b/],
+  ["sens", /^sens\b|^types?\b|^direction$|^debit ?\/ ?credit|^credit ?\/ ?debit|^d ?\/ ?c$/],
+  ["debit", /debit|sortie|sortant|retrait|depense|decaissement|(paid|money) out|withdraw/],
+  ["credit", /credit|entree|entrant|recette|encaissement|versement|(paid|money) in|deposit/],
+  ["montant", /montant|amount|somme|^net$|^brut$|^gross$|betrag|bedrag/],
+  ["libelle", /libell|descri|operation|detail|intitul|nature|label|motif|tiers|beneficiaire|payee|partner name|counterpart|merchant|marchand|recipient|communication|\bmemo\b|payment reference|informations? compl|^transaction$|^nom$|^name$|empfanger|verwendungszweck|omschrijving/]
+];
+var roleTitre = (t) => {
+  const x = titreNet(t);
+  if (!x) return null;
+  for (const [r, re] of ROLES_TITRES) if (re.test(x)) return r;
+  return null;
+};
+function rolesTitres(l) {
+  const r = l.c.map(roleTitre), S = r.map((x, k2) => x === "solde" ? k2 : -1).filter((k2) => k2 >= 0);
+  if (S.length === 2 && titreNet(l.c[S[0]]) === titreNet(l.c[S[1]]) && !["montant", "debit", "credit"].some((x) => r.includes(x))) r[S[0]] = "montant";
+  return r;
+}
+var estTitre = (l) => {
+  if (l.c.some((x) => dateCase(x) || estNombre2(x))) return 0;
+  const r = rolesTitres(l);
+  if (r.filter(Boolean).length < 2) return 0;
+  return (r.includes("date") || r.includes("valeur")) && ["montant", "debit", "credit"].some((x) => r.includes(x)) && l.c.filter(Boolean).length >= 3 ? 2 : 1;
+};
+var SENS = (x) => {
+  const t = norm3(x).trim().replace(/\.$/, "");
+  return /^(D|DB|DR|DEBIT|DEBITEUR|SORTIE|OUT|-)$/.test(t) ? -1 : /^(C|CR|CREDIT|CREDITEUR|ENTREE|IN|\+)$/.test(t) ? 1 : 0;
+};
+var SENS_LETTRE = (x) => /[A-Z]/.test(norm3(x)) ? SENS(x) : 0;
+var PAS_FAITE = /\b(REVERT|DECLIN|FAIL|CANCEL|PENDING|PROCESSING|REFUS|ANNUL|REJET|REVISE|ECHOU|EXPIR|VOID|IMPAYE|UNPAID|INCOMPLET|INVALID)|\bEN (ATTENTE|COURS)\b|\bA VENIR\b|\bNON (EXECUT|COMPTABIL|ABOUTI|REGLE|PAYE|TERMIN|EFFECTU)/;
+var FAITE = /^(C|OK)$|\b(COMPLET|TERMIN|EXECUT|SETTLED|VALID|COMPTABIL|REGLE|EFFECTU|TRAITE|DONE|PAID|PAYE|BOOKED|POSTED)/;
+var ROLES_CHOISIS = ["date", "libelle", "montant", "debit", "credit", "sens"];
+function noteMontant(titre) {
+  const t = titreNet(titre).replace(/\(?(incl\.?|including) vat\)?|\(?ttc\)?/, " ttc");
+  return (/\beur|€/.test(t) ? 3 : 0) + (/ ttc/.test(t) ? 1 : 0) + (/^net$/.test(t) ? 2 : /^gross$|^brut$|\bbrut\b/.test(t) ? -1 : 0) - (/franc|\bfrf\b/.test(t) ? 9 : 0) - (/devise|origin|local|foreign|etrang/.test(t) ? 5 : 0) - (/\bht\b|hors|excl|\btva\b|\bvat\b|\btax|frais|\bfees?\b|initial/.test(t) ? 6 : 0);
+}
+var noteDate = (titre) => {
+  const t = titreNet(titre);
+  return t === "date" ? 2.5 : /operation|\bop\b|transaction/.test(t) ? 3 : /complet|\bfin\b|comptab|booking|settle|reglement|execut/.test(t) ? 2 : /debut|start|creat|valeur|value|\bval\b/.test(t) ? 0 : 1;
+};
+var noteLocale = (titre) => /local/.test(titreNet(titre)) ? 0.5 : 0;
+var resume2 = (l) => !l.c.some(dateCase) && !l.c.some((x) => /\btotal ?[ée]nergies?\b/i.test(x)) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && !estNombre2(x)).join(" ")) && l.c.filter((x) => x && !dateCase(x) && !estNombre2(x)).length <= 1;
+var estOperation = (l) => {
+  if (l.c.length < 3) return false;
+  const d = l.c.map(dateCase);
+  return d.some(Boolean) && l.c.some((x, k2) => !d[k2] && estNombre2(x));
+};
+function colonnes(titres, donnees, nbCol, choisis) {
+  const tous = Array.from({ length: nbCol }, (_, k2) => k2), titre = (k2) => titres ? titres.c[k2] || "" : "";
+  const valeurs = tous.map((k2) => donnees.map((l) => l.c[k2]).filter(Boolean));
+  const type = valeurs.map((vs) => {
+    const v = vs.filter((x) => !TIRET2.test(x));
+    return !vs.length ? "vide" : !v.length ? "texte" : v.filter(dateCase).length >= v.length * 0.6 ? "date" : v.filter(estNombre2).length >= v.length * 0.6 ? "nombre" : "texte";
+  });
+  const roles = titres ? rolesTitres(titres) : [], brut = tous.map((k2) => roles[k2] ?? null);
+  const est = (role) => tous.filter((k2) => r[k2] === role);
+  let r = brut.slice(), devine = false, hesite = null, sensMis = -1;
+  if (choisis) r = choisis.map((x) => ROLES_CHOISIS.includes(x) ? x : null);
+  else {
+    r = r.map((x, k2) => {
+      if (x === "sens") return type[k2] === "nombre" ? /debit.*credit|credit.*debit/.test(titreNet(titre(k2))) && !brut.includes("montant") ? "montant" : null : valeurs[k2].length && valeurs[k2].every(SENS) ? x : null;
+      if (["debit", "credit", "montant"].includes(x) && (type[k2] === "texte" || type[k2] === "date")) return /nature|libell|motif|detail/.test(titreNet(titre(k2))) ? "libelle" : null;
+      if (x === "date" && (type[k2] === "nombre" || type[k2] === "texte")) return null;
+      if (x === "libelle" && (type[k2] === "nombre" || type[k2] === "date" || type[k2] === "vide")) return null;
+      return x;
+    });
+    const M = est("montant");
+    if (M.length > 1) {
+      const [garde, autre] = M.slice().sort((a, b) => noteMontant(titre(b)) - noteMontant(titre(a)) || a - b);
+      if (noteMontant(titre(garde)) === noteMontant(titre(autre)) && valeurs[garde].join() !== valeurs[autre].join()) hesite = [titre(garde), titre(autre)];
+      M.forEach((k2) => {
+        if (k2 !== garde) r[k2] = null;
+      });
+    }
+    if (est("montant").length && est("debit").length && est("credit").length) {
+      const k2 = est("montant")[0];
+      if (valeurs[k2].some((x) => chiffres(x)?.signe < 0)) {
+        r = r.map((x) => x === "debit" || x === "credit" ? null : x);
+      } else r[k2] = null;
+    }
+    for (const role of ["debit", "credit"]) est(role).slice(1).forEach((k2) => {
+      r[k2] = null;
+    });
+    if (est("libelle").length > 1) est("libelle").filter((k2) => /simplif/.test(titreNet(titre(k2)))).forEach((k2) => {
+      r[k2] = null;
+    });
+    if (!est("date").length) {
+      const k2 = est("valeur")[0] ?? tous.find((i) => type[i] === "date");
+      if (k2 !== void 0) r[k2] = "date";
+    }
+    if (!est("libelle").length) {
+      const long = (k3) => valeurs[k3].reduce((n, x) => n + x.length, 0);
+      const k2 = tous.filter((i) => type[i] === "texte" && !r[i] && !valeurs[i].every(SENS)).sort((a, b) => (brut[a] === null && titre(a) ? 1 : 0) - (brut[b] === null && titre(b) ? 1 : 0) || long(b) - long(a))[0];
+      if (k2 !== void 0) r[k2] = "libelle";
+      if (!titres) tous.forEach((i) => {
+        if (type[i] === "texte" && !r[i] && !valeurs[i].every(SENS)) r[i] = "libelle";
+      });
+    }
+    if (!est("montant").length && !(est("debit").length && est("credit").length)) {
+      const N = tous.filter((k2) => type[k2] === "nombre" && !r[k2] && !(titres && titre(k2) && /^(n°|numero|num\b|id\b|identifiant|code|compte|account)/.test(titreNet(titre(k2)))) && noteMontant(titre(k2)) > -9);
+      const centimes = N.filter((k2) => valeurs[k2].some((x) => /[.,]\d{1,2}\D*$/.test(x)));
+      if (centimes.length === 1) {
+        for (const k2 of N.slice()) if (k2 !== centimes[0] && donnees.every((l) => !l.c[k2] || l.c[centimes[0]])) N.splice(N.indexOf(k2), 1);
+      }
+      if (N.length === 1 && !est("debit").length && !est("credit").length) r[N[0]] = "montant";
+      else if (N.length === 2 && donnees.every((l) => !N.every((k2) => cts3(montantCase(l.c[k2]) || 0)))) {
+        r[N[0]] = "debit";
+        r[N[1]] = "credit";
+        devine = "montants";
+      }
+    }
+    const m = est("montant")[0];
+    const kS = est("sens")[0], negatif = (l) => chiffres(l.c[m])?.signe < 0;
+    const D2 = kS === void 0 ? [] : donnees.filter((l) => SENS(l.c[kS]) < 0), utile = D2.length && D2.length < donnees.length && D2.filter(negatif).length < D2.length / 2;
+    if (m === void 0 || donnees.some(negatif) && !utile) {
+      if (m !== void 0 && kS !== void 0) sensMis = kS;
+      r = r.map((x) => x === "sens" ? null : x);
+    } else if (!est("sens").length) {
+      const k2 = tous.find((i) => type[i] === "texte" && !r[i] && valeurs[i].every(SENS_LETTRE) && valeurs[i].some((y) => SENS(y) > 0) && valeurs[i].some((y) => SENS(y) < 0));
+      if (k2 !== void 0) r[k2] = "sens";
+    }
+  }
+  const D = est("date");
+  if (D.length > 1) {
+    const garde = D.slice().sort((a, b) => noteDate(titre(b)) + noteLocale(titre(b)) - noteDate(titre(a)) - noteLocale(titre(a)) || a - b)[0];
+    D.forEach((k2) => {
+      if (k2 !== garde) r[k2] = null;
+    });
+  }
+  const date2 = est("date")[0];
+  const dates = tous.filter((k2) => k2 !== date2 && type[k2] === "date").sort((a, b) => noteDate(titre(b)) - noteDate(titre(a)));
+  const { moisDabord, doute } = date2 === void 0 ? {} : ordreDates(valeurs[date2], titres ? titres.c.some((t) => /\b(amount|balance|currency|booking|withdraw|deposit|paid)\b/.test(titreNet(t))) : false);
+  return {
+    r,
+    type,
+    titre,
+    doute,
+    hesite,
+    sensMis,
+    devine: !titres && !choisis ? "titres" : devine,
+    dates,
+    moisDabord,
+    langue: tous.map((k2) => ecriture(valeurs[k2], ecriture(tous.filter((i) => ["montant", "debit", "credit"].includes(r[i]) || brut[i] === "solde").flatMap((i) => valeurs[i])))),
+    frais: est("montant").some((k2) => /^net$/.test(titreNet(titre(k2)))) ? [] : tous.filter((k2) => brut[k2] === "frais" && type[k2] === "nombre"),
+    devise: est("montant").some((k2) => /\beur|€/.test(titreNet(titre(k2)))) ? -1 : tous.find((k2) => brut[k2] === "devise" && type[k2] === "texte") ?? -1,
+    etat: tous.find((k2) => brut[k2] === "etat" && type[k2] === "texte") ?? -1,
+    solde: tous.find((k2) => brut[k2] === "solde" && type[k2] === "nombre") ?? -1
+  };
+}
+function ordreDates(textes, anglais) {
+  const vues = textes.map((x) => ({ x, d: dateCase(x) })).filter((v) => v.d?.permutable);
+  if (!vues.length || vues.some((v) => v.d.j > 12)) return { moisDabord: false, doute: false };
+  if (vues.some((v) => v.d.m > 12)) return { moisDabord: true, doute: true };
+  if (!anglais && !vues.some((v) => /^\d[/.-]|[/.-]\d[/.-]/.test(v.x))) return { moisDabord: false, doute: false };
+  const rangees = (f) => {
+    const v = vues.map((y) => f(y.d));
+    return v.every((x, i) => !i || x >= v[i - 1]) || v.every((x, i) => !i || x <= v[i - 1]);
+  };
+  return { moisDabord: vues.length >= 4 && !rangees((d) => d.a * 1e4 + d.m * 100 + d.j) && rangees((d) => d.a * 1e4 + d.j * 100 + d.m), doute: true };
+}
+var serre = (x) => norm3(x).replace(/[^A-Z0-9]/g, "");
+function reunir(parties2) {
+  const P = parties2.filter((x) => x && /[\p{L}\d]/u.test(x));
+  return P.filter((x, i) => {
+    const a = serre(x);
+    return !P.some((y, j) => j !== i && serre(y).includes(a) && (serre(y) !== a || j < i));
+  }).join(" ").slice(0, 200);
+}
+function preuve(ops, montant5) {
+  const P = ops.filter((o) => o.solde !== null && montant5(o) !== null);
+  if (P.length < 3 || P.length < ops.length * 0.9 || new Set(P.map((o) => cts3(o.solde))).size < 3) return null;
+  const ecarts = (L) => L.slice(1).map((o, i) => ({ o, d: cts3(o.solde) - cts3(L[i].solde) })).filter((x) => x.d !== cts3(montant5(x.o)));
+  const [a, b] = [ecarts(P), ecarts(P.slice().reverse())], E = a.length <= b.length ? a : b;
+  const total3 = P.length - 1, justes = total3 - E.length;
+  const lignes3 = E.map((x) => x.o.n), inverses = E.filter((x) => x.d && x.d === -cts3(montant5(x.o))).map((x) => x.o.n);
+  const suit = (f) => [P, P.slice().reverse()].some((L) => L.slice(1).every((o, i) => f(cts3(o.solde) - cts3(L[i].solde), cts3(montant5(o)))));
+  return { justes, total: total3, lignes: lignes3, inverses, contraire: justes < total3 && suit((d, m) => Math.abs(d) === Math.abs(m)), progressif: new Set(P.map((o) => cts3(o.solde))).size >= P.length * 0.9 };
+}
+function lireTableau({ titres, lignes: lignes3, avant, dernier, coupe }, choisis) {
+  const donnees = lignes3.filter((l) => !resume2(l) && estOperation(l));
+  const nbCol = Math.max(...[titres, ...lignes3].filter(Boolean).map((l) => l.c.length));
+  const X = colonnes(titres, donnees, nbCol, choisis?.length === nbCol ? choisis : null);
+  const { r, titre, moisDabord, langue } = X, k2 = (role) => r.indexOf(role);
+  const cols = r.map((x, i) => ({ titre: titre(i), role: ROLES_CHOISIS.includes(x) ? x : null, exemple: donnees[0]?.c[i] || "" }));
+  const kD = k2("date"), kM = k2("montant"), kDe = k2("debit"), kCr = k2("credit"), kS = k2("sens"), kL = r.map((x, i) => x === "libelle" ? i : -1).filter((i) => i >= 0);
+  if (kD < 0 || kM < 0 && (kDe < 0 || kCr < 0)) return { colonnes: cols, ops: [], constats: [], erreur: "Colonnes non reconnues : indiquez la date, le libellé et le montant (ou le débit et le crédit) dans les listes au-dessus des colonnes." };
+  const lire7 = (l, i) => i < 0 ? null : montantCase(l.c[i], langue[i]);
+  const negatifs = (i) => {
+    const v = donnees.map((l) => lire7(l, i)).filter(Boolean);
+    return v.filter((x) => x < 0).length > v.length / 2;
+  };
+  const deNeg = kM < 0 && negatifs(kDe), crNeg = kM < 0 && negatifs(kCr);
+  const montantDe = (l) => {
+    if (titres && l.c.slice(titres.c.length).some(Boolean)) return null;
+    if (kM >= 0) {
+      const m = lire7(l, kM);
+      if (m === null || kS < 0) return m;
+      const sg = SENS(l.c[kS]);
+      return sg ? sg * m || 0 : null;
+    }
+    const de = lire7(l, kDe), cr = lire7(l, kCr);
+    const illisible = (x, n) => x && n === null && !TIRET2.test(x);
+    if (illisible(l.c[kDe], de) || illisible(l.c[kCr], cr) || de && cr) return null;
+    return de ? deNeg ? de : -de : cr ? crNeg ? -cr : cr : de === 0 || cr === 0 ? 0 : null;
+  };
+  const dateDe = (l) => {
+    for (const i of [kD, ...l.c[kD] ? [] : X.dates]) {
+      const d = dateCase(l.c[i]);
+      if (d) return dansLOrdre(d, moisDabord);
+    }
+    return null;
+  };
+  const signes = X.frais.some((i) => donnees.some((l) => lire7(l, i) < 0));
+  const fraisDe = (l) => X.frais.reduce((n, i) => n + (signes ? -1 : 1) * cts3(lire7(l, i) || 0), 0) / 100;
+  let autreDate = 0;
+  const constats = [], ops = [], pasFaites = [], sansDate = [], etranges = /* @__PURE__ */ new Set(), enDevise = /* @__PURE__ */ new Map();
+  const egarees = avant.filter((l) => l.c.length >= 3 && dateCase(l.c[kD]) && montantDe(l) !== null && kL.some((i) => l.c[i]));
+  if (egarees.length) constats.push({ niveau: "avertissement", texte: `${egarees.length} opération${s(egarees.length)} au-dessus des titres du tableau : vérifiez qu'elle${s(egarees.length)} ${egarees.length > 1 ? "sont" : "est"} bien à vous.` });
+  const premiere = lignes3.indexOf(donnees[0]), derniere = lignes3.indexOf(donnees.at(-1));
+  for (const [i, l] of [...egarees.map((x) => [premiere, x]), ...lignes3.entries()]) {
+    if (resume2(l)) {
+      if (i > premiere && i < derniere && kL.some((x) => l.c[x]) && montantDe(l)) sansDate.push(l.n);
+      continue;
+    }
+    const date2 = dateDe(l), montant5 = montantDe(l), lib2 = reunir(kL.map((x) => l.c[x]));
+    if (!date2 && montant5 === null && !l.c.some(dateCase)) {
+      if (i < premiere) continue;
+      const pleines = l.c.map((x, q) => x ? q : -1).filter((q) => q >= 0), prec = ops.at(-1);
+      if (prec && pleines.length === 1 && kL.includes(pleines[0]) && !RE_RESUME.test(norm3(l.c[pleines[0]]))) {
+        prec.base ??= prec.libelle;
+        prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200);
+      }
+      if (pleines.length >= 3 && (dernier || i < derniere || l.c.some(estNombre2)) && !(l.tampon && !l.c.some(estNombre2))) ops.push({ n: l.n, date: null, libelle: lib2, montant: null, brut: l.brut });
+      continue;
+    }
+    if (X.etat >= 0 && PAS_FAITE.test(norm3(l.c[X.etat]))) {
+      pasFaites.push(l.n);
+      continue;
+    }
+    if (X.etat >= 0 && l.c[X.etat] && !FAITE.test(norm3(l.c[X.etat]))) etranges.add(l.c[X.etat].slice(0, 30));
+    const devise = X.devise >= 0 ? norm3(l.c[X.devise]).trim() : "";
+    if (devise && !/^(EUR|EUROS?|E|€|¤|\u0080)$/.test(devise)) {
+      enDevise.set(devise, (enDevise.get(devise) || 0) + 1);
+      continue;
+    }
+    if (!l.c[kD] && date2) autreDate++;
+    ops.push({ n: l.n, date: date2, libelle: lib2, montant: montant5, brut: l.brut, solde: lire7(l, X.solde), frais: fraisDe(l), ...RE_RESUME.test(norm3(lib2)) ? { resume: true } : {} });
+  }
+  const l0 = lignes3.at(-1), o0 = ops.at(-1);
+  if (coupe && o0 && l0 && o0.n === coupe && l0.n === coupe && o0.montant !== null) {
+    const autres = donnees.filter((x) => x !== l0), large = titres ? titres.c.filter(Boolean).length : 0;
+    const court = large > 0 && l0.c.length < large && autres.filter((x) => x.c.length >= large).length >= autres.length * 0.9;
+    const cases2 = [kM, kDe, kCr].filter((i) => i >= 0), dec = (x) => /[.,](\d*)\D*$/.exec(x)?.[1].length ?? 0;
+    const vus = autres.flatMap((x) => cases2.map((i) => x.c[i]).filter((y) => y && estNombre2(y)));
+    const centimes = vus.length >= 3 && vus.every((y) => dec(y) === 2);
+    if (court || centimes && cases2.some((i) => l0.c[i] && estNombre2(l0.c[i]) && dec(l0.c[i]) !== 2)) {
+      o0.montant = null;
+      constats.push({ niveau: "avertissement", texte: `Le fichier s'arrête au milieu de sa dernière ligne (ligne ${l0.n}) : téléchargement interrompu ? Son montant n'est pas lu. Téléchargez le relevé de nouveau.` });
+    }
+  }
+  const net2 = (o) => o.montant === null ? null : (cts3(o.montant) - cts3(o.frais || 0)) / 100, sansFrais = preuve(ops, (o) => o.montant);
+  let P = sansFrais;
+  if (ops.some((o) => o.frais)) {
+    const avec = preuve(ops, net2);
+    if (!avec || avec.justes >= (sansFrais?.justes || 0)) {
+      P = avec;
+      const n = ops.filter((o) => o.frais).length;
+      ops.forEach((o) => {
+        o.montant = net2(o);
+      });
+      constats.push({ niveau: "info", texte: `Frais de la banque compris dans le montant de ${n} opération${s(n)} (colonne « ${titre(X.frais[0])} »).` });
+    }
+  }
+  if (P && P.justes === P.total) {
+    constats.push({ niveau: "ok", texte: "Montants vérifiés : ligne après ligne, ils donnent bien les soldes écrits par la banque." });
+    const rangs = /* @__PURE__ */ new Map();
+    for (const o of ops) {
+      const c = `${o.date}|${o.libelle}|${o.montant}`, n = rangs.get(c) || 0;
+      rangs.set(c, n + 1);
+      if (n) o.rang = n;
+    }
+  } else if (P && P.justes >= P.total * 0.7) constats.push({ niveau: "avertissement", texte: `Les soldes écrits par la banque ne suivent pas les montants à ${P.total - P.justes} endroit${s(P.total - P.justes)} (ligne${s(P.lignes.length)} ${P.lignes.slice(0, 4).join(", ")} du fichier) : ${P.inverses.length === P.lignes.length ? `le solde y montre le sens contraire (un débit lu comme un crédit, ou l'inverse). Vérifiez ${P.lignes.length > 1 ? "ces opérations" : "cette opération"} sur votre relevé.` : "il manque peut-être une opération dans ce fichier. Comparez avec votre relevé."}` });
+  else if (P?.contraire) constats.push({ niveau: "erreur", texte: "Les soldes écrits par la banque montrent que des dépenses et des recettes ont été inversées. Indiquez les colonnes au-dessus du tableau, ou choisissez le relevé en PDF ou en OFX." });
+  else if (P?.progressif) constats.push({ niveau: "avertissement", texte: "Les montants lus ne donnent pas les soldes écrits par la banque. Comparez quelques opérations avec votre relevé." });
+  if (pasFaites.length) constats.push({ niveau: "avertissement", texte: `${pasFaites.length} opération${s(pasFaites.length)} annulée${s(pasFaites.length)}, refusée${s(pasFaites.length)} ou en attente (colonne « ${titre(X.etat)} ») : non lue${s(pasFaites.length)}.` });
+  if (sansDate.length) constats.push({ niveau: "avertissement", texte: `Ligne${s(sansDate.length)} ${sansDate.slice(0, 4).join(", ")} : sans date, et commence par « Solde », « Total » ou « Report ». Non lue${s(sansDate.length)}. Vérifiez que ce n'est pas une opération.` });
+  if (autreDate) constats.push({ niveau: "avertissement", texte: `${autreDate} opération${s(autreDate)} sans date dans la colonne « ${titre(kD)} » : l'autre date de la ligne a été prise (« ${titre(X.dates[0])} »).` });
+  if (X.sensMis >= 0) {
+    const parN2 = new Map(lignes3.map((l) => [l.n, l])), sg = (o) => SENS(parN2.get(o.n)?.c[X.sensMis]);
+    const avis = ops.filter((o) => o.montant && sg(o)), contre = avis.filter((o) => Math.sign(o.montant) !== sg(o));
+    if (contre.length && avis.some((o) => sg(o) > 0) && avis.some((o) => sg(o) < 0) && contre.length * 2 < avis.length) constats.push({ niveau: "avertissement", texte: `Ligne${s(contre.length)} ${contre.slice(0, 4).map((o) => o.n).join(", ")} : le signe du montant contredit la colonne « ${titre(X.sensMis)} » (D / C). Le signe a été gardé : vérifiez ${contre.length > 1 ? "ces opérations" : "cette opération"}.` });
+  }
+  if (X.hesite) constats.push({ niveau: "avertissement", texte: `Deux colonnes de montant : « ${X.hesite[0]} » a été lue, pas « ${X.hesite[1]} ». Vérifiez une opération que vous connaissez.` });
+  if (etranges.size) constats.push({ niveau: "avertissement", texte: `Colonne « ${titre(X.etat)} » : l'appli ne connaît pas « ${[...etranges].slice(0, 3).join(" », « ")} ». Vérifiez que ces opérations ont bien eu lieu.` });
+  if (enDevise.size) constats.push({ niveau: "avertissement", texte: `Opérations qui ne sont pas en euros, non lues : ${[...enDevise].map(([d, n]) => `${n} en ${d}`).join(", ")}. Si l'une d'elles concerne le logement, ajoutez-la à la main, en euros.` });
+  if (X.doute && !moisDabord) constats.push({ niveau: "avertissement", texte: `Dates lues jour/mois/année, mais ce fichier peut les écrire mois/jour/année : « ${donnees[0].c[kD]} » par exemple. Vérifiez une date que vous connaissez.` });
+  if (moisDabord) constats.push({ niveau: "avertissement", texte: `Les dates de ce fichier semblent écrites mois/jour/année : « ${donnees.map((l) => l.c[kD]).find((x) => dateCase(x)?.m > 12) || donnees[0].c[kD]} » par exemple. Vérifiez une date que vous connaissez.` });
+  for (const o of ops) {
+    delete o.solde;
+    delete o.frais;
+  }
+  const tiers = r.some((_, i) => /beneficiaire|payee/.test(titreNet(titre(i))));
+  const kC = r.findIndex((_, i) => /^(account (num|name|label)|compte|account|(nom|libelle) (du )?compte)$/.test(titreNet(titre(i))) || !tiers && /^numero (de |du )?compte$/.test(titreNet(titre(i))));
+  return { colonnes: cols, ops, constats, devine: X.devine, comptes: kC < 0 ? [] : [...new Set(donnees.map((l) => l.c[kC]).filter(Boolean))] };
+}
+function lireTableauBanque(t, choisis = null) {
+  let mieux = null;
+  for (const sep of ["	", ";", ",", "|"]) {
+    if (!t.includes(sep)) continue;
+    const { lignes: lignes3, large } = decouper2(t, sep), nb3 = lignes3.filter(estOperation).length;
+    if (nb3 > (mieux?.nb || 0)) mieux = { lignes: lignes3, large, nb: nb3 };
+  }
+  if (!mieux) return null;
+  const L = mieux.lignes;
+  if (L.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
+  if (mieux.large > LIMITE_COLONNES) return { erreur: `Plus de ${LIMITE_COLONNES} colonnes : ce fichier n'est pas un relevé de compte.`, ops: [] };
+  const operation = (l) => !resume2(l) && estOperation(l);
+  if (!L.some(operation)) return { erreur: AUCUNE, ops: [] };
+  const enTete2 = (l) => l.c.some((x) => /^[*X]{3,} ?\d{3,4}$/i.test(x));
+  const pareil = (a, b) => a.c.join("|") === b.c.join("|");
+  let tableaux = [], repetes = 0;
+  const places = L.map((l, i) => estTitre(l) === 2 ? i : -1).filter((i) => i >= 0);
+  places.forEach((p2, q) => {
+    const lignes3 = L.slice(p2 + 1, places[q + 1] ?? L.length), prec = tableaux.at(-1);
+    if (!lignes3.some((l) => operation(l) || !resume2(l) && l.c.filter(Boolean).length >= 3 && l.c.some((x) => dateCase(x) || estNombre2(x)))) return;
+    if (prec && pareil(prec.titres, L[p2])) {
+      repetes++;
+      const fin = prec.lignes.findLastIndex(operation);
+      prec.lignes = [...prec.lignes.filter((l, i) => i <= fin || !enTete2(l)).map((l, i) => i > fin ? { ...l, tampon: true } : l), ...lignes3];
+    } else tableaux.push({ titres: L[p2], lignes: lignes3, avant: tableaux.length ? [] : L.slice(0, p2) });
+  });
+  if (!tableaux.length) {
+    const premiere = L.findIndex(operation), p2 = L.slice(0, premiere).findLastIndex((l) => estTitre(l));
+    let lignes3 = p2 >= 0 ? L.slice(p2 + 1) : L.filter((l) => !enTete2(l));
+    if (p2 < 0) lignes3 = lignes3.slice(Math.max(0, lignes3.findIndex((l) => !resume2(l) && l.c.some(dateCase))));
+    if (p2 < 0) {
+      const nbDates = [], solde = (l) => l && estOperation(l) && l.c.filter((x) => x && !dateCase(x) && !estNombre2(x)).every((x) => /^[\dX*\s]*[A-Z]?$/i.test(x)) && l.c.some((x) => /^\d{4,6} ?\d{5,}/.test(x));
+      for (const l of lignes3) l.c.forEach((x, k2) => {
+        if (dateCase(x)) nbDates[k2] = (nbDates[k2] || 0) + 1;
+      });
+      const kD = nbDates.reduce((m, n, k2) => n > (nbDates[m] || 0) ? k2 : m, 0), a = lignes3.findIndex((l) => dateCase(l.c[kD]));
+      if (nbDates[kD] > 1) lignes3 = lignes3.slice(a);
+      if (lignes3.length > 1 && solde(lignes3[0])) lignes3 = lignes3.slice(1);
+      if (lignes3.length > 1 && solde(lignes3.at(-1))) lignes3 = lignes3.slice(0, -1);
+    }
+    tableaux = [{ titres: p2 >= 0 ? L[p2] : null, lignes: lignes3, avant: [] }];
+  }
+  const nb2 = (x) => x.lignes.filter(operation).length;
+  if (tableaux.some((x) => x.titres?.c.some((t2) => /^(qte|quantite|quantity|ticker)\b/.test(titreNet(t2))))) return { erreur: "Ce fichier est l'historique d'un compte de bourse. Il faut celui du compte où arrive le loyer.", ops: [] };
+  const principal = tableaux.reduce((a, b) => nb2(b) > nb2(a) ? b : a);
+  const lus = tableaux.map((x, i) => lireTableau({ ...x, dernier: i === tableaux.length - 1, coupe: t.slice(t.trimEnd().length).includes("\n") ? 0 : L.at(-1).n }, x === principal ? choisis : null)), P = lus[tableaux.indexOf(principal)];
+  if (P.erreur) return { format: "CSV", ops: [], colonnes: P.colonnes, erreur: P.erreur };
+  const constats = lus.flatMap((x) => x.constats);
+  lus.forEach((x, i) => {
+    if (x.erreur) constats.push({ niveau: "erreur", texte: `Un second tableau (ligne ${tableaux[i].titres.n} du fichier) n'a pas pu être lu. Exportez chaque compte séparément.` });
+  });
+  const noms2 = [...new Set(lus.flatMap((x) => x.comptes || []))];
+  const ops = lus.flatMap((x) => x.ops), comptes = Math.max(lus.length, repetes + 1, noms2.length);
+  ops.slice(0, -1).forEach((o) => {
+    delete o.base;
+  });
+  return { format: "CSV", ops, colonnes: P.colonnes, ...constats.length ? { constats } : {}, ...P.devine ? { devine: P.devine } : {}, ...comptes > 1 ? { plusieursComptes: comptes } : {}, ...noms2.length ? { comptes: noms2 } : {} };
+}
+function lireQIF(t) {
+  const fiches = [];
+  let f = {}, n = 0, debut = 1, lit = false, fiche = false, compte = "";
+  for (const l of t.split("\n")) {
+    n++;
+    if (/^\s*!/.test(l)) {
+      fiche = /^\s*!Account/i.test(l);
+      if (!/^\s*!Option/i.test(l)) lit = /^\s*!Type:\s*(Bank|CCard|Cash|Oth)/i.test(l);
+      f = {};
+      debut = n + 1;
+      continue;
+    }
+    if (fiche) {
+      if (l[0] === "N") compte = propre2(l.slice(1)).slice(0, 60);
+      continue;
+    }
+    if (!lit) continue;
+    if (l[0] === "^") {
+      if (f.D || f.T) fiches.push({ ...f, n: debut, compte });
+      f = {};
+      debut = n + 1;
+      continue;
+    }
+    if (/^[DTUPM]/.test(l)) f[l[0]] = propre2(l.slice(1));
+  }
+  const coupee = (f.D || f.T) && fiches.length > 0;
+  if (f.D || f.T) fiches.push({ ...f, n: debut, compte, ...coupee ? { coupee } : {} });
+  if (fiches.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
+  if (!fiches.length) return { erreur: AUCUNE, ops: [] };
+  const brutes = fiches.map((x) => (x.D || "").replace(/'\s?/, "/").replace(/\s/g, "")), D = brutes.map(dateCase), langue = ecriture(fiches.map((x) => x.T ?? x.U));
+  const { moisDabord, doute } = /^\s*!Option:\s*MDY/im.test(t) ? { moisDabord: true, doute: true } : ordreDates(brutes, true);
+  const ops = fiches.map((x, i) => ({ n: x.n, date: D[i] ? dansLOrdre(D[i], moisDabord) : null, libelle: reunir([x.P, x.M]), montant: montantCase(x.T ?? x.U, langue), brut: propre2(`${x.D || ""} ${x.T || ""} ${x.P || ""}`).slice(0, 300) }));
+  const comptes = [...new Set(fiches.map((x) => x.compte).filter(Boolean))];
+  const constats = doute ? [{ niveau: "avertissement", texte: `Dates lues ${moisDabord ? "mois/jour/année" : "jour/mois/année"} : « ${brutes[0]} » par exemple. Vérifiez une date que vous connaissez.` }] : [];
+  if (fiches.at(-1).coupee) {
+    ops.at(-1).montant = null;
+    constats.push({ niveau: "avertissement", texte: "La dernière opération du fichier n'est pas terminée (pas de « ^ ») : téléchargement interrompu ? Elle n'est pas lue. Téléchargez le relevé de nouveau." });
+  }
+  return { format: "QIF", ops, colonnes: null, ...comptes.length ? { comptes } : {}, ...comptes.length > 1 ? { plusieursComptes: comptes.length } : {}, ...constats.length ? { constats } : {} };
+}
+function assemblerFichiers(fichiers) {
+  const ops = [], constats = [];
+  for (const { nom, lecture: L } of fichiers) {
+    if (L.erreur) throw new Error(`« ${nom} » : ${L.erreur}${L.colonnes ? " Choisissez ce fichier seul pour cela." : ""}`);
+    if (L.devine) throw new Error(`« ${nom} » n'a pas de titres de colonnes reconnus : choisissez-le seul, pour vérifier ses colonnes.`);
+    for (const o of L.ops) ops.push({ ...o, n: ops.length + 1 });
+    for (const c of L.constats || []) constats.push({ ...c, texte: `« ${nom} » : ${c.texte}` });
+  }
+  const vus = /* @__PURE__ */ new Map(), cle3 = (o) => `${o.date}|${o.montant}`;
+  let rang = 0, proches = 0;
+  for (const { lecture: L } of fichiers) {
+    rang++;
+    for (const o of L.ops) {
+      const v = o.date && o.montant && vus.get(cle3(o));
+      if (v && v.rang !== rang && v.lib !== serre(o.libelle)) proches++;
+    }
+    for (const o of L.ops) if (!vus.has(cle3(o))) vus.set(cle3(o), { rang, lib: serre(o.libelle) });
+  }
+  if (proches) constats.push({ niveau: "avertissement", texte: `${proches} opération${s(proches)} avec la même date et le même montant dans deux fichiers, mais un autre libellé : le même mois a peut-être été choisi deux fois. Ne les gardez qu'une fois.` });
+  const comptes = Math.max(new Set(fichiers.flatMap((f) => f.lecture.comptes || [])).size, ...fichiers.map((f) => f.lecture.plusieursComptes || 1));
+  return { format: fichiers.every((f) => f.lecture.format === "CSV") ? "CSV" : "fichiers", ops, colonnes: null, constats, ...comptes > 1 ? { plusieursComptes: comptes } : {} };
+}
+
+// site/js/releve.js
+var LIMITE_CARACTERES2 = 2e6;
 var ECART_JOURS = 10;
 var c22 = (x) => Math.round(x * 100) / 100;
-var cts3 = (x) => Math.round(x * 100);
+var cts4 = (x) => Math.round(x * 100);
 var eurosTxt2 = (n) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " €";
-var ESPACES2 = /[\u00a0\u202f\u2007\u2009]/g;
-var norm3 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
-var iso = (d) => `${d.a}-${String(d.m).padStart(2, "0")}-${String(d.j).padStart(2, "0")}`;
+var ESPACES3 = /[\u00a0\u202f\u2007\u2009]/g;
 var NUM_JOUR = /* @__PURE__ */ new Map();
 var numJour = (a) => {
   let n = NUM_JOUR.get(a);
@@ -8129,16 +8690,17 @@ function decoderFichier(octets2) {
   return new TextDecoder("windows-1252").decode(octets2);
 }
 var ENTITES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-var entites = (s) => s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (t, e) => {
+var entites = (s2) => s2.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (t, e) => {
   if (e[0] !== "#") return ENTITES[e.toLowerCase()] ?? t;
   const c = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return c > 31 && c < 1114112 && !(c >= 127 && c <= 159) ? String.fromCodePoint(c) : " ";
 });
-function montantOFX(s) {
-  let t = String(s || "").replace(/\s/g, "").replace(/^\+/, "");
-  if (/\.\d{1,2}$/.test(t)) t = t.replace(/,/g, "").replace(".", ",");
-  const n = lireNombre(t);
-  return typeof n === "number" ? n : null;
+function montantOFX(s2) {
+  const t = String(s2 || "").replace(/\s/g, "").replace(/^\+/, "").replace(/^[−–]/, "-");
+  if (/^-?\d{1,3}([.,]\d{3})+$/.test(t)) return null;
+  const en = /^-?(\d{1,3}(,\d{3})+|\d+)\.\d+$/.test(t), fr = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t);
+  const n = en ? Number(t.replace(/,/g, "")) : fr ? Number(t.replace(/\./g, "").replace(",", ".")) : NaN;
+  return Number.isFinite(n) && n < 1e10 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n : null;
 }
 function lireOFX(texte3) {
   const ops = [];
@@ -8153,189 +8715,33 @@ function lireOFX(texte3) {
     let m = /^(\d{4})(\d{2})(\d{2})/.exec(dt);
     if (m && !(m[2] >= 1 && m[2] <= 12 && m[3] >= 1 && m[3] <= finDeMois(Number(m[1]), Number(m[2])))) m = null;
     const montant5 = montantOFX(champ2("TRNAMT"));
-    const libelle = [champ2("NAME"), champ2("MEMO")].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    const libelle = reunir([champ2("NAME"), champ2("MEMO")].map((x) => x.replace(/\s+/g, " ").trim()));
     ops.push({ n: i + 1, date: m ? `${m[1]}-${m[2]}-${m[3]}` : null, libelle, montant: typeof montant5 === "number" ? c22(montant5) : null, brut: `${dt} ${champ2("TRNAMT")} ${libelle}` });
   });
-  return { format: "OFX", ops, colonnes: null, ...comptes.size > 1 ? { plusieursComptes: comptes.size } : {} };
-}
-function decouperCSV2(ligne2, sep) {
-  const out = [];
-  let cour = "", guil = false;
-  for (let i = 0; i < ligne2.length; i++) {
-    const ch = ligne2[i];
-    if (guil) {
-      if (ch === '"' && ligne2[i + 1] === '"') {
-        cour += '"';
-        i++;
-      } else if (ch === '"') guil = false;
-      else cour += ch;
-    } else if (ch === '"') guil = true;
-    else if (ch === sep) {
-      out.push(cour);
-      cour = "";
-    } else cour += ch;
+  const devise = [...texte3.matchAll(/<CURDEF>\s*([A-Z]{3})/gi)].map((x) => x[1].toUpperCase()).find((d) => d !== "EUR");
+  const constats = devise ? [{ niveau: "erreur", texte: `Ce compte est en ${devise}, pas en euros : ses montants ne peuvent pas aller tels quels dans le journal.` }] : [];
+  if (ops.length && !/<\/(BANKTRANLIST|CCSTMTRS|STMTRS|OFX)>/i.test(texte3) && !/<\/STMTTRN>/i.test(blocs.at(-1))) {
+    ops.at(-1).montant = null;
+    constats.push({ niveau: "avertissement", texte: "Le fichier s'arrête au milieu d'une opération : téléchargement interrompu ? La dernière n'est pas lue. Téléchargez le relevé de nouveau." });
   }
-  out.push(cour);
-  return out.map((c) => c.replace(ESPACES2, " ").trim());
+  return { format: "OFX", ops, colonnes: null, comptes: [...comptes].filter(Boolean), ...constats.length ? { constats } : {}, ...comptes.size > 1 ? { plusieursComptes: comptes.size } : {} };
 }
-var ROLES_TITRES = [
-  [null, /^(n°|no\b|num[ée]ro|id\b|identifiant)/],
-  ["solde", /solde|balance/],
-  ["devise", /^devise$|^currency$/],
-  ["valeur", /date.*valeur|valeur/],
-  ["date", /date|^jour$/],
-  ["sens", /^sens$|^type$|^d[ée]bit ?\/ ?cr[ée]dit$|^cr[ée]dit ?\/ ?d[ée]bit$|^d ?\/ ?c$/],
-  ["debit", /d[ée]bit|sortie|retrait|d[ée]pense|d[ée]caissement/],
-  ["credit", /cr[ée]dit|entr[ée]e|recette|encaissement|versement/],
-  ["montant", /montant|amount|somme/],
-  ["libelle", /libell|description|op[ée]ration|d[ée]tail|intitul|nature|label|motif|r[ée]f[ée]rence|tiers|b[ée]n[ée]ficiaire/]
-];
-var roleTitre = (t) => {
-  const x = norm3(t).toLowerCase().trim();
-  for (const [r, re] of ROLES_TITRES) if (re.test(x)) return r;
-  return null;
-};
-var finDeMois = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
-var HEURE = /(?:T|\s|à) ?\d{1,2}[:h]\d{2}(?::\d{2}(?:[.,]\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
-var estDate2 = (s) => {
-  const t = String(s || "").replace(ESPACES2, " ").trim().replace(HEURE, "");
-  const d = trouverDate(t);
-  return d && !/[\p{L}\d]/u.test(d.reste) && d.date.m <= 12 && d.date.j && d.date.j <= finDeMois(d.date.a, d.date.m) ? d.date : null;
-};
-var SENS = (s) => {
-  const x = norm3(s).trim().replace(/\.$/, "");
-  return /^(D|DB|DEBIT|-)$/.test(x) ? -1 : /^(C|CR|CREDIT|\+)$/.test(x) ? 1 : 0;
-};
-var SENS_LETTRE = (s) => /[A-Z]/.test(norm3(s)) ? SENS(s) : 0;
-var RE_RESUME = /^\s*(ANCIEN |NOUVEAU )?(SOLDE|TOTAL|REPORT|CUMUL|SOUS-TOTAL)\b/;
-var estNombre2 = (s) => {
-  const t = String(s || "").replace(/€|eur\b/gi, "").trim();
-  if (!t) return null;
-  const n = lireNombre(t.replace(/^\((.*)\)$/, "-$1").replace(/^\+/, ""));
-  return typeof n === "number" ? n : null;
-};
 function lireReleve(texte3, { roles = null } = {}) {
-  const t = String(texte3 ?? "").replace(/\r\n?/g, "\n");
+  const t = String(texte3 ?? "").replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   if (!t.trim()) return { erreur: "Rien n’a été collé ni choisi.", ops: [] };
   if (t.length > LIMITE_CARACTERES2) return { erreur: "Le relevé est trop long (plus de 2 Mo) : exportez une seule année.", ops: [] };
   if (/<STMTTRN>/i.test(t)) return lireOFX(t);
+  if (/^\s*!(Type|Account|Option)\b/i.test(t)) return lireQIF(t);
+  const tableau = lireTableauBanque(t, Array.isArray(roles) ? roles : null);
+  if (tableau) return tableau;
   const lignes3 = t.split("\n").map((b, i) => ({ n: i + 1, brut: b })).filter((l) => l.brut.trim());
   if (lignes3.length > LIMITE_OPERATIONS + 50) return { erreur: `Plus de ${LIMITE_OPERATIONS} lignes : exportez une seule année.`, ops: [] };
-  const sep = ["	", ";", ","].find((s) => lignes3.filter((l) => decouperCSV2(l.brut, s).length >= 3).length >= lignes3.length * 0.6);
-  if (!sep) return lireEspaces(lignes3);
-  const cel = lignes3.map((l) => ({ ...l, c: decouperCSV2(l.brut, sep) }));
-  const nbCol = Math.max(...cel.map((l) => l.c.length));
-  if (nbCol > LIMITE_COLONNES) return { erreur: `Plus de ${LIMITE_COLONNES} colonnes : ce fichier n'est pas un relevé de compte.`, ops: [] };
-  const resume2 = (l) => !l.c.some(estDate2) && /^\s*((votre|vos|le|ancien|nouveau|sous)[ -])*(solde|total|report|cumul)/i.test(l.c.filter((x) => x && estNombre2(x) === null).join(" ")) && l.c.filter((x) => x && !estDate2(x) && estNombre2(x) === null).length <= 1;
-  const donnees = cel.filter((l) => !resume2(l) && l.c.some(estDate2) && l.c.some((x) => estNombre2(x) !== null && !estDate2(x)));
-  if (!donnees.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque, ou copiez le tableau des opérations.", ops: [] };
-  const premiereDonnee = cel.indexOf(donnees[0]);
-  const titres = cel.slice(0, premiereDonnee).filter((l) => !l.c.some(estDate2) && l.c.filter((x) => roleTitre(x)).length >= 2).at(-1);
-  const debut = titres ? cel.indexOf(titres) + 1 : cel.findIndex((l) => !resume2(l) && l.c.some(estDate2));
-  const premiere = debut;
-  let r = Array.from({ length: nbCol }, (_, k3) => titres ? roleTitre(titres.c[k3]) : null);
-  const type = Array.from({ length: nbCol }, (_, k3) => {
-    const vs = donnees.map((l) => l.c[k3]).filter((x) => x);
-    if (!vs.length) return "vide";
-    if (vs.filter(estDate2).length >= vs.length * 0.6) return "date";
-    if (vs.filter((x) => estNombre2(x) !== null).length >= vs.length * 0.6) return "nombre";
-    return "texte";
-  });
-  let devine = false;
-  if (Array.isArray(roles) && roles.length === nbCol) r = roles.map((x) => ["date", "libelle", "montant", "debit", "credit", "sens"].includes(x) ? x : null);
-  else {
-    const valeurs = (k3) => donnees.map((l) => l.c[k3]).filter((x) => x);
-    r = r.map((x, k3) => x === "sens" && !(valeurs(k3).length && valeurs(k3).every((y) => SENS(y))) ? null : x);
-    r = r.map((x, k3) => ["debit", "credit", "montant"].includes(x) && type[k3] === "texte" ? null : x);
-    const mt = r.map((x, k3) => x === "montant" ? k3 : -1).filter((k3) => k3 >= 0);
-    if (mt.length > 1) {
-      const t2 = (k3) => norm3(titres.c[k3] || "");
-      const garde = mt.find((k3) => /\bEUR|€/.test(t2(k3))) ?? mt.find((k3) => !/DEVISE|ORIGINE/.test(t2(k3))) ?? mt[0];
-      r = r.map((x, k3) => x === "montant" && k3 !== garde ? null : x);
-    }
-    const signes = type.some((x, k3) => x === "nombre" && r[k3] !== "solde" && valeurs(k3).some((y) => estNombre2(y) < 0));
-    if (signes) r = r.map((x) => x === "sens" ? null : x);
-    else if (!r.includes("sens")) {
-      const k3 = type.findIndex((x, i) => x === "texte" && !r[i] && valeurs(i).every((y) => SENS_LETTRE(y)) && valeurs(i).some((y) => SENS(y) > 0) && valeurs(i).some((y) => SENS(y) < 0));
-      if (k3 >= 0) r[k3] = "sens";
-    }
-    if (!r.includes("date")) {
-      const k3 = type.indexOf("date");
-      if (k3 >= 0) r[k3] = "date";
-    }
-    if (!r.includes("libelle")) {
-      const textes = type.map((x, k3) => x === "texte" && !r[k3] ? k3 : -1).filter((k3) => k3 >= 0);
-      const long = (k3) => donnees.reduce((s, l) => s + String(l.c[k3] || "").length, 0);
-      if (textes.length) r[textes.sort((a, b) => long(b) - long(a))[0]] = "libelle";
-    }
-    if (!r.includes("montant") && !(r.includes("debit") && r.includes("credit"))) {
-      const nombres = type.map((x, k3) => x === "nombre" && !r[k3] ? k3 : -1).filter((k3) => k3 >= 0);
-      if (nombres.length === 1) r[nombres[0]] = "montant";
-      else if (nombres.length === 2) {
-        const [a, b] = nombres;
-        const exclusifs = donnees.every((l) => !(l.c[a] && l.c[b] && estNombre2(l.c[a]) && estNombre2(l.c[b])));
-        if (exclusifs) {
-          r[a] = "debit";
-          r[b] = "credit";
-          devine = "montants";
-        }
-      }
-    }
-  }
-  if (!titres && !(Array.isArray(roles) && roles.length === nbCol)) devine = "titres";
-  if (r.filter((x) => x === "date").length > 1) {
-    const op = r.findIndex((x, k3) => x === "date" && titres && /op[ée]ration/i.test(titres.c[k3] || ""));
-    const garde = op >= 0 ? op : r.indexOf("date");
-    r = r.map((x, k3) => x === "date" && k3 !== garde ? null : x);
-  }
-  const colonnes = Array.from({ length: nbCol }, (_, k3) => ({ titre: titres ? titres.c[k3] || "" : "", role: r[k3] || null, exemple: donnees[0].c[k3] || "" }));
-  const k2 = (role) => r.indexOf(role);
-  if (k2("date") < 0 || k2("montant") < 0 && (k2("debit") < 0 || k2("credit") < 0)) {
-    return { format: "CSV", ops: [], colonnes, erreur: "Colonnes non reconnues : indiquez la date, le libellé et le montant (ou le débit et le crédit) dans les listes au-dessus des colonnes." };
-  }
-  const ops = [];
-  const kLib = r.map((x, i) => x === "libelle" ? i : -1).filter((i) => i >= 0);
-  const kSens = k2("sens");
-  for (const l of cel.slice(premiere)) {
-    if (resume2(l)) continue;
-    const d = estDate2(l.c[k2("date")]);
-    const lib2 = kLib.map((i) => l.c[i]).filter(Boolean).join(" ");
-    let montant5 = null;
-    if (k2("montant") >= 0) {
-      montant5 = estNombre2(l.c[k2("montant")]);
-      if (montant5 !== null && kSens >= 0) {
-        const sg = SENS(l.c[kSens]);
-        montant5 = sg ? sg * Math.abs(montant5) : null;
-      }
-    } else {
-      const de = estNombre2(l.c[k2("debit")]), cr = estNombre2(l.c[k2("credit")]);
-      if (de !== null && cr !== null && de && cr) montant5 = null;
-      else if (de) montant5 = -Math.abs(de);
-      else if (cr) montant5 = Math.abs(cr);
-      else if (de === 0 || cr === 0) montant5 = 0;
-    }
-    if (!d && montant5 === null && !l.c.some(estDate2)) {
-      const pleines = l.c.map((x, i) => x ? i : -1).filter((i) => i >= 0);
-      const prec = ops.at(-1);
-      if (prec && pleines.length === 1 && kLib.includes(pleines[0]) && !RE_RESUME.test(norm3(l.c[pleines[0]]))) {
-        prec.base ??= prec.libelle;
-        prec.libelle = `${prec.libelle} ${l.c[pleines[0]]}`.slice(0, 200);
-      }
-      if (pleines.length >= 3) ops.push({ n: l.n, date: null, libelle: String(lib2 || "").slice(0, 200), montant: null, brut: l.brut.slice(0, 300) });
-      continue;
-    }
-    const libelle = String(lib2 || "").slice(0, 200);
-    ops.push({ n: l.n, date: d ? iso(d) : null, libelle, montant: montant5 === null ? null : c22(montant5), brut: l.brut.slice(0, 300), ...RE_RESUME.test(norm3(libelle)) ? { resume: true } : {} });
-  }
-  ops.slice(0, -1).forEach((o) => {
-    delete o.base;
-  });
-  return { format: "CSV", ops, colonnes, ...devine ? { devine } : {} };
+  return lireEspaces(lignes3);
 }
 function lireEspaces(lignes3) {
   const ops = [];
   for (const l of lignes3) {
-    const t = l.brut.replace(ESPACES2, " ");
+    const t = l.brut.replace(ESPACES3, " ");
     const d = trouverDate(t);
     if (!d || !d.date.j || d.date.m > 12 || d.date.j > finDeMois(d.date.a, d.date.m)) continue;
     const reste = d.reste.replace(/€|eur\b/gi, " ");
@@ -8349,7 +8755,7 @@ function lireEspaces(lignes3) {
     const libelle = (reste.slice(0, m.index) + " " + reste.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim().slice(0, 200);
     ops.push({ n: l.n, date: iso(d.date), libelle, montant: typeof n === "number" ? c22(n) : null, brut: l.brut.slice(0, 300), sansSigne: !m[1], ...!m[1] && /\d[ ]\d/.test(m[0]) ? { milliers: true } : {}, ...RE_RESUME.test(norm3(libelle)) ? { resume: true } : {} });
   }
-  if (!ops.length) return { erreur: "Aucune opération datée trouvée. Exportez le relevé au format Excel, CSV ou OFX depuis le site de votre banque.", ops: [] };
+  if (!ops.length) return { erreur: AUCUNE, ops: [] };
   return { format: "texte", ops, colonnes: null };
 }
 var REGLES = [
@@ -8381,7 +8787,7 @@ function analyserReleve(lecture, dossier) {
     return t === "produit" || t === "hors_resultat" ? 1 : -1;
   };
   const prises = /* @__PURE__ */ new Set();
-  const echeances = (dossier.emprunt?.mois || []).map((m, i) => ({ i, total: cts3((Number(m.capital) || 0) + (Number(m.interets) || 0) + (Number(m.assurance) || 0)) })).filter((x) => x.total);
+  const echeances = (dossier.emprunt?.mois || []).map((m, i) => ({ i, total: cts4((Number(m.capital) || 0) + (Number(m.interets) || 0) + (Number(m.assurance) || 0)) })).filter((x) => x.total);
   const MOIS7 = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   const G = dossier.gestion || {};
   const vus = /* @__PURE__ */ new Map();
@@ -8391,8 +8797,8 @@ function analyserReleve(lecture, dossier) {
     const dg = REGLES.find((x) => x.cat === "depot_garantie" && (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
     if (dg) return { categorie: dg.cat, note: "" };
     const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
-    if (o.montant > 0 && hc && chg && cts3(o.montant) === cts3(hc + chg)) return { categorie: "loyers+charges", note: `Loyer ${eurosTxt2(hc)} + charges ${eurosTxt2(chg)} (votre bail) : deux lignes.` };
-    if (o.montant > 0 && hc && cts3(o.montant) === cts3(hc)) return { categorie: "loyers", note: "Montant du loyer de votre bail." };
+    if (o.montant > 0 && hc && chg && cts4(o.montant) === cts4(hc + chg)) return { categorie: "loyers+charges", note: `Loyer ${eurosTxt2(hc)} + charges ${eurosTxt2(chg)} (votre bail) : deux lignes.` };
+    if (o.montant > 0 && hc && cts4(o.montant) === cts4(hc)) return { categorie: "loyers", note: "Montant du loyer de votre bail." };
     const h = habitude(dossier, o.base ?? o.libelle, o.montant);
     if (h && h !== "loyers+charges") return { categorie: h, note: "", habitude: true };
     const regle = REGLES.find((x) => (x.sens === 0 || Math.sign(o.montant) === x.sens) && x.re.test(L));
@@ -8430,7 +8836,7 @@ function analyserReleve(lecture, dossier) {
     aRapprocher.push(o);
   }
   const journalBanque = journal.filter((l) => l.categorie !== "alur_utilise");
-  const cleM = (l) => cts3(l.montant) * signe(l);
+  const cleM = (l) => cts4(l.montant) * signe(l);
   const parMontant = /* @__PURE__ */ new Map();
   for (const l of journalBanque) {
     const k2 = cleM(l);
@@ -8438,7 +8844,7 @@ function analyserReleve(lecture, dossier) {
     parMontant.get(k2).push(l);
   }
   const paires = [];
-  for (const o of aRapprocher) for (const l of parMontant.get(cts3(o.montant)) || []) {
+  for (const o of aRapprocher) for (const l of parMontant.get(cts4(o.montant)) || []) {
     const dj = Math.abs(jours(l.date, o.date));
     if (dj <= ECART_JOURS) paires.push({ o, l, dj, memeCat: baseDe(dossier, o.prop?.categorie) === l.categorie || o.prop?.categorie === "loyers+charges" && l.categorie === "loyers" ? 0 : 1, sensNormal: Number(l.montant) > 0 ? 0 : 1 });
   }
@@ -8456,7 +8862,7 @@ function analyserReleve(lecture, dossier) {
   }
   for (const o of lignes3) {
     if (o.statut !== "doublon" && o.statut !== "resume") continue;
-    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts3(x.montant) * signe(x) === cts3(o.montant) && norm3(libelleBanque(x) || x.libelle) === norm3(o.libelle));
+    const l = journalBanque.find((x) => !prises.has(x.id) && x.date === o.date && cts4(x.montant) * signe(x) === cts4(o.montant) && norm3(libelleBanque(x) || x.libelle) === norm3(o.libelle));
     if (l) {
       prises.add(l.id);
       o.statut = "deja";
@@ -8471,9 +8877,9 @@ function analyserReleve(lecture, dossier) {
     if (o.montant > 0) {
       const proche = (l) => !prises.has(l.id) && Math.abs(jours(l.date, o.date)) <= ECART_JOURS;
       const loy = loyersJournal.filter(proche), ch = loy.length ? chargesJournal.filter(proche) : [];
-      const chPar = new Map(ch.slice().reverse().map((b) => [`${b.date}|${cts3(b.montant)}`, b]));
-      const a = loy.find((x) => chPar.has(`${x.date}|${cts3(o.montant) - cts3(x.montant)}`));
-      const paire = a && [a, chPar.get(`${a.date}|${cts3(o.montant) - cts3(a.montant)}`)];
+      const chPar = new Map(ch.slice().reverse().map((b) => [`${b.date}|${cts4(b.montant)}`, b]));
+      const a = loy.find((x) => chPar.has(`${x.date}|${cts4(o.montant) - cts4(x.montant)}`));
+      const paire = a && [a, chPar.get(`${a.date}|${cts4(o.montant) - cts4(a.montant)}`)];
       if (paire) {
         o.statut = "deja";
         o.rapprochee = paire.map((x) => x.id);
@@ -8484,7 +8890,7 @@ function analyserReleve(lecture, dossier) {
     }
     const mo = Number(o.date.slice(5, 7)) - 1;
     const autreChose = o.prop?.categorie && o.prop.categorie !== "ignorer" && !RE_EMPRUNT.test(norm3(o.libelle));
-    const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
+    const ech = o.montant < 0 && !autreChose && echeances.filter((e) => !echPrises.has(e.i) && e.total === cts4(-o.montant) && Math.abs(e.i - mo) <= 1).sort((a, b) => Math.abs(a.i - mo) - Math.abs(b.i - mo))[0];
     const L = norm3(o.libelle);
     if (ech || o.montant < 0 && RE_EMPRUNT.test(L)) {
       if (ech) echPrises.add(ech.i);
@@ -8494,7 +8900,7 @@ function analyserReleve(lecture, dossier) {
       continue;
     }
     o.statut = "nouvelle";
-    const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts3(-o.montant) && Math.abs(e.i - mo) <= 1);
+    const memeMontant = autreChose && o.montant < 0 && echeances.find((e) => e.total === cts4(-o.montant) && Math.abs(e.i - mo) <= 1);
     if (memeMontant) o.note = `Même montant que l'échéance de ${MOIS7[memeMontant.i]} (étape 4) : si c'est elle, choisissez « Ne pas importer ».`;
     if (o.prop) {
       o.categorie = o.prop.categorie;
@@ -8509,7 +8915,7 @@ function analyserReleve(lecture, dossier) {
     }
   }
   for (const o of lignes3) delete o.prop;
-  const n = (s) => lignes3.filter((o) => o.statut === s).length;
+  const n = (s2) => lignes3.filter((o) => o.statut === s2).length;
   const nAnnee = lignes3.filter((o) => o.date && o.date.startsWith(String(annee))).length;
   if (!ops.length) dire2("erreur", "Aucune opération lue.");
   else if (!nAnnee) dire2("erreur", `Aucune opération en ${annee} dans ce relevé.`);
@@ -8524,7 +8930,8 @@ function analyserReleve(lecture, dossier) {
   if (lecture.devine) dire2("avertissement", (lecture.devine === "montants" ? "Les titres des deux colonnes de montants n'ont pas été reconnus" : "Le relevé n'a pas de ligne de titres") + " : les colonnes ont été devinées (avec deux colonnes de montants, la première est prise pour le débit). Vérifiez le sens d'une opération connue : un loyer doit être un crédit (+).");
   if (lecture.plusieursComptes) dire2("avertissement", `Le fichier contient ${lecture.plusieursComptes} comptes bancaires : seules les opérations du compte de la location doivent être importées (« Ne pas importer » pour les autres).`);
   const dansAnnee = lignes3.filter((o) => o.date && o.date.startsWith(String(annee)) && o.montant !== null && o.montant !== 0);
-  if (lecture.format === "CSV" && dansAnnee.length >= 3 && dansAnnee.every((o) => o.montant > 0)) dire2("avertissement", "Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.");
+  const debit = (o) => /^(PRLV|PRELEVEMENT|CB|CARTE|RETRAIT|ACHAT|FACTURE CARTE|PAIEMENT)\b/.test(norm3(o.libelle));
+  if (["CSV", "QIF", "fichiers"].includes(lecture.format) && dansAnnee.every((o) => o.montant > 0) && (dansAnnee.length >= 3 || dansAnnee.some(debit))) dire2("avertissement", "Toutes les opérations sont des crédits : le relevé ne donne sans doute pas le sens des montants. Indiquez la colonne « Sens » (D / C) ou les colonnes débit et crédit au-dessus du tableau.");
   if (n("doublon")) dire2("avertissement", `${n("doublon")} opération${n("doublon") > 1 ? "s" : ""} en double dans le relevé (relevés qui se chevauchent ?) : non importée${n("doublon") > 1 ? "s" : ""}, sauf si vous la choisissez.`);
   if (n("hors")) dire2("info", `${n("hors")} opération${n("hors") > 1 ? "s" : ""} d'une autre année (ou de montant nul) ignorée${n("hors") > 1 ? "s" : ""}.`);
   if (n("illisible")) {
@@ -8534,7 +8941,7 @@ function analyserReleve(lecture, dossier) {
   for (const o of lignes3) if (o.milliers && o.statut !== "hors") o.note = `Montant à vérifier : lu ${eurosTxt2(o.montant)}, mais le premier chiffre appartient peut-être au libellé. ${o.note}`.trim();
   const milliers = lignes3.filter((o) => o.milliers && o.statut !== "hors").length;
   if (milliers) dire2("avertissement", `${milliers} montant${milliers > 1 ? "s" : ""} à vérifier : un chiffre du libellé a pu être pris pour des milliers (« APPT 3 700,00 »).`);
-  if (lecture.format === "texte" && lignes3.some((o) => o.sansSigne)) dire2("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.");
+  if (lignes3.some((o) => o.sansSigne)) dire2("avertissement", "Copie de page sans signe + ou − : impossible de savoir si une opération est un débit ou un crédit. Exportez plutôt le relevé en Excel, CSV ou OFX depuis le site de la banque.");
   return { lignes: lignes3, constats, annee };
 }
 var CATEGORIES_RELEVE = CATEGORIES.filter((c) => c.id !== "alur_utilise");
@@ -8555,7 +8962,7 @@ function lignesAEcrire(analyse, choix2, dossier, logement) {
     const base2 = { date: o.date, libelle: libelleJournal(o.libelle), remarque: remarqueImport(o.libelle), logement: lg, ...perso ? { perso } : {} };
     if (c === "loyers+charges") {
       const hc = Number(G.loyerHC) || 0, chg = Number(G.charges) || 0;
-      if (cts3(hc + chg) !== cts3(o.montant)) {
+      if (cts4(hc + chg) !== cts4(o.montant)) {
         erreurs.push(`Opération du ${o.date.split("-").reverse().join("/")} : loyer + charges ne font plus ${eurosTxt2(o.montant)} (bail modifié ?).`);
         continue;
       }
@@ -8631,15 +9038,15 @@ function ecrireValeur(n, genre, depuis1904) {
   if (genre === "pourcent") return `${String(Math.round(n * 1e6) / 1e4).replace(".", ",")}%`;
   return ecrireNombre(n, genre === "decimales");
 }
-var propre2 = (s) => String(s ?? "").replace(/_x000[dDaA9]_/g, " ").replace(/"/g, "'").replace(/[\s\u0000-\u001f]+/g, " ").trim().slice(0, 1e3);
+var propre3 = (s2) => String(s2 ?? "").replace(/_x000[dDaA9]_/g, " ").replace(/"/g, "'").replace(/[\s\u0000-\u001f]+/g, " ").trim().slice(0, 1e3);
 var Feuille = class {
   constructor(nom, masquee = false) {
-    this.nom = propre2(nom).slice(0, 60) || "Feuille";
+    this.nom = propre3(nom).slice(0, 60) || "Feuille";
     this.masquee = masquee;
     this.lignes = /* @__PURE__ */ new Map();
   }
   poser(l, c, valeur2) {
-    const v = propre2(valeur2);
+    const v = propre3(valeur2);
     if (!v || !(c >= 0) || c >= TABLEUR_LIMITES.colonnes || !(l >= 0)) return;
     if (l >= TABLEUR_LIMITES.lignes) throw refus2(`Plus de ${TABLEUR_LIMITES.lignes} lignes dans ce fichier : exportez une seule année.`);
     let r = this.lignes.get(l);
@@ -8648,20 +9055,20 @@ var Feuille = class {
   }
   /** Colonnes entièrement vides retirées ; les autres restent alignées. */
   texte() {
-    const colonnes = [...new Set([...this.lignes.values()].flatMap((r) => [...r.keys()]))].sort((a, b) => a - b);
+    const colonnes2 = [...new Set([...this.lignes.values()].flatMap((r) => [...r.keys()]))].sort((a, b) => a - b);
     const derniere = Math.max(-1, ...this.lignes.keys());
     return Array.from({ length: derniere + 1 }, (_, l) => {
       const r = this.lignes.get(l);
-      return r ? colonnes.map((c) => r.get(c) || "").join("	") : "";
+      return r ? colonnes2.map((c) => r.get(c) || "").join("	") : "";
     }).join("\n");
   }
 };
 var ENTITES2 = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", euro: "€", eacute: "é", egrave: "è", ecirc: "ê", agrave: "à", acirc: "â", ccedil: "ç", ocirc: "ô", ucirc: "û", ugrave: "ù", icirc: "î", iuml: "ï", euml: "ë", deg: "°", Eacute: "É", Egrave: "È", Agrave: "À" };
-var entites2 = (s) => s.includes("&") ? s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (t, e) => {
+var entites2 = (s2) => s2.includes("&") ? s2.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (t, e) => {
   if (e[0] !== "#") return ENTITES2[e] ?? ENTITES2[e.toLowerCase()] ?? t;
   const c = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return c > 31 && c < 1114112 && !(c >= 55296 && c <= 57343) ? String.fromCodePoint(c) : " ";
-}) : s;
+}) : s2;
 function parcourir(x, { ouvre, ferme, texte: texte3 }) {
   let i = 0;
   while (i < x.length) {
@@ -8714,7 +9121,7 @@ function attribut(attrs, nom) {
   }
   return null;
 }
-var vrai = (s) => /^(1|true|on)$/i.test(s || "");
+var vrai = (s2) => /^(1|true|on)$/i.test(s2 || "");
 var CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k2 = 0; k2 < 8; k2++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
   return n;
@@ -8744,7 +9151,12 @@ async function ouvrirZip(o) {
   let reste = TABLEUR_LIMITES.decompresse;
   return {
     a: (nom) => entrees.has(nom.toLowerCase()),
+    noms: () => [...entrees.keys()],
     async texte(nom) {
+      const o2 = await this.octets(nom);
+      return o2 === null ? null : o2[0] === 255 && o2[1] === 254 ? new TextDecoder("utf-16le").decode(o2) : new TextDecoder().decode(o2);
+    },
+    async octets(nom) {
       const e = entrees.get(nom.toLowerCase());
       if (!e) return null;
       if (e.chiffre) throw refus2(PROTEGE);
@@ -8773,14 +9185,14 @@ async function ouvrirZip(o) {
         });
       }
       if (reste < 0) throw refus2("Ce fichier Excel est trop gros une fois ouvert : exportez une seule année.");
-      const tout = new Uint8Array(morceaux.reduce((s, m) => s + m.length, 0));
+      const tout = new Uint8Array(morceaux.reduce((s2, m) => s2 + m.length, 0));
       let q = 0;
       for (const m of morceaux) {
         tout.set(m, q);
         q += m.length;
       }
       if (crc32(tout) !== e.crc) throw refus2(ABIME);
-      return tout[0] === 255 && tout[1] === 254 ? new TextDecoder("utf-16le").decode(tout) : new TextDecoder().decode(tout);
+      return tout;
     }
   };
 }
@@ -8809,8 +9221,18 @@ var colonneDe = (ref) => {
   }
   return n - 1;
 };
-async function lireXlsx(octets2) {
+async function lireArchive(zip, decoder) {
+  const noms2 = zip.noms().filter((n) => /\.(csv|txt|tsv|ofx|qif)$/.test(n) && !/(^|\/)[._]/.test(n)), F2 = [];
+  if (noms2.length > 24) throw refus2(`Cette archive contient ${noms2.length} fichiers : ouvrez-la, puis choisissez les relevés qu'il vous faut.`);
+  for (const n of noms2) F2.push({ nom: propre3(n.split("/").pop()).slice(0, 60), texte: decoder(await zip.octets(n)) });
+  return F2;
+}
+async function lireXlsx(octets2, decoder) {
   const zip = await ouvrirZip(octets2);
+  if (!zip.a("[content_types].xml")) {
+    if (zip.noms().some((n) => /\.(csv|txt|tsv|ofx|qif)$/.test(n))) return { archive: await lireArchive(zip, decoder) };
+    if (!zip.a("mimetype")) throw refus2("Ce fichier .zip ne contient pas de relevé que l'appli sait lire. Ouvrez-le, puis choisissez les fichiers qu'il contient.");
+  }
   const racine = [...(await liens(zip, "")).values()].find((l) => l.type === "officedocument");
   const classeur = racine ? racine.chemin : "xl/workbook.xml";
   if (/\.bin$/i.test(classeur) || zip.a("xl/workbook.bin")) throw refus2(`Les fichiers Excel « .xlsb » ne sont pas lus. ${CONSEIL}`);
@@ -8828,20 +9250,20 @@ async function lireXlsx(octets2) {
   const parType = (t) => [...L.values()].find((l) => l.type === t)?.chemin;
   const partages = [], xs = parType("sharedstrings") && await zip.texte(parType("sharedstrings"));
   if (xs) {
-    let s = "", t = false, ph = 0;
+    let s2 = "", t = false, ph = 0;
     parcourir(xs, {
       ouvre(nom) {
-        if (nom === "si") s = "";
+        if (nom === "si") s2 = "";
         else if (nom === "t") t = true;
         else if (nom === "rph") ph++;
       },
       ferme(nom) {
-        if (nom === "si") partages.push(s);
+        if (nom === "si") partages.push(s2);
         else if (nom === "t") t = false;
         else if (nom === "rph") ph--;
       },
       texte(x) {
-        if (t && !ph) s += x;
+        if (t && !ph) s2 += x;
       }
     });
   }
@@ -8903,8 +9325,8 @@ async function lireXlsx(octets2) {
           cas = null;
         }
       },
-      texte(s) {
-        if (cas && ou && !ph) cas[ou] += s;
+      texte(s2) {
+        if (cas && ou && !ph) cas[ou] += s2;
       }
     });
     lues.push(F2);
@@ -8916,25 +9338,25 @@ function ouvrirOle(o) {
   if (o.length < 512) throw refus2(ABIME);
   const T = 1 << v.getUint16(30, true), t = 1 << v.getUint16(32, true);
   if (T < 512 || T > 4096 || t !== 64) throw refus2(ABIME);
-  const place = (s) => (s + 1) * T, maxi = Math.ceil(o.length / T) + 1;
+  const place = (s2) => (s2 + 1) * T, maxi = Math.ceil(o.length / T) + 1;
   const table = [], fat = [];
   for (let i = 0; i < 109; i++) table.push(v.getUint32(76 + i * 4, true));
-  for (let s = v.getUint32(68, true), k2 = 0; s < 4294967290 && k2 < maxi; k2++) {
-    if (place(s) + T > o.length) throw refus2(ABIME);
-    for (let i = 0; i < T / 4 - 1; i++) table.push(v.getUint32(place(s) + i * 4, true));
-    s = v.getUint32(place(s) + T - 4, true);
+  for (let s2 = v.getUint32(68, true), k2 = 0; s2 < 4294967290 && k2 < maxi; k2++) {
+    if (place(s2) + T > o.length) throw refus2(ABIME);
+    for (let i = 0; i < T / 4 - 1; i++) table.push(v.getUint32(place(s2) + i * 4, true));
+    s2 = v.getUint32(place(s2) + T - 4, true);
   }
-  for (const s of table) {
-    if (s >= 4294967290) continue;
-    if (place(s) + T > o.length) throw refus2(ABIME);
-    for (let i = 0; i < T / 4; i++) fat.push(v.getUint32(place(s) + i * 4, true));
+  for (const s2 of table) {
+    if (s2 >= 4294967290) continue;
+    if (place(s2) + T > o.length) throw refus2(ABIME);
+    for (let i = 0; i < T / 4; i++) fat.push(v.getUint32(place(s2) + i * 4, true));
   }
-  const suite2 = (s, T0, chaine, source, debut) => {
+  const suite2 = (s2, T0, chaine, source, debut) => {
     const m = [];
-    for (let k2 = 0; s < 4294967290; k2++) {
-      if (k2 > chaine.length || s >= chaine.length) throw refus2(ABIME);
-      m.push(source.subarray(debut(s), debut(s) + T0));
-      s = chaine[s];
+    for (let k2 = 0; s2 < 4294967290; k2++) {
+      if (k2 > chaine.length || s2 >= chaine.length) throw refus2(ABIME);
+      m.push(source.subarray(debut(s2), debut(s2) + T0));
+      s2 = chaine[s2];
     }
     const r = new Uint8Array(m.reduce((n, x) => n + x.length, 0));
     let q = 0;
@@ -8944,7 +9366,7 @@ function ouvrirOle(o) {
     }
     return r;
   };
-  const grand = (s) => suite2(s, T, fat, o, place);
+  const grand = (s2) => suite2(s2, T, fat, o, place);
   const rep = grand(v.getUint32(48, true)), vr = new DataView(rep.buffer), flux = /* @__PURE__ */ new Map();
   let mini = null, miniFat = null;
   for (let p2 = 0; p2 + 128 <= rep.length; p2 += 128) {
@@ -8971,7 +9393,7 @@ function ouvrirOle(o) {
         miniFat = Array.from({ length: f.length >> 2 }, (_, i) => vf.getUint32(i * 4, true));
         mini.octets = grand(mini.debut);
       }
-      return entier2(suite2(e.debut, t, miniFat, mini.octets, (s) => s * t), e.taille);
+      return entier2(suite2(e.debut, t, miniFat, mini.octets, (s2) => s2 * t), e.taille);
     }
   };
 }
@@ -9000,7 +9422,7 @@ var Suite = class {
   }
   texte(n) {
     const f = this.octet(), riche = f & 8 ? this.u16() : 0, asie = f & 4 ? this.u32() : 0;
-    let large = f & 1, s = "";
+    let large = f & 1, s2 = "";
     while (n > 0) {
       if (this.i >= this.b.length) throw refus2(ABIME);
       if (this.p >= this.b[this.i].length) {
@@ -9013,13 +9435,13 @@ var Suite = class {
       const bloc = this.b[this.i], k2 = Math.min(n, large ? bloc.length - this.p >> 1 : bloc.length - this.p);
       if (!k2) throw refus2(ABIME);
       const m = bloc.subarray(this.p, this.p + k2 * (large ? 2 : 1));
-      for (let q = 0; q < m.length; q += large ? 2 : 1) s += String.fromCharCode(large ? m[q] | m[q + 1] << 8 : m[q]);
+      for (let q = 0; q < m.length; q += large ? 2 : 1) s2 += String.fromCharCode(large ? m[q] | m[q + 1] << 8 : m[q]);
       this.p += m.length;
       n -= k2;
     }
     this.p += riche * 4 + asie;
     this.passer();
-    return s;
+    return s2;
   }
 };
 function lireXls(octets2) {
@@ -9035,7 +9457,7 @@ function lireXls(octets2) {
   const bloc = (r) => o.subarray(r.p, r.fin);
   const avecSuite = (r) => {
     const b = [bloc(r)];
-    for (let s = suivant(r.fin); s && s.type === 60; s = suivant(s.fin)) b.push(bloc(s));
+    for (let s2 = suivant(r.fin); s2 && s2.type === 60; s2 = suivant(s2.fin)) b.push(bloc(s2));
     return new Suite(b);
   };
   const codes = /* @__PURE__ */ new Map(), xfs = [], feuilles = [], partages = [];
@@ -9047,10 +9469,10 @@ function lireXls(octets2) {
     else if (r.type === 224) xfs.push(v.getUint16(r.p + 2, true));
     else if (r.type === 133 && o[r.p + 5] === 0) feuilles.push({ place: v.getUint32(r.p, true), masquee: (o[r.p + 4] & 3) !== 0, nom: new Suite([o.subarray(r.p + 7, r.fin)]).texte(o[r.p + 6]) });
     else if (r.type === 252) {
-      const s = avecSuite(r);
-      s.u32();
-      const nb2 = s.u32();
-      for (let i = 0; i < nb2; i++) partages.push(s.texte(s.u16()));
+      const s2 = avecSuite(r);
+      s2.u32();
+      const nb2 = s2.u32();
+      for (let i = 0; i < nb2; i++) partages.push(s2.texte(s2.u16()));
     }
   }
   const genres = xfs.map((id) => genreFormat(id, codes.get(id)));
@@ -9179,8 +9601,10 @@ function lireXml2003(x) {
 async function lireTableur(octets2, decoder) {
   let F2;
   try {
-    if (debute(octets2, 80, 75, 3, 4)) F2 = await lireXlsx(octets2);
-    else if (debute(octets2, 208, 207, 17, 224)) F2 = lireXls(octets2);
+    if (debute(octets2, 80, 75, 3, 4)) {
+      F2 = await lireXlsx(octets2, decoder);
+      if (F2.archive) return F2.archive;
+    } else if (debute(octets2, 208, 207, 17, 224)) F2 = lireXls(octets2);
     else if (octets2[0] === 9 && [0, 2, 4].includes(octets2[1]) && [4, 6].includes(octets2[2]) && octets2[3] === 0) throw refus2(`Ce fichier vient d'une version d'Excel trop ancienne (avant 1997). ${CONSEIL}`);
     else {
       const tete3 = decoder(octets2.subarray(0, 4096 - 4096 % 2));
@@ -9353,7 +9777,7 @@ function dessinerRecap() {
   let ecrit = "";
   if (a.ok && a.mois) {
     const props = propositions(a, d, mode());
-    const tot = (k2) => a.mois.reduce((s, m) => s + m[k2], 0);
+    const tot = (k2) => a.mois.reduce((s2, m) => s2 + m[k2], 0);
     const remplaces = mode() === "remplacer" ? props.filter((p2) => p2.chemin.startsWith("emprunt.mois") && Number(p2.avant)).length : 0;
     ecrit = `<h3>Ce qui sera écrit à l'étape 4${mode() === "ajouter" ? " (ajouté aux montants déjà saisis)" : ""}</h3>
     <div class="defile"><table class="grille emp-mois"><thead><tr><th scope="col">Mois ${an2}</th><th scope="col" class="num">Capital remboursé</th><th scope="col" class="num">Intérêts</th><th scope="col" class="num">Assurance</th></tr></thead>
@@ -9439,7 +9863,7 @@ dlg2().addEventListener("change", (e) => {
     return;
   }
   if (t.dataset.empRole !== void 0) {
-    etat4.roles = [...dlg2().querySelectorAll("[data-emp-role]")].map((s) => s.value === "ignorer" ? null : s.value);
+    etat4.roles = [...dlg2().querySelectorAll("[data-emp-role]")].map((s2) => s2.value === "ignorer" ? null : s2.value);
     return lire4();
   }
   if (t.id === "emp-debut-m" || t.id === "emp-debut-a") {
@@ -9534,12 +9958,12 @@ var COMPTE_CATEGORIE = {
   alur_utilise: null
 };
 var MOIS5 = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
-var cts4 = (x) => Math.round((Number(x) || 0) * 100);
+var cts5 = (x) => Math.round((Number(x) || 0) * 100);
 var deux2 = (n) => String(n).padStart(2, "0");
 var dateFEC = (a, m, j) => `${a}${deux2(m)}${deux2(j)}`;
 var finDeMois2 = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
 var montantFEC = (c) => c === 0 ? "0,00" : `${Math.floor(c / 100)},${deux2(c % 100)}`;
-var propre3 = (s, max = 200) => String(s ?? "").replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").replace(/^[\s"'=+\-@\uff1d\uff0b\uff0d\uff20]+/, "").trim().slice(0, max);
+var propre4 = (s2, max = 200) => String(s2 ?? "").replace(/[\t|\r\n\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").replace(/^[\s"'=+\-@\uff1d\uff0b\uff0d\uff20]+/, "").trim().slice(0, max);
 var vide6 = (x) => x === null || x === void 0 || x === "";
 function genererFEC(original, { dateValidation = null } = {}) {
   const dossier = separerCaution(original).dossier;
@@ -9565,9 +9989,9 @@ function genererFEC(original, { dateValidation = null } = {}) {
   const ecrire = (journal, date2, piece, lib2, lignes3) => {
     const lg = lignes3.filter((x) => x.debit || x.credit);
     if (!lg.length) return;
-    const d = lg.reduce((s, x) => s + x.debit, 0), c = lg.reduce((s, x) => s + x.credit, 0);
+    const d = lg.reduce((s2, x) => s2 + x.debit, 0), c = lg.reduce((s2, x) => s2 + x.credit, 0);
     if (d !== c) throw new Error(`Écriture déséquilibrée (${lib2}) : ${d} ≠ ${c}`);
-    ecritures.push({ journal, date: date2, piece: propre3(piece, 40), lib: propre3(lib2), lignes: lg });
+    ecritures.push({ journal, date: date2, piece: propre4(piece, 40), lib: propre4(lib2), lignes: lg });
   };
   const D = ([compte, lib2], c) => c >= 0 ? { compte, lib: lib2, debit: c, credit: 0 } : { compte, lib: lib2, debit: 0, credit: -c };
   const C = ([compte, lib2], c) => c >= 0 ? { compte, lib: lib2, debit: 0, credit: c } : { compte, lib: lib2, debit: -c, credit: 0 };
@@ -9575,19 +9999,19 @@ function genererFEC(original, { dateValidation = null } = {}) {
   const debutEx = cle2({ a: annee, m: 1, j: 1 });
   const ancien = (i) => i.statut === "ancien" || i.statut === "sorti" && cle2(lireDate(i.miseEnService)) < debutEx;
   const neuf = (i) => i.statut === "acquis" || i.statut === "sorti" && !ancien(i);
-  const parPoste = (k2, pred, f) => r.immos.filter((i) => i.poste === k2 && pred(i)).reduce((t, i) => t + cts4(f(i)), 0);
-  const ouvCts = (k2) => cts4((dossier.reprise.bilan || {})[k2]);
-  const cloCts = (k2) => vide6(dossier.cloture?.[k2]) ? ouvCts(k2) : cts4(dossier.cloture[k2]);
+  const parPoste = (k2, pred, f) => r.immos.filter((i) => i.poste === k2 && pred(i)).reduce((t, i) => t + cts5(f(i)), 0);
+  const ouvCts = (k2) => cts5((dossier.reprise.bilan || {})[k2]);
+  const cloCts = (k2) => vide6(dossier.cloture?.[k2]) ? ouvCts(k2) : cts5(dossier.cloture[k2]);
   const an2 = [
     ...["terrains", "constructions", "autres"].map((k2) => D(COMPTES[k2], parPoste(k2, ancien, (i) => i.valeur))),
     C(COMPTES.amo_constructions, parPoste("constructions", (i) => i.statut !== "futur", (i) => i.cumulDebut)),
     C(COMPTES.amo_autres, parPoste("autres", (i) => i.statut !== "futur", (i) => i.cumulDebut)),
     ...["clients", "creances", "dispo", "cca"].map((k2) => D(COMPTES[k2], ouvCts(k2))),
     ...["depot", "fournisseurs", "autresDettes", "pca"].map((k2) => C(COMPTES[k2], ouvCts(k2))),
-    C(COMPTES.emprunt, cts4(dossier.reprise.emprunt))
+    C(COMPTES.emprunt, cts5(dossier.reprise.emprunt))
   ];
-  const soldeAN = an2.reduce((s, x) => s + x.debit - x.credit, 0);
-  const capitalAttendu = cts4(v.ouvCap + v.arrondi_ouv + v.arrondi_biens);
+  const soldeAN = an2.reduce((s2, x) => s2 + x.debit - x.credit, 0);
+  const capitalAttendu = cts5(v.ouvCap + v.arrondi_ouv + v.arrondi_biens);
   if (Math.abs(soldeAN - capitalAttendu) > 100 + 50 * an2.filter((x) => x.debit || x.credit).length) {
     erreurs.push(`Bilan d'ouverture : les biens et postes repris donnent un capital de ${montantFEC(soldeAN)} €, la liasse précédente ${montantFEC(capitalAttendu)} €. Vérifiez l'étape 2 et l'étape 3.`);
     return res;
@@ -9599,7 +10023,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
   for (const l of lignesAnnee.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
     n++;
     const cat = CAT[l.categorie];
-    const montant5 = cts4(l.montant);
+    const montant5 = cts5(l.montant);
     if (!cat || !montant5) continue;
     const compte = COMPTE_CATEGORIE[l.categorie];
     if (compte === null) {
@@ -9608,13 +10032,13 @@ function genererFEC(original, { dateValidation = null } = {}) {
     }
     if (!compte) throw new Error(`Catégorie sans compte : ${l.categorie}`);
     const date2 = dateFEC(l.d.a, l.d.m, l.d.j);
-    const lib2 = propre3(l.libelle) || cat.label;
+    const lib2 = propre4(l.libelle) || cat.label;
     const piece = l.justificatif ? `J${n} ${l.justificatif.split(/[\\/]/).pop()}` : `J${n}`;
     if (cat.type === "produit") ecrire("BQ", date2, piece, lib2, [D(COMPTES.dispo, montant5), C(compte, montant5)]);
     else ecrire("BQ", date2, piece, lib2, [D(compte, montant5), C(COMPTES.dispo, montant5)]);
   }
   const attendu = {}, passe = {};
-  for (const [id, compte] of Object.entries(COMPTE_CATEGORIE)) if (compte) attendu[compte[0]] = (attendu[compte[0]] || 0) + cts4(v.totCat[id]) * (CAT[id].type === "produit" ? -1 : 1);
+  for (const [id, compte] of Object.entries(COMPTE_CATEGORIE)) if (compte) attendu[compte[0]] = (attendu[compte[0]] || 0) + cts5(v.totCat[id]) * (CAT[id].type === "produit" ? -1 : 1);
   for (const e of ecritures) if (e.journal === "BQ") {
     for (const x of e.lignes) if (x.compte in attendu) passe[x.compte] = (passe[x.compte] || 0) + x.debit - x.credit;
   }
@@ -9623,9 +10047,9 @@ function genererFEC(original, { dateValidation = null } = {}) {
     erreurs.push(`Le FEC ne reprend pas exactement le journal (compte${faux.length > 1 ? "s" : ""} ${faux.join(", ")}) : signalez-nous ce dossier.`);
     return res;
   }
-  const nouveau = cts4(v.nouveauPret);
+  const nouveau = cts5(v.nouveauPret);
   if (nouveau) {
-    const m1 = dossier.emprunt.mois.findIndex((m) => cts4(m.capital) || cts4(m.interets) || cts4(m.assurance));
+    const m1 = dossier.emprunt.mois.findIndex((m) => cts5(m.capital) || cts5(m.interets) || cts5(m.assurance));
     const dates = [
       m1 < 0 ? dateFEC(annee, 1, 1) : dateFEC(annee, m1 + 1, 1),
       ...r.immos.filter((i) => neuf(i) && i.poste !== "autres").map((i) => lireDate(i.miseEnService)).map((d) => dateFEC(d.a, d.m, d.j))
@@ -9635,7 +10059,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
     avertissements.push(`Emprunt débloqué en ${annee} : l'écriture est datée du ${dEmp.slice(6)}/${dEmp.slice(4, 6)}/${annee} (la date exacte du déblocage n'est pas demandée). Corrigez-la dans votre logiciel si elle compte pour vous.`);
   }
   dossier.emprunt.mois.forEach((m, i) => {
-    const cap = cts4(m.capital), int = cts4(m.interets), ass = cts4(m.assurance);
+    const cap = cts5(m.capital), int = cts5(m.interets), ass = cts5(m.assurance);
     if (!cap && !int && !ass) return;
     ecrire(
       "BQ",
@@ -9646,22 +10070,22 @@ function genererFEC(original, { dateValidation = null } = {}) {
     );
   });
   const emp164 = ecritures.flatMap((e) => e.lignes).filter((x) => x.compte === COMPTES.emprunt[0]).reduce((t, x) => t + x.credit - x.debit, 0);
-  const ajustCRD = emp164 - cts4(v.crd_reprise);
+  const ajustCRD = emp164 - cts5(v.crd_reprise);
   if (ajustCRD) ecrire("OD", cloture, "EMP", "Ajustement du capital restant du (tableau de la banque)", [D(COMPTES.emprunt, ajustCRD), C(COMPTES.dispo, ajustCRD)]);
   for (const im of r.immos.filter(neuf)) {
     const d = lireDate(im.miseEnService);
-    const val2 = cts4(im.valeur);
+    const val2 = cts5(im.valeur);
     ecrire(im.dejaPossede ? "OD" : "BQ", dateFEC(d.a, d.m, d.j), "IMMO", `${im.dejaPossede ? "Apport" : "Acquisition"} : ${im.designation || "bien"}`, [D(COMPTES[im.poste], val2), C(im.dejaPossede ? COMPTES.exploitant : COMPTES.dispo, val2)]);
   }
-  const augCts = r.immos.filter(neuf).reduce((s, i) => s + cts4(i.valeur), 0);
-  if (Math.abs(augCts - cts4(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push("Écart entre les biens acquis (étape 3) et la liasse : vérifiez l'étape 3.");
+  const augCts = r.immos.filter(neuf).reduce((s2, i) => s2 + cts5(i.valeur), 0);
+  if (Math.abs(augCts - cts5(v.acq)) > 100 * Math.max(1, r.immos.length)) avertissements.push("Écart entre les biens acquis (étape 3) et la liasse : vérifiez l'étape 3.");
   const dotLignes = [["constructions", "amo_constructions"], ["autres", "amo_autres"]].map(([k2, ka]) => [k2, ka, parPoste(k2, (i) => i.statut !== "futur", (i) => i.dotation)]);
   ecrire(
     "OD",
     cloture,
     "DOT",
     `Dotations aux amortissements ${annee}`,
-    [D(COMPTES.dotations, dotLignes.reduce((s, x) => s + x[2], 0)), ...dotLignes.map(([, ka, c]) => C(COMPTES[ka], c))]
+    [D(COMPTES.dotations, dotLignes.reduce((s2, x) => s2 + x[2], 0)), ...dotLignes.map(([, ka, c]) => C(COMPTES[ka], c))]
   );
   for (const [k2, ka] of [["constructions", "amo_constructions"], ["autres", "amo_autres"]]) {
     const dim = parPoste(k2, (i) => i.statut === "sorti", (i) => i.valeur);
@@ -9681,7 +10105,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
   ecrire("OD", cloture, "REG", "Autres creances au 31/12 (variation)", [D(COMPTES.creances, delta("creances")), C(COMPTES.dispo, delta("creances"))]);
   ecrire("OD", cloture, "REG", "Autres dettes au 31/12 (variation)", [D(COMPTES.dispo, delta("autresDettes")), C(COMPTES.autresDettes, delta("autresDettes"))]);
   ecrire("OD", cloture, "DG", "Depot de garantie au 31/12 (variation)", [D(COMPTES.dispo, delta("depot")), C(COMPTES.depot, delta("depot"))]);
-  const banque2 = ecritures.flatMap((e) => e.lignes).filter((x) => x.compte === COMPTES.dispo[0]).reduce((s, x) => s + x.debit - x.credit, 0);
+  const banque2 = ecritures.flatMap((e) => e.lignes).filter((x) => x.compte === COMPTES.dispo[0]).reduce((s2, x) => s2 + x.debit - x.credit, 0);
   const prelev = banque2 - cloCts("dispo");
   ecrire("OD", cloture, "EXPL", prelev >= 0 ? `Prelevements de l'exploitant ${annee}` : `Apports de l'exploitant ${annee}`, [D(COMPTES.exploitant, prelev), C(COMPTES.dispo, prelev)]);
   ecritures.sort((a, b) => (a.journal === "AN" ? 0 : 1) - (b.journal === "AN" ? 0 : 1) || a.date.localeCompare(b.date));
@@ -9696,7 +10120,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
         e.num,
         e.date,
         x.compte,
-        propre3(x.lib),
+        propre4(x.lib),
         "",
         "",
         e.piece,
@@ -9732,7 +10156,7 @@ function genererFEC(original, { dateValidation = null } = {}) {
   return res;
 }
 function controleFEC(soldes, v, { nImmos = 3 } = {}) {
-  const s = (pred) => Object.entries(soldes).filter(([c]) => pred(c)).reduce((t, [, x]) => t + x, 0) / 100;
+  const s2 = (pred) => Object.entries(soldes).filter(([c]) => pred(c)).reduce((t, [, x]) => t + x, 0) / 100;
   const ecarts = [];
   const tol = (k2) => Math.max(1, 0.5 * k2) + 5e-3;
   const verif = (nom, fec, liasse2, k2 = 1) => {
@@ -9741,27 +10165,27 @@ function controleFEC(soldes, v, { nImmos = 3 } = {}) {
   const charges242 = (c) => /^6/.test(c) && !/^635/.test(c) && !/^661/.test(c) && !/^681/.test(c);
   const nz = (...xs) => xs.filter((x) => Number(x)).length;
   const postes = ["clients", "creances", "dispo", "cca", "depot", "fournisseurs", "autresDettes", "pca"];
-  verif("Chiffre d'affaires (case 218)", -s((c) => /^70/.test(c)), v.p218, 5);
-  verif("Autres produits (case 230)", -s((c) => /^75/.test(c)), v.p230);
-  verif("Autres charges externes (case 242)", s(charges242), v.c242, 5);
-  verif("Impôts et taxes (case 244)", s((c) => /^635/.test(c)), v.c244);
-  verif("Dotations aux amortissements (case 254)", s((c) => /^681/.test(c)), v.c254, 8);
-  verif("Charges financières (case 294)", s((c) => /^661/.test(c)), v.c294);
-  verif("Résultat comptable (case 310)", -s((c) => /^[67]/.test(c)), v.r310, 14);
-  verif("Immobilisations brutes", s((c) => /^21/.test(c)), v.brut_fin, Math.min(3, nImmos));
-  verif("Amortissements cumulés", -s((c) => /^28/.test(c)), v.amo_fin, Math.min(6, 2 * nImmos));
-  verif("Emprunt (case 156)", -s((c) => /^164/.test(c)), v.emp_fin);
-  verif("Banque (case 084)", s((c) => /^512/.test(c)), v.clo.dispo);
-  verif("Loyers à recevoir (case 068)", s((c) => /^411/.test(c)), v.clo.clients);
-  verif("Autres créances", s((c) => /^4671/.test(c)), v.clo.creances);
-  verif("Charges constatées d'avance", s((c) => /^486/.test(c)), v.clo.cca);
-  verif("Dépôt de garantie", -s((c) => /^165/.test(c)), v.clo.depot);
-  verif("Fournisseurs", -s((c) => /^401/.test(c)), v.clo.fournisseurs);
-  verif("Autres dettes", -s((c) => /^4672/.test(c)), v.clo.autresDettes);
-  verif("Produits constatés d'avance", -s((c) => /^487/.test(c)), v.clo.pca);
+  verif("Chiffre d'affaires (case 218)", -s2((c) => /^70/.test(c)), v.p218, 5);
+  verif("Autres produits (case 230)", -s2((c) => /^75/.test(c)), v.p230);
+  verif("Autres charges externes (case 242)", s2(charges242), v.c242, 5);
+  verif("Impôts et taxes (case 244)", s2((c) => /^635/.test(c)), v.c244);
+  verif("Dotations aux amortissements (case 254)", s2((c) => /^681/.test(c)), v.c254, 8);
+  verif("Charges financières (case 294)", s2((c) => /^661/.test(c)), v.c294);
+  verif("Résultat comptable (case 310)", -s2((c) => /^[67]/.test(c)), v.r310, 14);
+  verif("Immobilisations brutes", s2((c) => /^21/.test(c)), v.brut_fin, Math.min(3, nImmos));
+  verif("Amortissements cumulés", -s2((c) => /^28/.test(c)), v.amo_fin, Math.min(6, 2 * nImmos));
+  verif("Emprunt (case 156)", -s2((c) => /^164/.test(c)), v.emp_fin);
+  verif("Banque (case 084)", s2((c) => /^512/.test(c)), v.clo.dispo);
+  verif("Loyers à recevoir (case 068)", s2((c) => /^411/.test(c)), v.clo.clients);
+  verif("Autres créances", s2((c) => /^4671/.test(c)), v.clo.creances);
+  verif("Charges constatées d'avance", s2((c) => /^486/.test(c)), v.clo.cca);
+  verif("Dépôt de garantie", -s2((c) => /^165/.test(c)), v.clo.depot);
+  verif("Fournisseurs", -s2((c) => /^401/.test(c)), v.clo.fournisseurs);
+  verif("Autres dettes", -s2((c) => /^4672/.test(c)), v.clo.autresDettes);
+  verif("Produits constatés d'avance", -s2((c) => /^487/.test(c)), v.clo.pca);
   verif(
     "Prélèvements de l'exploitant",
-    s((c) => /^108/.test(c)),
+    s2((c) => /^108/.test(c)),
     v.prelev,
     nz(v.p218, v.p230, v.c242, v.c244, v.c294, v.emp_ouv, v.emp_fin, v.acq) + postes.reduce((t, k2) => t + nz(v.ouv[k2], v.clo[k2]), 0) + 2
   );
@@ -9866,65 +10290,88 @@ var CONSEILS2 = {
   scan: "Téléchargez le relevé depuis le site de votre banque, ou exportez les opérations en Excel, CSV ou OFX.",
   autrement: "exportez plutôt les opérations en Excel, CSV ou OFX depuis le site de votre banque"
 };
-var norm4 = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+var norm4 = (s2) => String(s2 || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 var euros3 = (c) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100)} €`;
 var dateFr4 = (d) => d.split("-").reverse().join("/");
-var MOIS6 = ["JAN", "FEV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOU", "SEP", "OCT", "NOV", "DEC"];
+var MOIS6 = [/^JAN/, /^FE[VB]/, /^MAR/, /^A[VP]R/, /^MA[IY]/, /^JUI?N/, /^JUI?L/, /^A(OU|UG)/, /^SEP/, /^OCT/, /^NOV/, /^DEC/];
 var RE_DATE = /^(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)(?:[ ./-](\d{4}|\d{2}))?$/;
-var RE_DATE_TEXTE = /\b(\d{1,2})(?:ER)?[ ./-](\d{1,2}|[A-Z]{3,9}\.?)[ ./-](\d{4}|\d{2})\b/g;
+var RE_DATE_TEXTE = /\b\d{1,2}(?:([./-])(?:\d{1,2}|[A-Z]{3,9}\.?)\1(?:\d{4}|\d{2})|(?:ER)? (?:\d{1,2}|[A-Z]{3,9}\.?) \d{4})\b/g;
 var iso2 = (a, m, j) => {
   const d = new Date(Date.UTC(a, m - 1, j));
   return d.getUTCMonth() === m - 1 && d.getUTCDate() === j ? d.toISOString().slice(0, 10) : null;
 };
 var decaler = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
-function lireDate2(s) {
-  const x = RE_DATE.exec(norm4(s).trim());
+function lireDate2(s2) {
+  const x = RE_DATE.exec(norm4(s2).trim());
   if (!x) return null;
-  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS6.findIndex((k2) => x[2].startsWith(k2)) + 1;
+  const m = /^\d/.test(x[2]) ? Number(x[2]) : MOIS6.findIndex((k2) => k2.test(x[2])) + 1;
   const a = x[3] ? Number(x[3]) + (x[3].length === 2 ? 2e3 : 0) : null, j = Number(x[1]);
   return m >= 1 && m <= 12 && (a === null || a >= 1990 && a <= 2100) && iso2(a ?? 2024, m, j) ? { j, m, a } : null;
 }
 var datesDu = (texte3) => [...norm4(texte3).matchAll(RE_DATE_TEXTE)].map((x) => lireDate2(x[0])).filter(Boolean).map((d) => iso2(d.a, d.m, d.j)).filter(Boolean);
 var RE_MONTANT = /^([+\-–−(]?)\s?(\d{1,3}(?:[ .]\d{3})+|\d+)[,.](\d{2})\s?([-−)]?)\s?(?:€|EUR)?\s?\*?$/i;
-function lireMontant(s) {
-  const x = RE_MONTANT.exec(String(s).replace(/[\u00a0\u202f]/g, " ").trim());
+var RE_ANGLAIS = /^([+\-–−]?)(?:€|EUR ?)?([+\-–−]?)(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?: ?(?:€|EUR))?$/i;
+function lireMontant(s2) {
+  const c = String(s2).replace(/[\u00a0\u202f\u2009]/g, " ").replace(/¤/g, "€").trim().replace(/^€ ?(?=[+\-–−]?\d)/, ""), u = /^[\d\s.,+\-–−()€*]*$/.test(c) ? c.replace(/ ?([.,]) ?/g, "$1") : c;
+  const a = RE_ANGLAIS.exec(u);
+  if (a) {
+    const v2 = Number(a[3].replace(/,/g, "")) * 100 + Number(a[4]);
+    return /[-–−]/.test(a[1] + a[2]) ? -v2 : v2;
+  }
+  const x = RE_MONTANT.exec(u);
   if (!x) return null;
   const v = Number(x[2].replace(/[ .]/g, "")) * 100 + Number(x[3]);
   return x[1] && x[1] !== "+" || x[4] ? -v : v;
 }
 var TITRES = [
-  ["debit", /^(DEBITS?|ARGENT SORTANT|SORTIES?|DEPENSES?)\b/],
-  ["credit", /^(CREDITS?|ARGENT ENTRANT|ENTREES?|RECETTES?)\b/],
-  ["solde", /^SOLDE\b/],
-  ["montant", /^MONTANT\b/],
-  ["valeur", /^(DATE (DE )?)?VALEUR\b/]
+  ["debit", /^(DEBITS?|ARGENT SORTANT|SORTIES?|DEPENSES?|(MONEY|PAID) OUT)\b/],
+  ["credit", /^(CREDITS?|ARGENT ENTRANT|ENTREES?|RECETTES?|(MONEY|PAID) IN)\b/],
+  ["solde", /^(SOLDE|BALANCE)\b/],
+  ["montant", /^(MONTANT|AMOUNT)\b/],
+  ["valeur", /^((DATE (DE )?)?VALEUR|VALUE DATE)\b/]
 ];
 function colonnesDe(r) {
   if (r.cellules.some((c) => lireMontant(c.s) !== null)) return null;
   const cols = {};
-  const poser = (s, x, f) => {
-    const t = norm4(s).replace(/^[^A-Z]+/, "");
+  const poser = (s2, x, f) => {
+    const t = norm4(s2).replace(/^[^A-Z]+/, "");
     if (t.length > 30) return;
     const k2 = TITRES.find(([, re]) => re.test(t));
     if (k2 && !cols[k2[0]]) cols[k2[0]] = { x, f };
   };
   for (const c of r.cellules) poser(c.s, c.x, c.f);
   if (!cols.debit !== !cols.credit) for (const m of r.mots) poser(m.s, m.x, m.f);
+  const D = r.cellules.filter((c) => /^(DATE|BOOKING DATE)\b/.test(norm4(c.s)) && !/VALEUR|VALUE/.test(norm4(c.s)));
+  cols.dates = D.filter((c) => c !== r.cellules[0]).map(({ x, f }) => ({ x, f }));
+  cols.gauche = Math.min(...r.cellules.map((c) => c.x));
+  cols.apres = cols.dates.length > 0 && !/\bDATE\b/.test(norm4(r.cellules[0].s)) && /^(DESCRIPTION|LIBELLE|OPERATION|DETAIL)/.test(norm4(r.cellules[0].s));
   if (cols.debit && cols.credit) {
     delete cols.montant;
     return cols;
   }
-  return cols.montant && !cols.debit && !cols.credit && r.cellules.some((c) => /^DATE\b/.test(norm4(c.s))) ? cols : null;
+  return cols.montant && !cols.debit && !cols.credit && D.length ? cols : null;
 }
 var RE_SOLDE = /^(VOTRE |LE )?((ANCIEN|NOUVEAU|PRECEDENT|DERNIER) )?SOLDE\b(?=$| *:| (CREDITEUR|DEBITEUR|PRECEDENT|INITIAL|FINAL|ANTERIEUR|ACTUEL|INTERMEDIAIRE|EN|AU|DU|DE|A|D)\b| ?\d)/;
 var RE_OUVRE = /\b(ANCIEN|PRECEDENT|INITIAL|ANTERIEUR|DEBUT|OUVERTURE)\b/;
-var RE_TOTAL = /^(SOUS[ -])?(TOTAL|TOTAUX|CUMUL)\b/;
+var RE_TOTAL = /^(SOUS[ -])?(TOTAL|TOTAUX|CUMUL)\b(?! ?ENERGIE)/;
+var enFrancais = (x) => x.replace(/^(?:YOUR )?(?:PREVIOUS|OPENING) BALANCE\b/, "SOLDE PRECEDENT").replace(/^(?:YOUR )?(?:NEW|CLOSING) BALANCE\b/, "NOUVEAU SOLDE");
+var RE_ANNULEES = /^(TRANSACTIONS |OPERATIONS )?(REVERTED|PENDING|ANNULEE?S?|EN ATTENTE) (FROM|DU) \d/;
+var RE_REPRISE = /^(ACCOUNT TRANSACTIONS|TRANSACTIONS DU COMPTE|OPERATIONS DU COMPTE) (FROM|DU) \d/;
 var RE_REPORT = /^(A )?REPORT(ER)?\b/;
-var nettoyer = (s) => s.replace(/\bID EMETTEUR\s?\/\s?\S+/gi, " ").replace(/(^|\s)(MDT|REF)\/\S+(\s\S{1,2}(?=\sLIB\/|$))?/gi, " ").replace(/\/REF(DO|BEN)?\b(\s(NOTPROVIDED|\S*\d\S*))?/gi, " ").replace(/(^|\s)[¨þ*•o](?=\s|$)/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+var nettoyer = (s2) => s2.replace(/\bID EMETTEUR\s?\/\s?\S+/gi, " ").replace(/(^|\s)(MDT|REF)\/\S+(\s\S{1,2}(?=\sLIB\/|$))?/gi, " ").replace(/\/REF(DO|BEN)?\b(\s(NOTPROVIDED|\S*\d\S*))?/gi, " ").replace(/(^|\s)[¨þ*•o](?=\s|$)/g, " ").replace(/^4(?=[A-Z]{3})/, "").replace(/\s+/g, " ").trim().slice(0, 200);
+function reparer(pages) {
+  const casse = pages.some((p2) => p2.some((i) => /D\u00d8bit|Cr\u00d8dit|Libell\u00d8|Op\u00d8ration/.test(i.s)));
+  return pages.map((p2) => p2.map((i) => {
+    let s2 = casse ? i.s.replace(/\u00d8/g, "é").replace(/\u0141/g, "è") : i.s;
+    if (/[\ue020-\ue101]/.test(s2)) s2 = s2.replace(/[\ue022-\ue101]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 57346));
+    return s2 === i.s ? i : { ...i, s: s2 };
+  }));
+}
 function lireRelevePages(pages) {
-  const P = pages.map(rangeesDe), texteDe = (r) => r.cellules.map((c) => c.s).join(" ");
+  const P = reparer(pages).map(rangeesDe), texteDe = (r) => r.cellules.map((c) => c.s).join(" ");
   const comptes = [];
-  let cols = null, compte = null, courant = null;
+  let cols = null, compte = null, courant = null, annulees = false, carte2 = false, avantTitres = null;
+  const entete3 = [];
   const datesSolde = [];
   const ouvrir2 = () => {
     compte = { ouverture: null, fermeture: null, total: null, ops: [], orphelins: [], depuisFermeture: 0 };
@@ -9936,13 +10383,29 @@ function lireRelevePages(pages) {
     for (const r of R) {
       const t = colonnesDe(r);
       if (t) {
-        cols = t;
-        vuTitres = true;
         courant = null;
+        carte2 = !!t.montant && /\b(COMMERCE|COMMERCANT|VILLE)\b/.test(norm4(texteDe(r)));
+        if (!carte2) {
+          cols = t;
+          vuTitres = true;
+        }
         continue;
       }
-      if (!cols) continue;
-      const h = r.h, C = Object.entries(cols).filter(([k2]) => k2 !== "valeur");
+      if (carte2) continue;
+      if (!cols) {
+        const v = r.cellules.map((c) => lireMontant(c.s)).filter((x2) => x2 !== null).at(-1), T2 = enFrancais(norm4(texteDe(r)).trim());
+        if (v !== void 0 && RE_SOLDE.test(T2)) avantTitres = /DEBITEUR/.test(T2) ? -Math.abs(v) : v;
+        entete3.push(texteDe(r));
+        continue;
+      }
+      const ligne2 = norm4(texteDe(r)).trim();
+      if (RE_ANNULEES.test(ligne2) && r.mots[0].x < cols.gauche + r.h) {
+        annulees = true;
+        courant = null;
+      }
+      if (RE_REPRISE.test(ligne2)) annulees = false;
+      if (annulees) continue;
+      const h = r.h, C = Object.entries(cols).filter(([k2]) => ["debit", "credit", "montant", "solde"].includes(k2));
       const gauche = Math.min(...C.map(([, c]) => c.x));
       const montants = [];
       r.cellules.forEach((c, i) => {
@@ -9950,10 +10413,10 @@ function lireRelevePages(pages) {
         if (v === null || c.f < gauche - h * 0.5) return;
         const avant = r.cellules[i - 1];
         if (avant && /^[-–−]$/.test(avant.s) && c.x - avant.f < h * 1.5) v = -Math.abs(v);
-        const loin = (k2) => Math.min(Math.abs(c.f - k2.f), Math.abs(c.x + c.f - k2.x - k2.f) / 2);
-        montants.push({ c, v, col: C.slice().sort((a, b) => loin(a[1]) - loin(b[1]))[0][0] });
+        const loin2 = (k2) => Math.min(Math.abs(c.f - k2.f), Math.abs(c.x + c.f - k2.x - k2.f) / 2);
+        montants.push({ c, v, col: C.slice().sort((a, b) => loin2(a[1]) - loin2(b[1]))[0][0] });
       });
-      const utiles = montants.filter((m) => m.col !== "solde");
+      const utiles = montants.filter((m) => m.col !== "solde"), solde = montants.find((m) => m.col === "solde")?.v ?? null;
       let date2 = null, nb2 = 0;
       for (const n of [3, 2, 1]) {
         const d = r.mots.length >= n && lireDate2(r.mots.slice(0, n).map((m) => m.s).join(" "));
@@ -9963,17 +10426,30 @@ function lireRelevePages(pages) {
           break;
         }
       }
-      if (date2 && marge !== null && Math.abs(r.mots[0].x - marge) > h * 1.5) {
+      let place = -1;
+      if (cols.apres && !date2) {
+        place = r.mots.findIndex((m) => cols.dates.some((k2) => m.x > k2.x - h && m.x < k2.f + h));
+        for (const n of [3, 2, 1]) {
+          const d = place > 0 && r.mots.length >= place + n && lireDate2(r.mots.slice(place, place + n).map((m) => m.s).join(" "));
+          if (d && d.a) {
+            date2 = d;
+            nb2 = n;
+            break;
+          }
+        }
+        if (!date2) place = -1;
+      }
+      if (date2 && place < 0 && marge !== null && Math.abs(r.mots[0].x - marge) > h * 1.5) {
         date2 = null;
         nb2 = 0;
       }
       const dansMontant = (m) => montants.some(({ c }) => m.x >= c.x - 0.5 && m.f <= c.f + 0.5);
-      let mots = r.mots.slice(nb2).filter((m) => !dansMontant(m) && m.x < gauche + h);
+      let mots = (place < 0 ? r.mots.slice(nb2) : r.mots.filter((_, i) => i < place || i >= place + nb2)).filter((m) => !dansMontant(m) && m.x < gauche + h);
       const V = cols.valeur;
-      if (date2) mots = mots.filter((m, i) => !(lireDate2(m.s) && (i === 0 || V && m.f > V.x - h && m.x < V.f + h)));
+      if (date2) mots = mots.filter((m, i) => !(lireDate2(m.s) && (i === 0 || [V, ...cols.dates].some((k2) => k2 && m.f > k2.x - h && m.x < k2.f + h))));
       const libelle = mots.map((m, i) => (i && m.x - mots[i - 1].f > m.h * 0.08 ? " " : "") + m.s).join("").trim();
-      const T = norm4(libelle).replace(/^[^A-Z\d]+/, "");
-      if (RE_SOLDE.test(T)) {
+      const T = enFrancais(norm4(libelle).replace(/^[^A-Z\d]+/, ""));
+      if (RE_SOLDE.test(T) && !(date2 && /^SOLDE (DE |DU |DES |D )?(CHARGES?|LOYERS?|TOUT|FACTURE|DEVIS|TRAVAUX|COPRO)/.test(T))) {
         courant = null;
         const m = utiles.at(-1) || montants.at(-1);
         const seul = m || r.cellules.map((c) => ({ v: lireMontant(c.s), col: "" })).filter((x2) => x2.v !== null).at(-1);
@@ -9989,7 +10465,8 @@ function lireRelevePages(pages) {
             ouvrir2();
             compte.ouverture = v;
           }
-        } else if (RE_OUVRE.test(T)) {
+        } else if (cols.apres && compte.ouverture === null && RE_OUVRE.test(T)) compte.ouverture = v;
+        else if (RE_OUVRE.test(T)) {
           if (v !== compte.ouverture) {
             ouvrir2();
             compte.ouverture = v;
@@ -10011,7 +10488,7 @@ function lireRelevePages(pages) {
       const montant5 = reels.length === 1 ? signe(reels[0]) : null;
       if (date2) {
         if (!compte) ouvrir2();
-        courant = { d: date2, libelle, montant: montant5, x: mots[0]?.x ?? r.mots[0].x, y: r.y, h };
+        courant = { d: date2, libelle, montant: montant5, solde, x: mots[0]?.x ?? r.mots[0].x, y: r.y, h };
         compte.ops.push(courant);
         compte.depuisFermeture++;
         if (utiles.length && marge === null) marge = r.mots[0].x;
@@ -10020,6 +10497,7 @@ function lireRelevePages(pages) {
       const suite2 = courant && r.y - courant.y < Math.max(h, courant.h) * 1.9;
       if (suite2 && utiles.length && courant.montant === null && reels.length === 1) {
         courant.montant = montant5;
+        courant.solde ??= solde;
         courant.libelle = `${courant.libelle} ${libelle}`.trim();
         courant.y = r.y;
         continue;
@@ -10029,29 +10507,35 @@ function lireRelevePages(pages) {
         courant = null;
         continue;
       }
+      if (suite2 && libelle.length === 1) continue;
       if (suite2 && mots.length && mots[0].x > courant.x - h) {
         courant.libelle = `${courant.libelle} ${libelle}`.trim().slice(0, 600);
         courant.y = r.y;
-      } else courant = null;
+      } else {
+        courant = null;
+        entete3.push(texteDe(r));
+      }
     }
   }
   if (!cols) return { erreur: "les colonnes « Débit » et « Crédit » n'ont pas été trouvées" };
-  const avec = comptes.filter((c) => c.ops.some((o) => o.montant !== null));
-  if (!avec.length) return { erreur: "aucune opération datée n'a été trouvée" };
-  const texte3 = P.map((R) => R.map(texteDe).join("\n")).join("\n");
+  const lues = (c) => c.ops.some((o) => o.montant !== null), avec = comptes.filter((c) => lues(c) || c.ouverture !== null && c.fermeture !== null && c.ouverture !== c.fermeture || c.orphelins.length && c.ouverture !== null && c.fermeture === null);
+  if (!avec.some(lues)) return { erreur: "aucune opération datée n'a été trouvée" };
+  const texte3 = entete3.join("\n");
   const jour = "(\\d{1,2}(?:ER)?[ ./-](?:\\d{1,2}|[A-Z]{3,9}\\.?)[ ./-](?:\\d{4}|\\d{2}))";
   const x = new RegExp(`\\bDU ${jour} AU ${jour}\\b`).exec(norm4(texte3));
+  const loin = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) > 45 * 864e5, dernier = datesSolde.slice().sort().at(-1);
   const entieres = avec.flatMap((c) => c.ops).filter((o) => o.d.a).map((o) => iso2(o.d.a, o.d.m, o.d.j)).sort();
   let bornes = x ? [datesDu(x[1])[0], datesDu(x[2])[0]] : [];
-  if (!bornes[0] || !bornes[1] || bornes[0] > bornes[1]) bornes = datesSolde.length ? datesSolde.slice().sort() : entieres;
+  if (!bornes[0] || !bornes[1] || bornes[0] > bornes[1] || dernier && loin(bornes[1], dernier)) bornes = datesSolde.length ? datesSolde.slice().sort() : entieres;
+  if (!bornes.length) bornes = norm4(texte3).split("\n").filter((l) => /\bPERIODE\b/.test(l)).map(datesDu).find((d) => d.length === 2)?.sort() || [];
   if (!bornes.length) bornes = [...norm4(texte3).matchAll(/\b(?:ARRETE|EDITE|DATE|RELEVE)[^\n]{0,30}?\b(?:LE|AU|DU) ([^\n]{6,20})/g)].flatMap((m) => datesDu(m[1])).sort().slice(-1);
   if (!bornes.length) return { erreur: "l'année des opérations n'est pas écrite" };
   const fin = bornes.at(-1), debut = bornes.length > 1 && bornes[0] < fin ? bornes[0] : null;
   const dater = (d) => {
     if (d.a) return iso2(d.a, d.m, d.j);
     for (const a of [Number(fin.slice(0, 4)) + 1, Number(fin.slice(0, 4)), Number(fin.slice(0, 4)) - 1]) {
-      const s = iso2(a, d.m, d.j);
-      if (s && s <= decaler(fin, 10)) return s >= decaler(debut || decaler(fin, -100), -60) ? s : null;
+      const s2 = iso2(a, d.m, d.j);
+      if (s2 && s2 <= decaler(fin, 10)) return s2 >= decaler(debut || decaler(fin, -100), -60) ? s2 : null;
     }
     return null;
   };
@@ -10060,7 +10544,17 @@ function lireRelevePages(pages) {
       o.date = dater(o.d);
       o.libelle = nettoyer(o.libelle);
     }
-    const somme = (f) => c.ops.reduce((s, o) => s + f(o.montant || 0), 0);
+    const somme = (f) => c.ops.reduce((s2, o) => s2 + f(o.montant || 0), 0);
+    const S = c.ops.filter((o) => o.montant !== null);
+    if (c.ouverture === null && S.length > 1 && S.length === c.ops.length && S.every((o) => o.solde !== null)) {
+      const suivi = (L2) => L2.every((o, i) => !i || L2[i - 1].solde + o.montant === o.solde), L = suivi(S) || !suivi(S.slice().reverse()) ? S : S.slice().reverse();
+      if (suivi(L) || c.fermeture === null) {
+        c.ouverture = L[0].solde - L[0].montant;
+        c.fermeture ??= L.at(-1).solde;
+        c.deduit = true;
+      }
+    }
+    if (c === avec[0] && c.ouverture === null && avantTitres !== null && c.fermeture === avantTitres + somme((v) => v)) c.ouverture = avantTitres;
     c.calcule = (c.ouverture ?? 0) + somme((v) => v);
     const totaux = c.total ? c.total.debit === somme((v) => v < 0 ? -v : 0) && c.total.credit === somme((v) => v > 0 ? v : 0) : null;
     const soldes = c.ouverture !== null && c.fermeture !== null ? c.calcule === c.fermeture : null;
@@ -10085,7 +10579,8 @@ function assemblerReleves(releves, annee) {
   garde.sort((a, b) => a.lecture.fin.localeCompare(b.lecture.fin));
   let justes = 0;
   for (const { nom, lecture: L } of garde) for (const c of L.comptes) {
-    if (c.preuve === "juste") justes++;
+    if (c.preuve === "juste" && c.deduit) dire2("avertissement", `« ${nom} » : les montants suivent bien les soldes écrits après chaque opération, mais le relevé ne donne pas à la fois un solde de départ et un solde de fin. Vérifiez que la première et la dernière opération sont là.`);
+    else if (c.preuve === "juste") justes++;
     else if (c.preuve === "faux") dire2("erreur", `« ${nom} » : le compte n'est pas bon. ${c.ouverture !== null && c.fermeture !== null ? `Avec les opérations lues, le solde de fin serait de ${euros3(c.calcule)} ; le relevé dit ${euros3(c.fermeture)}.` : "Les opérations lues ne donnent pas les totaux du relevé."} Une ligne a été mal lue : retirez ce fichier, et exportez ce mois en Excel, CSV ou OFX depuis le site de votre banque.`);
     else dire2("avertissement", `« ${nom} » ne donne pas de solde de départ et de fin : impossible de vérifier qu'aucune opération ne manque. Comparez avec le relevé.`);
     const rangs = /* @__PURE__ */ new Map();
@@ -10372,7 +10867,7 @@ dlg3().addEventListener("change", (e) => {
     return;
   }
   if (t.dataset.relRole !== void 0) {
-    etat5.roles = [...dlg3().querySelectorAll("[data-rel-role]")].map((s) => s.value || null);
+    etat5.roles = [...dlg3().querySelectorAll("[data-rel-role]")].map((s2) => s2.value || null);
     etat5.choix = {};
     etat5.lecture = lireReleve(etat5.texte, { roles: etat5.roles });
     etat5.analyse = analyserReleve(etat5.lecture, store.dossier);
@@ -10384,7 +10879,7 @@ dlg3().addEventListener("change", (e) => {
 var lectureEnCours2 = 0;
 function attente2(texte3) {
   $("#rel-depot").classList.toggle("occupe", !!texte3);
-  $("#rel-depot-texte").textContent = texte3 || "PDF, Excel, CSV ou OFX. Vous pouvez choisir plusieurs PDF à la fois.";
+  $("#rel-depot-texte").textContent = texte3 || "PDF, Excel, CSV, OFX ou QIF. Vous pouvez choisir plusieurs fichiers à la fois.";
 }
 async function lireFichiers(fichiers) {
   const moi = ++lectureEnCours2, dossier = store.dossier;
@@ -10392,23 +10887,31 @@ async function lireFichiers(fichiers) {
   demanderFeuille($("#rel-feuilles"), []);
   try {
     if (fichiers.length > RELEVES_MAX) throw new Error(`${fichiers.length} fichiers choisis : ${RELEVES_MAX} au plus.`);
-    const releves = [];
-    let texte3 = null, feuilles = null;
+    const releves = [], textes = [];
     for (const [i, f] of fichiers.entries()) {
       const nom = f.name.slice(0, 80);
       attente2(`Lecture de ${nom}…${fichiers.length > 1 ? ` (${i + 1} sur ${fichiers.length})` : ""}`);
       const { octets: octets2, pdf, feuilles: F2 } = await ouvrirFichierBanque(f).catch((e) => {
         throw fichiers.length > 1 ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
       });
-      if (!pdf && fichiers.length > 1) throw new Error(`« ${nom} » n'est pas un PDF. On peut choisir plusieurs PDF à la fois, mais un seul fichier Excel, CSV ou OFX.`);
+      if (pdf ? textes.length : releves.length) throw new Error("Des PDF et d'autres fichiers ensemble : choisissez d'abord les uns, puis les autres.");
       if (pdf) releves.push(await lireRelevePdf(octets2, nom).catch((e) => {
         throw fichiers.length > 1 && !e.message.includes(nom) ? new Error(`« ${nom} » : ${e.message}`, { cause: e }) : e;
       }));
-      else if (F2) feuilles = F2;
-      else texte3 = decoderFichier(octets2);
+      else textes.push({ nom, feuilles: F2 || [{ nom: "", texte: decoderFichier(octets2) }] });
       if (moi !== lectureEnCours2 || !dlg3().open || store.dossier !== dossier) return;
     }
-    if (feuilles) {
+    if (textes.length > 1) {
+      const lus = textes.map(({ nom, feuilles }) => {
+        const L = feuilles.map((f) => lireReleve(f.texte)), bonnes = L.filter((l) => l.ops.length || l.colonnes);
+        if (bonnes.length > 1) throw new Error(`« ${nom} » a plusieurs feuilles d'opérations : choisissez-le seul, pour dire laquelle lire.`);
+        return { nom, lecture: bonnes[0] || L[0] };
+      });
+      Object.assign(etat5, { texte: "", roles: null, choix: {}, lecture: assemblerFichiers(lus), source: `${lus.length} fichiers` });
+      return retenir();
+    }
+    if (textes.length) {
+      const { feuilles } = textes[0];
       const source = `fichier ${fichiers[0].name.slice(0, 80)}`;
       const lisibles = feuilles.map((f) => ({ ...f, lecture: lireReleve(f.texte) })).filter((f) => f.lecture.ops.length || f.lecture.colonnes);
       const lireFeuille = (f) => lire5(f.texte, feuilles.length > 1 ? `${source}, feuille « ${f.nom} »` : source);
@@ -10416,7 +10919,6 @@ async function lireFichiers(fichiers) {
       const nb2 = (n) => `${n} opération${n > 1 ? "s" : ""}`;
       return demanderFeuille($("#rel-feuilles"), lisibles.map((f) => ({ ...f, detail: f.lecture.ops.length ? nb2(f.lecture.ops.length) : "" })), lireFeuille);
     }
-    if (texte3 !== null) return lire5(texte3, `fichier ${fichiers[0].name.slice(0, 80)}`);
     Object.assign(etat5, { texte: "", roles: null, choix: {}, lecture: assemblerReleves(releves, dossier.annee), source: releves.length > 1 ? `${releves.length} relevés PDF` : `fichier ${releves[0].nom}` });
     retenir();
   } catch (e) {
@@ -10818,7 +11320,7 @@ function vueControles() {
   const cs2 = [...resultat.controles].sort((a, b) => ordre[a.niveau] - ordre[b.niveau]);
   const nb2 = (n) => resultat.controles.filter((c) => c.niveau === n).length;
   return entete2("Vérifications", "L'appli relit tout votre dossier. Corrigez les alertes avant de déclarer. Relisez les points « à vérifier » : ils peuvent être normaux.") + `
-  <div class="etat ${etat6}"><span class="gros">${libelle}</span><span>${[[nb2("alerte"), "alerte à corriger", "alertes à corriger"], [nb2("verifier"), "point à vérifier", "points à vérifier"], [nb2("ok"), "contrôle bon", "contrôles bons"]].filter(([n]) => n).map(([n, s, p2]) => `${n} ${n > 1 ? p2 : s}`).join(", ")}</span></div>
+  <div class="etat ${etat6}"><span class="gros">${libelle}</span><span>${[[nb2("alerte"), "alerte à corriger", "alertes à corriger"], [nb2("verifier"), "point à vérifier", "points à vérifier"], [nb2("ok"), "contrôle bon", "contrôles bons"]].filter(([n]) => n).map(([n, s2, p2]) => `${n} ${n > 1 ? p2 : s2}`).join(", ")}</span></div>
   <section class="carte">${cs2.map((c) => `<div class="controle"><span class="niveau ${c.niveau}">${{ ok: "OK", verifier: "À vérifier", alerte: "Alerte" }[c.niveau]}</span>
     <div><strong>${esc(c.titre)}</strong><p>${esc(c.detail)}</p></div>
     ${boutonControle(c)}</div>`).join("")}</section>` + navigation();
@@ -11420,14 +11922,14 @@ function surChangement(e) {
     el2.removeAttribute("aria-invalid");
   } else if (chemin === "optionSuperSimplifiee") v = v === "true" ? true : v === "false" ? false : null;
   else if (chemin === "bien.siret") {
-    const s = String(v).replace(/\s/g, "");
-    if (s && !/^\d{14}$/.test(s)) {
+    const s2 = String(v).replace(/\s/g, "");
+    if (s2 && !/^\d{14}$/.test(s2)) {
       el2.setAttribute("aria-invalid", "true");
       toast("Le SIRET doit avoir 14 chiffres.");
       return;
     }
     el2.removeAttribute("aria-invalid");
-    v = s;
+    v = s2;
   } else if (chemin.endsWith(".dejaPossede") || chemin.endsWith(".enMain")) v = el2.checked;
   else if (chemin === "reprise.premierReel" || chemin === "emprunt.aucun") v = v === "true";
   if (chemin === "reprise.ard") store.dossier.reprise.ardImm = null;
@@ -12391,7 +12893,7 @@ function fermer() {
   retour?.focus?.();
 }
 var p = (t, c = "") => el("p", { className: c, textContent: t });
-var total2 = (l) => l.reduce((s, k2) => s + prixDuJour(VENTE.produits[k2]), 0);
+var total2 = (l) => l.reduce((s2, k2) => s2 + prixDuJour(VENTE.produits[k2]), 0);
 var noms = (l) => l.map((k2) => VENTE.produits[k2].nom).join(" + ");
 function choix(c, erreur) {
   const cases2 = Object.entries(VENTE.produits).map(([k2, x]) => el("label", { className: "choix" }, el("input", { type: "checkbox", value: k2, checked: c.produits.includes(k2) }), el("strong", { textContent: `${x.nom} ${c.annee} : ${prixDuJour(x)} €` }), el("br"), el("span", { className: "petit", textContent: DETAIL[k2] || "" })));
