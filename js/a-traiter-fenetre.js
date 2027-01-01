@@ -1,5 +1,5 @@
 // Fenêtre « Rattacher des justificatifs » : plusieurs factures d'un coup, chacune proposée à sa ligne du journal.
-// Chrome et Edge sur ordinateur (pas Opera : voir estOpera) : la personne crée une fois son dossier de justificatifs (où elle veut, le nom qu'elle
+// Chrome, Edge et Opera sur ordinateur : la personne crée une fois son dossier de justificatifs (où elle veut, le nom qu'elle
 // veut) ; elle y dépose ses factures, l'appli lit les fichiers posés dedans, range chaque fichier rattaché dans un sous-dossier
 // (année, puis catégorie) du même dossier et le retire du haut du dossier.
 // Firefox, Safari, téléphones (ou au choix) : même fenêtre, on choisit plusieurs fichiers d'un coup ; copies renommées
@@ -112,7 +112,7 @@ function fenetre() {
 function dire(texte) { erreur.textContent = texte || ''; }
 function montrer(...enfants) { corps.replaceChildren(...enfants.flat().filter((e) => e !== null && e !== undefined && e !== false)); }
 
-/** Mode de lecture : le dossier « Justificatifs à traiter » (Chrome et Edge sur ordinateur) ou des fichiers choisis. */
+/** Mode de lecture : le dossier « Justificatifs à traiter » (Chrome, Edge, Opera sur ordinateur) ou des fichiers choisis. */
 const modeDossier = () => apiDossierDisponible();
 
 /**
@@ -142,7 +142,7 @@ function vueDepart() {
         el('li', { texte: 'Cliquez sur « Choisir les fichiers ».' }),
         el('li', { texte: surTelephone() ? 'Touchez chaque facture (PDF ou photo) pour la sélectionner, puis « Ouvrir » ou « OK ».' : 'Sélectionnez toutes vos factures d’un coup : maintenez la touche Ctrl (Cmd sur Mac) enfoncée en cliquant sur chacune, puis « Ouvrir ».' }),
         el('li', { texte: 'L’appli propose pour chaque fichier la ligne qui lui correspond. Vous vérifiez, puis « Rattacher ».' })),
-      el('p', { classe: 'note', texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? '' : ' Avec Chrome ou Edge sur un ordinateur, l’appli peut aussi lire et ranger un dossier de justificatifs.'}` }),
+      el('p', { classe: 'note', texte: `PDF ou photos, 10 Mo au plus chacun. Une copie renommée (date, catégorie, libellé) de chaque fichier rattaché ira dans vos téléchargements.${surTelephone() ? '' : ' Avec Chrome, Edge ou Opera sur un ordinateur, l’appli peut aussi lire et ranger un dossier de justificatifs.'}` }),
       el('div', { classe: 'dlg-actions' }, bouton('Annuler', () => dlg.close()), bouton('Choisir les fichiers', choisirFichiers, 'bouton plein', { id: 'at-choisir' })));
     return;
   }
