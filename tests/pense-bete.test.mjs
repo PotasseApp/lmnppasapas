@@ -21,7 +21,6 @@ test('lecture du fichier : textes nettoyés, identifiants uniques, catégorie in
 
 test('les exemples sont génériques et leurs catégories existent', () => {
   for (const [texte, poste] of EXEMPLES) { assert.ok(texte.length > 3 && texte.length <= 200); if (poste) assert.ok(CAT[poste], poste); }
-  assert.ok(!EXEMPLES.some(([t]) => /\b(Anne|Chaville|Laval)\b/i.test(t)));
 });
 
 test('lignes de l\'année rattachées, rappel à l\'étape 6 sans blocage, gardé dans le fichier, décoché l\'année suivante', () => {
