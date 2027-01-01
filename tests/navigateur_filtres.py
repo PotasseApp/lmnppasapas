@@ -38,6 +38,10 @@ try:
         # Catégories : décocher une case garde les autres.
         pg.click('#jl-tout-effacer'); pg.wait_for_timeout(150); assert pg.locator('.jl-etat-filtre').count() == 0
         pg.click('.th-f[data-col=poste] summary'); n = pg.locator('[name=fc-poste]').count(); assert n >= 4, n
+        # « Effacer » décoche toutes les cases (aucune ligne), « Tout sélectionner » les recoche ; le menu reste ouvert.
+        pg.click('[data-th-cases=aucun]'); pg.wait_for_timeout(150); photo('2c-aucune'); assert pg.locator('[name=fc-poste]:checked').count() == 0 and libs(pg) == [] and pg.locator('.th-f[data-col=poste][open]').count() == 1
+        pg.locator('[name=fc-poste]').first.check(); pg.wait_for_timeout(150); assert pg.locator('[name=fc-poste]:checked').count() == 1 and 0 < len(libs(pg)) < 6
+        pg.click('[data-th-cases=tout]'); pg.wait_for_timeout(150); assert pg.locator('[name=fc-poste]:checked').count() == n and len(libs(pg)) == 6
         pg.locator('[name=fc-poste]').first.uncheck(); pg.wait_for_timeout(150); assert pg.locator('.th-f[data-col=poste][open]').count() == 1 and pg.locator('.th-f[data-col=poste] summary.actif').count() == 1
         assert len(libs(pg)) < 6; pg.click('[data-th-effacer=poste]'); pg.wait_for_timeout(150)
         pg.click('.th-f[data-col=poste] summary'); pg.check('[name=fc-type][value=recettes]'); pg.wait_for_timeout(150); assert libs(pg) == ['Loyer janvier', 'Loyer juin'], libs(pg); photo('2b-type')

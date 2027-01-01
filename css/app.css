@@ -1000,3 +1000,4 @@ table.journal tr.a-revoir td:first-child { box-shadow: inset 5px 0 0 var(--citro
 .pb-mini .note { display: block; margin-left: 28px; }
 .pb-mini li.fait span { color: var(--gris); text-decoration: line-through; }
 .pb-etape-lien { margin: 0; padding: 6px 14px 12px; }
+.th-cases { display: flex; gap: 14px; margin: 0 0 6px; font-size: 14px; }
