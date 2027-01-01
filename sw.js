@@ -81,6 +81,7 @@ const FICHIERS = [
   './js/habitudes.js',
   './js/categories-perso.js',
   './js/apercu.js',
+  './js/dossier-justificatifs.js',
   './js/categorie-fenetre.js',
   './js/pieces.js',
   './js/vues/journal.js',

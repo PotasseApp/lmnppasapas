@@ -4,7 +4,7 @@ Chromium : faux sélecteurs de dossier et de fichier (stockage privé du navigat
 et un refus de permission. Firefox et WebKit : même bouton, même fenêtre, plusieurs fichiers choisis d'un coup.
 Lancer : python3 tests/navigateur_a_traiter.py [chromium|firefox|webkit] [dossier pour les captures]
 (Firefox et WebKit : PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb)"""
-import http.server, json, os, pathlib, sys, threading
+import http.server, io, json, os, pathlib, sys, threading
 from playwright.sync_api import sync_playwright
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(R)
 class H(http.server.SimpleHTTPRequestHandler):
@@ -16,11 +16,20 @@ D = {'format': 'lmnp-pas-a-pas', 'version': 1, 'annee': 2025, 'bien': {'nom': 'E
     {'id': 'l1', 'date': '2025-03-04', 'libelle': 'Plombier', 'categorie': 'entretien', 'montant': 120},
     {'id': 'l2', 'date': '2025-05-04', 'libelle': 'Assurance', 'categorie': 'pno', 'montant': 90},
     {'id': 'l3', 'date': '2025-07-01', 'libelle': 'Serrurier', 'categorie': 'entretien', 'montant': 80}]}
-PDF = b'%PDF-1.4 essai'; PNG = (pathlib.Path(R) / 'icons/icone-192.png').read_bytes()
+def facture(titre, lignes):
+    """Une petite facture inventée, en vrai PDF (reportlab)."""
+    from reportlab.pdfgen import canvas
+    f = io.BytesIO(); c = canvas.Canvas(f, pagesize=(595, 842)); c.setFont('Helvetica-Bold', 18); c.drawString(50, 780, titre); c.setFont('Helvetica', 12)
+    for k, (g, d) in enumerate(lignes): c.drawString(50, 720 - 26 * k, g); c.drawRightString(545, 720 - 26 * k, d)
+    c.save(); return f.getvalue()
+PDF = facture('Plombier Exemple', [('Facture F-2025-17', ''), ('Date de facture', '04/03/2025'), ('Total HT', '100,00 EUR'), ('TVA 20 %', '20,00 EUR'), ('Total TTC', '120,00 EUR')])
+SERRURIER = facture('Serrurier Exemple', [('Date de facture', '01/07/2025'), ('Total TTC', '80,00 EUR')])
+RAMONAGE = facture('Ramonage Exemple', [('Date de facture', '12/09/2025'), ('Total HT', '50,00 EUR'), ('TVA 10 %', '5,00 EUR'), ('Total TTC', '55,00 EUR')])
+PNG = (pathlib.Path(R) / 'icons/icone-192.png').read_bytes()
 FICHIERS = [{'name': '2025-03-04 Plombier 120,00.pdf', 'mimeType': 'application/pdf', 'buffer': PDF},
             {'name': 'IMG_20250504_101010.png', 'mimeType': 'image/png', 'buffer': PNG},
             {'name': 'note.txt', 'mimeType': 'text/plain', 'buffer': b'x'},
-            {'name': 'scan 12.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}]
+            {'name': 'ramonage.pdf', 'mimeType': 'application/pdf', 'buffer': RAMONAGE}]
 FAUX = """(() => { window.__mode = 'ok'; window.__parent = 'Papiers';
   window.showDirectoryPicker = async () => { const m = window.__mode;
     if (m === 'systeme') throw new DOMException('The user aborted a request.', 'AbortError');
@@ -65,106 +74,80 @@ with sync_playwright() as p:
         assert pg.evaluate("(() => { const d = document.querySelector('dialog[open]'); return !d || d.scrollWidth <= d.clientWidth + 1; })()"), 'la fenêtre déborde en largeur'
     def ouvrir(pg):
         pg.locator('#principal [data-action=at-ouvrir]').first.click(); pg.wait_for_timeout(300); assert pg.locator('#dlg-a-traiter[open]').count() == 1
-    def verifier_propositions(pg):
-        li = lambda n: pg.locator(f'#dlg-a-traiter li[data-fichier="{n}"]')
-        t = texte(pg); assert '4 fichiers lus' in t, t
-        assert 'Correspond' in propre(li(0).inner_text()) and pg.locator('#at-case-0').is_checked() and pg.locator('#at-ligne-0').input_value() == 'l1'
-        assert 'À vérifier' in propre(li(1).inner_text()) and not pg.locator('#at-case-1').is_checked() and pg.locator('#at-ligne-1').input_value() == 'l2', 'date seule : proposée, pas cochée'
-        assert 'Ignoré' in propre(li(2).inner_text()) and li(2).locator('select').count() == 0
-        assert 'À choisir' in propre(li(3).inner_text()) and pg.locator('#at-ligne-3').input_value() == '' and pg.locator('#at-case-3').is_disabled()
-        assert '1 fichier sera rattaché' in texte(pg, '.at-recap')
-        # Deux fichiers sur la même ligne : bloqué, et c'est dit.
-        pg.select_option('#at-ligne-3', 'l1'); assert pg.locator('#at-case-3').is_checked() and 'même ligne' in texte(pg, '.at-recap') and pg.get_attribute('#at-rattacher', 'aria-disabled') == 'true'
-        pg.locator('#at-rattacher').dispatch_event('click'); assert 'même ligne' in texte(pg, '#dlg-a-traiter .nl-erreur'); assert not ligne(pg, 'l1').get('justificatif')
-        pg.select_option('#at-ligne-3', ''); assert not pg.locator('#at-case-3').is_checked() and pg.get_attribute('#at-rattacher', 'aria-disabled') is None
-        pg.check('#at-case-1'); assert '2 fichiers seront rattachés' in texte(pg, '.at-recap') and 'Rattacher les 2 fichiers' in pg.inner_text('#at-rattacher')
+    titre = lambda pg: propre(pg.inner_text('#at-titre-fichier'))
+    def a(pg, nom):
+        """Aller au fichier dont le nom contient « nom »."""
+        v = pg.evaluate("n=>[...document.querySelector('#at-fichier').options].find(o=>o.text.normalize('NFC').includes(n))?.value", nom); assert v is not None, (nom, pg.inner_text('#at-fichier')); pg.select_option('#at-fichier', v); pg.wait_for_timeout(150)
+    def dessin(pg):
+        """Le document est dessiné à gauche, et il n'est pas blanc (wait_for_function est refusé par la CSP)."""
+        for _ in range(75):
+            if pg.evaluate("(() => { const c = document.querySelector('#at-pages canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n > 300; })()"): return
+            pg.wait_for_timeout(200)
+        raise AssertionError('document pas affiché : ' + texte(pg))
+    def nouvelle_ligne(pg, n):
+        """« + Ajouter une ligne » avec le ramonage : date et prix lus dans le PDF, catégorie à choisir."""
+        pg.click('#at-nouvelle'); pg.wait_for_timeout(100)
+        assert pg.input_value('#at-n-date') == '2025-09-12' and pg.input_value('#at-n-montant') == '55', (pg.input_value('#at-n-date'), pg.input_value('#at-n-montant'))
+        pg.click('#at-n-creer'); assert 'Choisissez la catégorie' in texte(pg, '#dlg-a-traiter .nl-erreur'); photo(pg, n)
+        pg.fill('#at-n-libelle', 'Ramonage de la cheminée'); pg.select_option('#at-n-cat', 'entretien'); pg.click('#at-n-creer'); pg.wait_for_timeout(600)
+        J = json.loads(pg.evaluate("localStorage.getItem('lmnp-pas-a-pas:brouillon')"))['journal']; l = [x for x in J if x['libelle'] == 'Ramonage de la cheminée']; assert len(l) == 1 and l[0]['montant'] == 55 and l[0]['date'] == '2025-09-12' and l[0]['justificatif'], J
+        return l[0]
 
     if MOTEUR == 'chromium':
-        # ---- Ordinateur, Opera/Chrome/Edge : dossier de travail, refus « système », refus d'accès, lecture, rangement
-        pg = page(1366, 850); pg.evaluate("__parent='Factures appart'"); pg.evaluate(ECRIRE, ['Factures appart/impots.pdf', list(PDF)])
-        assert pg.locator('#principal .carte-tete [data-action=at-ouvrir]').inner_text() == 'Rattacher des justificatifs'
-        ouvrir(pg); t = texte(pg); assert 'votre dossier de justificatifs' in t and 'Nouveau dossier' in t and 'le nom que vous voulez' in t, t
-        assert pg.inner_text('#at-travail') == 'Créer mon dossier de justificatifs'; photo(pg, 'ordi-1-depart'); largeur(pg, 1366)
-        # Refus « système » (ou fenêtre fermée) : message court, même bouton pour réessayer.
-        pg.evaluate("__mode='systeme'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg)
-        assert 'Pas de dossier choisi' in t and 'Nouveau dossier' in t and len(texte(pg, '#dlg-a-traiter .nl-erreur')) < 260, t; photo(pg, 'ordi-2-refus-systeme')
-        pg.evaluate("__mode='refus'"); pg.click('#at-travail'); pg.wait_for_timeout(300); t = texte(pg); assert "refuse l'accès à « Factures appart »" in t and 'cadenas' in t, t
-        # Le dossier choisi sert tel quel, avec son nom : rien n'y est créé.
-        # Choix en lecture seule ; l'accord pour modifier, pas encore donné, est demandé au clic sur « Lire le dossier ».
-        pg.evaluate("__mode='plustard'"); pg.click('#at-travail'); pg.wait_for_timeout(500); t = texte(pg)
-        assert 'votre dossier de justificatifs est « Factures appart »' in t and 'Lire le dossier' in t and 'Modifier les fichiers' in t and 'refuse' not in t, t; photo(pg, 'ordi-3-pret')
-        L = pg.evaluate(LISTER); assert L == ['Factures appart/', 'Factures appart/impots.pdf'], L
-        pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert '1 fichier lu' in texte(pg), texte(pg)
-        pg.locator('#dlg-a-traiter .dlg-actions button', has_text='Retour').click(); pg.wait_for_timeout(200)
-        pg.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Factures appart'); await d.removeEntry('impots.pdf'); }")
-        pg.click('#at-lire'); pg.wait_for_timeout(300); assert 'Aucune facture à rattacher dans « Factures appart »' in texte(pg), texte(pg)
-        for f in FICHIERS: pg.evaluate(ECRIRE, ['Factures appart/' + f['name'], list(f['buffer'])])
-        pg.evaluate(ECRIRE, ['Factures appart/vieux/ancien.pdf', list(PDF)])
-        pg.click('#at-lire'); pg.wait_for_selector('#at-rattacher', timeout=15000); assert 'pas lu' not in texte(pg); photo(pg, 'ordi-4-propositions'); largeur(pg, 1366)
-        verifier_propositions(pg)
-        # « Voir » : l'aperçu s'ouvre par-dessus, Échap le ferme, la fenêtre reste.
-        pg.locator('#dlg-a-traiter li[data-fichier="1"] button', has_text='Voir').click(); pg.wait_for_timeout(1200); assert pg.locator('#dlg-apercu').is_visible()
-        pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert not pg.locator('#dlg-apercu').is_visible() and pg.locator('#dlg-a-traiter[open]').count() == 1
-        pg.click('#at-rattacher'); pg.wait_for_selector('#at-fermer', timeout=15000); t = texte(pg)
-        assert '2 justificatifs rattachés et rangés dans « Factures appart »' in t and '2 fichiers restent dans « Factures appart »' in t, t; photo(pg, 'ordi-5-fin')
-        j1, j2 = ligne(pg, 'l1')['justificatif'], ligne(pg, 'l2')['justificatif']
-        assert j1 == '2025/Entretien et réparations/2025-03-04 Entretien et réparations - Plombier.pdf', j1
-        assert j2.startswith('2025/') and j2.endswith('Assurance.png') and not ligne(pg, 'l3').get('justificatif'), j2
-        L = pg.evaluate(LISTER); haut = [x.split('/', 1)[1] for x in L if x.count('/') == 1 and not x.endswith('/')]
-        assert 'Factures appart/' + j1 in L and 'Factures appart/' + j2 in L, L
-        assert sorted(haut) == sorted(['note.txt', 'scan 12.pdf']) and 'Factures appart/vieux/ancien.pdf' in L, L
-        pg.click('#at-fermer'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
-        # Le dossier existe : le bouton devient « Lire le dossier « … » », et il lit le dossier tout de suite.
-        bl = pg.locator('#principal .carte-tete [data-action=at-ouvrir]'); assert propre(bl.inner_text()) == 'Lire le dossier « Factures appart »', bl.inner_text()
-        bl.click(); pg.wait_for_selector('#at-rattacher', timeout=15000); assert 'scan 12.pdf' in texte(pg), texte(pg); photo(pg, 'ordi-5b-lire-direct')
-        pg.keyboard.press('Escape'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
-        # Journal : la ligne affiche maintenant « Ouvrir ».
-        assert pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l1]').count() == 1
-        # Outil Justificatifs : le dossier, et le fichier .lmnp rangé au même endroit.
-        pg.evaluate("location.hash='vue-justificatifs'"); pg.wait_for_timeout(400); t = propre(pg.inner_text('#principal'))
-        assert 'Dossier de justificatifs : « Factures appart »' in t, t; photo(pg, 'ordi-6-outil')
-        pg.click('[data-action=j-lmnp-ici]'); pg.wait_for_timeout(300); c = pg.locator('dialog.dlg-confirmer[open]'); assert c.count() == 1 and 'Factures appart' in c.inner_text(); photo(pg, 'ordi-7-lmnp')
-        c.locator('.bouton.citron').click(); pg.wait_for_timeout(800)
-        L = pg.evaluate(LISTER); assert any(x.startswith('Factures appart/') and x.endswith('.lmnp') for x in L), L
-        assert 'est aussi dans ce dossier' in propre(pg.inner_text('#principal')); largeur(pg, 1366)
-        # Fermer par Échap, au départ, ne change rien.
-        ouvrir(pg); pg.keyboard.press('Escape'); assert pg.locator('#dlg-a-traiter[open]').count() == 0
-        # Nouvelle visite : le dossier est retenu, mais l'accès est refusé. Le message dit quoi faire ; les fichiers restent possibles.
-        pg.add_init_script("for (const P of [FileSystemDirectoryHandle.prototype]) { P.queryPermission = async () => 'prompt'; P.requestPermission = async () => 'denied'; }")
-        pg.reload(); pg.wait_for_timeout(700); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(x=>x.close())"); pg.evaluate("location.hash='etape-5'"); pg.wait_for_timeout(300)
-        ouvrir(pg); assert 'Modifier les fichiers' in texte(pg); pg.click('#at-lire'); pg.wait_for_timeout(300); t = texte(pg)
-        assert "refuse l'accès à « Factures appart »" in t and 'Choisir des fichiers à la place' in t, t; photo(pg, 'ordi-8-acces-refuse')
-        pg.context.close()
-        # Fenêtre « Où ranger » (bouton « Joindre » d'une ligne) : la consigne est dite avant, le refus expliqué après.
-        pg = page(1366, 850); pg.evaluate("__mode='systeme'")
-        with pg.expect_file_chooser() as fc: pg.locator('table.journal [data-action=j-preparer][data-ligne=l1]').click()
-        fc.value.set_files({'name': 'a.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}); pg.wait_for_timeout(300)
-        assert 'Nouveau dossier' in propre(pg.inner_text('#dlg-ranger')); pg.click('#rg-dossier'); pg.wait_for_timeout(300)
-        assert 'Nouveau dossier' in propre(pg.inner_text('#rg-erreur')); photo(pg, 'ordi-9-ranger-refus'); pg.context.close()
-
-    # ---- Même bouton, même fenêtre, plusieurs fichiers d'un coup : téléphone (tous moteurs), Firefox et Safari sur ordinateur
-    tailles = [(375, 740, True)] + ([] if MOTEUR == 'chromium' else [(1366, 850, False)])
-    for w, h, tel in tailles:
-        k = {'has_touch': True, 'is_mobile': True} if tel and MOTEUR != 'firefox' else {}
-        if tel and MOTEUR == 'chromium': k['user_agent'] = 'Mozilla/5.0 (Linux; Android 13; Exemple) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 OPR/90.0'
-        if tel and MOTEUR == 'firefox': k['user_agent'] = 'Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0'
-        if tel and MOTEUR == 'webkit': k['user_agent'] = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
-        pg = page(w, h, faux=False, **k); nom = f'{"tel" if tel else "ordi"}-{w}'
-        if tel: pg.evaluate("document.querySelectorAll('.jl-bloc').forEach(x=>x.open=true)")
-        largeur(pg, w); ouvrir(pg); t = texte(pg); assert 'Choisir les fichiers' in t and 'téléchargements' in t and 'Lire le dossier' not in t, t
-        assert ('Touchez chaque facture' if tel else 'Ctrl (Cmd sur Mac)') in t, t; photo(pg, f'{nom}-1-depart'); largeur(pg, w)
-        with pg.expect_file_chooser() as fc: pg.click('#at-choisir')
-        assert fc.value.is_multiple()
-        fc.value.set_files(FICHIERS); pg.wait_for_selector('#at-rattacher', timeout=20000); photo(pg, f'{nom}-2-propositions'); largeur(pg, w)
-        verifier_propositions(pg)
-        vus = []; pg.on('download', lambda d: vus.append(d))
-        pg.click('#at-rattacher'); pg.wait_for_selector('#at-fermer', timeout=20000); pg.wait_for_timeout(500)
-        t = texte(pg); assert '2 justificatifs rattachés, copies dans vos téléchargements' in t, t; photo(pg, f'{nom}-3-fin'); largeur(pg, w)
-        noms = sorted(d.suggested_filename for d in vus); assert len(noms) == 2 and noms[0].startswith('2025-03-04 ') and noms[1].startswith('2025-05-04 '), noms
-        assert ligne(pg, 'l1')['justificatif'] == noms[0] and ligne(pg, 'l2')['justificatif'] == noms[1]
-        assert pathlib.Path([d for d in vus if d.suggested_filename == noms[0]][0].path()).read_bytes() == PDF
-        pg.click('#at-fermer'); pg.context.close()
+        pg = page(1366, 800)
+        for c, o in (('Perso/2025-03-04 Plombier 120,00.pdf', PDF), ('Perso/note.txt', b'x'), ('Perso/dossier.lmnp', b'{}'), ('Perso/Travaux/Serrures/2025-07-01 Serrurier 80,00.pdf', SERRURIER), ('Perso/Travaux/ramonage.pdf', RAMONAGE),
+                     ('Perso/Photos e\u0301te\u0301/IMG_20250504_101010.png', PNG), ('Perso/2024/vieille facture.pdf', PDF), ('Perso/Travaux/vide.pdf', b'')): pg.evaluate(ECRIRE, [c, list(o)])
+        # Le navigateur refuse : message court, et une autre voie.
+        ouvrir(pg); pg.evaluate("__mode='systeme'"); pg.click('#at-travail'); pg.wait_for_timeout(300); assert 'Pas de dossier choisi' in texte(pg) and 'Choisir des fichiers à la place' in texte(pg); photo(pg, '1-refus'); largeur(pg, 1366)
+        pg.evaluate("__mode='plustard'; __parent='Perso'"); pg.click('#at-travail'); pg.wait_for_timeout(400); assert 'votre dossier de justificatifs est « Perso »' in texte(pg); photo(pg, '2-pret')
+        # Tout est lu, sous-dossiers compris ; pas l'année 2024, ni ce qui n'est pas un justificatif.
+        pg.click('#at-lire'); pg.wait_for_selector('#at-fichier', timeout=20000); opts = [propre(x) for x in pg.locator('#at-fichier option').all_inner_texts()]
+        assert len(opts) == 4 and any('Travaux/Serrures/2025-07-01 Serrurier' in x for x in opts) and not any('2024/' in x or 'note' in x or 'vide' in x for x in opts), opts
+        # Le document s'affiche tout seul, à gauche ; la ligne est à droite, en entier.
+        assert 'Plombier' in titre(pg); dessin(pg); photo(pg, '3-rapprochement'); largeur(pg, 1366)
+        g, d = pg.locator('#at-pages').bounding_box(), pg.locator('#at-droite').bounding_box(); assert g['x'] + g['width'] <= d['x'] + 1 and g['height'] > 350, (g, d)
+        t = texte(pg, '.at-choisies'); assert all(x in t for x in ('Date', '04/03/2025', 'Prix', '120,00 €', 'Libellé', 'Plombier', 'Catégorie')), t
+        assert pg.locator('#at-rattacher').is_visible() and pg.evaluate("(() => { const q = document.querySelector('#at-rattacher').getBoundingClientRect(); return q.bottom <= innerHeight; })()"), 'bouton hors de l\'écran'
+        pg.click('#at-rattacher'); pg.wait_for_timeout(500); l1 = ligne(pg, 'l1'); assert l1['justificatif'] == '2025/Entretien et réparations/2025-03-04 Entretien et réparations - Plombier.pdf', l1
+        L = pg.evaluate(LISTER); assert 'Perso/2025-03-04 Plombier 120,00.pdf' not in L and 'Perso/' + l1['justificatif'] in L, L
+        # Rangé par la personne dans un sous-dossier : rien ne bouge, la ligne reçoit le chemin.
+        a(pg, 'Serrurier'); dessin(pg); assert 'Serrurier' in texte(pg, '.at-choisies'); pg.click('#at-rattacher'); pg.wait_for_timeout(400)
+        assert ligne(pg, 'l3')['justificatif'] == 'Travaux/Serrures/2025-07-01 Serrurier 80,00.pdf' and 'Perso/Travaux/Serrures/2025-07-01 Serrurier 80,00.pdf' in pg.evaluate(LISTER)
+        # « Annuler ce rattachement », puis de nouveau.
+        a(pg, 'Serrurier'); pg.click('#at-detacher'); pg.wait_for_timeout(200); assert not ligne(pg, 'l3')['justificatif']; pg.click('#at-rattacher'); pg.wait_for_timeout(300); assert ligne(pg, 'l3')['justificatif'].startswith('Travaux/')
+        # Une ligne qui n'existe pas encore.
+        a(pg, 'ramonage'); dessin(pg); n = nouvelle_ligne(pg, '4-nouvelle-ligne'); assert n['justificatif'] == 'Travaux/ramonage.pdf'
+        # Un fichier pour deux lignes, et un deuxième fichier sur la même ligne (l1).
+        a(pg, 'IMG_20250504'); dessin(pg)
+        while pg.locator('.at-choisies .lien-bouton').count(): pg.locator('.at-choisies .lien-bouton').first.click()
+        pg.fill('#at-recherche', 'assur 90'); pg.wait_for_timeout(100); pg.click('[data-at-ligne=l2]'); pg.fill('#at-recherche', 'plomb'); pg.wait_for_timeout(100); photo(pg, '5-deux-lignes'); pg.click('[data-at-ligne=l1]')
+        assert 'Rattacher aux 2 lignes' in texte(pg); pg.click('#at-rattacher'); pg.wait_for_timeout(500)
+        c2 = ligne(pg, 'l2')['justificatif']; assert c2.endswith('/IMG_20250504_101010.png') and ligne(pg, 'l1')['autresPieces'] == [c2] and ligne(pg, 'l1')['justificatif'] == l1['justificatif'], (ligne(pg, 'l1'), c2)
+        t = texte(pg); assert '4 justificatifs rattachés' in t and 'vide.pdf' in t and '« 2024 »' in t, t; photo(pg, '6-bilan'); pg.click('#at-fermer')
+        # Relire : rien n'est reproposé. Le bouton porte le nom du dossier et lit tout de suite.
+        bl = pg.locator('#principal .carte-tete [data-action=at-ouvrir]'); assert propre(bl.inner_text()) == 'Lire le dossier « Perso »', bl.inner_text()
+        bl.click(); pg.wait_for_timeout(600); assert 'Tout est déjà rattaché' in texte(pg), texte(pg); pg.keyboard.press('Escape')
+        # Après enregistrement et réouverture (accents écrits autrement), chaque fichier s'ouvre depuis le tableau.
+        pg.evaluate("sessionStorage.x=1"); pg.evaluate("document.querySelector('#jl-tout-large')?.click()"); pg.wait_for_timeout(200)
+        pg.locator('table.journal [data-jl=l1]').click(); pg.wait_for_timeout(200); assert pg.locator('#dlg-jl .jl-pieces li').count() == 2; photo(pg, '7-ligne-deux-fichiers')
+        pg.evaluate("c=>import('/js/store.js').then(m=>{const l=m.store.dossier.journal.find(x=>x.id==='l2');l.justificatif=c})", c2.encode().decode().replace('e\u0301', 'é'))
+        pg.locator('#dlg-jl .jl-pieces [data-action=j-ouvrir]').nth(1).click(); pg.wait_for_selector('#ap-pages canvas', timeout=8000); pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+        pg.locator('#dlg-jl [data-action=j-retirer]').nth(1).click(); pg.wait_for_timeout(200); assert 'autresPieces' not in ligne(pg, 'l1'); pg.keyboard.press('Escape')
+        pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_selector('#ap-pages canvas', timeout=8000); pg.keyboard.press('Escape'); pg.context.close()
+        # Écriture refusée : les copies peuvent aller dans les téléchargements.
+        pg = page(1366, 800); pg.evaluate(ECRIRE, ['Refus/2025-03-04 Plombier 120,00.pdf', list(PDF)]); ouvrir(pg); pg.evaluate("__mode='refus'; __parent='Refus'"); pg.click('#at-travail'); pg.wait_for_timeout(400); assert 'refuse l\'accès' in texte(pg), texte(pg); pg.context.close()
+    # Tous les navigateurs, sans dossier : plusieurs fichiers choisis d'un coup, copies renommées dans les téléchargements.
+    for w, h, tel in ((1280, 720, False), (390, 800, True)):
+        k = {'user_agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36'} if tel else {}
+        pg = page(w, h, faux=False, **k); pg.evaluate('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker'); ouvrir(pg); largeur(pg, w)
+        pg.set_input_files('#at-fichiers', FICHIERS); pg.wait_for_selector('#at-fichier', timeout=20000); assert pg.locator('#at-fichier option').count() == 4
+        dessin(pg); photo(pg, f'8-{"tel" if tel else "ordi"}-choisis'); largeur(pg, w)
+        with pg.expect_download() as dl: pg.click('#at-rattacher')
+        assert dl.value.suggested_filename == '2025-03-04 Entretien et réparations - Plombier.pdf'; pg.wait_for_timeout(600); assert ligne(pg, 'l1')['justificatif'] == dl.value.suggested_filename
+        a(pg, 'note.txt'); assert 'ne peut pas être rattaché' in texte(pg); a(pg, 'ramonage'); dessin(pg)
+        with pg.expect_download(): nouvelle_ligne(pg, f'9-{"tel" if tel else "ordi"}-nouvelle')
+        pg.click('#at-terminer'); assert '2 justificatifs rattachés' in texte(pg) and '1 fichier n\'est pas encore rattaché' in texte(pg), texte(pg); largeur(pg, w); photo(pg, f'10-{"tel" if tel else "ordi"}-bilan'); pg.click('#at-fermer'); pg.context.close()
     b.close()
 S.shutdown()
-assert not errs, errs[:5]
-print(f'Justificatifs : dossier de justificatifs, refus, propositions, rangement, fichiers choisis, tout est bon ({MOTEUR}).')
+assert not errs, errs
+print(f'Justificatifs : sous-dossiers, document à gauche, plusieurs lignes, nouvelle ligne, tout est bon ({MOTEUR}).')

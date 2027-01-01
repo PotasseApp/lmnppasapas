@@ -161,6 +161,9 @@ export function lignesSansJustificatif(dossier) {
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 }
 
+/** Nom comparable : accents composés (un Mac les écrit en deux morceaux), sans les caractères que le fichier .lmnp ne garde pas, espaces simples. */
+export const nomSimple = (s) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim();
+
 /** Découpe un chemin relatif enregistré dans une ligne (« 2026/Catégorie/nom.pdf »). */
 export function decouperChemin(chemin) {
   return String(chemin || '').split('/').map((s) => s.trim()).filter((s) => s && s !== '.' && s !== '..');
@@ -266,9 +269,17 @@ export async function lireDansDossier(racine, chemin) {
   const morceaux = decouperChemin(chemin);
   if (!morceaux.length) throw new Error('Chemin de justificatif vide.');
   let dir = racine;
+  // Le nom exact d'abord ; sinon le même nom écrit autrement (accents d'un Mac, espace invisible), perdu dans le fichier .lmnp.
+  const trouver = async (d, nom, dossier) => {
+    try { return await (dossier ? d.getDirectoryHandle(nom) : d.getFileHandle(nom)); } catch (e) {
+      const voulu = nomSimple(nom);
+      for await (const [n, x] of d.entries()) if ((x.kind === 'directory') === dossier && nomSimple(n) === voulu) return x;
+      throw e;
+    }
+  };
   try {
-    for (const d of morceaux.slice(0, -1)) dir = await dir.getDirectoryHandle(d);
-    return await (await dir.getFileHandle(morceaux.at(-1))).getFile();
+    for (const d of morceaux.slice(0, -1)) dir = await trouver(dir, d, true);
+    return await (await trouver(dir, morceaux.at(-1), false)).getFile();
   } catch {
     throw new Error(`Fichier introuvable dans le dossier « ${racine.name} » : ${chemin}.${morceaux.length === 1 ? ' Il est peut-être dans vos téléchargements.' : ''}`);
   }

@@ -41,7 +41,7 @@ try:
         with pg.expect_download() as dl: fc.value.set_files(PDF)
         nom = dl.value.suggested_filename; assert nom.startswith('2025-03-04 ') and nom.endswith('Plombier.pdf'), nom
         assert pathlib.Path(dl.value.path()).read_bytes() == PDF['buffer']; note(pg, 'l1', nom); photo(pg, 'tel-2-joint')
-        assert d.is_visible() and '#etape-5' in pg.url and nom in d.inner_text() and 'téléchargements' in d.inner_text() and d.locator('[data-action=j-ouvrir]').count() == 0 and 'Remplacer' in d.inner_text()
+        assert d.is_visible() and '#etape-5' in pg.url and nom in d.inner_text() and 'téléchargements' in d.inner_text() and d.locator('[data-action=j-ouvrir]').count() == 0 and '+ Ajouter un fichier' in d.inner_text()
         pg.keyboard.press('Escape'); pg.evaluate("location.hash='vue-justificatifs'"); pg.wait_for_timeout(300); photo(pg, 'tel-3-outil')
         assert pg.locator('[data-action=j-choisir-dossier],[data-action=j-autoriser]').count() == 0 and pg.evaluate('document.documentElement.scrollWidth') <= 384
         with pg.expect_file_chooser() as fc: pg.locator('#j-sans [data-action=j-preparer]').first.click()
@@ -55,7 +55,7 @@ try:
             fc.value.set_files(PDF); pg.wait_for_timeout(400)
         choisir('l1'); assert r.is_visible() and 'scan 12.pdf' in r.inner_text(); photo(pg, 'ordi-1-ranger'); assert not ligne(pg, 'l1').get('justificatif')
         pg.click('#rg-dossier'); pg.wait_for_timeout(500); assert not r.is_visible(); note(pg, 'l1', '2025/' + nom.split(' - ')[0][11:] + '/' + nom); photo(pg, 'ordi-2-range')
-        choisir('l2'); assert not r.is_visible() and ligne(pg, 'l2')['justificatif'].startswith('2025/'); assert joindre('l2').inner_text() == 'Remplacer'
+        choisir('l2'); assert not r.is_visible() and ligne(pg, 'l2')['justificatif'].startswith('2025/'); assert joindre('l2').inner_text() == '+ Ajouter'
         # « Ouvrir » : aperçu dans une fenêtre, sans nouvel onglet. PDF, photo, PDF protégé.
         ap = pg.locator('#dlg-apercu'); encre = "[...document.querySelectorAll('#ap-pages canvas')].map(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>9&&d[i]+d[i+1]+d[i+2]<600)n++;return n})"
         def apercu(nom, octets, type_):

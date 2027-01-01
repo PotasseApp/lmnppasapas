@@ -13,7 +13,7 @@ import {
 import { lienExterne } from '../securite.js';
 import { MAX_PIECES, fichiersDe, retirerPiece } from '../pieces.js';
 import { montrerApercu } from '../apercu.js';
-import { ouvrirATraiter, preparerDossierTravail } from '../a-traiter-fenetre.js';
+import { ouvrirATraiter } from '../a-traiter-fenetre.js';
 import { CONSIGNE_CHOIX, messageChoixDossier, messageAccesRefuse } from '../a-traiter.js';
 import { copieNavigateur, store, enregistrer, nomFichierSur, nomParDefaut, choixEmplacementPossible } from '../store.js';
 import { confirmer } from '../confirmer.js';
@@ -30,7 +30,6 @@ const etat = {
   enCours: false,
   dernier: null,        // { chemin, lignes, propagees, recurrences, repli }
   aide: '',             // pourquoi le choix du dossier de travail n'a pas abouti, et quoi faire
-  parent: null,         // dossier où « LMNP pas à pas » vient d'être créé (cette visite seulement)
   lmnpIci: null,        // le fichier .lmnp ouvert est-il dans le dossier de travail ? (null : pas encore vérifié)
 };
 let ctxCourant = null;
@@ -151,9 +150,10 @@ function carteDossier() {
       : etat.lmnpIci ? `<p class="j-ok">Votre fichier ${esc(store.nomFichier || '')} est aussi dans ce dossier.</p>`
       : `<p class="note">Votre fichier .lmnp ${store.fichier ? `(${esc(store.nomFichier || '')}) est ailleurs` : 'n’est pas encore enregistré ici'}. Tout au même endroit, c’est plus simple à sauvegarder :</p>
         <button type="button" class="bouton" data-action="j-lmnp-ici">Enregistrer aussi mon fichier .lmnp dans ce dossier</button>`;
-    corps = `<p class="j-ok">Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>${etat.parent ? `, dans « ${esc(etat.parent)} »` : ''}, accessible.</p>
-      <ul class="j-contenu"><li><strong>En haut du dossier</strong> : déposez-y vos factures, puis « Lire le dossier ».</li>
-      <li><strong>Un dossier par année</strong> (puis par catégorie) : les justificatifs rattachés, rangés par l’appli. Un fichier joint ligne par ligne y est copié ; une facture déposée en haut du dossier y est déplacée.</li></ul>
+    corps = `<p class="j-ok">Dossier de justificatifs : <strong>« ${esc(etat.racine.name)} »</strong>, accessible.</p>
+      <ul class="j-contenu"><li><strong>Vos sous-dossiers</strong> : lus eux aussi. L’appli ne déplace pas ce que vous y avez rangé.</li>
+      <li><strong>En haut du dossier</strong> : déposez-y vos factures en vrac. Une fois rattachées, l’appli les range dans un sous-dossier de l’année, puis de la catégorie.</li>
+      <li><strong>Une autre année</strong> : un dossier « ${Number(store.dossier.annee) - 1} », par exemple, n’est pas lu.</li></ul>
       ${lmnp}${aide}
       <p class="note">Pensez à sauvegarder ce dossier (clé USB, cloud) avec votre fichier .lmnp.</p>
       <button type="button" class="bouton" data-action="j-choisir-dossier">Choisir un autre dossier</button>`;
@@ -163,10 +163,10 @@ function carteDossier() {
 
 function carteATraiter() {
   const ou = apiDossierDisponible()
-    ? (etat.racine ? `Mettez vos factures dans « ${esc(etat.racine.name)} », puis cliquez ici : l’appli lit le dossier.` : 'La fenêtre vous guide pour créer votre dossier de justificatifs, ou pour choisir les fichiers directement.')
+    ? (etat.racine ? `Mettez vos factures dans « ${esc(etat.racine.name)} », puis cliquez ici : l’appli lit le dossier et ses sous-dossiers.` : 'La fenêtre vous guide pour créer votre dossier de justificatifs, ou pour choisir les fichiers directement.')
     : 'Choisissez toutes vos factures d’un coup (PDF ou photos).';
   return `<section class="carte"><div class="carte-tete"><h2>Plusieurs justificatifs d’un coup</h2></div><div class="carte-corps">
-    <p>${ou} Pour chaque fichier, l’appli propose la ligne qui lui correspond (date, montant, mots du nom) ; vous vérifiez, puis vous confirmez.</p>
+    <p>${ou} Chaque document s’affiche à gauche, la ligne qui lui correspond à droite ; vous vérifiez, puis vous confirmez.</p>
     <button type="button" class="bouton plein" data-action="at-ouvrir">${libelleATraiter()}</button></div></section>`;
 }
 
@@ -227,8 +227,8 @@ function majResume(ctx) {
 // ---------------------------------------------------------------- actions
 
 /**
- * Choisit le dossier de travail, le prépare (« Justificatifs à traiter », et « LMNP pas à pas » s'il faut), le mémorise.
- * Renvoie { racine, parent, cree }, ou { erreur } : un texte qui dit ce qui s'est passé et quoi faire.
+ * Choisit le dossier de justificatifs et le mémorise.
+ * Renvoie { racine }, ou { erreur } : un texte qui dit ce qui s'est passé et quoi faire.
  */
 async function choisirDossier(ctx, { muet = false } = {}) {
   let h;
@@ -248,20 +248,13 @@ async function choisirDossier(ctx, { muet = false } = {}) {
     if (!muet) ctx.rendre();
     return { erreur: etat.aide };
   }
-  let prep;
-  try { prep = await preparerDossierTravail(h); } catch (e) {
-    etat.aide = `Le dossier « ${h.name} » n’a pas pu être utilisé (${e?.message || e?.name || 'erreur'}). Créez un nouveau dossier, par exemple dans Documents, et choisissez-le.`;
-    if (!muet) ctx.rendre();
-    return { erreur: etat.aide };
-  }
-  etat.racine = prep.racine; etat.perm = perm; etat.aide = ''; etat.parent = prep.parent; etat.lmnpIci = null;
+  etat.racine = h; etat.perm = perm; etat.aide = ''; etat.lmnpIci = null;   // le dossier choisi sert tel quel
   verifierLmnpIci();
   // En mode « ne rien garder dans ce navigateur », le dossier choisi n'est pas mémorisé d'une visite à l'autre.
-  h = prep.racine;
   if (copieNavigateur()) { try { await memoriserDossier(h); } catch { /* le dossier sera redemandé à la prochaine visite */ } }
-  if (!muet) ctx.toast(`Dossier de justificatifs prêt : « ${prep.racine.name} ». Déposez-y vos factures.${copieNavigateur() ? '' : ' Ce navigateur ne le retiendra pas.'}`, { duree: 7000 });
+  if (!muet) ctx.toast(`Dossier de justificatifs prêt : « ${h.name} ». Déposez-y vos factures.${copieNavigateur() ? '' : ' Ce navigateur ne le retiendra pas.'}`, { duree: 7000 });
   ctx.rendre();
-  return prep;
+  return { racine: h };
 }
 
 /** Le fichier .lmnp ouvert est-il dans le dossier de travail ? (resolve : Chrome, Edge, Opera) */

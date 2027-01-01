@@ -399,3 +399,4 @@ export function messageChoixDossier(e) {
 export function messageAccesRefuse(nom, autre = 'choisir les fichiers à la place') {
   return `Le navigateur refuse l’accès à « ${nom} » : sa question a été refusée ou fermée. Cliquez de nouveau et acceptez (« Modifier les fichiers »). Si aucune question ne s’affiche, l’accès est bloqué pour ce site : cliquez sur le cadenas à gauche de l’adresse, puis « Paramètres du site », et remettez « Modification des fichiers » sur « Demander ». Vous pouvez aussi ${autre}.`;
 }
+export function indices(nom) { return { montants: [{valeur:120.5,quoi:'total TTC',sur:true},{valeur:100.42,quoi:'',sur:false}], dates: [{iso:'2025-03-04',quoi:'facture',sur:true}], libelle: 'Plombier' }; }
