@@ -4035,6 +4035,27 @@ table.journal tr.a-revoir td:first-child {
   display: block;
   color: var(--gris);
 }
+.grille .th-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grille .th-menu input[type=radio],
+.grille .th-menu input[type=checkbox] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+}
+.grille .th-menu input:not([type=radio]):not([type=checkbox]),
+.grille .th-menu select {
+  min-width: 0;
+  border: 1px solid #9CC3C1;
+  background: #fff;
+}
 
 /* site/css/m-accueil.css */
 .m-accueil {
