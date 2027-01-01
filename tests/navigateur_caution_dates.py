@@ -138,7 +138,7 @@ try:
             pg.click('#rec-creer'); pg.wait_for_timeout(150); assert len([l for l in pg.evaluate(LIRE)['journal'] if l['categorie'] == 'copro']) == 6
             # Journal : une caution rendue se note en « Dépense », positive à l'écran, négative au journal.
             pg.evaluate("location.hash = '#etape-5'"); pg.wait_for_timeout(150); pg.click('#ajout-journal'); pg.click('[data-nl-sens=depense]'); pg.select_option('#nl-autre', 'depot_garantie'); pg.wait_for_timeout(80)
-            frappe(pg, '#nl-date', J('01092026')); assert pg.input_value('#nl-date') == '2026-09-01'; pg.fill('#nl-montant', '700'); photo(pg, w, '5-caution'); pg.locator('#form-nl button[type=submit]').click(); pg.wait_for_timeout(150)
+            frappe(pg, '#nl-date', J('01092026')); assert pg.input_value('#nl-date') == '2026-09-01'; pg.fill('#nl-montant', '700'); photo(pg, w, '5-caution'); pg.locator('#form-nl button[type=submit]').click(); assert 'Caution rendue' in pg.inner_text('.dlg-confirmer'); pg.click('.dlg-confirmer .bouton.citron'); pg.wait_for_timeout(150)
             l = pg.evaluate(LIRE)['journal'][-1]; assert l['montant'] == -700 and l['libelle'] == 'Caution rendue au locataire' and l['date'] == '2026-09-01', l
             # Étape 4 : 12 mois et la banque ; la caution quitte la case 156.
             pg.evaluate("location.hash = '#etape-4'"); pg.wait_for_timeout(150); assert pg.locator('[name=pret]').count() == 0

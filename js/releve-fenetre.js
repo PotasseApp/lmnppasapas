@@ -176,7 +176,6 @@ function ouvrirCategories(o) {
   dlgCat().scrollTop = 0;
 }
 dlgCat().addEventListener('click', (e) => {
-  if (e.target === dlgCat()) return dlgCat().close();
   if (e.target.closest('#rel-cat-ajouter')) {
     const x = parN(etat.enCours);
     return ouvrirAjoutCategorie({ sens: x.montant > 0 ? 'recette' : 'depense', apres: (id) => { changer(); dlgCat().close(); classer(x, valeurPerso(id)); } });

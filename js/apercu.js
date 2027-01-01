@@ -18,7 +18,6 @@ function preparer() {
   pret = true;
   const dlg = $('dlg-apercu');
   dlg.addEventListener('close', vider);
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   $('ap-onglet').addEventListener('click', () => { const f = onglet; dlg.close(); f?.(); });
 }
 function toile(l, h, libelle) {

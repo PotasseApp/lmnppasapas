@@ -106,7 +106,6 @@ function dessiner(ctx, focus = '#ra-libelle') {
   if (!dlg.dataset.pret) {
     dlg.dataset.pret = '1';
     dlg.addEventListener('cancel', (e) => { if (!quitter()) e.preventDefault(); });
-    dlg.addEventListener('click', (e) => { if (e.target === dlg && quitter()) dlg.close(); });
     dlg.addEventListener('close', () => {
       const id = fen?.id;
       fen = null;

@@ -36,5 +36,4 @@ function preparer() {
     f?.(r.id);
   });
   $('#form-cat-perso').addEventListener('input', () => { $('#cp-erreur').textContent = ''; });
-  dlg().addEventListener('click', (e) => { if (e.target === dlg()) dlg().close(); });
 }

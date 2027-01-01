@@ -96,7 +96,6 @@ form.addEventListener('submit', async (e) => {
   };
   ouvrir.addEventListener('click', () => { dlg.showModal(); piste.scrollLeft = 0; majFleches(); piste.focus(); });
   document.getElementById('fermer-videos').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond sombre
   dlg.addEventListener('close', () => ouvrir.focus());
   fleches.forEach((b) => b.addEventListener('click', () => piste.scrollBy({ left: Number(b.dataset.carrousel) * pas() })));
   piste.addEventListener('keydown', (e) => {
@@ -139,5 +138,4 @@ form.addEventListener('submit', async (e) => {
   }
   dlg.addEventListener('close', () => { video.pause(); origine?.focus({ preventScroll: true }); });
   document.getElementById('fermer-video').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond sombre
 })();

@@ -171,10 +171,8 @@ function afficher(zone, r) {
   document.getElementById('sim-modifier').addEventListener('click', () => { res.close(); saisir(); });
   document.getElementById('fermer-resultat').addEventListener('click', () => res.close());
   document.getElementById('sim-commencer').addEventListener('click', () => res.close());   // js/chemin.js ouvre « Créer mon accès »
-  res.addEventListener('click', (e) => { if (e.target === res) res.close(); });
   res.addEventListener('close', () => ouvrir.focus());
   document.getElementById('fermer-simu').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('close', () => ouvrir.focus());
   form.addEventListener('submit', (e) => {
     e.preventDefault();

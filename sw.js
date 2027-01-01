@@ -73,6 +73,7 @@ const FICHIERS = [
   './js/pdf-tableau.js',
   './js/pdf-releve.js',
   './js/fichier-banque.js',
+  './js/confirmer.js',
   './js/tableur.js',
   './js/habitudes.js',
   './js/categories-perso.js',

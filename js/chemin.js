@@ -203,9 +203,6 @@ function fenetreAcces() {
   }));
   dlg.addEventListener('close', () => { place.append(form); place.style.minHeight = ''; origine?.focus({ preventScroll: true }); });
   document.getElementById('fermer-acces').addEventListener('click', () => dlg.close());
-  let appui = null;
-  dlg.addEventListener('pointerdown', (e) => { appui = e.target; });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg && appui === dlg) dlg.close(); });   // clic sur le fond, pas un texte sélectionné jusqu'au bord
   // Le bouton flottant est toujours là (même sans script), dès l'arrivée, sauf quand le formulaire du bas est à l'écran.
   if (typeof IntersectionObserver !== 'function') return;
   const vus = new Map();

@@ -236,7 +236,7 @@ test('Supprimer une ligne ou un bien demande une confirmation et peut s\'annuler
   const debut = app.indexOf('function supprimerElement(');
   assert.ok(debut > 0);
   const corps = app.slice(debut, app.indexOf('\n}\n', debut));
-  const iConfirm = corps.indexOf('if (q && !confirm(q)) return;');
+  const iConfirm = corps.indexOf('if (q && !(await confirmer({ ...q, oui: \'Supprimer\', danger: true }))) return;');
   const iSuppr = corps.indexOf('dossier[liste] = dossier[liste].filter(');
   assert.ok(iConfirm > 0 && iSuppr > iConfirm, 'la confirmation précède la suppression');
   assert.match(corps, /libelle: 'Annuler'/, 'un bouton Annuler suit la suppression');

@@ -79,7 +79,7 @@ try:
             # 5. Étape 6 : un bien incomplet s'ouvre sur sa case.
             va(6); pg.locator('.controle', has_text='Biens amortis').locator('button').click(); pg.wait_for_timeout(200)
             assert '#etape-3' in pg.url and pg.evaluate("document.activeElement.dataset.bind").endswith('.valeur') and pg.locator('#dlg-bien .a-voir').count() == 1; photo('10-vers-bien')
-            pg.once('dialog', lambda x: x.accept()); pg.click('.bien-suppr'); pg.wait_for_timeout(150); assert pg.locator('#dlg-bien[open]').count() == 0 and pg.locator('.bien-carte').count() == 3
+            pg.click('.bien-suppr'); pg.click('.dlg-confirmer .bouton.rouge'); pg.wait_for_timeout(150); assert pg.locator('#dlg-bien[open]').count() == 0 and pg.locator('.bien-carte').count() == 3
             va(6); n = pg.locator('[data-voir]').count(); assert n > 4
             for i in range(n):
                 va(6); t = pg.locator('.controle').filter(has=pg.locator('[data-voir]')).nth(i); titre = t.locator('strong').inner_text(); t.locator('[data-voir]').click(); pg.wait_for_timeout(120)

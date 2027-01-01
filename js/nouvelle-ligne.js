@@ -5,6 +5,11 @@ import { creerLoyersAnnee, moisACreer } from './loyers.js';
 import { valeurPerso } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { OU_CATEGORIE } from './aides-bilan.js';
+import { confirmer } from './confirmer.js';
+import { libelleLogement } from './logements.js';
+
+const eur = (n) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const jourFr = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -188,7 +193,6 @@ export function ouvrirNouvelleLigne(ctx) {
     document.body.append(dlg);
     dlg.addEventListener('click', (e) => {
       const t = e.target.closest('button');
-      if (e.target === dlg) return dlg.close(); // clic sur le fond
       if (!t) return;
       if (t.dataset.nl === 'fermer') return dlg.close();
       if (t.dataset.nl === 'retour') { lireFormulaire(); etat.erreur = ''; etat.pas = Math.max(1, etat.pas - 1); rendre(ctx); return focusPas(dlg); }
@@ -211,8 +215,10 @@ export function ouvrirNouvelleLigne(ctx) {
         if (sel && [...sel.options].some((o) => o.value === m)) sel.value = m;
       }
     });
-    dlg.addEventListener('submit', (e) => {
+    let enCours = false;
+    dlg.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (enCours) return;
       lireFormulaire();
       if (etat.categorie === 'loyers' && etat.periode === 'annee') {
         const hc = lireNombre(etat.hc), ch = lireNombre(etat.ch);
@@ -220,6 +226,13 @@ export function ouvrirNouvelleLigne(ctx) {
         if (etat.ch !== '' && etat.ch !== '0' && (typeof ch !== 'number' || ch < 0)) { etat.erreur = 'Les charges doivent être un montant (ou 0).'; rendre(ctx); return; }
         const lg = logementChoisi(ctx);
         if (lg === null) { etat.erreur = 'Choisissez le logement.'; rendre(ctx); return; }
+        const debut = Number(etat.debut) || 1, nb = moisACreer(ctx.dossier, debut, (ctx.dossier.logements || []).length > 1 ? lg : '');
+        const chiffre = typeof ch === 'number' ? ch : 0;
+        enCours = true;
+        const ok = await confirmer({ titre: 'Récapitulatif', intro: `Voici ${nb > 1 ? `les ${nb} lignes de loyer qui vont être ajoutées` : 'la ligne de loyer qui va être ajoutée'} :`, oui: 'Ajouter', non: 'Modifier',
+          lignes: [['Quoi', 'Loyer de chaque mois'], ['De', `${MOIS[debut - 1]} à décembre ${ctx.dossier.annee}`], ['Le', `${Number(etat.jour) || 5} de chaque mois`], ['Loyer hors charges', eur(hc)], ['Charges', eur(chiffre)], ...(lg ? [['Logement', libelleLogement(ctx.dossier, lg)]] : [])],
+          note: 'Les mois déjà saisis ne sont pas recréés.' }).finally(() => { enCours = false; });
+        if (!ok) return dlg.querySelector('#nl-hc')?.focus();
         const n = creerLoyersAnnee(ctx.dossier, { hc, ch: typeof ch === 'number' ? ch : 0, jour: etat.jour, debut: etat.debut, uid: ctx.uid, logement: lg });
         dlg.close();
         ctx.toast(n ? `${n} mois ajoutés au journal.` : 'Tous les mois sont déjà saisis.');
@@ -235,10 +248,18 @@ export function ouvrirNouvelleLigne(ctx) {
       else if (m < 0 && ['alur', 'alur_utilise', 'non_deductible', 'achat_amortissable'].includes(etat.categorie)) etat.erreur = 'Pas de montant négatif pour cette catégorie : un avoir se saisit dans la catégorie de la dépense qu\'il rembourse.';
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(etat.date) || !etat.date.startsWith(String(ctx.dossier.annee))) etat.erreur = `La date doit être en ${ctx.dossier.annee}.`;
       else if (logementChoisi(ctx) === null) etat.erreur = 'Choisissez le logement.';
-      else if (m < 0 && etat.categorie !== 'depot_garantie' && !confirm(`Montant négatif (${String(etat.montant).trim()}) : c'est un avoir ou un remboursement, qui viendra en déduction. Le garder ?`)) etat.erreur = 'Montant négatif non retenu : corrigez-le, ou validez de nouveau pour le garder.';
       else etat.erreur = '';
       if (etat.erreur) { if (!etat.categorie) etat.pas = 2; rendre(ctx); return; }
-      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle: etat.libelle.trim() || nomCaution(etat.categorie) || CAT[etat.categorie].label, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: logementChoisi(ctx), ...(etat.perso ? { perso: etat.perso } : {}),
+      // Dernière fenêtre : la ligne telle qu'elle sera ajoutée. « Modifier » revient à la saisie, rien n'est perdu.
+      const lgId = logementChoisi(ctx), libelle = etat.libelle.trim() || nomCaution(etat.categorie) || CAT[etat.categorie].label;
+      const nomPoste = (ctx.dossier.categoriesPerso || []).find((x) => x.id === etat.perso)?.nom || CAT[etat.categorie].label;
+      enCours = true;
+      const ok = await confirmer({ titre: 'Récapitulatif', intro: 'Voici la ligne qui va être ajoutée :', oui: 'Ajouter', non: 'Modifier',
+        lignes: [['Type', etat.sens === 'recette' ? 'Recette' : 'Dépense'], ['Date', jourFr(etat.date)], ['Libellé', libelle], ['Poste', nomPoste], ['Montant', eur(m)],
+          ...(lgId ? [['Logement', libelleLogement(ctx.dossier, lgId)]] : []), ['Justificatif', etat.justif || 'Aucun pour l\'instant']],
+        note: m < 0 && etat.categorie !== 'depot_garantie' ? 'Montant négatif : c\'est un avoir ou un remboursement, il viendra en déduction.' : '' }).finally(() => { enCours = false; });
+      if (!ok) return dlg.querySelector('#nl-montant')?.focus();
+      ctx.dossier.journal.push({ id: ctx.uid(), date: etat.date, libelle, categorie: etat.categorie, montant: m, justificatif: etat.justif || '', remarque: '', logement: lgId, ...(etat.perso ? { perso: etat.perso } : {}),
         // Mois concerné écrit seulement s'il diffère du mois de la date : sinon, corriger la date à l'étape 5 suffit.
         ...(['loyers', 'charges_refact'].includes(etat.categorie) && /^\d{4}-(0[1-9]|1[0-2])$/.test(etat.mois || '') && etat.mois !== String(etat.date).slice(0, 7) ? { mois: etat.mois } : {}) });
       dlg.close();

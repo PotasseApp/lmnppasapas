@@ -37,7 +37,7 @@ try:
             f.locator('[type=submit]').click(); assert 'pas un montant' in f.locator('[role=alert]').inner_text() and pg.input_value('#ra-libelle') == 'Assurance du logement'
             pg.select_option('#ra-variable', 'variable'); assert not f.locator('#ra-montant').is_visible(); pg.select_option('#ra-variable', 'fixe'); pg.fill('#ra-montant', '12,50')
             pg.select_option('#ra-frequence', 'trimestrielle'); f.locator('[type=submit]').click(); assert '4 lignes à créer' in f.inner_text(); photo('5-lignes')
-            f.locator('[data-action=recCreer]').click(); assert pg.locator('dialog[open]').count() == 0 and pg.locator('table.journal tbody tr').count() == 4
+            f.locator('[data-action=recCreer]').click(); assert pg.locator('dialog[open]').count() == 0 and pg.evaluate("import('/js/store.js').then((m) => m.store.dossier.journal.length)") == 4 and pg.locator('table.journal .jt-mois').count() == 4
             pg.evaluate("location.hash='vue-recurrences'"); pg.wait_for_timeout(150); photo('6-cartes'); k = pg.locator('[data-action=recOuvrir]'); assert '12,50' in k.inner_text() and '31/12/2025' in k.inner_text()
             k.click(); photo('7-modifier'); pg.fill('#ra-montant', '14'); pg.once('dialog', lambda x: x.dismiss()); pg.keyboard.press('Escape'); assert f.is_visible(), 'changement non enregistré : l\'appli demande'
             f.locator('[type=submit]').click(); assert '14' in k.inner_text() and '12,50' not in k.inner_text(), k.inner_text(); pg.wait_for_timeout(150); assert pg.evaluate("document.activeElement.id") == 'rec-R1', pg.evaluate("document.activeElement.outerHTML.slice(0,200)")

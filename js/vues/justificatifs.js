@@ -325,7 +325,6 @@ function demanderOuRanger(ctx, demande, erreur = '', autoriser = false) {
     });
     parId('rg-telecharger').addEventListener('click', () => { if (demandeEnCours) rattacher(ctxRanger, demandeEnCours, { telechargement: true }); });
     dlg.addEventListener('close', () => { demandeEnCours = null; });
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
   demandeEnCours = demande; ctxRanger = ctx;
   parId('rg-quoi').textContent = demande.fichier.name;

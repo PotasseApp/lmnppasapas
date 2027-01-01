@@ -1,5 +1,5 @@
 // Journal de l'étape 5 sur téléphone : une ligne courte par opération, rangée par mois ; toucher une ligne ouvre sa fenêtre.
-// Sur ordinateur, le tableau de js/app.js reste. Les cases de la fenêtre s'enregistrent dès qu'on les quitte (data-bind).
+// Sur ordinateur, le tableau de js/app.js, rangé par mois lui aussi (regrouperMois). Les cases de la fenêtre s'enregistrent dès qu'on les quitte (data-bind).
 import { esc, euros, nombrePourSaisie } from '../ui.js';
 import { CAT } from '../categories.js';
 import { lienExterne } from '../securite.js';
@@ -25,13 +25,23 @@ export const ouvrirTousLesMois = (lignes, ouvert = true) => { for (const l of li
 const cleMois = (l) => (l.date ? l.date.slice(0, 7) : '');
 const total = (L, sens) => L.reduce((s, l) => { const v = CAT[l.categorie]?.type === 'produit' ? Number(l.montant) || 0 : ['charge', 'immobilisation'].includes(CAT[l.categorie]?.type) ? -(Number(l.montant) || 0) : 0; return Math.sign(v) === sens ? s + v : s; }, 0);
 
-/** tout : une recherche est en cours, ses résultats ne restent jamais cachés dans un mois fermé. */
-export function listeJournal(lignes, d, { libelle, tout = false }) {
+/**
+ * Lignes rangées par mois, pour le téléphone comme pour l'ordinateur : mêmes mois ouverts des deux côtés.
+ * tout : une recherche est en cours, ses résultats ne restent jamais cachés dans un mois fermé.
+ */
+export function regrouperMois(lignes, { tout = false } = {}) {
   const groupes = new Map();
   for (const l of lignes) { const k = cleMois(l); if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(l); }
   const cles = [...groupes.keys()], dernier = cles.filter(Boolean).at(-1);
   // Au départ : tout est ouvert s'il y a peu de mois, sinon le dernier seulement. Ce qui est fermé dit combien il contient.
   const ouvert = (k) => tout || (ouverts.get(k) ?? (cles.length <= 3 || k === dernier || !k));
+  return cles.map((k) => { const L = groupes.get(k); return { cle: k, nom: mois(L[0]), lignes: L, plus: total(L, 1), moins: total(L, -1), manquants: L.filter(pieceManquante).length, ouvert: ouvert(k) }; });
+}
+export const totauxMois = (g) => `<span class="jl-mois-total">${g.plus ? `<span>+${esc(euros(g.plus, 2))}</span>` : ''}${g.moins ? `<span>${esc(euros(g.moins, 2))}</span>` : ''}</span>`;
+export const infosMois = (g) => [`${g.lignes.length} ligne${g.lignes.length > 1 ? 's' : ''}`, g.manquants ? `${g.manquants} sans justificatif` : 'justificatifs complets'].join(' · ');
+
+export function listeJournal(lignes, d, { libelle, tout = false }) {
+  const G = regrouperMois(lignes, { tout }), ferme = G.some((g) => !g.ouvert);
   const plusieurs = d.logements.length > 1;
   const ligne = (l) => {
     const cat = nomCategorieLigne(d, l), mt = montantSigne(l);
@@ -40,12 +50,8 @@ export function listeJournal(lignes, d, { libelle, tout = false }) {
     const alerte = l.date && !l.date.startsWith(String(d.annee)) ? `Hors de ${d.annee}` : manque.length ? `À compléter : ${manque.join(', ')}` : '';
     return `<li><button type="button" class="jl-ligne" data-jl="${esc(l.id)}" aria-haspopup="dialog">${logoPiece(l)}<span class="jl-qui"><strong>${esc(l.libelle || 'Sans libellé')}</strong><small>${esc(quoi)}</small>${alerte ? `<span class="jl-alerte">${esc(alerte)}</span>` : ''}</span><span class="jl-montant${CAT[l.categorie]?.type === 'produit' ? ' credit' : ''}">${esc(mt || '—')}</span></button></li>`;
   };
-  return `<div class="jl-liste">${cles.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${cles.some((k) => !ouvert(k))}">${cles.some((k) => !ouvert(k)) ? 'Tout déplier' : 'Tout replier'}</button></p>` : ''}
-    ${cles.map((k) => {
-    const L = groupes.get(k), plus = total(L, 1), moins = total(L, -1), m = L.filter(pieceManquante).length;
-    const infos = [`${L.length} ligne${L.length > 1 ? 's' : ''}`, m ? `${m} sans justificatif` : 'justificatifs complets'].join(' · ');
-    return `<details class="jl-bloc" data-mois="${esc(k)}" ${ouvert(k) ? 'open' : ''}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(mois(L[0]))}</strong><small>${infos}</small></span><span class="jl-mois-total">${plus ? `<span>+${esc(euros(plus, 2))}</span>` : ''}${moins ? `<span>${esc(euros(moins, 2))}</span>` : ''}</span></summary><ul>${L.map(ligne).join('')}</ul></details>`;
-  }).join('')}${legendePieces()}</div>`;
+  return `<div class="jl-liste">${G.length > 1 && !tout ? `<p class="jl-tout"><button type="button" class="lien-bouton" id="jl-tout" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : ''}
+    ${G.map((g) => `<details class="jl-bloc" data-mois="${esc(g.cle)}" ${g.ouvert ? 'open' : ''}><summary class="jl-mois"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</summary><ul>${g.lignes.map(ligne).join('')}</ul></details>`).join('')}${legendePieces()}</div>`;
 }
 
 /** « Je l'ai » : la pièce existe, sans être jointe dans l'appli. */

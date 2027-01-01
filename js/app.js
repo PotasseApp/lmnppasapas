@@ -31,8 +31,9 @@ import { reference, afficherReference, verifierCode, lireCodes, adressePaiement,
 import { VENTE } from './licence-cles.js';
 import { prixDuJour, phraseLancement } from './prix.js';
 import { ouvrirReleve } from './releve-fenetre.js';
-import { listeJournal, fenetreLigne, caseJeLai, oublierMois, retenirMois, ouvrirTousLesMois } from './vues/journal.js';
+import { listeJournal, fenetreLigne, caseJeLai, oublierMois, retenirMois, ouvrirTousLesMois, regrouperMois, infosMois, totauxMois } from './vues/journal.js';
 import { etatPiece, logoPiece } from './pieces.js';
+import { confirmer } from './confirmer.js';
 import { lireChoix, choixLigne, valeurPerso, nomCategorieLigne } from './categories-perso.js';
 import { ouvrirAjoutCategorie } from './categorie-fenetre.js';
 import { apprendre, libelleBanque, montantBanque } from './habitudes.js';
@@ -282,7 +283,7 @@ function vueJournal() {
   const toutes = lignes.length;
   const visibles = filtrerJournal(lignes, filtres, (l) => nomCategorieLigne(d, l));
   const plusieurs = d.logements.length > 1;
-  const rows = visibles.map((l) => {
+  const ligneTableau = (l) => {
     const p = `journal#${esc(l.id)}`;   // identifiants échappés comme toute donnée du dossier
     const hors = l.date && !l.date.startsWith(String(d.annee));
     return `<tr class="${hors ? 'hors' : ''}">
@@ -295,7 +296,11 @@ function vueJournal() {
         ? `<button type="button" class="bouton petit" data-action="j-ouvrir" data-ligne="${esc(l.id)}" title="${esc(l.justificatif)}" aria-label="${lienExterne(l.justificatif) ? 'Ouvrir le lien vers un site Internet, justificatif' : 'Ouvrir le justificatif'} de ${esc(l.libelle)}">${lienExterne(l.justificatif) ? 'Lien' : 'Ouvrir'}</button> `
         : `${caseJeLai(l)} `}<button type="button" class="bouton petit" data-action="j-preparer" data-ligne="${esc(l.id)}" aria-label="${etatPiece(l) === 'joint' ? 'Remplacer le justificatif de' : 'Joindre un justificatif à'} ${esc(l.libelle)}">${etatPiece(l) === 'joint' ? 'Remplacer' : 'Joindre'}</button></div></td>
       <td><button type="button" class="bouton petit danger" data-suppr-journal="${esc(l.id)}" aria-label="Supprimer la ligne ${esc(l.libelle)}">✕</button></td></tr>`;
-  }).join('');
+  };
+  // Sur ordinateur aussi, un bloc par mois : un bouton qui ouvre ou ferme, le nombre de lignes et les totaux.
+  const G = regrouperMois(visibles, { tout: filtresActifs(filtres) }), colonnes = plusieurs ? 7 : 6, ferme = G.some((g) => !g.ouvert);
+  const rows = G.map((g) => `<tbody class="jt-mois${g.ouvert ? ' ouvert' : ''}" data-mois="${esc(g.cle)}"><tr class="jt-mois-tr"><th colspan="${colonnes}" scope="rowgroup"><button type="button" class="jt-mois-bouton" data-bascule-mois="${esc(g.cle)}" aria-expanded="${g.ouvert}"><span class="jl-mois-nom"><strong>${esc(g.nom)}</strong><small>${infosMois(g)}</small></span>${totauxMois(g)}</button></th></tr>${g.ouvert ? g.lignes.map(ligneTableau).join('') : ''}</tbody>`).join('');
+  const toutLarge = G.length > 1 && !filtresActifs(filtres) ? `<p class="jl-tout jt-tout"><button type="button" class="lien-bouton" id="jl-tout-large" data-ouvrir="${ferme}">${ferme ? 'Tout déplier' : 'Tout replier'}</button></p>` : '';
   return entete('Recettes et dépenses', "Notez chaque loyer et chaque dépense liée au logement. Le montant est positif : c'est la catégorie qui dit si c'est une recette ou une dépense. Un moins devant : un remboursement, ou une caution rendue.", '<span class="entete-actions"><button type="button" class="bouton" id="import-releve">Importer un relevé bancaire</button><button type="button" class="bouton" id="rec-ajouter" data-action="recAjouter">+ Ajouter une récurrence</button><button type="button" class="bouton plein" id="ajout-journal">+ Nouvelle ligne</button></span>') + `
   <div class="tuiles">
     <div class="tuile"><p>Recettes</p><strong>${euros(v.p218 + v.p230)}</strong></div>
@@ -311,7 +316,7 @@ function vueJournal() {
       <div class="champ"><label for="f-justif">Justificatif</label><select id="f-justif">${[['', 'Tous'], ['avec', 'Avec justificatif'], ['sans', 'Sans justificatif']].map(([v, t]) => `<option value="${v}" ${filtres.justif === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     </form></div>` : ''}
     ${toutes && !visibles.length ? '<p class="vide">Aucune ligne ne correspond à ces filtres.</p>' : ''}
-    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="defile journal-large"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${visibles.length ? `${listeJournal(visibles, d, { tout: filtresActifs(filtres), libelle: (id) => id && libelleLogement(d, id) })}<div class="journal-large">${toutLarge}<div class="defile"><table class="grille journal${plusieurs ? ' avec-logement' : ''}"><colgroup><col class="c-date"><col class="c-lib"><col class="c-cat">${plusieurs ? '<col class="c-log">' : ''}<col class="c-mt"><col><col class="c-sup"></colgroup><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Catégorie</th>${plusieurs ? '<th scope="col">Logement</th>' : ''}<th scope="col" class="num">Montant</th><th scope="col">Justificatif</th><th scope="col"><span class="sr-only">Supprimer</span></th></tr></thead>${rows}</table></div></div>`
       : (toutes ? '' : '<p class="vide">Aucune ligne pour l\'instant. Cliquez sur « + Nouvelle ligne » : pour les loyers, choisissez Recette puis Loyer, et créez les 12 mois d\'un coup.</p>')}
   </section>` + navigation();
 }
@@ -1018,16 +1023,18 @@ function surChangement(e) {
 
 /**
  * Supprime une ligne du journal ou un bien amorti : jamais en un seul clic.
- * 1. confirmation, sauf pour une ligne encore vide — une page qui encadrerait l'appli ne peut pas y répondre ;
+ * 1. fenêtre de l'appli qui montre ce qui va disparaître, sauf pour une ligne encore vide ;
  * 2. bouton « Annuler » pendant dix secondes, qui remet l'élément à sa place.
  */
-function supprimerElement(liste, id, message, question) {
+async function supprimerElement(liste, id, message, question) {
   const dossier = store.dossier;
+  const trouve = dossier[liste].find((x) => x.id === id);
+  if (!trouve) return;
+  const q = question(trouve);
+  if (q && !(await confirmer({ ...q, oui: 'Supprimer', danger: true }))) return;
   const rang = dossier[liste].findIndex((x) => x.id === id);
-  if (rang < 0) return;
+  if (store.dossier !== dossier || rang < 0) return;   // dossier changé ou ligne déjà partie pendant la question
   const element = dossier[liste][rang];
-  const q = question(element);
-  if (q && !confirm(q)) return;
   dossier[liste] = dossier[liste].filter((x) => x.id !== id);
   toast(message, { action: { libelle: 'Annuler', fn: () => {
     // Seulement si c'est toujours le même dossier, et si l'élément n'y est pas déjà revenu.
@@ -1056,16 +1063,18 @@ document.addEventListener('click', (e) => {
   if (b.dataset.onglet) { ongletLiasse = b.dataset.onglet; return rendre(); }
   if (b.dataset.supprJournal) {
     return supprimerElement('journal', b.dataset.supprJournal, 'Ligne supprimée.',
-      (l) => (l.libelle || l.montant || l.date ? `Supprimer la ligne « ${l.libelle || 'sans libellé'} »${l.date ? ' du ' + dateFr(l.date) : ''}${typeof l.montant === 'number' ? ' (' + euros(l.montant, 2) + ')' : ''} ?` : ''));
+      (l) => (l.libelle || l.montant || l.date ? { titre: 'Supprimer cette ligne ?', lignes: [['Date', l.date ? dateFr(l.date) : ''], ['Libellé', l.libelle], ['Poste', nomCategorieLigne(store.dossier, l)], ['Montant', typeof l.montant === 'number' ? euros(l.montant, 2) : '']],
+        note: 'Elle disparaît de vos recettes et dépenses. Le justificatif joint, s\'il y en a un, reste sur votre ordinateur.' } : null));
   }
   if (b.dataset.supprImmo) {
     return supprimerElement('immos', b.dataset.supprImmo, 'Bien supprimé.',
-      (i) => (i.designation || i.valeur ? `Supprimer le bien « ${i.designation || 'sans nom'} »${typeof i.valeur === 'number' ? ' (' + euros(i.valeur, 2) + ')' : ''} ? Son amortissement et son cumul disparaissent du dossier.` : ''));
+      (i) => (i.designation || i.valeur ? { titre: 'Supprimer ce bien ?', lignes: [['Bien', i.designation], ['Valeur', typeof i.valeur === 'number' ? euros(i.valeur, 2) : '']], note: 'Son amortissement et son cumul disparaissent du dossier.' } : null));
   }
   if (b.id === 'ajout-journal') return ouvrirNouvelleLigne(ctx);
   if (b.id === 'jl-filtrer') { filtresOuverts = !filtresOuverts; if (!filtresOuverts) filtres = { ...FILTRES_VIDES }; rendre(); return; }
   if (b.dataset.jl) return ouvrirLigne(b.dataset.jl);
-  if (b.id === 'jl-tout') { ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === 'true'); rendre(); $('#jl-tout')?.focus(); return; }
+  if (b.id === 'jl-tout' || b.id === 'jl-tout-large') { ouvrirTousLesMois(store.dossier.journal, b.dataset.ouvrir === 'true'); rendre(); $(`#${b.id}`)?.focus(); return; }
+  if (b.dataset.basculeMois !== undefined) { const k = b.dataset.basculeMois; retenirMois(k, b.getAttribute('aria-expanded') !== 'true'); rendre(); $(`[data-bascule-mois="${CSS.escape(k)}"]`)?.focus(); return; }
   if (b.dataset.catPerso !== undefined) {
     const l = store.dossier.journal.find((x) => x.id === b.dataset.catPerso);
     return ouvrirAjoutCategorie({ sens: CAT[l?.categorie]?.type === 'produit' ? 'recette' : 'depense', apres: (id) => {
@@ -1321,9 +1330,6 @@ for (const [champ, erreur] of [['#mdp-ouvrir', '#mdp-erreur'], ['#enreg-mdp-1', 
 $('#grille-boite').innerHTML = OUTILS_BOITE.map(([id, t, s2]) => `<button type="button" class="carte-outil" data-vue="${id}"><strong>${esc(t)}</strong><span>${esc(s2)}</span></button>`).join('');
 $('#btn-boite').addEventListener('click', () => $('#dlg-boite').showModal());
 $('#dlg-boite').addEventListener('click', (e) => { if (e.target.closest('[data-vue]')) $('#dlg-boite').close(); });
-for (const dlg of document.querySelectorAll('dialog.dlg-boite, dialog.dlg-enreg:not(#dlg-rec)')) {
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clic sur le fond
-}
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-fermer]');
   if (b) document.getElementById(b.dataset.fermer)?.close();
@@ -1407,7 +1413,6 @@ function rendreBien(sortie = false) {
   rouvrirBulle();
   marquerCases();
 }
-$('#dlg-bien').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#dlg-bien').addEventListener('close', () => {
   const id = bienOuvert;
   bienOuvert = null;
@@ -1434,7 +1439,6 @@ function rendreLigne() {
   redessiner(dlg, dlg, () => fenetreLigne(l, { categories: optsCategorie(choixLigne(d, l)), logements: d.logements.length > 1 ? optsLogement(l.logement) : '' }));
   marquerCases();
 }
-$('#dlg-jl').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#dlg-jl').addEventListener('close', () => {
   const id = ligneOuverte;
   ligneOuverte = null;
@@ -1570,7 +1574,6 @@ function ouvrirDepart() {
 }
 $('#dlg-depart').addEventListener('click', (e) => {
   const dlg = $('#dlg-depart');
-  if (e.target === dlg) return dlg.close();
   const b = e.target.closest('[data-depart]');
   if (!b) return;
   const choix = b.dataset.depart;
