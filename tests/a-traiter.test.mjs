@@ -95,9 +95,9 @@ test('Montant et mois : sûr ; montant seul : à vérifier ; montant avec accent
   assert.equal(r.choix, 'l6'); assert.equal(r.statut, 'verifier'); assert.equal(r.coche, false);
 });
 
-test('Montant sans nom lisible, trouvé dans le texte du PDF', () => {
+test('Montant sans nom lisible, trouvé dans le texte du document', () => {
   const r = un(PDF('facture_F2025A000118.pdf'), dossier(), ['PLOMBERIE DUPONT Facture du 02/03/2025 Total TTC 120,00 €']);
-  assert.equal(r.choix, 'l1'); assert.equal(r.statut, 'sur'); assert.match(r.note, /PDF/);
+  assert.equal(r.choix, 'l1'); assert.equal(r.statut, 'sur'); assert.match(r.note, /document/);
 });
 
 test('Date seule (photo du téléphone) ou mot seul : proposé, jamais coché', () => {

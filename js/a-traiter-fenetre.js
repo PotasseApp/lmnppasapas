@@ -4,7 +4,7 @@
 // un fichier que la personne a rangé elle-même dans un sous-dossier ne bouge pas : sa ligne reçoit son chemin.
 // Firefox, Safari, téléphones (ou au choix) : même fenêtre, on choisit plusieurs fichiers d'un coup ; copies renommées
 // dans les téléchargements. Rien n'est envoyé sur Internet. Aucun texte n'est mis en HTML : textContent seulement.
-import { MAX_FICHIERS, CONSIGNE_CHOIX, proposer, indices, lignesExercice, messageAccesRefuse } from './a-traiter.js';
+import { MARQUE_IMAGE, MAX_FICHIERS, CONSIGNE_CHOIX, proposer, indices, lignesExercice, messageAccesRefuse } from './a-traiter.js';
 import {
   cheminJustificatif, appliquerJustificatif, copierDansDossier, telechargerCopie, nomLibre, nomsPris,
   typeOuvrableSur, apiDossierDisponible, surTelephone } from './justificatifs.js';
@@ -15,6 +15,7 @@ import { lireChoix, nomCategorieLigne, valeurPerso } from './categories-perso.js
 import { libelleLogement } from './logements.js';
 import { euros, dateFr, lireNombre, nombrePourSaisie } from './ui.js';
 import { lirePdf } from './lecture-pdf.js';
+import { lireImage, lirePdfScanne, arreterOcr } from './lecture-image.js';
 import { montrerApercu, visionneuse } from './apercu.js';
 
 const TYPES = 'application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.heif,.webp';
@@ -47,7 +48,9 @@ const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let dlg = null, corps = null, erreur = null, champ = null, vue = null;
 let ctxF = null, acces = null;
 // État : { vue, info, dossier, source: 'boite' | 'fichiers', entrees: [...], suite: [...], n, note, occupe, forcerTelechargement, creation, recherche }
-// Une entrée par fichier : { f, dir, nom, chemin, lu, prop, ids, fait, enPlace }
+// Une entrée par fichier : { f, dir, nom, chemin, lu, photo, prop, ids, touche, fait, enPlace }
+//   photo : lecture du texte d'une photo ou d'un scan, faite pendant que la fenêtre est ouverte : { etape: 'attente' | 'encours' | 'finie', part, etat }
+//   touche : la personne a choisi ou enlevé une ligne elle-même, une lecture qui arrive après n'y change rien
 //   fait : { chemin, ids, propagees } une fois rattaché ; enPlace : chemin du fichier s'il n'a plus à être copié ni déplacé.
 let s = null;
 
@@ -75,7 +78,7 @@ function fenetre() {
   dlg.addEventListener('cancel', (e) => { if (s?.occupe) e.preventDefault(); });
   dlg.addEventListener('close', () => {
     const neuf = s?.dossierChoisi;
-    vue?.vider(); vue = null;
+    vue?.vider(); vue = null; arreterOcr();
     champ.value = ''; s = null;
     // Dossier créé ou changé : le bouton de la page prend son nom (« Lire le dossier « … » »).
     if (neuf) { ctxF?.rendre?.(); document.querySelector('[data-action=at-ouvrir]')?.focus(); }
@@ -194,6 +197,7 @@ async function lireDossier() {
 async function commencer(entrees, source, notes = [], ecartes = []) {
   dire('');
   taille(false);
+  arreterOcr();
   const d = ctxF.dossier, lot = entrees.slice(0, MAX_FICHIERS);
   const moi = s = { vue: 'lecture', dossier: d, source, entrees: lot, suite: entrees.slice(MAX_FICHIERS), notes, ecartes, n: 0, occupe: false, garde: 0, creation: null, recherche: '', tout: false, dossierChoisi: s?.dossierChoisi };
   const etat = el('p', { classe: 'at-progres', role: 'status', texte: 'Lecture des fichiers…' });
@@ -205,9 +209,42 @@ async function commencer(entrees, source, notes = [], ecartes = []) {
   }
   if (ctxF.dossier !== d) return depart('Un autre dossier a été ouvert entre-temps : recommencez.');
   const props = proposer(lot.map((e) => e.f), d, lot.map((e) => e.lu.texte || null));
-  lot.forEach((e, i) => { e.prop = props[i]; e.ids = props[i].choix ? [props[i].choix] : []; e.fait = null; e.enPlace ||= ''; });
+  lot.forEach((e, i) => { e.prop = props[i]; e.ids = props[i].choix ? [props[i].choix] : []; e.fait = null; e.enPlace ||= ''; e.touche = false; e.photo = e.prop.statut !== 'ignore' && ['sans_texte', 'pas_pdf'].includes(e.lu.etat) ? { etape: 'attente', part: 0, etat: '' } : null; });
   s.vue = 'rapprochement';
   aller(0);
+  lirePhotos(moi);
+}
+
+/**
+ * Photos et PDF scannés : leur texte est lu dans ce navigateur pendant que la personne travaille (quelques secondes chacun),
+ * le fichier affiché d'abord. Une lecture de photo peut se tromper d'un chiffre : elle propose une ligne « à vérifier », jamais plus.
+ */
+async function lirePhotos(moi) {
+  for (;;) {
+    const attend = (e) => e.photo?.etape === 'attente' && !e.fait, e = attend(moi.entrees[moi.n]) ? moi.entrees[moi.n] : moi.entrees.find(attend);
+    if (s !== moi || !e) return;
+    e.photo.etape = 'encours'; rafraichir(e);
+    const r = await (e.lu.etat === 'pas_pdf' ? lireImage : lirePdfScanne)(e.f, { avancer: (part) => { e.photo.part = part; const x = s === moi && courante() === e && dlg.querySelector('#at-photo-part'); if (x) x.textContent = `${Math.round(part * 100)} %`; } });
+    if (s !== moi) return;
+    e.photo.etape = 'finie'; e.photo.etat = r.etat;
+    if (r.etat === 'ok') {
+      e.lu = { ...e.lu, texte: MARQUE_IMAGE + r.texte, relus: r.relus };
+      if (!e.fait) {
+        const p = proposer(moi.entrees.map((x) => x.f), moi.dossier, moi.entrees.map((x) => x.lu.texte || null))[moi.entrees.indexOf(e)];
+        if (p.statut === 'sur') { p.statut = 'verifier'; p.coche = false; }
+        e.prop = p;
+        if (!e.touche) e.ids = p.choix ? [p.choix] : [];
+      }
+    }
+    rafraichir(e);
+  }
+}
+/** Redessine la moitié droite si ce fichier est affiché, sans déranger une recherche ou une saisie en cours. */
+function rafraichir(e) {
+  if (s?.vue !== 'rapprochement' || courante() !== e || e.fait || s.occupe || !dlg.querySelector('#at-droite')) return;
+  if (s.creation) { if (s.creation.touchee) return; s.creation = { ...depuisFichier(e), choix: s.creation.choix }; }
+  const id = dlg.contains(document.activeElement) ? document.activeElement.id : '';
+  panneau(id ? `#${CSS.escape(id)}` : '');
 }
 
 // ---------------------------------------------------------------- rapprochement : le document à gauche, la ligne à droite
@@ -306,8 +343,8 @@ function panneau(focus = '') {
   if (s.creation) return poser(...formulaire(e));
   const [etiq, genre] = e.ids.length && e.prop.choix !== e.ids[0] ? ['Choisi par vous', 'ok'] : ETIQUETTES[e.ids.length || e.prop.statut !== 'verifier' && e.prop.statut !== 'sur' ? e.prop.statut : 'aucun'];
   const note = e.prop.note.replace(/^(Correspond|À vérifier)[\s\u00a0]: ./, (x) => x.at(-1).toUpperCase());
-  const lecture = { sans_texte: 'Ce PDF est une image (scan) : l’appli n’a pu lire que son nom. Regardez-le.', protege: 'Ce PDF est protégé par un mot de passe : l’appli n’a pu lire que son nom.', abime: 'Ce PDF est abîmé : l’appli n’a pu lire que son nom.', trop_long: 'Ce PDF est trop long à lire : seul son nom a servi.', pas_pdf: 'C’est une photo : l’appli n’a pu lire que son nom. Regardez-la.' }[e.lu.etat];
-  const choisies = e.ids.map((id) => { const l = ligne(id); return el('li', { 'data-at-choisie': id }, cases(l), bouton('Ce n’est pas cette ligne', () => { e.ids = e.ids.filter((x) => x !== id); panneau('#at-recherche'); }, 'lien-bouton', { 'aria-label': `Enlever la ligne ${libelleLigne(l)}` })); });
+  const lecture = { protege: 'Ce PDF est protégé par un mot de passe : l’appli n’a pu lire que son nom.', abime: 'Ce PDF est abîmé : l’appli n’a pu lire que son nom.', trop_long: 'Ce PDF est trop long à lire : seul son nom a servi.' }[e.lu.etat];
+  const choisies = e.ids.map((id) => { const l = ligne(id); return el('li', { 'data-at-choisie': id }, cases(l), bouton('Ce n’est pas cette ligne', () => { e.ids = e.ids.filter((x) => x !== id); e.touche = true; panneau('#at-recherche'); }, 'lien-bouton', { 'aria-label': `Enlever la ligne ${libelleLigne(l)}` })); });
   // Les autres : d'abord celles qui ressemblent au fichier ; une recherche, ou « Voir toutes les lignes », montre le reste.
   const champRecherche = el('input', { type: 'search', id: 'at-recherche', maxlength: 100, autocomplete: 'off', placeholder: 'Libellé, montant, date…', value: s.recherche });
   const liste = el('div', { id: 'at-autres' });
@@ -317,7 +354,7 @@ function panneau(focus = '') {
   poser(
     el('p', { classe: 'at-statut' }, el('span', { classe: `j-etiquette ${genre}`, texte: etiq }), ' ', etiq === 'Choisi par vous' ? '' : note),
     e.homonyme ? el('p', { classe: 'note', texte: 'Une ligne porte déjà un fichier de ce nom. Est-ce le même document ? Si oui, passez-le.' }) : null,
-    lecture ? el('p', { classe: 'note', texte: lecture }) : null,
+    etatPhoto(e) || (lecture ? el('p', { classe: 'note', texte: lecture }) : null),
     e.ids.length ? el('h3', { classe: 'at-titre', texte: e.ids.length > 1 ? `Ce fichier sera rattaché à ces ${e.ids.length} lignes` : 'Ce fichier sera rattaché à cette ligne' }) : null,
     e.ids.length ? el('ul', { classe: 'at-choisies' }, choisies) : null,
     el('div', { classe: 'at-nouvelle' }, bouton('+ Ajouter une ligne', () => { s.creation = depuisFichier(e); panneau('#at-n-date'); }, 'bouton', { id: 'at-nouvelle' }), el('span', { classe: 'note', texte: 'La dépense n’est pas encore dans votre tableau ? Créez-la ici, avec ce fichier.' })),
@@ -326,13 +363,28 @@ function panneau(focus = '') {
     piedRattacher(e));
 }
 
+/** Où en est la lecture du texte d'une photo ou d'un scan. Rien à dire pour un PDF ordinaire. */
+function etatPhoto(e) {
+  const p = e.photo;
+  if (!p) return null;
+  const quoi = e.lu.etat === 'pas_pdf' ? 'la photo' : 'la page scannée';
+  if (p.etape !== 'finie') return el('p', { classe: 'note at-photo', role: 'status' }, p.etape === 'encours' ? `L’appli lit ${quoi}, ici, sur votre appareil : ` : `L’appli va lire ${quoi} (quelques secondes). `, p.etape === 'encours' ? el('span', { id: 'at-photo-part', texte: `${Math.round(p.part * 100)} %` }) : null, ' Vous pouvez déjà choisir la ligne.');
+  return el('p', { classe: 'note at-photo' }, {
+    ok: 'Texte lu sur une image : un chiffre peut être faux. Comparez le prix et la date avec le document.',
+    illisible: `L’appli n’a pas réussi à lire ${quoi} (floue, sombre ou trop petite) : seul son nom a servi.`,
+    pas_lisible_ici: 'Photo d’iPhone (HEIC) : ce navigateur ne sait pas l’ouvrir, seul son nom a servi. Sur l’iPhone, choisissez Réglages, Appareil photo, Formats, « Le plus compatible » pour les prochaines.',
+    trop_long: `La lecture de ${quoi} a été trop longue : seul son nom a servi.`,
+    panne: `Le lecteur de photos n’a pas pu démarrer (pas d’Internet la première fois ?) : seul le nom du fichier a servi.`,
+  }[p.etat]);
+}
+
 function autresLignes(e) {
   const toutes = lignesTriees().filter((l) => !e.ids.includes(l.id)), parId = new Map(toutes.map((l) => [l.id, l]));
   const d = ctxF.dossier, q = sansAccents(s.recherche.trim()), tout = s.tout;
   const proches = e.prop.candidats.map((c) => parId.get(c.id)).filter(Boolean);
   const texte = (l) => sansAccents([l.libelle, nomCategorieLigne(d, l), dateFr(l.date), montantLigne(l), typeof l.montant === 'number' ? nombrePourSaisie(l.montant) : '', l.remarque].join(' ')).replace(/[\u00a0\u202f]/g, ' ');
   const trouvees = q ? toutes.filter((l) => q.split(/\s+/).every((m) => texte(l).includes(m))) : tout ? toutes : proches;
-  const rang = (l) => el('li', {}, el('button', { type: 'button', classe: 'at-ligne', 'data-at-ligne': l.id, 'aria-label': `${e.ids.length ? 'Ajouter aussi' : 'Choisir'} la ligne ${libelleLigne(l)}`, onclick: () => { e.ids.push(l.id); s.recherche = ''; s.tout = false; panneau('#at-rattacher'); } },
+  const rang = (l) => el('li', {}, el('button', { type: 'button', classe: 'at-ligne', 'data-at-ligne': l.id, 'aria-label': `${e.ids.length ? 'Ajouter aussi' : 'Choisir'} la ligne ${libelleLigne(l)}`, onclick: () => { e.ids.push(l.id); e.touche = true; s.recherche = ''; s.tout = false; panneau('#at-rattacher'); } },
     el('span', { classe: 'at-l-date', texte: l.date ? dateFr(l.date) : 'sans date' }), el('span', { classe: 'at-l-prix', texte: montantLigne(l) }),
     el('span', { classe: 'at-l-lib' }, el('strong', { texte: l.libelle || '(sans libellé)' }), el('small', { texte: [nomCategorieLigne(d, l) || 'sans catégorie', fichiersDe(l).length ? `${s1(fichiersDe(l).length, 'justificatif')} déjà` : ''].filter(Boolean).join(' · ') }))));
   const titre = q ? (trouvees.length ? `${s1(trouvees.length, 'ligne trouvée', 'lignes trouvées')}` : 'Aucune ligne ne correspond à votre recherche.') : tout ? `Toutes les lignes (${toutes.length})` : proches.length ? 'Lignes qui ressemblent à ce fichier' : '';
@@ -388,16 +440,17 @@ function detacher(e) {
 // ---------------------------------------------------------------- « Ajouter une ligne », avec ce fichier
 
 /** Valeurs de départ du formulaire : seulement ce que le fichier dit sans ambiguïté. Le reste est proposé à côté, à choisir. */
+// Un montant lu sur une photo n'est écrit d'avance que si les deux lectures de la page sont d'accord (relus) ; sinon il est seulement proposé.
 function depuisFichier(e) {
   const d = ctxF.dossier, lu = indices(e.nom, e.lu.texte || '', d.annee), an = String(d.annee);
-  const dates = lu.dates.filter((x) => x.iso.startsWith(an)), m = lu.montants.find((x) => x.sur), j = dates.find((x) => x.sur);
+  const dates = lu.dates.filter((x) => x.iso.startsWith(an)), m = lu.montants.find((x) => x.sur && (!e.lu.relus || e.lu.relus.includes(Math.round(x.valeur * 100)))), j = dates.find((x) => x.sur);
   return { date: j?.iso || '', montant: m ? nombrePourSaisie(m.valeur) : '', libelle: lu.libelle || '', choix: '', logement: d.logements.length > 1 ? '' : d.logements[0].id, montants: lu.montants, dates, horsAnnee: lu.dates.length > 0 && !dates.length ? lu.dates[0].iso : '' };
 }
 
 function formulaire(e) {
   const c = s.creation, d = ctxF.dossier;
-  const entree = (id, nom, attrs, cle) => { const x = el('input', { id, value: c[cle], ...attrs }); x.addEventListener('input', () => { c[cle] = x.value; }); x.addEventListener('change', () => { c[cle] = x.value; }); return el('div', { classe: 'champ' }, el('label', { for: id, texte: nom }), x); };
-  const puces = (liste, texte, cle, valeur, id) => (liste.length ? el('p', { classe: 'at-puces' }, el('span', { classe: 'note', texte: 'Lu dans le fichier : ' }), liste.slice(0, 5).map((x) => bouton(texte(x), () => { c[cle] = valeur(x); const i = dlg.querySelector(id); i.value = c[cle]; i.focus(); }, 'bouton petit'))) : null);
+  const entree = (id, nom, attrs, cle) => { const x = el('input', { id, value: c[cle], ...attrs }); x.addEventListener('input', () => { c[cle] = x.value; c.touchee = true; }); x.addEventListener('change', () => { c[cle] = x.value; }); return el('div', { classe: 'champ' }, el('label', { for: id, texte: nom }), x); };
+  const puces = (liste, texte, cle, valeur, id) => (liste.length ? el('p', { classe: 'at-puces' }, el('span', { classe: 'note', texte: 'Lu dans le fichier : ' }), liste.slice(0, 5).map((x) => bouton(texte(x), () => { c[cle] = valeur(x); c.touchee = true; const i = dlg.querySelector(id); i.value = c[cle]; i.focus(); }, 'bouton petit'))) : null);
   const cat = el('select', { id: 'at-n-cat' }, el('option', { value: '', texte: 'Choisir…' }),
     d.categoriesPerso?.length ? el('optgroup', { label: 'Vos catégories' }, d.categoriesPerso.map((p) => el('option', { value: valeurPerso(p.id), texte: p.nom }))) : null,
     [['charge', 'Dépenses'], ['produit', 'Recettes'], ['immobilisation', 'Achat amortissable'], ['fiscal', 'Fonds ALUR'], ['hors_resultat', 'Hors résultat']].map(([t, nom]) => el('optgroup', { label: nom }, CATEGORIES.filter((x) => x.type === t).map((x) => el('option', { value: x.id, texte: x.label })))));
@@ -413,7 +466,7 @@ function formulaire(e) {
   }
   return [
     el('h3', { classe: 'at-titre', texte: 'Nouvelle ligne, avec ce fichier' }),
-    el('p', { classe: 'note', texte: 'Vérifiez chaque case sur le document.' }),
+    e.photo?.etape === 'encours' || e.photo?.etape === 'attente' ? etatPhoto(e) : el('p', { classe: 'note', texte: e.photo?.etat === 'ok' ? 'Lu sur une photo : un chiffre peut être faux. Vérifiez chaque case sur le document.' : 'Vérifiez chaque case sur le document.' }),
     el('div', { classe: 'at-formulaire' },
       entree('at-n-date', `Date du paiement (en ${d.annee})`, { type: 'date', min: `${d.annee}-01-01`, max: `${d.annee}-12-31` }, 'date'),
       puces(c.dates, (x) => `${dateFr(x.iso)}${x.quoi ? ` (${x.quoi})` : ''}`, 'date', (x) => x.iso, '#at-n-date'),

@@ -720,14 +720,14 @@ export function noter(lu, l, prep = motsLigne(l)) {
     else if (aPayer && aPayer.c !== c && !vus.some((m) => m.rang === 2)) manque.push(`Dans le fichier, le montant à payer est ${euros(aPayer.c)} (${aPayer.quoi}).`);
     else montant = true;
   } else if (aPayer && aPayer.c === c) {
-    points += 45; raisons.push(`montant ${euros(c)} trouvé dans le PDF (${aPayer.quoi})`);
+    points += 45; raisons.push(`montant ${euros(c)} trouvé dans le document (${aPayer.quoi})`);
     if (ecrit) manque.push(`Le nom du fichier donne un autre montant (${euros(noms[0])}).`);
     else if (texte.douteux) manque.push('Ce document est un scan : vérifiez le montant, un chiffre peut être mal lu.');
     else montant = true;
   } else if (vus.length && !(aPayer && vus.every((m) => !m.fort || ACCESSOIRES.has(m.quoi)))) {
     const m = vus.slice().sort((a, b) => (b.fort - a.fort) || ((a.rang || 9) - (b.rang || 9)))[0], detaille = vus.every((x) => x.rang === 0);
     points += !m.fort ? 8 : detaille ? 12 : m.rang ? 35 : 25;
-    raisons.push(`montant ${euros(c)} trouvé dans le PDF`);
+    raisons.push(`montant ${euros(c)} trouvé dans le document`);
     manque.push(!m.fort ? 'Ce montant peut se lire autrement dans le fichier.' : aPayer ? `Ce montant est dans le fichier${detaille ? ` comme « ${m.quoi} »` : ''}, mais le montant à payer est ${euros(aPayer.c)} (${aPayer.quoi}).`
       : detaille ? `Ce montant est dans le fichier comme « ${m.quoi} », pas comme montant à payer.` : autres.length > 1 ? `Le fichier donne plusieurs montants à payer (${autres.slice(0, 3).map(euros).join(', ')}).` : 'Rien dans le fichier ne dit que c’est le montant à payer.');
   } else if (nom.montants.faibles.includes(c)) {
@@ -763,7 +763,7 @@ export function noter(lu, l, prep = motsLigne(l)) {
     if (dt.jours && !dn.jours && texte.datees.some((x) => x.role === 'emission' || x.role === 'prelevement')) dn.points = Math.min(dn.points, 8);
     const d = dn.points >= dt.points ? dn : dt;
     points += d.points;
-    if (d.points) raisons.push(d === dt ? `${d.texte} dans le PDF` : d.texte);
+    if (d.points) raisons.push(d === dt ? `${d.texte} dans le document` : d.texte);
     if (dn.contre || dt.contre) points -= 15;
     autreAnnee = (dn.contre || dt.contre) && !lu.annees.includes(Number(l.date.slice(0, 4)));
     // « Taxe foncière 2026 » : pour un impôt annuel, l'année suffit.
@@ -790,9 +790,9 @@ export function noter(lu, l, prep = motsLigne(l)) {
   if (texte) {
     const rTexte = racines(texte.mots), vusTexte = prep.lib.filter((m) => !vusNom.includes(m) && rTexte.has(prep.racines.get(m))), parlants = vusTexte.filter((m) => !BANALS.has(m));
     const catTexte = prep.cat.filter((m) => rTexte.has(prep.racines.get(m)));
-    if (parlants.length) { points += Math.min(16, 8 * parlants.length); mot = true; raisons.push(`${parlants.length > 1 ? 'mots' : 'mot'} du libellé dans le PDF : ${guillemets(parlants)}`); }
+    if (parlants.length) { points += Math.min(16, 8 * parlants.length); mot = true; raisons.push(`${parlants.length > 1 ? 'mots' : 'mot'} du libellé dans le document : ${guillemets(parlants)}`); }
     else if (vusTexte.length) points += 4;
-    if (catTexte.length > 1 || (catTexte.length && !BANALS.has(catTexte[0]))) { points += 6; mot = true; if (!parlants.length) raisons.push(`catégorie dans le PDF : ${guillemets(catTexte)}`); }
+    if (catTexte.length > 1 || (catTexte.length && !BANALS.has(catTexte[0]))) { points += 6; mot = true; if (!parlants.length) raisons.push(`catégorie dans le document : ${guillemets(catTexte)}`); }
   }
   const vusCat = prep.cat.filter(dansNom);
   if (vusCat.length) { points += 8; if (vusCat.some((m) => !BANALS.has(m))) mot = true; raisons.push(`catégorie : « ${vusCat[0]} »`); }

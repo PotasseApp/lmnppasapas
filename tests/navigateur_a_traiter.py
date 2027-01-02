@@ -178,6 +178,28 @@ with sync_playwright() as p:
         pg = page(w, h, faux=False); pg.evaluate('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker'); ouvrir(pg)
         pg.set_input_files('#at-fichiers', [{'name': long_, 'mimeType': 'application/pdf', 'buffer': PDF}]); pg.wait_for_selector('#at-fichier', timeout=20000); dessin(pg); largeur(pg, w)
         q = pg.evaluate("['#at-rattacher','#at-agrandir','#at-fichier','.at-dlg,.dlg-a-traiter'].map(s=>{const x=document.querySelector(s),b=x.getBoundingClientRect();return [s,b.left>=0&&b.right<=innerWidth,x.scrollWidth<=x.clientWidth+2||s==='#at-fichier',s!=='#at-rattacher'||b.bottom<=innerHeight]})"); assert all(all(x[1:]) for x in q), (w, q); photo(pg, f'11-long-{w}'); pg.context.close()
+    # Photo et PDF scanné : le texte est lu pendant que la fenêtre est ouverte, la ligne est proposée « à vérifier », jamais plus.
+    def scan(titre, lignes, genre):
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.new('RGB', (1240, 1500), (250, 249, 246)); x = ImageDraw.Draw(im); F = lambda t: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', t); x.text((90, 90), titre, font=F(52), fill=(20, 30, 60))
+        for k, (g, v) in enumerate(lignes): x.text((90, 260 + 70 * k), g, font=F(32), fill=(25, 25, 25)); x.text((1150 - x.textlength(v, font=F(32)), 260 + 70 * k), v, font=F(32), fill=(25, 25, 25))
+        o = io.BytesIO(); im.save(o, genre, **({'quality': 85} if genre == 'JPEG' else {})); return o.getvalue()
+    LU = [{'name': 'IMG_0001.jpg', 'mimeType': 'image/jpeg', 'buffer': scan('Assurance Exemple', [('Facture numéro', 'A 17'), ('Date de facture', '04/05/2025'), ('Total hors taxes', '75,00 €'), ('TVA 20 %', '15,00 €'), ('Total TTC à payer', '90,00 €')], 'JPEG')},
+          {'name': 'scan0002.pdf', 'mimeType': 'application/pdf', 'buffer': scan('Ramonage Exemple', [('Facture numéro', 'R 4'), ('Date de facture', '12/09/2025'), ('Total hors taxes', '50,00 €'), ('TVA 10 %', '5,00 €'), ('Total TTC à payer', '55,00 €')], 'PDF')},
+          {'name': 'IMG_0003.png', 'mimeType': 'image/png', 'buffer': PNG}]
+    def lue(pg, mot):
+        for _ in range(200):
+            if mot in texte(pg): return
+            pg.wait_for_timeout(200)
+        raise AssertionError((mot, texte(pg)))
+    for w, h in ((1366, 900), (390, 844)):
+        pg = page(w, h, faux=False); pg.evaluate('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker'); ouvrir(pg)
+        pg.set_input_files('#at-fichiers', LU); pg.wait_for_selector('#at-fichier', timeout=20000); lue(pg, 'Texte lu sur une image'); largeur(pg, w)
+        assert 'Assurance' in texte(pg, '.at-choisies') and 'À vérifier' in texte(pg) and 'Correspond' not in texte(pg), texte(pg); dessin(pg); photo(pg, f'12-photo-{w}')
+        a(pg, 'scan0002'); lue(pg, 'Texte lu sur une image'); dessin(pg); pg.click('#at-nouvelle'); pg.wait_for_timeout(150)
+        # Montant confirmé (hors taxes + TVA = total) : écrit d'avance. Date lue une seule fois sur une image : proposée, jamais écrite d'office.
+        assert pg.input_value('#at-n-date') == '' and pg.input_value('#at-n-montant') == '55', (pg.input_value('#at-n-date'), pg.input_value('#at-n-montant')); pg.locator('.at-puces button', has_text='12/09/2025').first.click(); pg.wait_for_timeout(100); assert pg.input_value('#at-n-date') == '2025-09-12'; assert 'un chiffre peut être faux' in texte(pg); photo(pg, f'13-scan-{w}')
+        a(pg, 'IMG_0003'); lue(pg, 'pas réussi à lire la photo'); largeur(pg, w); pg.context.close()
     b.close()
 S.shutdown()
 assert not errs, errs

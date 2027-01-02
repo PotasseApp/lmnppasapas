@@ -43,7 +43,7 @@ export function visionneuse(zone, dire, autrement = 'Vous pouvez l\'ouvrir dans 
     const L = await chargerLecteur(), data = new Uint8Array(await blob.arrayBuffer());
     if (!actuel()) return;
     // Ni script, ni formulaire actif, ni police installée, ni ressource extérieure : les pages sont seulement dessinées.
-    const moi = tache = L.getDocument({ data, disableFontFace: true, useSystemFonts: false, useWorkerFetch: false, useWasm: false, enableXfa: false, verbosity: 0 });
+    const moi = tache = L.getDocument({ data, disableFontFace: true, useSystemFonts: false, useWorkerFetch: false, useWasm: false, wasmUrl: new URL('../lib/pdfjs/', import.meta.url).href, isImageDecoderSupported: false, enableXfa: false, verbosity: 0 });
     const doc = await moi.promise;
     const n = Math.min(doc.numPages, PAGES_MAX);
     for (let i = 1; i <= n; i++) {
