@@ -3,6 +3,7 @@
 // Ce que le texte veut dire (montant à payer, date, libellé) : js/a-traiter.js. Ici, on ne fait que le remettre en ordre.
 import { chargerLecteur } from './pdf-tableau.js';
 import { TAILLE_MAX } from './justificatifs.js';
+import { MARQUE_IMAGE } from './a-traiter.js';
 
 export const DELAI_LECTURE = 8000;
 const PAGES_DEBUT = 4, PAGES_FIN = 2;      // le total est souvent sur la dernière page
@@ -49,7 +50,8 @@ function redresserCentimes(M) {
   }
 }
 
-/** Une ligne de morceaux, de gauche à droite → texte. Écart minuscule : collé ; écart de mot : un espace ; écart de colonne : trois espaces. */
+/** Une ligne de morceaux, de gauche à droite → texte. Écart minuscule : collé ; écart de mot : un espace ; écart de colonne : trois espaces.
+ * Entre deux nombres, un écart plus large qu'un espace sépare déjà deux colonnes : « 4 » (quantité) et « 486,00 » (prix) ne font pas « 4 486,00 ». */
 function texteLigne(L) {
   L.sort((a, b) => a.u - b.u);
   const ecarts = [], lettres = L.filter((m) => m.s.length === 1).length;
@@ -60,7 +62,9 @@ function texteLigne(L) {
   let t = L[0].s;
   for (let k = 1; k < L.length; k++) {
     const h = Math.max(L[k].h, L[k - 1].h), e = ecarts[k - 1];
-    t += (e > h * 1.2 + espacee ? '   ' : e > h * 0.15 + espacee * 1.1 ? ' ' : '') + L[k].s;
+    const chiffre = Math.max((L[k].f - L[k].u) / L[k].s.length, (L[k - 1].f - L[k - 1].u) / L[k - 1].s.length);   // largeur d'un signe (police à pas fixe : l'espace aussi)
+    const nombres = !espacee && e > h * 0.42 && e > chiffre * 1.3 && /\d$/.test(L[k - 1].s) && /^\d/.test(L[k].s);
+    t += (nombres || e > h * 1.2 + espacee ? '   ' : e > h * 0.15 + espacee * 1.1 ? ' ' : '') + L[k].s;
   }
   return t;
 }
@@ -108,24 +112,59 @@ function lisible(texte) {
   return utiles >= 12 && utiles >= signes * 0.4 && illisibles <= signes * 0.2;
 }
 
+/**
+ * La première page est-elle une image (un scan) qui la couvre en entier ? Son texte vient alors d'une reconnaissance de caractères, qui lit parfois un
+ * chiffre pour un autre. Les images sont décrites en clair dans le fichier : rien n'est décodé. page : [x0, y0, x1, y1] en points.
+ */
+export function pageImage(octets, page) {
+  const t = new TextDecoder('latin1').decode(octets), L = Math.abs(page[2] - page[0]), H = Math.abs(page[3] - page[1]);
+  let n = 0;
+  for (const m of t.matchAll(/\/Subtype\s{0,3}\/Image\b/g)) {
+    if (++n > 500) break;
+    const debut = Math.max(0, m.index - 600, t.lastIndexOf(' obj', m.index)), fin = t.indexOf('stream', m.index), d = t.slice(debut, Math.min(fin < 0 ? t.length : fin, m.index + 600));
+    const l = Number(/\/Width\s{1,3}(\d{1,6})/.exec(d)?.[1]), h = Number(/\/Height\s{1,3}(\d{1,6})/.exec(d)?.[1]);
+    for (const [a, b] of [[L, H], [H, L]]) { const x = (l / a) * 72, y = (h / b) * 72; if (x >= 96 && x <= 1300 && Math.abs(x / y - 1) < 0.03) return true; }
+  }
+  return false;
+}
+
+/**
+ * Ce qui a été écrit PAR-DESSUS la page après coup : cases d'un formulaire, texte ou trait ajouté avec un lecteur de PDF. Le texte d'origine caché dessous
+ * n'est plus celui qu'on voit : il est retiré, et le texte ajouté le remplace. items : getTextContent ; notes : getAnnotations. Fonction pure.
+ */
+export function avecAjouts(items, notes) {
+  const N = (notes || []).filter((a) => Array.isArray(a?.rect) && /^(?:FreeText|Ink|Redact|Widget)$/.test(a.subtype)).slice(0, 300);
+  const ajout = (a) => String(typeof a.fieldValue === 'string' && a.fieldType !== 'Btn' ? a.fieldValue : a.subtype === 'FreeText' ? (a.textContent || []).join(' ') || a.contentsObj?.str || '' : '').replace(/\s+/g, ' ').trim();
+  const caches = N.filter((a) => a.subtype !== 'Widget');
+  const gardes = !caches.length ? items : items.map((i) => {
+    const [a, b, , , x, y] = i.transform || [];
+    if (!i.str || !(i.width > 0) || !(a > 0) || b) return i;
+    const pas = i.width / i.str.length;
+    let s = i.str;
+    for (const { rect: [x0, y0, x1, y1] } of caches) if (y + i.height * 0.3 > y0 && y + i.height * 0.3 < y1 && x < x1 && x + i.width > x0) s = [...s].map((c, k) => (x + (k + 0.5) * pas > x0 && x + (k + 0.5) * pas < x1 ? '~' : c)).join('');
+    return s === i.str ? i : { ...i, str: s };
+  });
+  return gardes.concat(N.map((a) => ({ a, s: ajout(a) })).filter((o) => o.s).map(({ a: { rect: [x0, y0, x1, y1] }, s }) => ({ str: s, transform: [10, 0, 0, 10, x0 + 1, y1 - y0 > 24 ? y1 - 12 : y0 + 3], width: Math.min(x1 - x0, s.length * 5), height: 10 })));
+}
+
 /** Numéros des pages lues : les 4 premières et les 2 dernières. */
 export const pagesALire = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1).filter((p) => p <= PAGES_DEBUT || p > n - PAGES_FIN);
 
 /**
  * Lit un fichier PDF. Ne lève jamais d'erreur. Renvoie { texte, etat, pages } ; pages = nombre de pages du document (0 si inconnu) ;
- * texte = '' sauf si etat vaut 'ok'.
+ * texte = '' sauf si etat vaut 'ok' ; il commence par MARQUE_IMAGE s'il vient d'un scan (voir pageImage) : un chiffre peut y être faux.
  * etat : 'ok' ; 'sans_texte' (scan, photo ou texte illisible) ; 'protege' (mot de passe) ; 'abime' ; 'trop_long' (délai dépassé,
  * fichier trop gros, ou lecteur de PDF impossible à charger) ; 'pas_pdf' (le contenu n'est pas celui d'un PDF).
  */
 export async function lirePdf(fichier, { delai = DELAI_LECTURE } = {}) {
-  let tache = null, minuterie = 0, fini = false, nb = 0;
+  let tache = null, minuterie = 0, fini = false, nb = 0, image = false;
   const rendre = (etat, texte = '') => ({ texte, etat, pages: nb });
   const lecture = (async () => {
     if (!(await signaturePdf(fichier))) return rendre('pas_pdf');
     if (fichier.size > TAILLE_MAX) return rendre('trop_long');
     let L;
     try { L = await chargerLecteur(); } catch { return rendre('trop_long'); }
-    const data = new Uint8Array(await fichier.arrayBuffer());
+    const data = new Uint8Array(await fichier.arrayBuffer()), copie = data.slice();   // pdf.js garde « data » pour lui
     if (fini) return rendre('trop_long');
     // Seul le texte est lu : ni affichage, ni police installée, ni script, ni ressource extérieure.
     tache = L.getDocument({ data, disableFontFace: true, useSystemFonts: false, useWorkerFetch: false, useWasm: false, enableXfa: false, verbosity: 0 });
@@ -133,10 +172,12 @@ export async function lirePdf(fichier, { delai = DELAI_LECTURE } = {}) {
     nb = doc.numPages;
     for (const n of pagesALire(nb)) {
       if (fini) return rendre('trop_long');
-      pages.push((await (await doc.getPage(n)).getTextContent()).items);
+      const page = await doc.getPage(n);
+      if (n === 1) image = pageImage(copie, page.view);
+      pages.push(avecAjouts((await page.getTextContent()).items, await page.getAnnotations().catch(() => [])));
     }
     const texte = texteDepuisItems(pages);
-    return lisible(texte) ? rendre('ok', texte) : rendre('sans_texte');
+    return lisible(texte) ? rendre('ok', (image ? MARQUE_IMAGE : '') + texte) : rendre('sans_texte');
   })().catch((e) => rendre(e?.name === 'PasswordException' ? 'protege' : 'abime'));
   try {
     return await Promise.race([lecture, new Promise((ok) => { minuterie = setTimeout(() => ok(rendre('trop_long')), delai); })]);

@@ -262,6 +262,13 @@ export const CAS = [
   ['comptable 2025 360 €.pdf', null, null, 'non'],
   ['FACT_PEINTRE_18112026_480.00.pdf', null, 'peintre', 'oui'],
   ['FACT_PEINTRE_18112026_480.00_TVA_80.00.pdf', null, 'peintre', 'non'],
+  // ---- mises en page vues sur de vrais documents (données inventées)
+  ['f1.pdf', 'SERVICE DES EAUX EXEMPLE\nFacture du 15/06/2026\nTotal facture   343,57\nMensualités déjà prélevées   -200,00\nMontant à prélever   143,57\nPrélèvement à partir du 30/06/2026\nNouveau calendrier de prélèvements\n03/08/2026   50,00 €\n03/09/2026   50,00 €\n05/10/2026   50,00 €\n03/11/2026   50,00 €', 'eau', 'oui'],
+  ['f2.pdf', 'MARTINET PLOMBERIE\nAvoir AV-2026-005\nDate de facture   04/03/2026\nFuite\nTotal TTC   120,50 €', null, 'non'],
+  ['f3.pdf', 'MARTINET PLOMBERIE\nDevise : MAD\nFacture du 04/03/2026\nFuite\nTotal TTC   120,50', 'plombier', 'non'],
+  ['f4.pdf', 'votre offre   total du montant prélevé\nau 12/05/2026   29,99 €\nBox internet 29,99€ 500 Mo\ndate de facture : 02/05/26', 'box5', 'oui'],
+  ['f5.pdf', 'MARTINET PLOMBERIE\nDate de facturaƟon :   04/03/2026\nDésignaƟon   QuanƟté\nFuite\nTotal HT   109,55 €\nIndemnité forfaitaire pour frais de recouvrement en cas de retard de\npaiement : 40 €\nNET A PAYER   120,50 EUR', 'plombier', 'oui'],
+  ['f6.pdf', '\u2063MARTINET PLOMBERIE\nFacture du 04/03/2026\nFuite\nTotal HT 104,09\nTVA 10,41\nTotal TTC 120,50 €', 'plombier', 'non'],
   ['e14.pdf', 'Couleurs Exemple PEINTRE\n18/11/26\nTOTAL DU 480,00', 'peintre', 'libre'],
 ];
 
