@@ -65,7 +65,7 @@ try:
             fc.value.set_files({'name': nom, 'mimeType': type_, 'buffer': octets}); pg.wait_for_timeout(500)
             pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_timeout(2500); assert ap.is_visible()
         apercu('releve.pdf', (R / 'tests/pdf/releve-valeur.pdf').read_bytes(), 'application/pdf'); T = pg.evaluate(encre); assert T and all(n > 500 for n in T), T; photo(pg, 'ordi-4-apercu-pdf'); assert len(pg.context.pages) == 1
-        pg.keyboard.press('Escape'); assert not ap.is_visible() and pg.locator('#ap-pages canvas').count() == 0
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert not ap.is_visible() and pg.locator('#ap-pages canvas').count() == 0
         # Retirer depuis l'aperçu, puis annuler.
         pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_timeout(800); pg.click('#ap-retirer'); pg.wait_for_timeout(300); assert not ligne(pg, 'l2')['justificatif'] and not ap.is_visible()
         pg.get_by_text('Annuler', exact=True).last.click(); pg.wait_for_timeout(300); assert ligne(pg, 'l2')['justificatif'].endswith('.pdf')
