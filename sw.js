@@ -104,6 +104,7 @@ const FICHIERS = [
   './js/millesimes/index.js',
   './js/millesimes/2026.js',
   './js/justificatifs.js',
+  './js/lecture-pdf.js',
   './js/nouvelle-ligne.js',
   './js/salutation.js',
   './js/typo.js',

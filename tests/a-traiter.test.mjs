@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lireNom, lireTexte, lireDates, lireMontants, mots, proposer, verifierChoix, doublons, nomComparable,
-  sousDossierNecessaire, fichierSysteme, messageChoixDossier, messageAccesRefuse, NOM_A_TRAITER, NOM_MODE_EMPLOI,
+  lireNom, lireTexte, lireDates, mots, proposer, doublons, nomComparable, MAX_CANDIDATS,
+  fichierSysteme, messageChoixDossier, messageAccesRefuse, NOM_MODE_EMPLOI,
 } from '../js/a-traiter.js';
 
 const PDF = (name, size = 1000) => ({ name, size, type: 'application/pdf' });
@@ -119,31 +119,50 @@ test('Plusieurs lignes aussi ressemblantes : l’appli ne choisit pas', () => {
 test('Aucune ligne ne ressemble', () => {
   const r = un(PDF('scan 12.pdf'));
   assert.equal(r.statut, 'aucun'); assert.equal(r.choix, null); assert.deepEqual(r.candidats, []);
-  assert.match(r.note, /choisissez la ligne vous-même/);
+  assert.match(r.note, /Aucune ligne ne ressemble/);
+  assert.match(un(PDF('plombier 999,00.pdf')).note, /Aucune ligne de 999,00/, 'montant que le journal n’a pas : la ligne reste à ajouter');
 });
 
-test('Ligne qui a déjà un justificatif : jamais proposée d’office', () => {
+test('Ligne qui a déjà un justificatif : une ligne libre qui convient passe devant ; sinon elle est proposée, jamais cochée', () => {
   const r = un(PDF('2025-07-01 Serrurier 80,00.pdf'));
-  assert.equal(r.choix, null); assert.equal(r.statut, 'aucun');
-  assert.ok(r.candidats.some((c) => c.id === 'l7' && c.deja), 'montrée dans la liste, marquée');
-  assert.match(r.note, /déjà un justificatif/);
+  assert.equal(r.choix, 'l7'); assert.equal(r.statut, 'verifier'); assert.equal(r.coche, false);
+  assert.ok(r.candidats.some((c) => c.id === 'l7' && c.deja && c.pieces === 1), 'marquée dans la liste');
+  assert.match(r.note, /Cette ligne a déjà 1 justificatif : celui-ci s’ajouterait\./);
+  const d = dossier(); d.journal.find((l) => l.id === 'l7').autresPieces = ['2025/Entretien/preuve.pdf'];
+  assert.match(un(PDF('2025-07-01 Serrurier 80,00.pdf'), d).note, /déjà 2 justificatifs/);
+  d.journal.push({ id: 'l7b', date: '2025-07-02', libelle: 'Serrurier', categorie: 'entretien', montant: 80 });
+  const b = un(PDF('2025-07-01 Serrurier 80,00.pdf'), d);
+  assert.equal(b.choix, 'l7b'); assert.equal(b.coche, false, 'deux lignes se ressemblent : à vérifier');
 });
 
-test('Deux fichiers pour la même ligne : le meilleur la garde, l’autre doit choisir', () => {
+test('Plusieurs fichiers pour la même ligne : chacun la reçoit, sans conflit ; deux « sûrs » deviennent « à vérifier »', () => {
   const [a, b] = proposer([PDF('plombier.pdf'), PDF('2025-03-04 Plombier 120,00.pdf')], dossier());
   assert.equal(b.choix, 'l1'); assert.equal(b.statut, 'sur');
-  assert.notEqual(a.choix, 'l1');
-  assert.equal(a.coche, false);
+  assert.equal(a.choix, 'l1'); assert.equal(a.statut, 'verifier'); assert.equal(a.coche, false);
+  const [x, y] = proposer([PDF('2025-03-04 Plombier 120,00.pdf', 1), PDF('Plombier virement 04-03-2025 120,00.pdf', 2)], dossier());
+  for (const r of [x, y]) { assert.equal(r.choix, 'l1'); assert.equal(r.statut, 'verifier'); assert.equal(r.coche, false); }
+  assert.match(x.note, /« Plombier virement 04-03-2025 120,00\.pdf » correspond à la même ligne/);
 });
 
-test('Doublons : même nom (à la copie près) et même taille', () => {
+test('Les textes ne parlent ni de remplacer, ni d’un bouton qui n’existe plus ; 8 lignes au plus par fichier', () => {
+  const d = dossier();
+  for (let i = 0; i < 20; i++) d.journal.push({ id: `p${i}`, date: '2025-03-04', libelle: 'Plombier', categorie: 'entretien', montant: 120, justificatif: i % 2 ? 'x.pdf' : '' });
+  const r = proposer([PDF('plombier 120,00.pdf', 1), PDF('plombier.pdf', 2), PDF('2025-07-01 Serrurier 80,00.pdf', 3), PDF('rien.pdf', 4), PDF('plombier 999,00.pdf', 5), PDF('plombier 120,00 (1).pdf', 1)], d);
+  for (const x of r) { assert.doesNotMatch(x.note, /remplac|Rattacher|cochez/i); assert.ok(x.note); assert.ok(x.candidats.length <= MAX_CANDIDATS); }
+  assert.equal(r[0].candidats.length, 8);
+});
+
+test('Doublons : même nom (à la copie près) et même taille, ou même contenu', () => {
   const r = proposer([PDF('Plombier 120,00.pdf', 500), PDF('Plombier 120,00 (1).pdf', 500), PDF('Plombier 120,00 - Copie.pdf', 500), PDF('Plombier 120,00 (2).pdf', 999)], dossier());
-  assert.deepEqual(r.map((x) => x.statut), ['verifier', 'doublon', 'doublon', 'aucun'].map((s, i) => (i === 0 ? r[0].statut : s)));
-  assert.equal(r[1].doublonDe, 0); assert.equal(r[2].doublonDe, 0);
-  assert.notEqual(r[3].statut, 'doublon', 'taille différente : pas un doublon');
-  assert.equal(r[1].coche, false); assert.match(r[1].note, /même document/);
+  assert.deepEqual(r.map((x) => x.statut), ['verifier', 'doublon', 'doublon', 'verifier'], 'taille différente : pas un doublon');
+  assert.equal(r[1].doublonDe, 0); assert.equal(r[2].doublonDe, 0); assert.equal(r[3].doublonDe, -1);
+  assert.equal(r[1].coche, false); assert.equal(r[1].choix, null); assert.match(r[1].note, /copie de « Plombier 120,00\.pdf »/);
+  assert.deepEqual(r[1].candidats.map((c) => c.id), r[0].candidats.map((c) => c.id), 'un doublon garde ses lignes ressemblantes : la personne peut le rattacher quand même');
   assert.equal(nomComparable('Copie de Facture (3).PDF'), 'facture');
   assert.deepEqual(doublons([PDF('a.pdf', 1), PDF('A.pdf', 1), PDF('b.pdf', 1)]), [-1, 0, -1]);
+  // Sous-dossiers : deux « facture.pdf » de même taille au texte différent sont deux documents ; un même contenu sous deux noms, un seul.
+  assert.deepEqual(doublons([PDF('facture.pdf', 1), PDF('facture.pdf', 1)], ['EDF 12,00 €', 'Engie 13,00 €']), [-1, -1]);
+  assert.deepEqual(doublons([PDF('EDF mars.pdf', 1), PDF('telechargement.pdf', 1)], ['EDF 12,00 €', 'EDF 12,00 €']), [-1, 0]);
 });
 
 test('Fichiers refusés : ni PDF ni image, vide, trop gros, SVG', () => {
@@ -160,25 +179,12 @@ test('Journal vide, fichiers nombreux', () => {
   const t0 = performance.now();
   const r = proposer(fichiers, d);
   assert.ok(performance.now() - t0 < 4000, 'rapide');
-  assert.equal(new Set(r.filter((x) => x.choix).map((x) => x.choix)).size, r.filter((x) => x.choix).length, 'jamais deux fois la même ligne');
   assert.equal(r[5].choix, 'x5');
-});
-
-test('Vérification des choix avant de rattacher', () => {
-  assert.deepEqual(verifierChoix([{ i: 0, id: 'l1', coche: true }, { i: 1, id: 'l2', coche: false }, { i: 2, id: '', coche: true }]), { aFaire: [{ i: 0, id: 'l1' }], conflits: [] });
-  assert.deepEqual(verifierChoix([{ i: 0, id: 'l1', coche: true }, { i: 3, id: 'l1', coche: true }]).conflits, [[0, 3, 'l1']]);
 });
 
 // ---------------------------------------------------------------- dossier de travail et messages
 
-test('Dossier de travail : tel quel ou avec un sous-dossier « LMNP pas à pas »', () => {
-  assert.equal(sousDossierNecessaire('LMNP pas à pas', [{ nom: 'a.pdf' }]), false);
-  assert.equal(sousDossierNecessaire('Mes justificatifs', [{ nom: 'a.pdf' }]), false);
-  assert.equal(sousDossierNecessaire('Nouveau dossier', []), false, 'vide');
-  assert.equal(sousDossierNecessaire('Nouveau dossier', [{ nom: 'desktop.ini' }, { nom: '.DS_Store' }]), false, 'seulement des fichiers cachés');
-  assert.equal(sousDossierNecessaire('Mes pièces', [{ nom: '2025', dossier: true }]), false, 'dossier d’une ancienne version');
-  assert.equal(sousDossierNecessaire('Papiers', [{ nom: NOM_A_TRAITER, dossier: true }]), false);
-  assert.equal(sousDossierNecessaire('Papiers', [{ nom: 'impots.pdf' }, { nom: 'Banque', dossier: true }]), true);
+test('Fichiers du système : laissés de côté', () => {
   assert.ok(fichierSysteme(NOM_MODE_EMPLOI) && fichierSysteme('.DS_Store') && fichierSysteme('Thumbs.db') && fichierSysteme('~$lettre.docx') && fichierSysteme('a.pdf.crdownload'));
   assert.ok(!fichierSysteme('facture.pdf'));
 });
