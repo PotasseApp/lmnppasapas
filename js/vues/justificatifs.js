@@ -234,7 +234,7 @@ async function choisirDossier(ctx, { muet = false } = {}) {
   let h;
   try {
     // Lecture seule d'abord : l'accord pour modifier est demandé à part (ci-dessous, ou au clic sur « Lire le dossier »).
-    // Ainsi un refus de modifier ne se confond plus avec « pas de dossier choisi » (essai d'Anne-Laure, Opera, 01/01/2027).
+    // Ainsi un refus de modifier ne se confond plus avec « pas de dossier choisi » (essais, 01/01/2027).
     h = await window.showDirectoryPicker({ id: 'lmnp-justificatifs', startIn: 'documents' });
   } catch (e) {
     // Le navigateur répond de la même façon à « fenêtre fermée » et à « dossier système refusé » : le message couvre les deux.

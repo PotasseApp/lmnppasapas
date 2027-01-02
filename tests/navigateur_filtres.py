@@ -47,7 +47,7 @@ try:
         pg.click('.th-f[data-col=poste] summary'); pg.check('[name=fc-type][value=recettes]'); pg.wait_for_timeout(150); assert libs(pg) == ['Loyer janvier', 'Loyer juin'], libs(pg); photo('2b-type')
         box = pg.locator('.th-f[data-col=poste] .th-menu').bounding_box(); assert box['y'] + box['height'] <= 900 and pg.locator('[data-th-effacer=poste]').is_visible()
         pg.click('[data-th-effacer=poste]'); pg.wait_for_timeout(150); assert pg.locator('.jl-etat-filtre').count() == 0
-        # Le menu passe devant les bandeaux des mois, et la liste ne remonte pas toute seule (essais d'Anne-Laure, 02/01/2027).
+        # Le menu passe devant les bandeaux des mois, et la liste ne remonte pas toute seule (essais, 02/01/2027).
         pg.keyboard.press('Escape'); pg.click('#jl-tout-effacer') if pg.locator('#jl-tout-effacer').count() else None; pg.set_viewport_size({'width': 1366, 'height': 520}); pg.wait_for_timeout(150)
         for col in ('date', 'libelle', 'poste', 'montant', 'justif'):
             pg.locator(f'.th-f[data-col={col}] summary').evaluate("x=>x.scrollIntoView({block:'center'})"); pg.click(f'.th-f[data-col={col}] summary'); pg.wait_for_timeout(120)
