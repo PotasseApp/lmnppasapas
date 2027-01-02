@@ -106,6 +106,9 @@ const FICHIERS = [
   './js/millesimes/2026.js',
   './js/justificatifs.js',
   './js/lecture-pdf.js',
+  './js/lecture-image.js',
+  './js/image-ocr.js',
+  './js/ocr-ouvrier.js',
   './js/nouvelle-ligne.js',
   './js/salutation.js',
   './js/typo.js',
@@ -125,7 +128,8 @@ const FICHIERS = [
 ];
 // Adresses (sans « ?… ») des fichiers de l'appli : les seules que ce service worker met en cache.
 // Lecteur de PDF (2 Mo) : gardé seulement après sa première utilisation, il sert aux prêts, aux relevés et à l'aperçu des justificatifs.
-const A_LA_DEMANDE = ['./lib/pdfjs/pdf.min.js', './lib/pdfjs/pdf.worker.min.js'];
+// Lecteur de photos (lib/ocr, 3,7 Mo) : pareil, gardé à la première photo lue ; un seul des deux moteurs est chargé, selon l'ordinateur.
+const A_LA_DEMANDE = ['./lib/pdfjs/pdf.min.js', './lib/pdfjs/pdf.worker.min.js', './lib/pdfjs/jbig2_nowasm_fallback.js', './lib/pdfjs/openjpeg_nowasm_fallback.js', './lib/ocr/fra-best-int.bin', './lib/ocr/tesseract-core-simd-lstm.js', './lib/ocr/tesseract-core-simd-lstm.wasm', './lib/ocr/tesseract-core-lstm.js', './lib/ocr/tesseract-core-lstm.wasm'];
 const CONNUS = new Set([...FICHIERS, ...A_LA_DEMANDE].map((f) => new URL(f, self.location).pathname));
 const cleDe = (url) => url.origin + url.pathname;
 

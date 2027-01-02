@@ -71,7 +71,7 @@ test('Accueil : chaque texte d\'étape est à la hauteur de son palier, dans les
 
 test('Accueil : les scènes animées ne vont jamais dans le cache hors ligne, leurs images fixes si', () => {
   const sw = lire('sw.js').toString();
-  assert.ok(!/\.bin'/.test(sw), 'aucun .bin dans sw.js');
+  assert.ok(!/img\/accueil\/[^']*\.bin'/.test(sw), 'aucune scène (.bin) dans sw.js');
   for (let n = 1; n <= 7; n++) assert.ok(sw.includes(`'./img/accueil/fixe-${n}.webp'`), `fixe-${n}.webp en cache`);
   const js = lire('js/chemin.js').toString();
   for (const m of js.matchAll(/(?:fetch\(|\.src = )`([^`]+)`/g)) assert.match(m[1], /^img\/accueil\//, 'le script ne demande que des fichiers du site');

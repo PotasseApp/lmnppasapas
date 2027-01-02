@@ -8,7 +8,7 @@ $types = @{
   '.html' = 'text/html; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'
   '.mjs' = 'text/javascript; charset=utf-8'; '.json' = 'application/json'; '.webmanifest' = 'application/manifest+json'
   '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.ico' = 'image/x-icon'
-  '.woff2' = 'font/woff2'
+  '.woff2' = 'font/woff2'; '.wasm' = 'application/wasm'; '.bin' = 'application/octet-stream'
 }
 # Signature de ce lanceur : l'empreinte du manifeste de CE dossier, envoyée dans un en-tête de chaque réponse.
 # Elle sert à reconnaître, quand le port est déjà pris, si c'est bien cette appli qui répond.
@@ -71,6 +71,8 @@ while ($ecoute.IsListening) {
       # Liste blanche : seuls les fichiers de l'appli (html, css, js, polices, images…) sont servis, jamais les scripts du lanceur ni les outils du dépôt
       $ext = [System.IO.Path]::GetExtension($fichier).ToLower()
       $rep.ContentType = $types[$ext]
+      # Lecteur de photos : son fil à part a sa propre politique, la même que dans deploiement/htaccess.modele (un test compare les deux).
+      if ([System.IO.Path]::GetFileName($fichier) -eq 'ocr-ouvrier.js') { $rep.Headers.Set('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'") }
       $rep.Headers.Add('Cache-Control', 'no-cache')
       $octets = [System.IO.File]::ReadAllBytes($fichier)
       $rep.ContentLength64 = $octets.Length

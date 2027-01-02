@@ -36,6 +36,8 @@ test('lecteur PDF : copie exacte de la version vérifiée, avec sa licence', () 
   const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(new URL(`../lib/pdfjs/${f}`, import.meta.url))).digest('hex');
   assert.equal(sha('pdf.min.js'), '522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42');
   assert.equal(sha('pdf.worker.min.js'), 'b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31');
+  assert.equal(sha('jbig2_nowasm_fallback.js'), '70150223396487e1ccfef7eac61fc780074ad7fcc9e843b702a8a3bc23107494');
+  assert.equal(sha('openjpeg_nowasm_fallback.js'), '2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3');
   assert.match(fs.readFileSync(new URL('../lib/pdfjs/LICENSE.txt', import.meta.url), 'utf8'), /Apache License/);
-  assert.deepEqual(fs.readdirSync(new URL('../lib/pdfjs/', import.meta.url)).sort(), ['LICENSE.txt', 'pdf.min.js', 'pdf.worker.min.js']);
+  assert.deepEqual(fs.readdirSync(new URL('../lib/pdfjs/', import.meta.url)).sort(), ['LICENSE-IMAGES.txt', 'LICENSE.txt', 'jbig2_nowasm_fallback.js', 'openjpeg_nowasm_fallback.js', 'pdf.min.js', 'pdf.worker.min.js']);
 });

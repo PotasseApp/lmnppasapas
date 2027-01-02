@@ -29,6 +29,10 @@ export const EN_PLUS = [
   'icons/partage-1200x630.png',             // image d'aperçu de partage (og:image), citée par index.html une fois le domaine connu
   // Lecteur de PDF de Mozilla (js/pdf-tableau.js, étape 4) et sa licence : publiés, mis en cache à la première utilisation.
   'lib/pdfjs/pdf.min.js', 'lib/pdfjs/pdf.worker.min.js', 'lib/pdfjs/LICENSE.txt',
+  // Images des scanners de bureau (JBIG2, fax, JPEG 2000) : décodeurs de pdf.js, sans WebAssembly, chargés seulement par un PDF qui en contient.
+  'lib/pdfjs/jbig2_nowasm_fallback.js', 'lib/pdfjs/openjpeg_nowasm_fallback.js', 'lib/pdfjs/LICENSE-IMAGES.txt',
+  // Lecteur de photos (Tesseract, js/lecture-image.js) et ses licences : publiés, mis en cache à la première photo lue.
+  ...['fra-best-int.bin', 'tesseract-core-simd-lstm.js', 'tesseract-core-simd-lstm.wasm', 'tesseract-core-lstm.js', 'tesseract-core-lstm.wasm', 'LICENSE.txt', 'LICENCES-TIERCES.txt'].map((f) => `lib/ocr/${f}`),
   // Scènes animées de l'accueil (js/chemin.js) : publiées, jamais mises en cache hors ligne (3,4 Mo) ; leurs images fixes, elles, sont dans sw.js.
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `img/accueil/scene-${n}.bin`),
   // Vidéos de l'accueil (js/site.js) : publiées, jamais mises en cache hors ligne (une quarantaine de Mo).
@@ -41,7 +45,7 @@ export const HEBERGEMENT = [
 ];
 /** Ce qui ne doit JAMAIS se trouver dans la publication, quelle que soit la liste (ceinture et bretelles). */
 const INTERDITS = /(^|\/)(tests|outils|scripts|deploiement|node_modules|\.git|\.github)(\/|$)|\.(bat|cmd|ps1|sh|py|md|lmnp|map|log|pid|lock|bak|orig|yml|yaml|modele)$|(^|\/)(package(-lock)?\.json|LICENSE|eslint\.config\.mjs)$/i;
-const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|webp|bin|mp4|vtt|svg|txt|xml)$/;
+const EXTENSIONS = /\.(html|css|js|webmanifest|woff2|png|webp|bin|wasm|mp4|vtt|svg|txt|xml)$/;
 
 /** Les fichiers cités par sw.js (liste FICHIERS) : la source de vérité de « ce dont l'appli a besoin ». */
 export function fichiersDuServiceWorker(racine = RACINE) {

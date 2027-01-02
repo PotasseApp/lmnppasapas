@@ -1,0 +1,54 @@
+LECTEUR DE PHOTOS : ORIGINE ET LICENCES DES FICHIERS DE CE DOSSIER
+
+Fichiers copiés tels quels (empreintes vérifiées par tests/lecture-image.test.mjs) :
+
+  tesseract-core-simd-lstm.js, .wasm    paquet npm tesseract.js-core 7.0.0      licence Apache 2.0 (LICENSE.txt)
+  tesseract-core-lstm.js, .wasm         idem, sans SIMD (ordinateurs anciens)   licence Apache 2.0 (LICENSE.txt)
+  fra-best-int.bin                      paquet npm @tesseract.js-data/fra 1.0.0, fichier 4.0.0_best_int/fra.traineddata.gz
+                                        paquet déclaré sous licence MIT ; modèle d'origine : tesseract-ocr/tessdata,
+                                        Google et contributeurs, licence Apache 2.0 (LICENSE.txt)
+
+Le moteur est Tesseract OCR (Google et contributeurs, licence Apache 2.0). Le fichier .wasm contient aussi les
+bibliothèques suivantes, dont les avis de droits sont repris ici.
+
+----------------------------------------------------------------------
+Leptonica (licence BSD à deux clauses)
+
+Copyright (C) 2001-2020 Leptonica.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials
+   provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL ANY
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+----------------------------------------------------------------------
+libjpeg : This software is based in part on the work of the Independent JPEG Group.
+          Copyright (C) 1991-2014, Thomas G. Lane, Guido Vollbeding.
+libpng  : Copyright (c) 1995-2024 The PNG Reference Library Authors. Licence libpng (libpng.org).
+zlib    : Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler. Licence zlib.
+libtiff : Copyright (c) 1988-1997 Sam Leffler. Copyright (c) 1991-1997 Silicon Graphics, Inc.
+          Permission to use, copy, modify, distribute, and sell this software and its documentation for any purpose is
+          hereby granted without fee, provided that (i) the above copyright notices and this permission notice appear in
+          all copies of the software and related documentation, and (ii) the names of Sam Leffler and Silicon Graphics may
+          not be used in any advertising or publicity relating to the software without the specific, prior written
+          permission of Sam Leffler and Silicon Graphics.
+          THE SOFTWARE IS PROVIDED "AS-IS" AND WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED OR OTHERWISE, INCLUDING
+          WITHOUT LIMITATION, ANY WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+Emscripten (adaptation au navigateur) : Copyright (c) 2010-2014 Emscripten authors. Licence MIT.

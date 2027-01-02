@@ -88,7 +88,7 @@ Le numéro de version a une seule source, `package.json` ; `node scripts/version
 node --test tests/*.test.mjs
 ```
 
-Aucun paquet à installer pour les tests ni pour l'appli. Seul code extérieur : `lib/pdfjs/`, le lecteur de PDF de Mozilla (pdf.js 6.5.438, copié tel quel, voir SECURITY.md). `npm ci --ignore-scripts && npm run lint` installe et lance ESLint (outil de développement, contrôles de sécurité statiques).
+Aucun paquet à installer pour les tests ni pour l'appli. Seul code extérieur, copié tel quel (voir SECURITY.md) : `lib/pdfjs/`, le lecteur de PDF de Mozilla (pdf.js 6.5.438), et `lib/ocr/`, le lecteur de photos (Tesseract, tesseract.js-core 7.0.0). `npm ci --ignore-scripts && npm run lint` installe et lance ESLint (outil de développement, contrôles de sécurité statiques).
 
 ## Organisation
 
