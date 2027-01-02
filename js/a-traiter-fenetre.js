@@ -245,7 +245,7 @@ function vueRapprochement() {
     e.chemin.includes('/') && s.source === 'boite' ? el('p', { classe: 'note at-doc-chemin', texte: `Dans : ${e.chemin.split('/').slice(0, -1).join(' › ')}` }) : null,
     infoDoc, pages);
   const droite = el('section', { classe: 'at-droite', id: 'at-droite', 'aria-label': 'Ligne de Recettes et dépenses' });
-  montrer(barre, el('div', { classe: 'at-deux' }, doc, droite));
+  montrer(barre, el('div', { classe: 'at-deux' }, doc, droite, el('div', { classe: 'at-pied', id: 'at-pied' })));
   panneau();
   vue?.vider();
   vue = visionneuse(pages, (t) => { infoDoc.textContent = t; }, 'Ouvrez-le depuis votre ordinateur pour le vérifier.');
@@ -288,12 +288,19 @@ function panneau(focus = '') {
   if (!zone) return;
   const ligne = (id) => d.journal.find((l) => l.id === id);
   e.ids = e.ids.filter(ligne);
-  const poser = (...x) => { zone.replaceChildren(...x.flat().filter(Boolean)); if (focus) zone.querySelector(focus)?.focus(); };
+  // Le bas (ce qui confirme) est à part : il reste toujours visible, et ne cache jamais une case.
+  const poser = (...x) => {
+    const L = x.flat().filter(Boolean), pied = L.filter((k) => k.classList.contains('at-pied'));
+    zone.replaceChildren(...L.filter((k) => !pied.includes(k)));
+    dlg.querySelector('#at-pied').replaceChildren(...pied.flatMap((k) => [...k.childNodes]));
+    if (focus) dlg.querySelector(focus)?.focus();
+  };
   if (e.prop.statut === 'ignore') return poser(el('p', { classe: 'etat a_revoir' }, el('span', { texte: `${e.prop.note} Il ne peut pas être rattaché.` })), el('div', { classe: 'at-pied' }, el('div', { classe: 'dlg-actions' }, bouton('Fichier suivant', suivant, 'bouton plein', { id: 'at-passer' }))));
   if (e.fait) return poser(...panneauFait(e, ligne));
   if (s.creation) return poser(...formulaire(e));
   const [etiq, genre] = e.ids.length && e.prop.choix !== e.ids[0] ? ['Choisi par vous', 'ok'] : ETIQUETTES[e.ids.length || e.prop.statut !== 'verifier' && e.prop.statut !== 'sur' ? e.prop.statut : 'aucun'];
-  const lecture = { sans_texte: 'Ce PDF est une image (scan) : l’appli n’a pu lire que son nom. Regardez-le à gauche.', protege: 'Ce PDF est protégé par un mot de passe : l’appli n’a pu lire que son nom.', abime: 'Ce PDF est abîmé : l’appli n’a pu lire que son nom.', trop_long: 'Ce PDF est trop long à lire : seul son nom a servi.', pas_pdf: 'C’est une photo : l’appli n’a pu lire que son nom. Regardez-la à gauche.' }[e.lu.etat];
+  const note = e.prop.note.replace(/^(Correspond|À vérifier)[\s\u00a0]: ./, (x) => x.at(-1).toUpperCase());
+  const lecture = { sans_texte: 'Ce PDF est une image (scan) : l’appli n’a pu lire que son nom. Regardez-le.', protege: 'Ce PDF est protégé par un mot de passe : l’appli n’a pu lire que son nom.', abime: 'Ce PDF est abîmé : l’appli n’a pu lire que son nom.', trop_long: 'Ce PDF est trop long à lire : seul son nom a servi.', pas_pdf: 'C’est une photo : l’appli n’a pu lire que son nom. Regardez-la.' }[e.lu.etat];
   const choisies = e.ids.map((id) => { const l = ligne(id); return el('li', { 'data-at-choisie': id }, cases(l), bouton('Ce n’est pas cette ligne', () => { e.ids = e.ids.filter((x) => x !== id); panneau('#at-recherche'); }, 'lien-bouton', { 'aria-label': `Enlever la ligne ${libelleLigne(l)}` })); });
   // Les autres : d'abord celles qui ressemblent au fichier ; une recherche, ou « Voir toutes les lignes », montre le reste.
   const champRecherche = el('input', { type: 'search', id: 'at-recherche', maxlength: 100, autocomplete: 'off', placeholder: 'Libellé, montant, date…', value: s.recherche });
@@ -302,7 +309,7 @@ function panneau(focus = '') {
   champRecherche.addEventListener('input', () => { s.recherche = champRecherche.value; s.tout = false; majListe(); });
   majListe();
   poser(
-    el('p', { classe: 'at-statut' }, el('span', { classe: `j-etiquette ${genre}`, texte: etiq }), ' ', e.prop.note),
+    el('p', { classe: 'at-statut' }, el('span', { classe: `j-etiquette ${genre}`, texte: etiq }), ' ', etiq === 'Choisi par vous' ? '' : note),
     lecture ? el('p', { classe: 'note', texte: lecture }) : null,
     e.ids.length ? el('h3', { classe: 'at-titre', texte: e.ids.length > 1 ? `Ce fichier sera rattaché à ces ${e.ids.length} lignes` : 'Ce fichier sera rattaché à cette ligne' }) : null,
     e.ids.length ? el('ul', { classe: 'at-choisies' }, choisies) : null,
@@ -391,7 +398,7 @@ function formulaire(e) {
   }
   return [
     el('h3', { classe: 'at-titre', texte: 'Nouvelle ligne, avec ce fichier' }),
-    el('p', { classe: 'note', texte: 'Vérifiez chaque case sur le document, à gauche.' }),
+    el('p', { classe: 'note', texte: 'Vérifiez chaque case sur le document.' }),
     el('div', { classe: 'at-formulaire' },
       entree('at-n-date', `Date du paiement (en ${d.annee})`, { type: 'date', min: `${d.annee}-01-01`, max: `${d.annee}-12-31` }, 'date'),
       puces(c.dates, (x) => `${dateFr(x.iso)}${x.quoi ? ` (${x.quoi})` : ''}`, 'date', (x) => x.iso, '#at-n-date'),
