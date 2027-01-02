@@ -83,7 +83,7 @@ test('justificatif pour la période : rattaché à toutes les échéances sans j
   const d = dossierRecurrences();
   const chemin = '2026/Assurance propriétaire non occupant/2026-01-10 PNO.pdf';
   const r = appliquerJustificatif(d, ['p1'], chemin);
-  assert.deepEqual(r, { lignes: 1, propagees: 2, recurrences: ['Assurance PNO'] });
+  assert.deepEqual(r, { lignes: 1, faites: ['p1'], pleines: [], propagees: 2, recurrences: ['Assurance PNO'] });
   assert.equal(d.recurrences[0].lien, chemin);
   const j = (id) => d.journal.find((l) => l.id === id).justificatif;
   assert.equal(j('p1'), chemin);

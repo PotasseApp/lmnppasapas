@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ajouterPiece, retirerPiece, fichiersDe, etatPiece, MAX_PIECES, SANS_JUSTIF } from '../js/pieces.js';
-import { appliquerJustificatif, lireDansDossier } from '../js/justificatifs.js';
+import { appliquerJustificatif, copierDansDossier, lireDansDossier, nomLibre, nomsPris } from '../js/justificatifs.js';
 import { lireToutLeDossier, cleChemin } from '../js/dossier-justificatifs.js';
 import { normaliser } from '../js/store.js';
 import { dossierVide } from '../js/engine.js';
@@ -63,4 +63,21 @@ test('accents d\'un Mac et espaces invisibles : reconnu comme déjà rattaché, 
 });
 test('le dossier principal illisible remonte l\'erreur', async () => {
   await assert.rejects(lireToutLeDossier({ entries() { throw new Error('parti'); } }, { annee: 2026 }), /parti/);
+});
+
+test('ligne pleine : dite à part, les autres reçoivent le fichier ; noms de copies téléchargées jamais en double', () => {
+  const pleine = ligne({ id: 'p', justificatif: 'x.pdf', autresPieces: Array.from({ length: MAX_PIECES - 1 }, (_, i) => `${i}.pdf`) }), d = { annee: 2026, journal: [pleine, ligne()], recurrences: [] };
+  const r = appliquerJustificatif(d, ['p', 'a'], 'neuf.pdf');
+  assert.deepEqual([r.faites, r.pleines, r.lignes], [['a'], ['p'], 1]);
+  assert.equal(nomLibre('neuf.pdf', nomsPris(d)), 'neuf (2).pdf');
+});
+test('en haut du dossier, un fichier du même nom qu\'une copie téléchargée est montré, pas écarté', async () => {
+  const r = await lireToutLeDossier(faux({ 'facture.pdf': 3, [`${'x'.repeat(260)}`]: { [`${'y'.repeat(250)}.pdf`]: 2 } }), { deja: ['facture.pdf'], annee: 2026 });
+  assert.equal(r.fichiers.length, 1); assert.equal(r.fichiers[0].homonyme, true); assert.match(r.ecartes[0].pourquoi, /trop long/);
+});
+test('copie interrompue : aucun fichier vide laissé, l\'erreur remonte', async () => {
+  const la = new Map(), dir = { getDirectoryHandle: async () => dir, removeEntry: async (n) => la.delete(n),
+    getFileHandle: async (n, o) => { if (!la.has(n) && !o?.create) throw new Error('absent'); la.set(n, 0); return { getFile: async () => ({ size: 1 }), createWritable: async () => ({ write: async () => { throw new Error('disque plein'); }, close: async () => {}, abort: async () => {} }) }; } };
+  await assert.rejects(copierDansDossier(dir, ['2026'], 'a.pdf', { size: 9 }), /disque plein/);
+  assert.equal(la.size, 0);
 });

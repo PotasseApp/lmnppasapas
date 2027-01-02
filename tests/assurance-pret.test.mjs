@@ -21,14 +21,19 @@ test('payée à part ou dans le tableau : exactement la même liasse', () => {
   assert.deepEqual(nette(b), nette(a));
   assert.equal(b.valeurs.plaf, a.valeurs.plaf);
 });
-test('aux deux endroits : alerte, et « payée à part » sans ligne : rappel', () => {
-  assert.equal(controle(dossier('banque', { tableau: 20, part: 240 }), 'Assurance du prêt comptée').niveau, 'alerte');
-  assert.equal(controle(dossier('part'), 'Assurance du prêt').niveau, 'verifier');
-  assert.equal(controle(dossier('part', { part: 240 }), 'Assurance du prêt').niveau, 'ok');
-  for (const ou of ['', 'banque', 'non']) assert.equal(controle(dossier(ou), 'Assurance du prêt'), undefined);
+test('aux deux endroits, oubliée, ou deux assurances : chaque cas a le bon message', () => {
+  const niveau = (ou, x, titre = 'Assurance du prêt') => controle(dossier(ou, x), titre)?.niveau;
+  const deux = { tableau: 20, part: 240 };
+  assert.equal(niveau('part', deux, 'Assurance du prêt comptée'), 'alerte');
+  for (const ou of ['', 'banque']) assert.equal(niveau(ou, deux, 'Assurance du prêt comptée'), 'verifier');
+  assert.equal(niveau('deux', deux), undefined);   // deux prêts, deux assurances : rien ne bloque
+  assert.equal(niveau('part'), 'verifier'); assert.equal(niveau('part', { part: 240 }), 'ok');
+  assert.match(controle(dossier('part', { tableau: 20 }), 'Assurance du prêt').detail ?? controle(dossier('part', { tableau: 20 }), 'Assurance du prêt').texte, /déjà comptés/);
+  for (const ou of ['', 'banque']) assert.equal(niveau(ou), 'verifier', 'oubliée');
+  assert.equal(niveau('non'), undefined); assert.equal(niveau('banque', { tableau: 20 }), undefined);
 });
 test('réponse gardée dans le fichier, valeur inconnue ignorée', () => {
-  for (const ou of ['banque', 'part', 'non']) assert.equal(normaliser(JSON.parse(JSON.stringify(dossier(ou)))).emprunt.ouAssurance, ou);
+  for (const ou of ['banque', 'part', 'deux', 'non']) assert.equal(normaliser(JSON.parse(JSON.stringify(dossier(ou)))).emprunt.ouAssurance, ou);
   assert.equal(normaliser({ ...dossierVide(2026), emprunt: { ouAssurance: '<b>' } }).emprunt.ouAssurance, '');
 });
 test('relevé bancaire : « assurance prêt » proposée en dépense seulement si elle est payée à part', () => {

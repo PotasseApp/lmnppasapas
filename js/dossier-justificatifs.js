@@ -13,13 +13,14 @@ export const cleChemin = (c) => String(c ?? '').split('/').map(nomSimple).filter
 
 /**
  * Lit tout le dossier. deja : chemins déjà inscrits dans une ligne. annee : celle du dossier .lmnp.
- * Renvoie { fichiers: [{ f, dir, nom, chemin }], rattaches, autresAnnees: [noms], ecartes: [{ chemin, pourquoi }], autres, coupe } :
+ * Renvoie { fichiers: [{ f, dir, nom, chemin, homonyme }], rattaches, autresAnnees: [noms], ecartes: [{ chemin, pourquoi }], autres, coupe } :
  *  - rattaches : fichiers déjà dans une ligne, pas reproposés ;
  *  - autresAnnees : dossiers « 2024 », « 2025 »… en haut du dossier, d'une autre année que celle-ci : pas lus ;
  *  - ecartes : justificatifs possibles mais inutilisables (trop gros, vide, illisible), avec la raison ;
  *  - autres : nombre de fichiers qui ne sont ni des PDF ni des photos ; coupe : dossier trop grand, lecture arrêtée.
  */
 export async function lireToutLeDossier(racine, { deja = [], annee = 0, avancer = () => {} } = {}) {
+  // Un nom sans dossier (copie téléchargée, ou nom tapé à la main) ne prouve rien : le fichier est montré, avec une remarque.
   const connus = new Set([...deja].map(cleChemin)), r = { fichiers: [], rattaches: 0, autresAnnees: [], ecartes: [], autres: 0, coupe: false };
   let entrees = 0;
   const visiter = async (dir, base, niveau) => {
@@ -46,12 +47,14 @@ export async function lireToutLeDossier(racine, { deja = [], annee = 0, avancer 
         continue;
       }
       if (fichierSysteme(nom) || /\.lmnp$/i.test(nom)) continue;
-      if (connus.has(cleChemin(chemin))) { r.rattaches++; continue; }
+      const homonyme = connus.has(cleChemin(nom));
+      if (base && connus.has(cleChemin(chemin))) { r.rattaches++; continue; }
+      if (chemin.length > CHEMIN_MAX) { r.ecartes.push({ chemin: `${chemin.slice(0, 80)}…`, pourquoi: 'son chemin est trop long : raccourcissez le nom des sous-dossiers' }); continue; }
       let f;
       // Un fichier resté « en ligne » (OneDrive, iCloud) ou ouvert ailleurs peut refuser : les autres sont lus quand même.
       try { f = await x.getFile(); } catch { r.ecartes.push({ chemin, pourquoi: 'il n’a pas pu être ouvert (resté en ligne, ou utilisé par un autre logiciel ?)' }); continue; }
       const err = verifierFichier(f);
-      if (!err) r.fichiers.push({ f, dir, nom, chemin });
+      if (!err) r.fichiers.push({ f, dir, nom, chemin, homonyme });
       else if (/ni un PDF ni une image/.test(err)) r.autres++;
       else r.ecartes.push({ chemin, pourquoi: err.replace(/^Ce fichier /, 'il ').replace(/\.$/, '') });
       avancer(r.fichiers.length);

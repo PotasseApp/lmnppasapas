@@ -175,7 +175,7 @@ export function genererFEC(original, { dateValidation = null } = {}) {
     const date = dateFEC(l.d.a, l.d.m, l.d.j);
     const lib = propre(l.libelle) || cat.label;
     const autres = l.autresPieces?.length || 0;
-    const piece = l.justificatif ? `J${n} ${l.justificatif.split(/[\\/]/).pop()}${autres ? ` (+${autres})` : ''}` : `J${n}`;
+    const piece = l.justificatif ? `J${n}${autres ? ` (+${autres})` : ''} ${l.justificatif.split(/[\\/]/).pop()}` : `J${n}`;
     if (cat.type === 'produit') ecrire('BQ', date, piece, lib, [D(COMPTES.dispo, montant), C(compte, montant)]);
     else ecrire('BQ', date, piece, lib, [D(compte, montant), C(COMPTES.dispo, montant)]);
   }

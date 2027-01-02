@@ -143,7 +143,7 @@ const REGLES = [
 ];
 // Libellés d'échéance de prêt (mots entiers) : « ECHEANCE » seul ne suffit pas (taxe foncière, assurance à échéance).
 const RE_EMPRUNT = /\b(PRET|EMPRUNT|ECH\.? PRET|ECHEANCE (DE |DU )?(PRET|EMPRUNT|CREDIT)|REMB(OURSEMENT)? PRET|CREDIT IMMO(BILIER)?)\b/;
-const RE_ASSURANCE_PRET = /\bASS(UR(ANCE)?)?\.? (DE |DU )?(PRET|EMPRUNT|EMPRUNTEUR|CREDIT)\b/;
+const RE_ASSURANCE_PRET = /\bASS(UR(ANCES?)?)?\.? (DE |DU )?(PRETS?|EMPRUNTS?|EMPRUNTEURS?|CREDITS?)\b/;
 const RE_ACHAT = /\b(IKEA|CONFORAMA|BUT|DARTY|BOULANGER|LEROY MERLIN|CASTORAMA|BRICOMAN|BRICORAMA|BRICO DEPOT|MR BRICOLAGE|MAISONS DU MONDE|FNAC|AMAZON|CDISCOUNT)\b/;
 
 // ------------------------------------------------------------------ analyse
@@ -172,7 +172,7 @@ export function analyserReleve(lecture, dossier) {
   const vus = new Map();
   // Lignes du journal sans montant (récurrences à compléter) : l'import pourrait les doubler.
   const sansMontant = (dossier.journal || []).filter((l) => typeof l.date === 'string' && l.date.startsWith(String(annee)) && CAT[l.categorie] && (l.montant === null || l.montant === '' || l.montant === undefined));
-  const assurancePart = dossier.emprunt?.ouAssurance === 'part';
+  const assurancePart = ['part', 'deux'].includes(dossier.emprunt?.ouAssurance);
   const proposition = (o) => {
     // Libellé « dépôt de garantie » d'abord : un dépôt égal au loyer n'est pas un loyer.
     const L = norm(o.base ?? o.libelle);

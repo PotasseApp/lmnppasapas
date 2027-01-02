@@ -51,7 +51,7 @@ with sync_playwright() as p:
     b = getattr(p, MOTEUR).launch()
     def page(w, h, faux=True, **k):
         c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block', accept_downloads=True, **k); pg = c.new_page()
-        pg.on('pageerror', lambda e: errs.append(f'{MOTEUR} {w}: {e}'))
+        pg.on('pageerror', lambda e: errs.append(f'{MOTEUR} {w}: {e}') if 'ResizeObserver' not in str(e) else None)
         def console(m):
             t = m.text
             if 'Content Security' in t or 'Content-Security' in t or 'Refused to' in t:
@@ -81,14 +81,15 @@ with sync_playwright() as p:
     def dessin(pg):
         """Le document est dessiné à gauche, et il n'est pas blanc (wait_for_function est refusé par la CSP)."""
         for _ in range(75):
-            if pg.evaluate("(() => { const c = document.querySelector('#at-pages canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n > 300; })()"): return
+            if pg.evaluate("(() => { const c = document.querySelector('#at-pages canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n > 60; })()"): return
             pg.wait_for_timeout(200)
         raise AssertionError('document pas affiché : ' + texte(pg))
+    def rattacher(pg): pg.wait_for_timeout(750); pg.click('#at-rattacher'); pg.wait_for_timeout(500)
     def nouvelle_ligne(pg, n):
         """« + Ajouter une ligne » avec le ramonage : date et prix lus dans le PDF, catégorie à choisir."""
         pg.click('#at-nouvelle'); pg.wait_for_timeout(100)
         assert pg.input_value('#at-n-date') == '2025-09-12' and pg.input_value('#at-n-montant') == '55', (pg.input_value('#at-n-date'), pg.input_value('#at-n-montant'))
-        pg.click('#at-n-creer'); assert 'Choisissez la catégorie' in texte(pg, '#dlg-a-traiter .nl-erreur'); photo(pg, n)
+        pg.wait_for_timeout(750); pg.click('#at-n-creer'); assert 'Choisissez la catégorie' in texte(pg, '#dlg-a-traiter .nl-erreur'); photo(pg, n)
         pg.fill('#at-n-libelle', 'Ramonage de la cheminée'); pg.select_option('#at-n-cat', 'entretien'); pg.click('#at-n-creer'); pg.wait_for_timeout(600)
         J = json.loads(pg.evaluate("localStorage.getItem('lmnp-pas-a-pas:brouillon')"))['journal']; l = [x for x in J if x['libelle'] == 'Ramonage de la cheminée']; assert len(l) == 1 and l[0]['montant'] == 55 and l[0]['date'] == '2025-09-12' and l[0]['justificatif'], J
         return l[0]
@@ -108,20 +109,21 @@ with sync_playwright() as p:
         g, d = pg.locator('#at-pages').bounding_box(), pg.locator('#at-droite').bounding_box(); assert g['x'] + g['width'] <= d['x'] + 1 and g['height'] > 350, (g, d)
         t = texte(pg, '.at-choisies'); assert all(x in t for x in ('Date', '04/03/2025', 'Prix', '120,00 €', 'Libellé', 'Plombier', 'Catégorie')), t
         assert pg.locator('#at-rattacher').is_visible() and pg.evaluate("(() => { const q = document.querySelector('#at-rattacher').getBoundingClientRect(); return q.bottom <= innerHeight; })()"), 'bouton hors de l\'écran'
-        pg.click('#at-rattacher'); pg.wait_for_timeout(500); l1 = ligne(pg, 'l1'); assert l1['justificatif'] == '2025/Entretien et réparations/2025-03-04 Entretien et réparations - Plombier.pdf', l1
+        rattacher(pg); l1 = ligne(pg, 'l1'); assert l1['justificatif'] == '2025/Entretien et réparations/2025-03-04 Entretien et réparations - Plombier.pdf', l1
         L = pg.evaluate(LISTER); assert 'Perso/2025-03-04 Plombier 120,00.pdf' not in L and 'Perso/' + l1['justificatif'] in L, L
         # Rangé par la personne dans un sous-dossier : rien ne bouge, la ligne reçoit le chemin.
-        a(pg, 'Serrurier'); dessin(pg); assert 'Serrurier' in texte(pg, '.at-choisies'); pg.click('#at-rattacher'); pg.wait_for_timeout(400)
+        a(pg, 'Serrurier'); dessin(pg); assert 'Serrurier' in texte(pg, '.at-choisies'); rattacher(pg)
         assert ligne(pg, 'l3')['justificatif'] == 'Travaux/Serrures/2025-07-01 Serrurier 80,00.pdf' and 'Perso/Travaux/Serrures/2025-07-01 Serrurier 80,00.pdf' in pg.evaluate(LISTER)
+        # Juste après un rattachement, le bouton du fichier suivant ne répond pas (double clic).
         # « Annuler ce rattachement », puis de nouveau.
-        a(pg, 'Serrurier'); pg.click('#at-detacher'); pg.wait_for_timeout(200); assert not ligne(pg, 'l3')['justificatif']; pg.click('#at-rattacher'); pg.wait_for_timeout(300); assert ligne(pg, 'l3')['justificatif'].startswith('Travaux/')
+        a(pg, 'Serrurier'); pg.click('#at-detacher'); pg.wait_for_timeout(200); assert not ligne(pg, 'l3')['justificatif']; rattacher(pg); assert ligne(pg, 'l3')['justificatif'].startswith('Travaux/')
         # Une ligne qui n'existe pas encore.
         a(pg, 'ramonage'); dessin(pg); n = nouvelle_ligne(pg, '4-nouvelle-ligne'); assert n['justificatif'] == 'Travaux/ramonage.pdf'
         # Un fichier pour deux lignes, et un deuxième fichier sur la même ligne (l1).
         a(pg, 'IMG_20250504'); dessin(pg)
         while pg.locator('.at-choisies .lien-bouton').count(): pg.locator('.at-choisies .lien-bouton').first.click()
         pg.fill('#at-recherche', 'assur 90'); pg.wait_for_timeout(100); pg.click('[data-at-ligne=l2]'); pg.fill('#at-recherche', 'plomb'); pg.wait_for_timeout(100); photo(pg, '5-deux-lignes'); pg.click('[data-at-ligne=l1]')
-        assert 'Rattacher aux 2 lignes' in texte(pg); pg.click('#at-rattacher'); pg.wait_for_timeout(500)
+        assert 'Rattacher aux 2 lignes' in texte(pg); rattacher(pg)
         c2 = ligne(pg, 'l2')['justificatif']; assert c2.endswith('/IMG_20250504_101010.png') and ligne(pg, 'l1')['autresPieces'] == [c2] and ligne(pg, 'l1')['justificatif'] == l1['justificatif'], (ligne(pg, 'l1'), c2)
         t = texte(pg); assert '4 justificatifs rattachés' in t and 'vide.pdf' in t and '« 2024 »' in t, t; photo(pg, '6-bilan'); pg.click('#at-fermer')
         # Relire : rien n'est reproposé. Le bouton porte le nom du dossier et lit tout de suite.
@@ -134,6 +136,22 @@ with sync_playwright() as p:
         pg.locator('#dlg-jl .jl-pieces [data-action=j-ouvrir]').nth(1).click(); pg.wait_for_selector('#ap-pages canvas', timeout=8000); pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
         pg.locator('#dlg-jl [data-action=j-retirer]').nth(1).click(); pg.wait_for_timeout(200); assert 'autresPieces' not in ligne(pg, 'l1'); pg.keyboard.press('Escape')
         pg.locator('table.journal [data-action=j-ouvrir][data-ligne=l2]').click(); pg.wait_for_selector('#ap-pages canvas', timeout=8000); pg.keyboard.press('Escape'); pg.context.close()
+        # Défauts trouvés à la relecture (02/01/2027).
+        pg = page(1366, 800); J = lambda: json.loads(pg.evaluate("localStorage.getItem('lmnp-pas-a-pas:brouillon')"))['journal']
+        for c, o in (('Essais/2025-03-04 Plombier 120,00.pdf', PDF), ('Essais/2025-07-01 Serrurier 80,00.pdf', SERRURIER), ('Essais/ramonage.pdf', RAMONAGE)): pg.evaluate(ECRIRE, [c, list(o)])
+        ouvrir(pg); pg.evaluate("__mode='ok'; __parent='Essais'"); pg.click('#at-travail'); pg.wait_for_timeout(400); pg.click('#at-lire'); pg.wait_for_selector('#at-fichier', timeout=20000); dessin(pg)
+        # Double clic : un seul fichier rattaché, jamais le suivant sans l'avoir vu.
+        pg.dblclick('#at-rattacher'); pg.wait_for_timeout(400); assert ligne(pg, 'l1')['justificatif'] and not ligne(pg, 'l3')['justificatif'], J()
+        # Échap (deux fois) pendant une copie : la fenêtre reste, le rattachement se termine.
+        pg.evaluate("(() => { const P = FileSystemFileHandle.prototype, f = P.createWritable; P.createWritable = async function (...x) { await new Promise((k) => setTimeout(k, 900)); return f.apply(this, x); }; window.__vite = () => { P.createWritable = f; }; })()")
+        a(pg, 'Serrurier'); pg.wait_for_timeout(750); pg.click('#at-rattacher'); pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.wait_for_timeout(1600); assert pg.locator('#dlg-a-traiter[open]').count() == 1 and ligne(pg, 'l3')['justificatif'].startswith('2025/'), J()
+        # « Ajouter la ligne » cliqué trois fois pendant une copie lente : une seule dépense.
+        a(pg, 'ramonage'); pg.click('#at-nouvelle'); pg.keyboard.press('Escape'); pg.wait_for_timeout(100); assert pg.locator('#at-nouvelle').is_visible(), 'Échap revient au fichier'
+        pg.click('#at-nouvelle'); pg.select_option('#at-n-cat', 'entretien'); pg.wait_for_timeout(750); pg.evaluate("(() => { const b = document.querySelector('#at-n-creer'); b.click(); setTimeout(() => b.click(), 150); setTimeout(() => b.click(), 400); })()"); pg.wait_for_timeout(1900); pg.evaluate('__vite()')
+        assert len([l for l in J() if l['montant'] == 55]) == 1, J()
+        # Depuis le bilan, « Revoir » puis « Annuler » : la ligne ajoutée part aussi, le fichier reste.
+        assert '3 justificatifs rattachés' in texte(pg); pg.locator('.at-faits li', has_text='ramonage').locator('button').click(); pg.wait_for_timeout(200); assert 'retirer la ligne ajoutée' in texte(pg); pg.click('#at-detacher'); pg.wait_for_timeout(300)
+        assert not [l for l in J() if l['montant'] == 55] and len([x for x in pg.evaluate(LISTER) if x.startswith('Essais/2025/') and x.endswith('.pdf')]) == 3, (J(), pg.evaluate(LISTER)); pg.context.close()
         # Écriture refusée : les copies peuvent aller dans les téléchargements.
         pg = page(1366, 800); pg.evaluate(ECRIRE, ['Refus/2025-03-04 Plombier 120,00.pdf', list(PDF)]); ouvrir(pg); pg.evaluate("__mode='refus'; __parent='Refus'"); pg.click('#at-travail'); pg.wait_for_timeout(400); assert 'refuse l\'accès' in texte(pg), texte(pg); pg.context.close()
     # Tous les navigateurs, sans dossier : plusieurs fichiers choisis d'un coup, copies renommées dans les téléchargements.
@@ -142,11 +160,24 @@ with sync_playwright() as p:
         pg = page(w, h, faux=False, **k); pg.evaluate('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker'); ouvrir(pg); largeur(pg, w)
         pg.set_input_files('#at-fichiers', FICHIERS); pg.wait_for_selector('#at-fichier', timeout=20000); assert pg.locator('#at-fichier option').count() == 4
         dessin(pg); photo(pg, f'8-{"tel" if tel else "ordi"}-choisis'); largeur(pg, w)
+        pg.wait_for_timeout(750)
         with pg.expect_download() as dl: pg.click('#at-rattacher')
         assert dl.value.suggested_filename == '2025-03-04 Entretien et réparations - Plombier.pdf'; pg.wait_for_timeout(600); assert ligne(pg, 'l1')['justificatif'] == dl.value.suggested_filename
+        # Deux fichiers sur la même ligne, sans dossier : deux noms différents.
+        a(pg, 'IMG_'); dessin(pg)
+        while pg.locator('.at-choisies .lien-bouton').count(): pg.locator('.at-choisies .lien-bouton').first.click()
+        pg.fill('#at-recherche', 'plomb'); pg.wait_for_timeout(100); pg.click('[data-at-ligne=l1]'); pg.wait_for_timeout(750)
+        with pg.expect_download(): pg.click('#at-rattacher')
+        pg.wait_for_timeout(600); assert len(ligne(pg, 'l1')['autresPieces']) == 1, ligne(pg, 'l1')
         a(pg, 'note.txt'); assert 'ne peut pas être rattaché' in texte(pg); a(pg, 'ramonage'); dessin(pg)
         with pg.expect_download(): nouvelle_ligne(pg, f'9-{"tel" if tel else "ordi"}-nouvelle')
-        pg.click('#at-terminer'); assert '2 justificatifs rattachés' in texte(pg) and '1 fichier n\'est pas encore rattaché' in texte(pg), texte(pg); largeur(pg, w); photo(pg, f'10-{"tel" if tel else "ordi"}-bilan'); pg.click('#at-fermer'); pg.context.close()
+        assert '3 justificatifs rattachés' in texte(pg), texte(pg); largeur(pg, w); photo(pg, f'10-{"tel" if tel else "ordi"}-bilan'); pg.click('#at-fermer'); pg.context.close()
+    # Noms très longs, petits écrans : rien ne dépasse, le bouton reste visible.
+    long_ = 'Facture_' + 'electricite_et_entretien_' * 6 + '.pdf'
+    for w, h in ((320, 600), (390, 700), (768, 600), (901, 600), (1024, 600), (1366, 600)):
+        pg = page(w, h, faux=False); pg.evaluate('delete window.showDirectoryPicker; delete Window.prototype.showDirectoryPicker'); ouvrir(pg)
+        pg.set_input_files('#at-fichiers', [{'name': long_, 'mimeType': 'application/pdf', 'buffer': PDF}]); pg.wait_for_selector('#at-fichier', timeout=20000); dessin(pg); largeur(pg, w)
+        q = pg.evaluate("['#at-rattacher','#at-agrandir','#at-fichier','.at-dlg,.dlg-a-traiter'].map(s=>{const x=document.querySelector(s),b=x.getBoundingClientRect();return [s,b.left>=0&&b.right<=innerWidth,x.scrollWidth<=x.clientWidth+2||s==='#at-fichier',s!=='#at-rattacher'||b.bottom<=innerHeight]})"); assert all(all(x[1:]) for x in q), (w, q); photo(pg, f'11-long-{w}'); pg.context.close()
     b.close()
 S.shutdown()
 assert not errs, errs

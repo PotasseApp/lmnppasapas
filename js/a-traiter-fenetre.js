@@ -6,10 +6,10 @@
 // dans les téléchargements. Rien n'est envoyé sur Internet. Aucun texte n'est mis en HTML : textContent seulement.
 import { MAX_FICHIERS, CONSIGNE_CHOIX, proposer, indices, lignesExercice, messageAccesRefuse } from './a-traiter.js';
 import {
-  cheminJustificatif, appliquerJustificatif, copierDansDossier, telechargerCopie,
+  cheminJustificatif, appliquerJustificatif, copierDansDossier, telechargerCopie, nomLibre, nomsPris,
   typeOuvrableSur, apiDossierDisponible, surTelephone } from './justificatifs.js';
-import { lireToutLeDossier, CHEMIN_MAX } from './dossier-justificatifs.js';
-import { fichiersDe, retirerPiece } from './pieces.js';
+import { lireToutLeDossier } from './dossier-justificatifs.js';
+import { MAX_PIECES, fichiersDe, retirerPiece } from './pieces.js';
 import { CATEGORIES, CAT } from './categories.js';
 import { lireChoix, nomCategorieLigne, valeurPerso } from './categories-perso.js';
 import { libelleLogement } from './logements.js';
@@ -66,7 +66,13 @@ function fenetre() {
   dlg.append(erreur, corps, champ);
   // Les cases de cette fenêtre ne sont pas des cases du dossier : l'écoute générale de js/app.js n'a rien à en faire.
   for (const t of ['change', 'input']) dlg.addEventListener(t, (e) => e.stopPropagation());
-  dlg.addEventListener('cancel', (e) => { if (s?.occupe) e.preventDefault(); });   // pas d'Échap au milieu d'une copie
+  // Échap : rien pendant une copie (bloqué à la touche : un deuxième Échap passerait outre « cancel ») ; dans « Nouvelle ligne », retour au fichier.
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (s?.occupe) e.preventDefault();
+    else if (s?.creation) { e.preventDefault(); s.creation = null; dire(''); panneau('#at-nouvelle'); }
+  });
+  dlg.addEventListener('cancel', (e) => { if (s?.occupe) e.preventDefault(); });
   dlg.addEventListener('close', () => {
     const neuf = s?.dossierChoisi;
     vue?.vider(); vue = null;
@@ -181,7 +187,7 @@ async function lireDossier() {
     dire(`${lu.rattaches ? `Tout est déjà rattaché dans « ${racine.name} »` : `Aucune facture à rattacher dans « ${racine.name} »`}. ${lu.rattaches ? '' : 'Mettez-y vos factures (PDF ou photos), puis cliquez de nouveau sur « Lire le dossier ». '}${notes.join(' ')}${lu.ecartes.length ? ` Pas lus : ${lu.ecartes.slice(0, 5).map((x) => `${x.chemin} (${x.pourquoi})`).join(' ; ')}${lu.ecartes.length > 5 ? '…' : ''}` : ''}`.trim());
     return;
   }
-  commencer(lu.fichiers.map((x) => ({ ...x, enPlace: x.chemin.includes('/') && x.chemin.length <= CHEMIN_MAX ? x.chemin : '' })), 'boite', notes, lu.ecartes);
+  commencer(lu.fichiers.map((x) => ({ ...x, enPlace: x.chemin.includes('/') ? x.chemin : '' })), 'boite', notes, lu.ecartes);
 }
 
 /** Lit les fichiers (texte des PDF), fait les propositions et montre le premier. Au-delà de MAX_FICHIERS, la suite vient après. */
@@ -189,7 +195,7 @@ async function commencer(entrees, source, notes = [], ecartes = []) {
   dire('');
   taille(false);
   const d = ctxF.dossier, lot = entrees.slice(0, MAX_FICHIERS);
-  const moi = s = { vue: 'lecture', dossier: d, source, entrees: lot, suite: entrees.slice(MAX_FICHIERS), notes, ecartes, n: 0, occupe: false, creation: null, recherche: '', tout: false, dossierChoisi: s?.dossierChoisi };
+  const moi = s = { vue: 'lecture', dossier: d, source, entrees: lot, suite: entrees.slice(MAX_FICHIERS), notes, ecartes, n: 0, occupe: false, garde: 0, creation: null, recherche: '', tout: false, dossierChoisi: s?.dossierChoisi };
   const etat = el('p', { classe: 'at-progres', role: 'status', texte: 'Lecture des fichiers…' });
   montrer(etat);
   for (const [i, e] of lot.entries()) {
@@ -310,6 +316,7 @@ function panneau(focus = '') {
   majListe();
   poser(
     el('p', { classe: 'at-statut' }, el('span', { classe: `j-etiquette ${genre}`, texte: etiq }), ' ', etiq === 'Choisi par vous' ? '' : note),
+    e.homonyme ? el('p', { classe: 'note', texte: 'Une ligne porte déjà un fichier de ce nom. Est-ce le même document ? Si oui, passez-le.' }) : null,
     lecture ? el('p', { classe: 'note', texte: lecture }) : null,
     e.ids.length ? el('h3', { classe: 'at-titre', texte: e.ids.length > 1 ? `Ce fichier sera rattaché à ces ${e.ids.length} lignes` : 'Ce fichier sera rattaché à cette ligne' }) : null,
     e.ids.length ? el('ul', { classe: 'at-choisies' }, choisies) : null,
@@ -350,24 +357,32 @@ function panneauFait(e, ligne) {
   const L = e.fait.ids.map(ligne).filter(Boolean);
   return [
     el('p', { classe: 'etat pret at-info', role: 'status', texte: `Rattaché à ${s1(L.length, 'ligne')}.${e.fait.propagees ? ` Il vaut aussi pour ${s1(e.fait.propagees, 'autre échéance', 'autres échéances')} de la même récurrence.` : ''}` }),
+    e.fait.pleines.length ? el('p', { classe: 'at-alerte', texte: `Pas ajouté à ${e.fait.pleines.map(ligne).filter(Boolean).map(libelleLigne).join(' ; ')} : déjà ${MAX_PIECES} justificatifs, le maximum.` }) : null,
     el('ul', { classe: 'at-choisies' }, L.map((l) => el('li', {}, cases(l)))),
     el('p', { classe: 'note j-chemin', texte: e.fait.chemin }),
     el('div', { classe: 'at-pied' }, el('div', { classe: 'dlg-actions' },
-      bouton('Annuler ce rattachement', () => detacher(e), 'bouton', { id: 'at-detacher' }),
+      bouton(e.fait.nouvelle ? 'Annuler, et retirer la ligne ajoutée' : 'Annuler ce rattachement', () => detacher(e), 'bouton', { id: 'at-detacher' }),
       bouton(restantes().length ? 'Fichier suivant' : 'Terminer', suivant, 'bouton plein', { id: 'at-passer' }))),
   ];
 }
 
-/** Retire le fichier de toutes les lignes qui le portent. Le fichier, lui, reste où il a été rangé. */
+/** Remet les lignes et les récurrences comme avant ce rattachement ; une ligne ajoutée avec ce fichier part aussi. Le fichier reste où il a été rangé. */
 function detacher(e) {
-  const d = ctxF.dossier, c = e.fait.chemin;
+  const d = ctxF.dossier, { chemin, avant, nouvelle } = e.fait;
   if (d !== s.dossier) return;
-  for (const l of d.journal) retirerPiece(l, c);
-  for (const r of d.recurrences || []) if (r.lien === c) r.lien = '';
-  e.ids = e.fait.ids; e.enPlace = c; e.fait = null;
+  for (const l of [...d.journal]) {
+    if (!fichiersDe(l).includes(chemin)) continue;
+    const [premier, autres] = avant.lignes.get(l.id) || [''];
+    if (fichiersDe({ justificatif: premier, autresPieces: autres }).includes(chemin)) continue;   // elle l'avait déjà avant
+    retirerPiece(l, chemin);
+    if (l.id === nouvelle && !fichiersDe(l).length) d.journal.splice(d.journal.indexOf(l), 1);
+    else if (!l.justificatif && premier) l.justificatif = premier;   // la mention « Sans justificatif (récurrence) » revient
+  }
+  for (const r of d.recurrences || []) if (r.lien === chemin) r.lien = avant.liens.get(r.id) || '';
+  e.ids = e.fait.ids.filter((id) => d.journal.some((l) => l.id === id)); e.enPlace = chemin; e.fait = null;
   ctxF.changer();
   vueRapprochement();
-  dlg.querySelector('#at-rattacher')?.focus();
+  dlg.querySelector(e.ids.length ? '#at-rattacher' : '#at-nouvelle')?.focus();
 }
 
 // ---------------------------------------------------------------- « Ajouter une ligne », avec ce fichier
@@ -415,6 +430,7 @@ function formulaire(e) {
 }
 
 function creer(e) {
+  if (s.occupe || performance.now() < s.garde) return;
   const c = s.creation, d = ctxF.dossier, m = lireNombre(c.montant), { categorie, perso } = lireChoix(d, c.choix);
   const faute = !/^\d{4}-\d{2}-\d{2}$/.test(c.date) ? ['Indiquez la date du paiement.', '#at-n-date']
     : !c.date.startsWith(String(d.annee)) ? [`Cette date n’est pas en ${d.annee} : seules les sommes payées dans l’année se notent ici.`, '#at-n-date']
@@ -427,24 +443,46 @@ function creer(e) {
 
 // ---------------------------------------------------------------- rattacher
 
-/** Range le fichier si besoin, puis l'inscrit dans les lignes choisies (et dans la nouvelle ligne, s'il y en a une). */
+/** Ce que portent les lignes et les récurrences, pour pouvoir tout remettre comme avant (« Annuler ce rattachement »). */
+const photographier = (d) => ({ lignes: new Map(d.journal.map((l) => [l.id, [l.justificatif, l.autresPieces]])), liens: new Map((d.recurrences || []).map((r) => [r.id, r.lien])) });
+
+/**
+ * Range le fichier si besoin, puis l'inscrit dans les lignes choisies (et dans la nouvelle ligne, s'il y en a une).
+ * « occupe » est posé avant la première attente : un deuxième clic ne peut ni recommencer la copie, ni créer la ligne deux fois.
+ */
 async function rattacher(e, nouvelle = null) {
-  if (s.occupe) return;
-  const d = ctxF.dossier, moi = s;
-  if (d !== s.dossier) { dire('Un autre dossier a été ouvert entre-temps : rien n’a été rattaché. Fermez cette fenêtre et recommencez.'); return; }
+  const moi = s;
+  if (!moi || moi.occupe || performance.now() < moi.garde) return;
+  moi.occupe = true;
+  let fini = false;
+  try { fini = await ranger(e, nouvelle, moi); } finally { moi.occupe = false; }
+  if (!fini) return;
+  // La fenêtre a pu se fermer pendant la copie : le rattachement est fait, on le dit sur la page.
+  if (s !== moi) { ctxF.toast(`« ${e.nom} » est rattaché.`, { duree: 5000 }); return; }
+  moi.creation = null;
+  const reste = prochain();
+  if (reste < 0) return vueFin();
+  aller(reste);
+  // Le bouton du fichier suivant est au même endroit : un double clic ne doit pas le rattacher sans qu'on l'ait vu.
+  moi.garde = performance.now() + 700;
+}
+
+/** Renvoie true si le fichier est rattaché. */
+async function ranger(e, nouvelle, moi) {
+  const d = ctxF.dossier;
+  if (d !== moi.dossier) { dire('Un autre dossier a été ouvert entre-temps : rien n’a été rattaché. Fermez cette fenêtre et recommencez.'); return false; }
   const ids = [...e.ids, ...(nouvelle ? [nouvelle.id] : [])];
-  if (!ids.length) { dire('Choisissez d’abord la ligne, ou ajoutez-en une.'); dlg.querySelector('#at-recherche')?.focus(); return; }
+  if (!ids.length) { dire('Choisissez d’abord la ligne, ou ajoutez-en une.'); dlg.querySelector('#at-recherche')?.focus(); return false; }
   dire('');
   const ou = rangement(), racine = acces.racine();
   if (!e.enPlace && ou === 'dossier' && (await acces.autoriser()) !== 'granted') {
-    if (s !== moi) return;
+    if (s !== moi) return false;
     dire(messageAccesRefuse(racine.name));
     erreur.append(' ', bouton('Mettre les copies dans mes téléchargements à la place', () => { s.forcerTelechargement = true; dire(''); panneau('#at-rattacher'); }, 'bouton', { id: 'at-vers-telechargements' }));
-    return;
+    return false;
   }
-  const premiere = nouvelle && !e.ids.length ? nouvelle : d.journal.find((l) => l.id === e.ids[0]);
-  if (s !== moi || !premiere) return;
-  s.occupe = true;
+  const premiere = e.ids.length ? d.journal.find((l) => l.id === e.ids[0]) : nouvelle;
+  if (s !== moi || ctxF.dossier !== d || !premiere) return false;
   let chemin = e.enPlace, original = true;
   try {
     if (!chemin) {
@@ -452,25 +490,23 @@ async function rattacher(e, nouvelle = null) {
       if (ou === 'dossier') {
         chemin = await copierDansDossier(racine, dossiers, nom, e.f);
         // Posé en haut du dossier : il est déplacé. La copie est écrite en entier avant de retirer l'original.
-        if (s.source === 'boite') try { await e.dir.removeEntry(e.nom); } catch { original = false; }
-      } else { telechargerCopie(e.f, nom); chemin = nom; await pause(300); }
+        if (moi.source === 'boite') try { await e.dir.removeEntry(e.nom); } catch { original = false; }
+      } else { chemin = nomLibre(nom, nomsPris(d)); telechargerCopie(e.f, chemin); await pause(300); }
     }
   } catch (x) {
-    s.occupe = false;
     dire(`« ${e.nom} » n’a pas pu être rangé (${x?.message || x?.name || 'erreur'}) : rien n’a été rattaché.`);
-    return;
+    return false;
   }
-  s.occupe = false;
-  if (ctxF.dossier !== d) { dire('Un autre dossier a été ouvert entre-temps : ce fichier n’a pas été rattaché.'); return; }
+  e.enPlace = chemin;
+  if (ctxF.dossier !== d) { dire(`Un autre dossier a été ouvert entre-temps : ce fichier n’a pas été rattaché.${ou === 'dossier' ? ` Il est rangé ici : ${chemin}.` : ''}`); return false; }
+  const avant = photographier(d);
   if (nouvelle) d.journal.push(nouvelle);
   const r = appliquerJustificatif(d, ids, chemin, { periode: true });
-  e.enPlace = chemin;
-  if (!r.lignes) { dire('Ces lignes ont déjà le nombre maximum de justificatifs : retirez-en un d’abord, dans Recettes et dépenses.'); if (nouvelle) ctxF.changer(); return; }
-  e.ids = ids; e.fait = { chemin, ids, propagees: r.propagees, original, nouvelle: !!nouvelle };
-  s.creation = null;
+  if (!r.faites.length) { dire(`${ids.length > 1 ? 'Ces lignes ont' : 'Cette ligne a'} déjà ${MAX_PIECES} justificatifs, le maximum : retirez-en un d’abord, dans Recettes et dépenses.`); return false; }
+  e.ids = r.faites;
+  e.fait = { chemin, ids: r.faites, pleines: r.pleines, propagees: r.propagees, original, nouvelle: nouvelle?.id || '', avant };
   ctxF.changer();
-  const reste = prochain();
-  if (reste < 0) vueFin(); else aller(reste);
+  return true;
 }
 
 // ---------------------------------------------------------------- bilan
@@ -482,7 +518,7 @@ function vueFin() {
   const gardes = faits.filter((e) => e.fait.original === false);
   montrer(
     el('p', { classe: 'etat pret at-info', role: 'status', texte: faits.length ? `${faits.length > 1 ? `${faits.length} justificatifs rattachés` : '1 justificatif rattaché'}.` : 'Aucun justificatif n’a été rattaché.' }),
-    faits.length ? el('ul', { classe: 'at-liste at-faits' }, faits.map((e) => el('li', {}, el('strong', { texte: e.nom }), ` → ${e.fait.ids.map(ligne).filter(Boolean).map(libelleLigne).join(' ; ')}`, e.fait.nouvelle ? ' (ligne ajoutée)' : ''))) : null,
+    faits.length ? el('ul', { classe: 'at-liste at-faits' }, faits.map((e) => el('li', {}, el('strong', { texte: e.nom }), ` → ${e.fait.ids.map(ligne).filter(Boolean).map(libelleLigne).join(' ; ')}`, e.fait.nouvelle ? ' (ligne ajoutée)' : '', e.fait.pleines.length ? ` (pas sur ${s1(e.fait.pleines.length, 'autre ligne, déjà pleine', 'autres lignes, déjà pleines')})` : '', ' ', bouton('Revoir', () => aller(s.entrees.indexOf(e)), 'lien-bouton', { 'aria-label': `Revoir ${e.nom}` })))) : null,
     gardes.length ? el('p', { classe: 'at-alerte', texte: `L’original est resté en haut de « ${acces.racine()?.name} », supprimez-le vous-même : ${gardes.map((e) => e.nom).join(', ')}.` }) : null,
     restent.length ? el('p', {}, `${s1(restent.length, 'fichier n’est pas encore rattaché', 'fichiers ne sont pas encore rattachés')}. Vous les retrouverez la prochaine fois. `, bouton('Les revoir maintenant', () => { s.n = s.entrees.indexOf(restent[0]); aller(s.n); }, 'lien-bouton', { id: 'at-revoir' })) : null,
     s.suite.length ? el('p', {}, `Il y a encore ${s1(s.suite.length, 'fichier')} à lire dans ce dossier. `, bouton('Lire la suite', () => commencer(s.suite, s.source, s.notes, s.ecartes), 'bouton', { id: 'at-lire-suite' })) : null,

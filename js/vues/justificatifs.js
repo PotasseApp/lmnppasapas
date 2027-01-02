@@ -9,7 +9,7 @@ import { CAT } from '../categories.js';
 import {
   SANS_JUSTIF, verifierFichier, cheminJustificatif, appliquerJustificatif, recurrencesPeriode,
   lignesSansJustificatif, aUnFichier, apiDossierDisponible, memoriserDossier, lireDossierMemorise,
-  permission, copierDansDossier, lireDansDossier, typeOuvrableSur, telechargerCopie, surTelephone } from '../justificatifs.js';
+  permission, nomLibre, nomsPris, copierDansDossier, lireDansDossier, typeOuvrableSur, telechargerCopie, surTelephone } from '../justificatifs.js';
 import { lienExterne } from '../securite.js';
 import { MAX_PIECES, fichiersDe, retirerPiece } from '../pieces.js';
 import { montrerApercu } from '../apercu.js';
@@ -360,7 +360,8 @@ async function rattacher(ctx, demande, { telechargement = !apiDossierDisponible(
   const { dossiers, nom } = cheminJustificatif(d.annee, premiere, fichier.name, fichier.type, ids.length - 1);
   let chemin = nom;
   if (telechargement) {
-    telechargerCopie(fichier, nom);
+    chemin = nomLibre(nom, nomsPris(d));
+    telechargerCopie(fichier, chemin);
   } else {
     if (!etat.racine) return demanderOuRanger(ctx, demande);
     etat.perm = await permission(etat.racine, false);
@@ -386,7 +387,7 @@ async function rattacher(ctx, demande, { telechargement = !apiDossierDisponible(
   fermerOuRanger();
   ctx.changer();
   const extra = res.propagees ? ` Il vaut aussi pour ${pl(res.propagees, 'autre échéance', 'autres échéances')} de ${res.recurrences.map((x) => `« ${x} »`).join(', ')}.` : '';
-  ctx.toast((telechargement ? `Justificatif joint. Sa copie est dans vos téléchargements : ${nom}` : `Justificatif joint, et rangé dans « ${etat.racine.name} ».`) + extra, { duree: telechargement || extra ? 5500 : 3500 });
+  ctx.toast((telechargement ? `Justificatif joint. Sa copie est dans vos téléchargements : ${chemin}` : `Justificatif joint, et rangé dans « ${etat.racine.name} ».`) + extra, { duree: telechargement || extra ? 5500 : 3500 });
 }
 
 // ---- « Joindre » sur une ligne : les fichiers de l'appareil (ou l'appareil photo) s'ouvrent tout de suite

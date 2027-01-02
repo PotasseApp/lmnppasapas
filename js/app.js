@@ -380,11 +380,11 @@ function questionPret() {
 function questionAssurance() {
   const d = store.dossier, v = resultat.valeurs, ou = d.emprunt.ouAssurance, part = v.totCat.assurance_pret;
   if (d.emprunt.aucun === true && !v.capRemb && !v.assurance) return '';
-  const choix = [['banque', 'Dans le tableau de ma banque', 'Le tableau a une colonne « Assurance ».'], ['part', 'Payée à part, à un assureur', "Elle n'est pas dans le tableau : elle va dans vos dépenses."], ['non', "Je n'ai pas d'assurance", 'Rien à remplir.']];
-  const suite = ou === 'part' ? `<p class="aide">${part ? `<strong>C'est bon : ${euros(part, 2)} dans vos dépenses de ${d.annee}.</strong> Un autre prélèvement ? Ajoutez-le ici.` : "Ajoutez-la maintenant : l'échéancier de l'assureur donne le montant et les dates."}</p>
+  const choix = [['banque', 'Dans le tableau de ma banque', 'Le tableau a une colonne « Assurance ».'], ['part', 'Payée à part, à un assureur', "Elle n'est pas dans le tableau : elle va dans vos dépenses."], ['deux', 'Les deux', 'Plusieurs prêts ou plusieurs assureurs.'], ['non', "Je n'ai pas d'assurance", 'Rien à remplir.']];
+  const suite = ou === 'part' || ou === 'deux' ? `<p class="aide">${part ? `<strong>C'est bon : ${euros(part, 2)} dans vos dépenses de ${d.annee}.</strong> Un autre prélèvement ? Ajoutez-le ici.` : "Ajoutez-la maintenant : l'échéancier de l'assureur donne le montant et les dates."}</p>
       <p class="j-boutons"><button type="button" class="bouton${part ? '' : ' plein'}" data-action="recAssurancePret">Même montant chaque mois</button> <button type="button" class="bouton" id="ligne-assurance">Un seul paiement</button></p>`
     : ou === 'non' ? "<p class=\"aide\">C'est noté : aucune assurance à déduire.</p>" : '';
-  const double = v.assurance && ou && ou !== 'banque' ? `<p class="etat a_revoir"><span>Il reste ${euros(v.assurance, 2)} dans la colonne « Assurance » du tableau ci-dessous. ${ou === 'part' ? 'Pour ne pas la compter deux fois, videz cette colonne.' : 'Videz-la, ou changez votre réponse.'}</span></p>` : '';
+  const double = v.assurance && (ou === 'part' || ou === 'non') ? `<p class="etat a_revoir"><span>Il reste ${euros(v.assurance, 2)} dans la colonne « Assurance » du tableau ci-dessous. ${ou === 'part' ? 'Pour ne pas la compter deux fois, videz cette colonne.' : 'Videz-la, ou changez votre réponse.'}</span></p>` : '';
   return `<section class="carte"><div class="carte-corps"><fieldset class="choix choix-large"><legend>Où est l'assurance de votre prêt ?</legend>
       ${choix.map(([x, t, a]) => `<label><input type="radio" name="ou-assurance" data-bind="emprunt.ouAssurance" value="${x}" ${ou === x ? 'checked' : ''}> <span>${t}<small>${a}</small></span></label>`).join('')}
     </fieldset>${suite}${double}</div></section>`;
@@ -1050,6 +1050,8 @@ document.addEventListener('click', (e) => {
   // Un bouton du menu redessiné n'est plus dans la page : ce n'est pas un clic à côté.
   if (menuColonne && e.target.isConnected && !e.target.closest('.th-f')) fermerMenus();
 });
+// Quitter le menu avec la touche Tab le ferme aussi.
+document.addEventListener('focusin', (e) => { if (menuColonne && !e.target.closest('.th-f')) fermerMenus(); });
 // Échap ferme le menu de colonne (avant que la case de recherche ne se vide, comme le font certains navigateurs).
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuColonne) { e.preventDefault(); e.stopPropagation(); const f = document.querySelector(`.th-f[data-col="${menuColonne}"]`); fermerMenus(); f?.querySelector('summary').focus(); } }, true);
 // Un clic (ou Entrée) sur un mois : son état est retenu. « toggle » ne convient pas : il part aussi quand l'écran se redessine.

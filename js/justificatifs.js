@@ -91,6 +91,9 @@ export function nomLibre(nom, estPris) {
   return n;
 }
 
+/** Noms de copies téléchargées déjà inscrits dans une ligne : la copie suivante prend « (2) », « (3) »… */
+export const nomsPris = (d) => { const pris = new Set(d.journal.flatMap(fichiersDe)); return (n) => pris.has(n); };
+
 /** Une ligne qui porte un vrai justificatif (pas vide, pas la mention « Sans justificatif (récurrence) »). */
 export const aUnFichier = (l) => !!(l && l.justificatif && l.justificatif !== SANS_JUSTIF);
 
@@ -130,16 +133,18 @@ export function recurrencesPeriode(dossier, ids) {
  * periode = true : pour chaque récurrence « pour la période » concernée, mémorise le lien (rec.lien)
  * et l'écrit dans toutes ses lignes sans justificatif (vides ou « Sans justificatif (récurrence) »).
  * Les échéances générées plus tard reprendront rec.lien.
- * Renvoie { lignes, propagees, recurrences } (nombres de lignes et libellés des récurrences).
+ * Renvoie { lignes, faites, pleines, propagees, recurrences } (nombres de lignes, leurs identifiants, libellés des récurrences).
  */
 export function appliquerJustificatif(dossier, ids, chemin, { periode = true } = {}) {
-  let lignes = 0, propagees = 0;
+  let propagees = 0;
+  const faites = [], pleines = [];   // pleine : déjà le maximum de fichiers, rien n'y a été ajouté
   const vus = new Set(ids);
   for (const id of ids) {
     const l = dossier.journal.find((x) => x.id === id);
-    if (l && ajouterPiece(l, chemin)) lignes++;
+    if (!l) continue;
+    if (ajouterPiece(l, chemin) || fichiersDe(l).includes(chemin)) faites.push(id); else pleines.push(id);
   }
-  const recs = periode ? recurrencesPeriode(dossier, ids) : [];
+  const recs = periode ? recurrencesPeriode(dossier, faites) : [];
   for (const rec of recs) {
     // Une deuxième pièce ne remplace pas celle de la période, sauf si celle-ci n'est plus sur aucune ligne.
     if (!rec.lien || !dossier.journal.some((l) => fichiersDe(l).includes(rec.lien))) rec.lien = chemin;
@@ -150,7 +155,7 @@ export function appliquerJustificatif(dossier, ids, chemin, { periode = true } =
       if (!l.justificatif || l.justificatif === SANS_JUSTIF) { l.justificatif = chemin; propagees++; vus.add(l.id); }
     }
   }
-  return { lignes, propagees, recurrences: recs.map((r) => r.libelle || r.id) };
+  return { lignes: faites.length, faites, pleines, propagees, recurrences: recs.map((r) => r.libelle || r.id) };
 }
 
 /** Lignes de l'exercice sans justificatif (même règle que le contrôle de l'étape 6 : js/pieces.js). */
@@ -249,9 +254,18 @@ export async function copierDansDossier(racine, dossiers, nom, fichier) {
   for (let i = 2; (await existe(dir, final)) && i < 1000; i++) final = avecNumero(nom, i);
   nom = final;
   const h = await dir.getFileHandle(nom, { create: true });
-  const w = await h.createWritable();
-  await w.write(fichier);
-  await w.close();
+  // Disque plein, ou original devenu illisible : pas de fichier vide laissé derrière.
+  let w = null;
+  try {
+    w = await h.createWritable();
+    await w.write(fichier);
+    await w.close();
+    if ((await h.getFile()).size !== fichier.size) throw new Error('copie incomplète');
+  } catch (e) {
+    try { await w?.abort(); } catch { /* déjà fermé */ }
+    try { await dir.removeEntry(nom); } catch { /* rien à retirer */ }
+    throw e;
+  }
   return [...dossiers, nom].join('/');
 }
 

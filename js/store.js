@@ -197,7 +197,7 @@ export function normaliser(brut, avis = []) {
   d.emprunt.mois = Array.from({ length: 12 }, (_, i) => { const m = o(mois[i]); return { capital: nb(m.capital), interets: nb(m.interets), assurance: nb(m.assurance) }; });
   d.emprunt.crdBanque = nb(E.crdBanque);
   d.emprunt.nouveau = nb(E.nouveau);
-  d.emprunt.ouAssurance = choixDe(E.ouAssurance, ['banque', 'part', 'non']);
+  d.emprunt.ouAssurance = choixDe(E.ouAssurance, ['banque', 'part', 'deux', 'non']);
   d.emprunt.aucun = typeof E.aucun === 'boolean' ? E.aucun : null;
 
   for (const k of Object.keys(d.gestion)) {
